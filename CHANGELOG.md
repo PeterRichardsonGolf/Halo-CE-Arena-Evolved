@@ -18,6 +18,12 @@ release is 0.1.0-beta, a pre-release; the sections before it are dated.
 - A dedicated server playing MCC maps held every map's texture pixels in the game's memory, which it never draws; a long
   rotation could fill that memory and fail a map load. A dedicated server now keeps no texture pixels (about 120 MB less)
   and logs the memory left at each map load ("xbox heap: map ...").
+- ANDROID: the app stopped at start-up on every device ("cannot load the game image"): the game image had grown past
+  the room the app keeps for it. The room is now 192 MB, and the build fails when the image does not fit it.
+- ANDROID: an Nvidia Shield TV was not taken for NVIDIA hardware (it names its chip only "tegra") and got the settings
+  for an unknown chip; its driver also drew characters and vehicles as streaks across the screen (it dropped a minus
+  sign in the skinning programs, which now subtract from zero instead). Found, fixed and tested on a Shield TV by
+  ZeBadger (#18, #19, #20).
 
 ## 1.0.0-rc9 - 2026-11-26
 

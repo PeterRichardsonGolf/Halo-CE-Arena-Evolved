@@ -740,7 +740,13 @@ def generate_android_build(n: Writer, sln: Any) -> None:
     staged_image = assets_dir / "halo_guest.elf"
     n.rule(name="android_copy", command="cp $in $out", description="ANDROID STAGE $out")
     n.build(outputs=staged_sdl, rule="android_copy", inputs=libsdl)
-    n.build(outputs=staged_image, rule="android_copy", inputs=image)
+    # (staged only when it fits the room the host reserves for it: an image past it stops the app on every device)
+    abi_header = PORT_DIR / "include" / "halo_android_abi.h"
+    n.rule(name="android_image_stage",
+           command=f"$python tools/android_image_fits.py $in {abi_header} && cp $in $out",
+           description="ANDROID STAGE $out")
+    n.build(outputs=staged_image, rule="android_image_stage", inputs=image,
+            implicit=[abi_header, Path("tools/android_image_fits.py")])
     # internet play's MQTT brokers, in the APK: the app writes them beside
     # config.toml (port/android/host/host_main.c)
     staged_brokers = assets_dir / "brokers.txt"

@@ -40,8 +40,10 @@ here at start-up (port/switch/host/host_memory.c). */
 /* the guest image is linked to run here, just above the Xbox window: ART
 keeps its heaps low in the address space and fills it upwards */
 #define HALO_GUEST_IMAGE_BASE 0x88000000u
-/* the room the host reserves for the image there (port/android/host/host_memory.c) */
-#define HALO_GUEST_IMAGE_RESERVE 0x04000000u
+/* the room the host reserves for the image there (port/android/host/host_memory.c). The image, .bss included, is
+about 190 MB (.bss alone about 147 MB): 192 MB holds it and ends at 0x94000000, below where ART put its JIT cache on
+an Nvidia Shield TV (Android 11, 0x9726a000). The build checks that the image fits (tools/android_image_fits.py). */
+#define HALO_GUEST_IMAGE_RESERVE 0x0c000000u
 #endif
 
 /* the Xbox contiguous memory window (port/linux/src/platform.h). The game
