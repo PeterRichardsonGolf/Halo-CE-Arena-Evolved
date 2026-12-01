@@ -879,6 +879,8 @@ void network_votekick_machine_joined(long machine_index);
 void network_afk_machine_joined(long machine_index);
 int ae_server_mod_door(struct network_game_server *server, unsigned long address, unsigned long real_address, char const *hardware_id, char const *discord_id, short *code); /* AE hook */
 boolean network_votekick_kept_out(unsigned long address, char const *hardware_id);
+int ae_net_door_password_refused(unsigned long address, unsigned long real_address, short *code); /* AE hook */
+int ae_net_door_version_refused_now(long machine_index, short *code); /* AE hook */
 /* port/linux/game/network_voice.c's (voice chat: each machine's key) */
 void network_voice_machine_joined(long machine_index);
 /* port/linux/src/p2p.c's */
@@ -2011,7 +2013,7 @@ boolean network_game_server_idle(
 				(unsigned short const *)game->name,
 				ae_mcc_listing_map(game->map.name), /* AE hook */
 				(short)game->variant.game_engine_index,
-				game->player_count,
+				(short)ae_server_bots_humans(game), /* AE hook: the people (a bot gives its seat to a person), as the LAN and master listings say */
 				game->maximum_players,
 				network_game_server_get_state(server, NULL) == _network_game_server_state_ingame
 					? network_game_server_accepts_late_joins(server)
@@ -2591,6 +2593,12 @@ address, real address or hardware id) */
 			network_game_server_refusal_code = (short)ae_held_rejection_word(network_votekick_kept_out_seconds(identity_address, VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) ? network_game_server_hardware_ids[machine_index] : "")); /* AE hook */
 			return FALSE;
 		}
+		/* (nor, in a game with a password, one that came from the internet straight to its port: ae_net_door_rules.h) */
+		if (!network_game_server_client_machine_is_local(server, machine) && ae_net_door_password_refused(address.address.long_words[0], real_address, &network_game_server_refusal_code)) /* AE hook */
+			return FALSE;
+		/* (nor one of a network version the game's map does not take: an MCC map's 44 and up) */
+		if (!network_game_server_client_machine_is_local(server, machine) && ae_net_door_version_refused_now(machine_index, &network_game_server_refusal_code)) /* AE hook */
+			return FALSE;
 		if (!network_game_server_client_machine_is_local(server, machine) && ae_silent_join_refused_now(machine, machine_index, &server->game.variant, &server->game.variant_options, &network_game_server_refusal_code)) /* AE hook */
 			return FALSE;
 		/* (nor, on a dedicated server, one from a VPN's address without a
@@ -5431,6 +5439,7 @@ static boolean network_game_server_setup_game_from_playlist(
 a download peer's machine, and one let go for a joiner who finds no slot free) */
 long ae_network_game_server_free_machine_slots(void) { struct network_game_server *server = global_network_game_server_get(); long i, count = 0; for (i = 0; server && i < MAXIMUM_NETWORK_MACHINE_COUNT; i++) count += server->client_machines[i].machine_index == NONE && !ae_lan_bots_machine_held(i); return count; } /* AE hook */
 unsigned long ae_network_game_server_unjoined_address(long slot) { struct network_game_server *server = global_network_game_server_get(); struct network_game_server_client_machine *machine = server && VALID_INDEX(slot, MAXIMUM_NETWORK_MACHINE_COUNT) ? &server->client_machines[slot] : NULL; struct transport_address address = { 0 }; if (!machine || machine->machine_index != slot || !machine->connection || network_game_server_client_machine_is_joined_to_game(server, machine)) return 0; network_connection_get_address(machine->connection, &address, NULL); return address.address.ipv4_address; } /* AE hook */
+unsigned long ae_network_game_server_unjoined_port(long slot) { struct network_game_server *server = global_network_game_server_get(); struct network_game_server_client_machine *machine = server && VALID_INDEX(slot, MAXIMUM_NETWORK_MACHINE_COUNT) ? &server->client_machines[slot] : NULL; struct transport_address address = { 0 }; if (!machine || machine->machine_index != slot || !machine->connection || network_game_server_client_machine_is_joined_to_game(server, machine)) return 0; network_connection_get_address(machine->connection, &address, NULL); return address.port; } /* AE hook */
 struct network_game_server_client_machine *ae_network_game_server_download_machine(struct network_game_server *server, long slot) { struct network_game_server_client_machine *machine = server && VALID_INDEX(slot, MAXIMUM_NETWORK_MACHINE_COUNT) ? &server->client_machines[slot] : NULL; return machine && machine->machine_index == slot && machine->connection && !network_game_server_client_machine_is_joined_to_game(server, machine) && ae_map_download_peer_sendable(slot) ? machine : NULL; } /* AE hook */
 static void ae_network_game_server_download_room(struct network_game_server *server) { long i; if (ae_network_game_server_free_machine_slots()) return; for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++) if (ae_network_game_server_download_machine(server, i) && ae_map_download_peer_let_go(i)) { network_game_server_drop_client_machine(server, &server->client_machines[i]); return; } } /* AE hook */
 

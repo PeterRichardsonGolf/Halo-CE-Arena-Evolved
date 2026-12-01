@@ -24,6 +24,9 @@ def generated(fault=None):
     version = re.search(r"#define HALO_PORT_NETWORK_VERSION (\d+)", read('port/linux/include/halo_port_limits.h'))
     config = ''.join(f'#define {name} {size(headers, name)}\n' for name in SIZES)
     config += f'#define HALO_PORT_NETWORK_VERSION {version.group(1)}\n'
+    # (the range this build plays with: halo_port_limits.h's oldest, minimum and maximum)
+    config += ''.join(line + '\n' for line in re.findall(
+        r'^#define HALO_PORT_NETWORK_VERSION_(?:MINIMUM|MAXIMUM|OLDEST)\b.*$', read('port/linux/include/halo_port_limits.h'), re.M))
     # (the file's constants: the listing's format and sizes, the windows and the queue's places)
     config += re.search(r"^enum\n\{\n\tLISTING_FORMAT.*?^\};\n", source, re.M | re.S).group(0)
     # (listing_read's AE hook: the build-stamp stand-in reads no stamp)
@@ -43,12 +46,15 @@ def test_case(case):
     assert status == 0, output
 
 
-@pytest.mark.parametrize('fault', [
+@pytest.mark.parametrize('fault, case', [
     # every listing of this version let in, however old
-    ('return listing_current(&listing, retained);', 'return 1;'),
+    (('return listing_current(&listing, retained);', 'return 1;'), 'burst'),
     # every version let in
-    ('listing.version < delta_legacy_minimum() || listing.version > delta_legacy_maximum() ||', '0 ||'),  # (AE: the Delta range)
+    (('listing.version < delta_legacy_minimum() || listing.version > delta_legacy_maximum() ||', '0 ||'), 'burst'),  # (AE: the Delta range)
+    # only this build's own version let in, not an older one it plays with
+    (('listing.version < delta_legacy_minimum() || listing.version > delta_legacy_maximum() ||',
+      'listing.version != HALO_PORT_NETWORK_VERSION ||'), 'filter'),
 ])
-def test_negative_control(fault):
-    status, output = run(build('lobby_intake', generated(fault)), 'burst')
+def test_negative_control(fault, case):
+    status, output = run(build('lobby_intake', generated(fault)), case)
     assert status == CHECK_FAILED, output

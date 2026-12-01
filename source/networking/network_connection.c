@@ -1372,7 +1372,26 @@ static boolean network_client_reliable_connection_read(
 		(anyone may: the assert below halted a debug build) */
 		else if (TEST_FLAG(header, 0))
 		{
-			error(_error_silent, "got a message marked encrypted; closing the connection");
+			/* (AE: who and what, in one line: the peer's address and the first bytes it sent, once, as the connection closes) */
+			char first_bytes[3 * 8 + 1];
+			byte peeked[8];
+			long peeked_count = circular_queue_size(connection->reliable_incoming_queue), at;
+			struct transport_address peer_address;
+
+			if (peeked_count > 8)
+				peeked_count = 8;
+			first_bytes[0] = 0;
+			csmemset(&peer_address, 0, sizeof(peer_address));
+			network_connection_get_address(connection, &peer_address, NULL);
+			if (peeked_count > 0 && circular_queue_dequeue_data(connection->reliable_incoming_queue, peeked, peeked_count, FALSE))
+			{
+				for (at = 0; at < peeked_count; at++)
+					sprintf(first_bytes + at * 3, "%02X ", peeked[at]);
+			}
+			error(_error_silent, "got a message marked encrypted (from %d.%d.%d.%d:%d, first bytes %s); closing the connection",
+				peer_address.address.ipv4_address & 0xFF, (peer_address.address.ipv4_address >> 8) & 0xFF,
+				(peer_address.address.ipv4_address >> 16) & 0xFF, (peer_address.address.ipv4_address >> 24) & 0xFF,
+				peer_address.port, first_bytes); /* AE hook */
 			close_connection = TRUE;
 		}
 		else if (message_size <= circular_queue_size(connection->reliable_incoming_queue) &&

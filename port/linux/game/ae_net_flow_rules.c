@@ -188,3 +188,18 @@ int ae_flow_address_is_tunnel(char const *setting, int dedicated, unsigned long 
 	}
 	return 0;
 }
+
+int ae_flow_tunnel_setting_is_auto(char const *setting)
+{
+	char const *end;
+
+	if (!setting)
+		return 0;
+	while (isspace((unsigned char)*setting))
+		setting++;
+	end = setting + strlen(setting);
+	while (end > setting && isspace((unsigned char)end[-1]))
+		end--;
+	return end - setting == 4 && tolower((unsigned char)setting[0]) == 'a' && tolower((unsigned char)setting[1]) == 'u' &&
+		tolower((unsigned char)setting[2]) == 't' && tolower((unsigned char)setting[3]) == 'o';
+}

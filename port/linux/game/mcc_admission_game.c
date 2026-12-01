@@ -16,6 +16,7 @@ unsigned long system_milliseconds(void);
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_index(struct network_game_server *,long);
 boolean network_game_server_client_machine_is_joined_to_game(struct network_game_server *,struct network_game_server_client_machine *);
 
+void ae_net_door_versions_frame(void); /* AE hook */
 static struct mcc_admission admission;
 static int initialized;
 
@@ -103,6 +104,7 @@ void mcc_admission_update(void)
     uint32_t revision=0;
     initialize();
     if (global_network_game_server_get() && game && mcc_level_name(game->map.name)) {
+        ae_net_door_versions_frame(); /* AE hook */
         revision=(uint32_t)mcc_identity_host_revision();
         if (revision && revision==admission.revision &&
             !strcmp(game->map.name,admission.host.name) && (uint32_t)game->map.version==admission.host.checksum)

@@ -54,3 +54,32 @@ int ae_community_input_open(unsigned long opened_at, unsigned long now)
 {
 	return now - opened_at >= AE_COMMUNITY_INPUT_GUARD_MS;
 }
+
+int ae_first_profile_asks(int asked, int headless, int profile_count, int only_profile_is_default)
+{
+	if (asked || headless)
+		return 0;
+	return profile_count == 0 || (profile_count == 1 && only_profile_is_default);
+}
+
+int ae_profile_name_is_default(const char *name)
+{
+	char word[8];
+	int length = 0, end;
+
+	if (!name)
+		return 0;
+	while (*name == ' ')
+		name++;
+	end = 0;
+	while (name[end])
+		end++;
+	while (end > 0 && name[end - 1] == ' ')
+		end--;
+	if (end != 6)
+		return 0;
+	for (length = 0; length < end; length++)
+		word[length] = name[length];
+	word[length] = 0;
+	return same_word(word, "player");
+}

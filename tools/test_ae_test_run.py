@@ -73,6 +73,7 @@ def test_good_case_passes(tmp_path):
     ("expect 2 game_over\n", "names no check"),
     ("expect 1 frobnicate\n", "not one expect.py judges"),
     ("expect 1\n", "expect has no rule"),
+    ("expect 1 log player \\(joined\\)\n", 'log text is plain text, not a pattern: drop the backslash in "\\("'),
     ("expect 1 spawn banana\n", "expect rule: spawn: unknown words"),
     ("expect 1 no frobnicate\n", "expect rule: unknown rule"),
     ("group Bad_Id\n", "bad group id"),
@@ -1176,6 +1177,12 @@ def test_lint_warns_a_proxy_expect(tmp_path):
         "expect 1 cmd unseen me ok\n"
     found = [message for _, message in test_run_lint.warnings(write(tmp_path, text, "px"))]
     assert any("expect 1 is a proxy" in message for message in found)
+
+
+def test_lint_takes_a_tag_path_in_log_text(tmp_path):
+    text = GOOD.format(name="tp") + "expect 1 log gave weapons\\plasma_cannon\\plasma_cannon to player\n"
+    found = test_run_lint.lint(write(tmp_path, text, "tp"))
+    assert not any("plain text" in message for _, message in found)
 
 
 def test_snapshot_keeps_his_settings_not_the_machine():

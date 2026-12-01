@@ -346,3 +346,16 @@ int ae_map_download_refusal_kept(
 {
 	return refused_address != 0 && slot_address == refused_address && age_ms < AE_MAP_DOWNLOAD_REFUSAL_MS;
 }
+
+unsigned long ae_map_download_connection_key(
+	unsigned long address,
+	unsigned long port)
+{
+	unsigned long key;
+
+	if (!address)
+		return 0;
+	key = address ^ ((port & 0xFFFFUL) * 2654435761UL);
+	/* (a port that cancels the address out is still a connection) */
+	return key ? key : 1;
+}

@@ -19,6 +19,7 @@ others' presses never drive them.
 #include "../src/ae_draw.h"
 #include "../src/ae_layout.h"
 #include "ae_bot_settings.h"
+#include "ae_bots_seat.h"
 #include "ae_glue_lobby.h"
 #include "ae_invite_share.h"
 #include "ae_glue_pause.h"
@@ -1561,6 +1562,30 @@ static void server_item(void *context, short item, float x, float y, float width
 
 /* ---------- input */
 
+/* BOT SKILL, SHOOTING SKILL and MOVEMENT SKILL in a match whose bots each hold skills of their own (a tournament): the
+range they play (BOT SKILL: the shooting range), read only */
+static int bot_skill_range(int kind, char *range, unsigned long size)
+{
+	if (kind != AE_BOT_SKILL && kind != AE_BOT_SHOOTING && kind != AE_BOT_MOVEMENT)
+		return 0;
+	return ae_bots_seat_skill_range(kind == AE_BOT_MOVEMENT, range, size);
+}
+
+/* a row stepped; a skill row with seats' own skills is not the setting: it says so and changes nothing */
+static int pause_bot_step(int kind, short direction)
+{
+	char range[40];
+
+	if (bot_skill_range(kind, range, sizeof(range)))
+	{
+		ae_sound_request(AE_SOUND_FAILURE, 0);
+		platform_log("ae pause: %s %s (each bot has its own in this match)", kind == AE_BOT_SKILL ? "bot skill" :
+			kind == AE_BOT_SHOOTING ? "shooting skill" : "movement skill", range);
+		return 0;
+	}
+	return ae_bot_setting_step(kind, direction, "ae pause");
+}
+
 static void seat_event(struct seat *seat, struct ae_event const *event)
 {
 	short player = seat_player(seat);
@@ -1603,8 +1628,9 @@ static void seat_event(struct seat *seat, struct ae_event const *event)
 			/* (the bot count: one step a press. Each step adds or removes a bot at once, and a held direction's
 			repeat (80 ms, then 40) stepped it from 5 to 13 in a second: 8 bots. The two-valued rows, PLAYFIGHT above all,
 			flipped back and forth in a held press the same way) */
-			if (kind >= 0 && !(event->repeat && (kind == AE_BOT_COUNT || kind == AE_BOT_PLAYFIGHT || kind == AE_BOT_TEAMS)))
-				ae_bot_setting_step(kind, event->action == AE_ACTION_LEFT ? -1 : 1, "ae pause");
+			if (kind >= 0 && !(event->repeat && (kind == AE_BOT_COUNT || kind == AE_BOT_PLAYFIGHT || kind == AE_BOT_TEAMS ||
+				bot_skill_range(kind, (char[40]){ 0 }, 40))))
+				pause_bot_step(kind, event->action == AE_ACTION_LEFT ? -1 : 1);
 			rows_read(seat, player);
 			return;
 		default:
@@ -1815,13 +1841,13 @@ static void pause_pointer(struct ae_screen *screen, struct ae_pointer const *poi
 			(arrow.part == AE_PART_ARROW_LEFT || arrow.part == AE_PART_ARROW_RIGHT))
 		{
 			ae_list_set_focus(&seat->bots.list, arrow.index);
-			ae_bot_setting_step(seat->bot_rows[arrow.index], arrow.part == AE_PART_ARROW_LEFT ? -1 : 1, "ae pause");
+			pause_bot_step(seat->bot_rows[arrow.index], arrow.part == AE_PART_ARROW_LEFT ? -1 : 1);
 			return;
 		}
 		item = ae_list_view_pointer(&seat->bots, pointer, seat_hit_rows(seat));
 		/* (a click on a row that was not the focused one only focuses it: a stray click kills PLAYFIGHT's fights otherwise) */
 		if (item >= 0 && item < seat->bot_count && item == focused)
-			ae_bot_setting_step(seat->bot_rows[item], 1, "ae pause");
+			pause_bot_step(seat->bot_rows[item], 1);
 		return;
 	}
 	if (seat->page == PAGE_SERVER)
@@ -1938,12 +1964,18 @@ static void bots_item(void *context, short item, float x, float y, float width, 
 	struct list_context const *list = context;
 	struct ae_row widget;
 	int kind = list->seat->bot_rows[item];
+	char range[40];
 
 	(void)height;
 	memset(&widget, 0, sizeof(widget));
 	widget.label = ae_bot_setting_label(kind);
 	widget.value = ae_bot_setting_text(kind);
 	widget.flags = flags;
+	if (bot_skill_range(kind, range, sizeof(range)))
+	{
+		widget.value = range;
+		widget.flags |= AE_ROW_NO_ARROWS | AE_ROW_VALUE_MUTED;
+	}
 	if (flags & (AE_ROW_FOCUSED | AE_ROW_ON_BAR | AE_ROW_UNDER_BAR))
 		widget.flags &= ~(unsigned int)AE_ROW_HOVER;
 	ae_widget_row(list->density, x, y, width, &widget, list->hit_rows, item);

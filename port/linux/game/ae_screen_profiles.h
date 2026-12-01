@@ -21,4 +21,12 @@ player then plays with; done(player, 1) once it is made and theirs, done(player,
 typedef void (*ae_screen_profiles_made)(short local_player, int made, void *context);
 int ae_screen_profiles_new_for(short local_player, ae_screen_profiles_made done, void *context);
 
+/* the first start's NAME YOUR PROFILE page (opened in the first-start chain, ae_hooks.c): whether it is to ask (no profile, or
+only one named Player; not answered; not headless), and its opening. It cannot be left without a name; naming the
+profile writes game.first_profile_asked. The staged one (DEV MODE's menu profiles first-start) makes and writes
+nothing */
+int ae_first_profile_asking(void);
+int ae_screen_profiles_first_start_open(void);
+int ae_screen_profiles_first_start_open_staged(void);
+
 #endif

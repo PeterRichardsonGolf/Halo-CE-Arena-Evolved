@@ -198,7 +198,7 @@ static const char *const privacy_words[PRIVACIES] = { "INVITE ONLY", "PUBLIC" };
 	"HOST ONLINE: friends join with your invite. Changing it opens the lobby again."
 static const char *const privacy_helps[PRIVACIES] = {
 	"Off: only players you send your invite to can join (INVITE, in the lobby).",
-	"On: anyone can find and join it in the SERVER BROWSER. Text chat is off in a public game."
+	"On: anyone can find and join it in the SERVER BROWSER."
 };
 #define MAXIMUM_HELP "The most players the game takes, bots included."
 /* (0.7.4) GAME NAME: what the lists show for the game; the most the advertisement carries (16 wide characters with
@@ -3270,11 +3270,6 @@ left, when there is room under them) */
 #define RULES_PAD_U 12.0f             /* the rows' inset in the panel */
 #define RULES_TEXT_U 18.0f
 
-static int rules_locked(void)
-{
-	return p2p_hosting_listed() || (create.network == NETWORK_ONLINE && create.privacy == PRIVACY_PUBLIC);
-}
-
 /* a row's config text (VOTES NEEDED: the threshold) and the percent */
 static void rules_read(int row, char *text, int size, long *percent)
 {
@@ -3292,7 +3287,7 @@ static void rules_summary(char *text, int size)
 	config_text("network.text_chat", chat, sizeof(chat));
 	config_text("network.team_change", team, sizeof(team));
 	config_text("network.voice_mode", voice, sizeof(voice));
-	ae_host_rules_summary(chat, team, voice, rules_locked(), text, size);
+	ae_host_rules_summary(chat, team, voice, text, size);
 }
 
 static void rules_entries(void)
@@ -3318,18 +3313,6 @@ static void rules_entries(void)
 	}
 }
 
-static int rules_row_locked(int row)
-{
-	return row == AE_HR_TEXT_CHAT && rules_locked();
-}
-
-static void rules_refuse(void)
-{
-	snprintf(refusal_text, sizeof(refusal_text), "Text chat is off in a PUBLIC game.");
-	refusal_until = system_milliseconds() + REFUSAL_MS;
-	ae_sound_request(AE_SOUND_FAILURE, 0);
-}
-
 static void rules_set(int row, int index)
 {
 	struct ae_host_rule_write writes[2];
@@ -3346,11 +3329,6 @@ static void rules_step(int row, short direction)
 	long percent;
 	int index, count = ae_host_rule_count(row);
 
-	if (rules_row_locked(row))
-	{
-		rules_refuse();
-		return;
-	}
 	rules_read(row, text, (int)sizeof(text), &percent);
 	index = ae_host_rule_index(row, text, percent, 1);
 	index = index == AE_HR_CUSTOM ? (direction > 0 ? 0 : count - 1) : (index + direction + count) % count;
@@ -3373,11 +3351,6 @@ static void rules_dropdown(short entry)
 
 	if (row < 0 || rules.rects[entry].width <= 0.0f)
 		return;
-	if (rules_row_locked(row))
-	{
-		rules_refuse();
-		return;
-	}
 	for (index = 0; index < count && index < 8; index++)
 	{
 		snprintf(rules.texts[index], sizeof(rules.texts[index]), "%s", ae_host_rule_word(row, index));
@@ -3504,22 +3477,6 @@ static short rules_rows_between(short first, short last)
 	return count;
 }
 
-/* the padlock of a held row, left of its value: a body and a shackle, the muted ink */
-static void rules_lock_draw(float row_x, float row_y, float row_width, struct ae_row const *widget)
-{
-	struct ae_flow_screen *flow = &lobby.flow;
-	struct ae_row_layout layout;
-	float body_w = ae_flow_u(flow, 11.0f), body_h = ae_flow_u(flow, 8.0f), shackle_w = ae_flow_u(flow, 7.0f);
-	float shackle_h = ae_flow_u(flow, 6.0f), x, y;
-
-	ae_row_layout(&flow->density, row_width, widget, &layout);
-	x = row_x + layout.value_x - body_w - ae_flow_u(flow, 12.0f);
-	y = row_y + layout.height * 0.5f - (body_h + shackle_h) * 0.5f + shackle_h;
-	ae_draw_rect(x, y, body_w, body_h, ae_flow_u(flow, 1.0f), AE_COLOR_MUTED);
-	ae_draw_outline(x + (body_w - shackle_w) * 0.5f, y - shackle_h, shackle_w, shackle_h * 2.0f,
-		ae_flow_u(flow, 3.0f), ae_flow_u(flow, 1.5f), AE_COLOR_MUTED);
-}
-
 /* the panel: its head, the sections and rows, over where MY PARTY is */
 static void rules_draw(float x, float y, float width, float bottom)
 {
@@ -3530,7 +3487,6 @@ static void rules_draw(float x, float y, float width, float bottom)
 	float rx = x + pad, rw = width - 2.0f * pad;
 	unsigned int fade = AE_COLOR_PANEL & 0xFFFFFF00u;
 	short index;
-	int locked = rules_locked();
 
 	rules_entries();
 	for (index = 0; index < rules.count; index++)
@@ -3573,20 +3529,10 @@ static void rules_draw(float x, float y, float width, float bottom)
 		widget.value = rules.values[row];
 		if (index == rules.focus)
 			widget.flags |= AE_ROW_FOCUSED;
-		if (rules_row_locked(row))
-		{
-			/* (held OFF: muted; focused, on the bar, read only with no arrows, so its words still read) */
-			widget.flags |= index == rules.focus ? AE_ROW_STATUS : AE_ROW_DISABLED;
-			widget.reason = "OFF";
-			widget.value = "OFF";
-			widget.badges[0] = "PUBLIC";
-		}
 		rules.rects[index].x = rx;
 		rules.rects[index].y = row_y;
 		rules.rects[index].width = rw;
 		rules.rects[index].height = ae_widget_row(d, rx, row_y, rw, &widget, HIT_RULES_ROWS, index);
-		if (locked && row == AE_HR_TEXT_CHAT)
-			rules_lock_draw(rx, row_y, rw, &widget);
 		row_y += rules.rects[index].height + gap;
 	}
 	if (rules.first > 0 && rules.rects[rules.first].width > 0.0f)
@@ -3626,7 +3572,7 @@ static const char *rules_help(void)
 	if (refusal_showing())
 		return refusal_text;
 	rules_entries();
-	return ae_host_rule_help(rules.entries[rules.focus], rules_row_locked(rules.entries[rules.focus]));
+	return ae_host_rule_help(rules.entries[rules.focus]);
 }
 
 static void rules_focus_set(short index)
@@ -7457,6 +7403,35 @@ static short open_map_find(char const *name)
 
 int ae_screen_create_game_map_listed(char const *name)
 {
+	static unsigned long looked_at;
+	char const *const *names = NULL;
+	char chosen[256];
+	unsigned long now;
+	short count;
+
+	if (open_map_find(name) >= 0)
+		return 1;
+	/* (a map that came after the list was made, a Workshop item downloaded from AE's screen: the list is made again, at most
+	once a second, which costs little while nothing changed (ae_map_list_gate.c); the chosen map is found again by its
+	name, its place in the list may move) */
+	now = system_milliseconds();
+	if (looked_at && now - looked_at < 1000)
+		return 0;
+	looked_at = now;
+	chosen[0] = 0;
+	count = ui_widget_port_multiplayer_maps(&names, NULL);
+	if (create.map_index >= 0 && create.map_index < count && names[create.map_index])
+		snprintf(chosen, sizeof(chosen), "%s", names[create.map_index]);
+	ui_widget_port_multiplayer_maps_refresh();
+	if (chosen[0])
+	{
+		short index;
+
+		count = ui_widget_port_multiplayer_maps(&names, NULL);
+		for (index = 0; index < count && strcmp(names[index], chosen); index++)
+			;
+		create.map_index = index < count ? index : -1;
+	}
 	return open_map_find(name) >= 0;
 }
 

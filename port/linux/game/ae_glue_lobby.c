@@ -1025,12 +1025,46 @@ int ae_lobby_join_holds_errors(void)
 		(lobby.join == JOIN_INVITE && lobby.tunnel_tried));
 }
 
+boolean game_in_progress(void);
+
+/* a joined game left in its first seconds: one line, who ended it and the last state it was in (no names) */
+enum { JOIN_EARLY_LEAVE_MS = 20000 };
+
+static void joined_watch(unsigned long now, struct network_game_client *client)
+{
+	static unsigned long since;
+	static int last_state, last_loaded, last_error;
+	int state = client ? network_game_client_get_state(client, NULL) : -1;
+	int error = client ? network_game_client_get_error(client) : 0;
+
+	if (state >= AE_CLIENT_STATE_PREGAME && !error)
+	{
+		if (!since && lobby.join == JOIN_JOINED)
+			since = now | 1;
+		last_state = state;
+		last_loaded = game_in_progress() ? 1 : 0;
+		return;
+	}
+	if (!since)
+		return;
+	if (now - since < JOIN_EARLY_LEAVE_MS)
+	{
+		last_error = error;
+		platform_log("ae lobby: the joined game was left %lu ms after joining: %s, last state %s", now - since,
+			last_error == AE_CLIENT_ERROR_SERVER_SHUTDOWN ? "the host shut the game down" :
+			last_error ? "the connection to the host ended" : "this PC left it",
+			last_state >= 3 && last_loaded ? "in game" : last_loaded ? "loaded" : "loading");
+	}
+	since = 0;
+}
+
 void ae_lobby_update(unsigned long now)
 {
 	struct network_game_client *client = global_network_game_client_get();
 
 	/* (rc6: a lost connection's rejoin, and its join armed in the game: ae_rejoin.c) */
 	ae_rejoin_tick(now);
+	joined_watch(now, client);
 
 	/* (a name looked up for JOIN BY ADDRESS: found, the join goes on; not found, it failed) */
 	if (lobby.join == JOIN_RESOLVING)
@@ -1188,7 +1222,11 @@ void ae_lobby_update(unsigned long now)
 		else if (client && network_game_client_get_error(client) == AE_CLIENT_ERROR_SERVER_SHUTDOWN)
 			join_failed(failed_result("join", AE_STR_ERR_HOST_CLOSED));
 		else if (!client || network_game_client_get_error(client))
-			join_failed(failed_result("join", AE_STR_ERR_REFUSED));
+		{
+			/* (no refusal came from the host: it closed the connection before it answered) */
+			join_failed(failed_result("join", client && !ae_join_helper_refusal_recent() ? AE_STR_ERR_HUNG_UP :
+				AE_STR_ERR_REFUSED));
+		}
 		else if (now - lobby.join_since >= JOIN_CONNECT_MS)
 			join_failed(failed_result("join", AE_STR_ERR_NO_ANSWER));
 	}

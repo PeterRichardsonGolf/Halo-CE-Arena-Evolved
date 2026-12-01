@@ -1220,6 +1220,15 @@ UNITS = {
     # (0.8.0 join diagnostics: the host's counts of what it heard from a machine, the late start's sends)
     "ae_join_diag_rules_test.c": ([UI / "ae_join_diag_rules.c"], ["-fsanitize=address,undefined",
                                                                  "-fno-sanitize-recover=all"], []),
+    # (rc10 the console keeps a line with a password out of Up's history)
+    "ae_console_secret_rules_test.c": ([UI / "ae_console_secret_rules.c"], ["-fsanitize=address,undefined",
+                                                                           "-fno-sanitize-recover=all"], []),
+    # (rc10 a game with a password refuses a join from the internet's address straight to its port)
+    "ae_net_door_rules_test.c": ([UI / "ae_net_door_rules.c"], ["-fsanitize=address,undefined",
+                                                               "-fno-sanitize-recover=all"], []),
+    # (rc10 a host answers a game search from one internet address a few times a second)
+    "ae_net_search_rules_test.c": ([UI / "ae_net_search_rules.c", UI / "ae_net_door_rules.c"],
+                                   ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
     # (0.7.0 the name lookup thread's bookkeeping: a cancelled lookup's late answer is dropped)
     "ae_resolve_state_test.c": ([UI / "ae_resolve_state.c"], ["-fsanitize=address,undefined",
                                                               "-fno-sanitize-recover=all"], []),
@@ -1291,7 +1300,7 @@ def test_forge_leaves_normal_games_alone():
     game record's size unchanged: the limits' header says so, and no source takes Forge's version override yet."""
     limits = (ROOT / "port" / "linux" / "include" / "halo_port_limits.h").read_text(encoding="utf-8")
     assert re.search(r"^#define HALO_PORT_NETWORK_VERSION 44\b", limits, re.M)
-    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MINIMUM 44\b", limits, re.M)
+    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MINIMUM 43\b", limits, re.M)
     assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MAXIMUM 44\b", limits, re.M)
     assert "#define HALO_PORT_NETWORK_GAME_SIZE (HALO_PORT_NETWORK_GAME_PLAYERS_END + 0x3A + 64)" in limits
     import sys
@@ -2048,9 +2057,9 @@ def test_forge_version_choke_point_changes_nothing_without_a_session():
         assert ("static inline int ae_forge_net_rules_" + name + "(int session, int normal)\n{\n\treturn session ? AE_FORGE_NET_VERSION : normal;\n}") in header
     # the version the join request carries and the constants a normal game has are untouched
     limits = (ROOT / "port" / "linux" / "include" / "halo_port_limits.h").read_text(encoding="utf-8")
-    assert "#define HALO_PORT_NETWORK_VERSION 44" in limits and "#define HALO_PORT_NETWORK_VERSION_MINIMUM 44" in limits
+    assert "#define HALO_PORT_NETWORK_VERSION 44" in limits and "#define HALO_PORT_NETWORK_VERSION_MINIMUM 43" in limits
     assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 44" in limits
-    assert "join_game_request.network_version = HALO_PORT_NETWORK_VERSION;" in (ROOT / "source" / "networking" / "network_client_manager.c").read_text(encoding="utf-8")
+    assert "join_game_request.network_version = network_game_client_join_version;" in (ROOT / "source" / "networking" / "network_client_manager.c").read_text(encoding="utf-8")
     # a Forge host advertises no Delta wire, and a Forge client takes no Delta shortcut: both asked of the one rule
     server = (ROOT / "source" / "networking" / "network_server_message_handler.c").read_text(encoding="utf-8")
     assert "if (ae_forge_net_rules_delta_shortcut(delta_forge_session_on())) { /* AE hook */" in server

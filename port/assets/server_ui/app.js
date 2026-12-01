@@ -327,7 +327,7 @@ const SETTING_HELP = {
   'server.alert_webhook': "A web address the server posts alerts to: restart loops, refused listings, updates, low disk. Treat it as a secret. Owner only.",
   'server.on_event': 'A file of event hooks that run server commands when something happens. Owner only. Empty: none.',
   'network.marks': 'Players can mark and call from the wheel. Off: nobody\'s marks are made or shown.',
-  'network.text_chat': 'Text chat: on (links refused), links (links allowed) or off. Always off in a public game a player hosts.',
+  'network.text_chat': 'Text chat: on (links refused), links (links allowed) or off.',
   'network.voice_lobby': 'Voice chat in the lobby, before and after games, where everyone hears everyone.',
   'network.voice_mode': 'Voice chat in games: off, teammates or enemies by distance, or all teammates plus nearby enemies.',
   'network.voice_kbps': 'Voice quality in kilobits a second (8 to 64). Higher sounds better and uses more bandwidth.',
@@ -901,6 +901,28 @@ function complete(line, commands, players) {
   }
   if (options.length === 1) return { line: head + options[0] + ' ', options };
   return { line: options.length ? head + commonPrefix(options) : line, options };
+}
+
+// whether a console line carries a password, so that Up does not bring it back: rcon, sv_password or sv_rcon_password,
+// or sv_set (or config) of a setting that holds a secret, in any case, with a tab or quotes between the words
+// (port/linux/game/ae_console_secret_rules.c has the same rule)
+function lineHasSecret(line) {
+  const words = [];
+  const split = /"([^"]*)"|([^\s"()]+)/g;
+  let found = split.exec(String(line || ''));
+  while (found && words.length < 2) {
+    words.push((found[1] !== undefined ? found[1] : found[2]).toLowerCase());
+    found = split.exec(String(line));
+  }
+  if (!words.length) return false;
+  if (words[0] === 'later') {
+    words.shift();
+    if (found) words.push((found[1] !== undefined ? found[1] : found[2]).toLowerCase());
+    if (!words.length) return false;
+  }
+  if (['rcon', 'sv_password', 'sv_rcon_password'].includes(words[0])) return true;
+  return ['sv_set', 'config'].includes(words[0]) && words.length > 1 &&
+    (/password|publisher_key|webhook|token/.test(words[1]) || words[1].endsWith('.key'));
 }
 
 function historyStep(history, index, direction) {
@@ -1898,7 +1920,8 @@ function startPage(root) {
     event.preventDefault();
     const line = $('command').value.trim();
     if (!line) return;
-    if (page.history[page.history.length - 1] !== line) page.history.push(line);
+    // (a line with a password is run and not kept for the Up key)
+    if (!lineHasSecret(line) && page.history[page.history.length - 1] !== line) page.history.push(line);
     if (page.history.length > 100) page.history.shift();
     page.historyIndex = page.history.length;
     $('command').value = '';
@@ -2640,7 +2663,7 @@ if (typeof module !== 'undefined' && module.exports) {
     rulesText, mapToken, makeEntry, rotationMove, rotationRemove, rotationInsert, markRejected, settingControl,
     settingsChanges, settingValue, normalizeSetting, settingEditable, settingRole, OWNER_SETTINGS, parseToml, setTomlValue,
     formatTomlValue, engineOf, builtinNames, aeBuiltinFolders, gametypeFields, fieldValue, newGametypeText, titleOf, playBody,
-    commandsFromHelp, complete, historyStep, h, setDocument, createLive,
+    commandsFromHelp, complete, historyStep, lineHasSecret, h, setDocument, createLive,
     stopView, stopBody, stopQuestion, keyRoles, formatExpiry, allowText, adminView, commandWord, adminAddLine, secretFromLines,
     whitelistView, formatBytes, backupGroups, banKey, importPreview, banLine,
   };

@@ -4,6 +4,75 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc10 - 2026-12-01
+
+### Added
+
+- This build plays with the previous network version: a game of version 44 joins a host of 43 when the game is not on
+  an MCC map, where 44 is needed. 43 sends exactly what 44
+  sends, so a raise that changes nothing the machines send no longer splits the players. The server browser lists a
+  game of 43 as any other. `network.advertise_version` (default `0`: this build's) sets the version a host says it is of.
+
+- Text chat works in a public game a player hosts: such a game had the chat forced off on both sides (TEXT CHAT showed
+  OFF while LISTING was PUBLIC, and a client that joined it from the server browser took no line and sent none). Every
+  game now follows its host's `network.text_chat`: a public game a player hosts, a private or LAN game and a dedicated
+  server's alike. ON still refuses lines with links, the host can still `/mute`, and each player can still hide the chat
+  with `display.text_chat`. HOST RULES' TEXT CHAT row has no lock any more. Players on a build older than this one have
+  no chat in such a game: it shows up once both sides update.
+
+- The first start asks for a profile name after COMMUNITY SERVICES: NEW PROFILE (or NAME YOUR PROFILE when the one
+  profile is still called Player). A name is needed to go on; "Player" is refused. The name is the one other players see
+  in lobbies, on the scoreboard and in chat.
+- MCC FOUND: when MCC turns up at a start after one that had none (a player who began with the disc's files and then
+  installed MCC from Steam), one card says what MCC turns on. It shows once.
+- A dedicated server with both `server.password` and tunnel agents (`server.tunnel_addresses`) says at start, or at the
+  first refused join when the agents are found on their own, that a joiner whose real address is not known needs the
+  password, and how to set the agents up (docs/dedicated_server.md).
+- The pause menu of a match whose bots each have their own skill (a tournament match) shows the match's range for BOT
+  SKILL, SHOOTING SKILL and MOVEMENT SKILL instead of the settings' value.
+- A map that is not in the game's list (a Workshop map downloaded while the game runs) makes the list again, once a
+  second, so it can be hosted without a restart.
+
+### Fixed
+
+- A player alone in a dedicated server's team game saw "You must form 2 teams" in the classic menus' lobby, though the
+  host has no players of its own there. The lobby now says "Waiting for another player" until a second player joins;
+  with two or more players the team lines are as before. (The AE menus' lobby already said how many players it waits for.)
+- The game's console kept a line with a password (`rcon`, `sv_password`, `sv_rcon_password`, or `sv_set` or `config` of a
+  password's, key's or token's setting) for the Up key. Such a line is run and not kept, in any case and with a tab or
+  quotes between the words; the server's web console does the same.
+- A game with a password could be joined without it by its address: a join by address from the internet (or a rejoin by
+  address) carried no password and was taken. The host now refuses it with the password message, and the player is told
+  to join from the server browser or the invite link. Joins from the local network and through internet play work as
+  before, and so do games without a password.
+- A host that says it is of version 43 (`network.advertise_version`) lets a machine of 43 in on a map that is not
+  MCC's; it now keeps each machine's version, refuses one below what the current map takes, and when its map becomes
+  an MCC map drops a machine of 43 with the message that it needs to update, instead of leaving it in a broken game.
+- A game with a password behind a tunnel agent (`server.tunnel_addresses`) judged every joiner by the agent's
+  address; it now judges the real address of the joiner, and one whose address is not known needs the password.
+- The text chat setting's help in config.toml still said the chat was off in a public game a player hosts.
+- A host answered every game search sent from outside the client's port, as often as it came. A search from an internet
+  address is now answered at most six times a second (200 a second in all), so a host cannot be turned on an address
+  that a search names as its source. The local network's and internet play's searches are answered as before.
+- A dedicated server built for the 64-bit server target stopped at the link (four window and folder functions the
+  game's files call were missing in the server's stand-ins); it links again.
+- STEAM ACCOUNT's MCC FILE STATUS said HERE for an MCC file it has; it says DOWNLOADED.
+- The post-game report's WEAPON OF CHOICE showed a weapon pack's internal tag name (such as BATTLE_RIFLE_BULLET_IMP);
+  it now shows the weapon's name, the same one the bots' records use.
+- A dedicated server listed in the community list counted its bots as players, so a game with bots could read Full in
+  the server browser while people could still join. The listing counts people.
+- Behind a tunnel agent, one refused GET MAPS request silenced every other player's for 20 seconds (they all share the
+  agent's address); refusals are now kept per connection. A GET MAPS request with no answer says the server did not
+  answer.
+- A join that the host hangs up on before it answers says THE SERVER HUNG UP instead of waiting; a game left early
+  writes why in the log.
+- Match films named a weapon pack's spawn weapon by its tag (dmr for the Evo); they now use the pack's name (evo_rifle).
+- The bot vehicles setting's help said what 1 does: bots take seats on every map, and drive on Blood Gulch only.
+- ANDROID: the game image's room is 224 MB (about 34 MB to grow), still below a Shield TV's code cache.
+- ANDROID: the game asked the kernel for the time hundreds of thousands of times a second; it now reads the clock
+  without entering the kernel. Two-player split screen on a Shield TV went from about 12 to 23 frames a second. Found,
+  fixed and tested on a Shield TV by ZeBadger (#21).
+
 ## 1.0.0-rc9.1 - 2026-11-29
 
 ### Fixed

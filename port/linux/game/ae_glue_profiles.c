@@ -404,6 +404,14 @@ static boolean profile_name_checked(const char *call, const char *name, int exce
 	return TRUE;
 }
 
+/* whether the lines that carry a profile's name print it (the first start's page turns it off around its calls) */
+static int log_names = 1;
+
+void ae_profiles_log_names(int on)
+{
+	log_names = on != 0;
+}
+
 struct ae_result ae_profile_new(const char *name, int *profile_index)
 {
 	wchar_t wide[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH];
@@ -423,7 +431,7 @@ struct ae_result ae_profile_new(const char *name, int *profile_index)
 		return failed("new", AE_STR_ERR_PROFILE_NEW);
 	if (profile_index)
 		*profile_index = (int)(unsigned int)made;
-	platform_log("ae profiles: new '%s' -> index %08X", trimmed, (unsigned int)made);
+	platform_log("ae profiles: new '%s' -> index %08X", log_names ? trimmed : "(name hidden)", (unsigned int)made);
 	return succeeded();
 }
 
@@ -879,7 +887,8 @@ struct ae_result ae_profile_rename(int profile_index, const char *name)
 		player_profile_save(index, &old);
 		profiles_changed();
 		player_profile_wait_for_writes();
-		platform_log("ae profiles: rename: '%s' to '%s' did not go through, put back", current, trimmed);
+		platform_log("ae profiles: rename: '%s' to '%s' did not go through, put back", log_names ? current : "(name hidden)",
+			log_names ? trimmed : "(name hidden)");
 		return failed("rename", AE_STR_ERR_PROFILE_RENAME);
 	}
 	for (player = 0; player < LOCAL_PLAYERS; player++)
@@ -894,7 +903,8 @@ struct ae_result ae_profile_rename(int profile_index, const char *name)
 		}
 	}
 	player_ui_profile_moved(index);
-	platform_log("ae profiles: %08X renamed '%s' -> '%s'", (unsigned int)profile_index, current, trimmed);
+	platform_log("ae profiles: %08X renamed '%s' -> '%s'", (unsigned int)profile_index, log_names ? current : "(name hidden)",
+		log_names ? trimmed : "(name hidden)");
 	return succeeded();
 }
 

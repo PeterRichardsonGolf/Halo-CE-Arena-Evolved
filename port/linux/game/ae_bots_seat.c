@@ -64,6 +64,11 @@ int ae_bots_seat_skill_count(void)
 	return ae_seat_count(&seats);
 }
 
+int ae_bots_seat_skill_range(int movement, char *out, unsigned long size)
+{
+	return ae_seat_range_text(&seats, movement, out, size);
+}
+
 boolean ae_bots_seat_style_set(long seat, struct ae_bots_style const *style)
 {
 	struct ae_bots_style checked;

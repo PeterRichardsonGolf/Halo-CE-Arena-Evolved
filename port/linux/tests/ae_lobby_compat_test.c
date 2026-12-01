@@ -9,7 +9,7 @@ int main(void)
 {
 	unsigned int flag = HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG;
 	unsigned int minimum = HALO_PORT_NETWORK_VERSION_MINIMUM, maximum = HALO_PORT_NETWORK_VERSION_MAXIMUM;
-	unsigned int floor = HALO_PORT_NETWORK_VERSION, version;
+	unsigned int floor = HALO_PORT_NETWORK_VERSION_OLDEST, version;
 
 	/* a host below this build's version (Arena Evolved 0.3.9 to 0.4.3 and OpenCE build-268 to 281 are 38; OpenCE main past build-256 is 36, ChupathingyCE 0.8.0f's range up to 37; Arena Evolved 0.3.5 to 0.3.8, OpenCE build-244 to 256 and ChupathingyCE 0.8
 	are 32; Arena Evolved 0.3.0-beta to 0.3.4-beta, OpenCE build-206 to 237 and
@@ -17,7 +17,7 @@ int main(void)
 	OpenCE build-189 to 200, ChupathingyCE 0.7.3e and DamnationCE 0.3.41 27, DamnationCE 0.3.40 and OpenCE
 	build-184 to 188 26, Arena Evolved 0.2.2-beta and OpenCE build-169 to 183 25, the published 0.2.0-beta and
 	ChupathingyCE 0.7.1e 24, 0.1.0-beta 20) is refused, though inside the range */
-	CHECK(floor == 44 && minimum <= floor && floor <= maximum);
+	CHECK(floor == 43 && HALO_PORT_NETWORK_VERSION == 44 && minimum <= floor && floor <= maximum);
 	CHECK(!halo_port_advertised_joinable(38, flag, minimum, maximum));
 	CHECK(!halo_port_advertised_joinable(36, flag, minimum, maximum));
 	CHECK(!halo_port_advertised_joinable(37, flag, minimum, maximum));
@@ -45,6 +45,14 @@ int main(void)
 	CHECK(!halo_port_advertised_joinable(floor, 0, minimum, maximum));
 	CHECK(!halo_port_advertised_joinable(maximum + 1, flag, minimum, maximum));
 	CHECK(halo_port_advertised_joinable(floor + 1, flag, minimum, floor + 1));
+	/* the range this build plays with: 43 to 44, and on an MCC map's game 44 only; a join request says the host's version
+	when it is older and in the range, else this build's */
+	CHECK(HALO_PORT_NETWORK_VERSION_PLAYS(43, 0) && HALO_PORT_NETWORK_VERSION_PLAYS(44, 0));
+	CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(42, 0) && !HALO_PORT_NETWORK_VERSION_PLAYS(45, 0));
+	CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(43, 1) && HALO_PORT_NETWORK_VERSION_PLAYS(44, 1));
+	CHECK(halo_port_advertised_joinable(43, flag, minimum, maximum) && !halo_port_advertised_joinable(42, flag, minimum, maximum));
+	CHECK(halo_port_join_version_to_say(43) == 43 && halo_port_join_version_to_say(44) == 44);
+	CHECK(halo_port_join_version_to_say(0) == 44 && halo_port_join_version_to_say(42) == 44 && halo_port_join_version_to_say(45) == 44);
 	/* a legacy table's wider minimum cannot lift a host under the floor */
 	CHECK(!halo_port_advertised_joinable(floor - 1, flag, floor - 1, maximum));
 	/* the game lists' rows: joined exactly where the test above joins, and the reason otherwise (a row is dimmed and

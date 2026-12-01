@@ -52,6 +52,9 @@ static const unsigned char *hosting_token;
 void posix_random_bytes(void *buffer, unsigned long size) { memset(buffer, 0x5a, size); }
 unsigned long p2p_now(void) { return clock_now; }
 int config_boolean(const char *name) { (void)name; return 1; }
+/* (network.advertise_version: what the check chooses) */
+static long advertise_chosen;
+long config_integer(const char *name) { (void)name; return advertise_chosen; }
 /* (AE: SERVER PINGS, network.browser_pings: ae_net_pings.c's) */
 static int pings_on = 1;
 int ae_browser_pings_on(void) { return pings_on; }
@@ -553,6 +556,34 @@ static void lobby_checks(void)
 	check(published_size > 5 && (published[3] << 8 | published[4]) == HALO_PORT_NETWORK_VERSION,
 		"a game without a password is listed as the announced version");
 	check(hosting_open(), "a game whose password is taken off may be listed by its invite");
+	/* the version a host lists: its own, or network.advertise_version's when this build plays with it (never lower
+	than an MCC map's game plays with, nor a version outside the range) */
+	{
+		static const struct { long chosen; const char *map; int version; } cases[] = {
+			{ 0, "bloodgulch", HALO_PORT_NETWORK_VERSION },
+			{ HALO_PORT_NETWORK_VERSION_OLDEST, "bloodgulch", HALO_PORT_NETWORK_VERSION_OLDEST },
+			{ HALO_PORT_NETWORK_VERSION_OLDEST, "mcc_maps\\a10", HALO_PORT_NETWORK_VERSION },
+			{ HALO_PORT_NETWORK_VERSION_OLDEST, "MCC_MAPS/a10", HALO_PORT_NETWORK_VERSION },
+			{ HALO_PORT_NETWORK_VERSION_OLDEST - 1, "bloodgulch", HALO_PORT_NETWORK_VERSION },
+			{ HALO_PORT_NETWORK_VERSION + 1, "bloodgulch", HALO_PORT_NETWORK_VERSION },
+		};
+		int index;
+
+		for (index = 0; index < (int)(sizeof(cases) / sizeof(cases[0])); index++)
+		{
+			advertise_chosen = cases[index].chosen;
+			/* (a change of the players has it listed again) */
+			p2p_set_game_listing(NULL, cases[index].map, NULL, 2, 0x81, 1, 0, 1);
+			clock_now += 6000;
+			lobby_update(token, 4 + index, 16);
+			check(published_size > 5 && (published[3] << 8 | published[4]) == cases[index].version,
+				"the version a host lists: advertise_version's inside the range, an MCC map's game at least its oldest");
+		}
+		advertise_chosen = 0;
+		p2p_set_game_listing(NULL, "bloodgulch", NULL, 2, 0x81, 1, 0, 1);
+		clock_now += 6000;
+		lobby_update(token, 3, 16);
+	}
 	/* private: not listed by its invite, and a new one */
 	count = new_invite_count;
 	p2p_set_hosting_public(0);

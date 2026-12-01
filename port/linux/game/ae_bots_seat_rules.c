@@ -86,3 +86,41 @@ char const *ae_seat_level_name(int level)
 {
 	return ae_seat_step_name(level + 1);
 }
+
+int ae_seat_range_text(struct ae_seat_table const *table, int movement, char *out, unsigned long size)
+{
+	int seat, low = AE_SEAT_STEPS + 1, high = 0;
+	char const *first, *last;
+	unsigned long at = 0, index;
+
+	if (out && size)
+		out[0] = 0;
+	for (seat = 0; table && seat < AE_SEAT_MOST; seat++)
+	{
+		int step = movement ? table->movement[seat] : table->shooting[seat];
+
+		if (!table->shooting[seat] || !table->movement[seat])
+			continue;
+		if (step < low)
+			low = step;
+		if (step > high)
+			high = step;
+	}
+	if (!out || !size || high == 0)
+		return 0;
+	first = ae_seat_step_name(low);
+	last = ae_seat_step_name(high);
+	for (index = 0; first[index] && at + 1 < size; index++)
+		out[at++] = first[index];
+	if (low != high)
+	{
+		char const *join = " - ";
+
+		for (index = 0; join[index] && at + 1 < size; index++)
+			out[at++] = join[index];
+		for (index = 0; last[index] && at + 1 < size; index++)
+			out[at++] = last[index];
+	}
+	out[at] = 0;
+	return 1;
+}

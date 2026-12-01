@@ -21,6 +21,9 @@ struct widget_instance;
 /* (ui_widget.c's main_screen_shell_load, after the main menu is loaded) the screen, in front of the PC menus' main
 menu, when it is to ask (ae_community_should_ask) */
 void ae_community_main_menu_loaded(void);
+/* nobody to ask at the first start's pages: a hidden window, a run with debug.exit_after, a network test, a screen opened
+by debug.menu_open, or the game browser's headless run. The community page and the profile and MCC pages after it share it */
+unsigned char ae_community_headless(void);
 /* (0.7.0, ae_hooks.c) the question is up and not answered: AE's main menu does not take the main menu's place yet */
 unsigned char ae_community_screen_asking(void);
 

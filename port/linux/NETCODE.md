@@ -312,12 +312,33 @@ join or load a map. Every MCC simulation or message change increments
 
 The native builds' network code has a version, an unsigned 16-bit number
 (`HALO_PORT_NETWORK_VERSION` in `port/linux/include/halo_port_limits.h`),
-raised with any change to what the machines send each other. A host puts it
-in its game's advertisement (reserved bytes that hosts built before there
-was a version send as zeros, so they are version 0). A client does not join
-a host of another version: it shows a message box that says which of the
-two is newer, with both versions ("update the game" or "ask the host to
-update"), and stays in the list of games. Version 1 was the first of this
+raised with any change to what the machines send each other. A host puts a
+version in its game's advertisement (reserved bytes that hosts built before
+there was a version send as zeros, so they are version 0). A client does not
+join a host of a version it does not play with: it shows a message box that
+says which of the two is newer, with both versions ("update the game" or "ask
+the host to update"), and stays in the list of games.
+
+A build plays with versions from `HALO_PORT_NETWORK_VERSION_OLDEST` (43) to
+its own (`HALO_PORT_NETWORK_VERSION_PLAYS`): a client joins a host of any of
+them, and says the host's version in its join request when it is older (a
+host of a build before the range takes only its own). Version 43 sends what 44
+sends (`network_format.txt` changed only its version line); 44 changed MCC
+package sharing alone, where a host of 44 leaves out the base resources a
+machine of 43 cannot find on its own, so a game on an MCC map advertises 44 at
+least (`HALO_PORT_NETWORK_VERSION_OLDEST_MCC`). A host advertises
+`HALO_PORT_NETWORK_VERSION_ADVERTISED`, or `network.advertise_version` when
+this build plays with it, in its advertisement and its server browser
+listing: builds from before the range join only a host of their own version,
+so a host can set 43 to let the players of Build 344 in, at the cost of
+turning away the released builds of 44. A version raised for a change the one
+before it still plays with keeps `HALO_PORT_NETWORK_VERSION_OLDEST`; one it
+cannot play with raises it, and its row in `delta.h` is breaking. A host
+keeps the version word of each joining machine's request (0, a machine that
+tells none, is taken): it refuses a machine below the oldest version a game on
+the current map takes, and when its map becomes an MCC map it drops a machine
+below `HALO_PORT_NETWORK_VERSION_OLDEST_MCC` with the rejection code that says
+to update. Version 1 was the first of this
 netcode; version 2 lets a machine join a game in progress; version 3 puts
 each player in its slot of the host's player list on every machine;
 version 4 plays the European (PAL) maps as the North American ones
@@ -647,10 +668,11 @@ decides friendly fire by its own setting. Messages 87 to 89 are OpenCE's
 text chat, which Delta chat bridges (`docs/delta.md`, Chat): a build without
 them drops them as unknown, so they take no version of their own.
 
-A host never checks a joining client's version: the client reads the
-host's from its advertisement and joins only a version it plays with. The
+A host checks a joining client's version only as "Versions" says (a game on an
+MCC map): the client reads the host's from its advertisement and joins only a
+version it plays with. The
 built-in range is HALO_PORT_NETWORK_VERSION_MINIMUM to
-HALO_PORT_NETWORK_VERSION_MAXIMUM (halo_port_limits.h: 41 to 41 in Arena Evolved): versions
+HALO_PORT_NETWORK_VERSION_MAXIMUM (halo_port_limits.h: 43 to 44 in Arena Evolved): versions
 that differ from one another only in messages the other machine drops, not
 knowing them. The historical example is version 10 (OpenCE's build-73),
 which added the host's message of the players' pings, which a machine of
@@ -852,21 +874,14 @@ machine's voice either (`network_voice.c`'s `voice_host_relay`, by the
 names of the network game's players, which the lobby has too). A
 machine's own scoreboard mute stays its own: it plays none of that
 machine's voice and shows none of its players' lines, and tells no one.
-The host's chat settings (`network.text_chat`: on, links allowed, or off;
-always off while a player's game is listed in the server browser,
-`p2p_hosting_listed`, but a dedicated server's own, `chat_listing_allows`)
-go to every client in
+The host's chat settings (`network.text_chat`: on, links allowed, or off),
+in every game, listed in the server browser or not, go to every client in
 `_distributed_message_chat_config` (one byte of flags), reliably, as they
 change and every 3 seconds. A client without them (from a host without the
-chat, or before they come) has the chat off, and so does a client in a
-public game it joined from the server browser, whatever its host sends (a
-changed host could turn the chat on): while the tunnel reaches the host of
-the listing it joined (`p2p_join_listing`, `p2p_joined_listed_host`; any
-other invite joined since forgets it), it takes no chat line or notice and
-sends none, unless the listing was a dedicated server's that a master
-server lists (`p2p_joined_listed_dedicated`: the master's word, from an
-approved operator's key; a listing's own dedicated flag, which any host can
-set, does not count), whose settings it follows. A client refuses a line the
+chat, or before they come) has the chat off. (Older builds keep the chat
+off in a public game a player hosts, whatever its host sends: they take no
+line from that host and send none, so their players there have no chat;
+the messages are unchanged, and the network version with them.) A client refuses a line the
 settings refuse before sending it, and the host refuses it again whatever
 the client knew, telling its machine why: a changed build gets no further.
 Links are found in the line's text (`chat_text_has_link`): a scheme, `www.`,

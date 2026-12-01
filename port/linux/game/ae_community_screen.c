@@ -76,6 +76,17 @@ static struct widget_instance *row_spinner(struct widget_instance *widget)
 
 /* ---------- opening */
 
+boolean ae_community_headless(
+	void)
+{
+	boolean headless = config_string("debug.menu_open")[0] || config_boolean("debug.hidden_window") ||
+		config_real("debug.exit_after") > 0.0 || config_string("debug.network_test")[0];
+#ifdef HALO_GAME_BROWSER
+	headless = headless || browser_headless();
+#endif
+	return headless;
+}
+
 void ae_community_main_menu_loaded(
 	void)
 {
@@ -89,11 +100,7 @@ void ae_community_main_menu_loaded(
 		return;
 	/* (debug.menu_open's screen is the root then: checked first, as asking for the root's name with it set begins
 	a profile's edit) */
-	context.headless = config_string("debug.menu_open")[0] || config_boolean("debug.hidden_window") ||
-		config_real("debug.exit_after") > 0.0 || config_string("debug.network_test")[0];
-#ifdef HALO_GAME_BROWSER
-	context.headless = context.headless || browser_headless();
-#endif
+	context.headless = ae_community_headless();
 	main_menu = tag_loaded(UI_WIDGET_DEFINITION_TAG, MAIN_MENU_NAME);
 	/* (the PC menus are the menus, and the main menu loaded is theirs; with AE's menus on too: AE's main menu waits
 	until the question is answered (ae_community_screen_asking), until AE's own question, 0.7.2) */

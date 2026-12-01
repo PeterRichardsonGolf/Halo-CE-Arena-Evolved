@@ -147,7 +147,7 @@ static void test_this_games_numbers_are_what_they_were(void)
 
 	/* (nothing of what this game advertises, sends or accepts moves: its network version, its range, its record) */
 	AE_CHECK(HALO_PORT_NETWORK_VERSION == 44);
-	AE_CHECK(HALO_PORT_NETWORK_VERSION_MINIMUM == 44);
+	AE_CHECK(HALO_PORT_NETWORK_VERSION_MINIMUM == 43 && HALO_PORT_NETWORK_VERSION_OLDEST == 43 && HALO_PORT_NETWORK_VERSION_OLDEST_MCC == 44);
 	AE_CHECK(HALO_PORT_NETWORK_VERSION_MAXIMUM == 44);
 	AE_CHECK(HALO_PORT_NETWORK_GAME_SIZE == PLAYERS_END + 0x3A + 64);
 	AE_CHECK(HALO_PORT_NETWORK_GAME_SIZE == 13200);

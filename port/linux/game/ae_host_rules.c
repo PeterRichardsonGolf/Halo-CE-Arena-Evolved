@@ -179,20 +179,17 @@ int ae_host_rule_writes(int row, int index, struct ae_host_rule_write writes[2])
 	return 1;
 }
 
-char const *ae_host_rule_help(int row, int locked)
+char const *ae_host_rule_help(int row)
 {
 	static char text[320];
 
 	if (row < 0 || row >= AE_HR_ROWS)
 		return "";
-	if (row == AE_HR_TEXT_CHAT && locked)
-		return "Text chat is off in a PUBLIC game a player hosts, whatever this says. Turn PUBLIC off, or host on "
-			"LAN, to use it. Kept for the games this PC hosts.";
 	snprintf(text, sizeof(text), "%s Kept for the games this PC hosts.", rules[row].help);
 	return text;
 }
 
-void ae_host_rules_summary(char const *chat, char const *team, char const *voice, int locked, char *out, int size)
+void ae_host_rules_summary(char const *chat, char const *team, char const *voice, char *out, int size)
 {
 	int index;
 
@@ -201,7 +198,7 @@ void ae_host_rules_summary(char const *chat, char const *team, char const *voice
 	index = ae_host_rule_index(AE_HR_TEAM_CHANGING, team, 0, 0);
 	snprintf(out, (size_t)size, "TEAMS %s, VOICE %s", index == 1 ? "FREE" : index == 2 ? "LOCKED" : "BALANCED",
 		voice && !strcmp(voice, "off") ? "OFF" : "ON");
-	if (locked || (chat && !strcmp(chat, "off")))
+	if (chat && !strcmp(chat, "off"))
 	{
 		int used = (int)strlen(out);
 

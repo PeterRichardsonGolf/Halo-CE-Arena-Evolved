@@ -42,6 +42,8 @@ one-line hooks.
 #include "ae_pgcr_stats.h"
 #include "ae_pgcr_rules.h"
 #include "ae_match_film_rules.h"
+#include "ae_weapon_pack.h"
+#include "ae_weapon_slots.h"
 
 /* port/linux/src/port_config.c, platform */
 char const *config_string(char const *name);
@@ -634,6 +636,16 @@ static char const *ae_obj_object_name(long object_index)
 	return name ? name : "";
 }
 
+/* a weapon's name for the spawn line: a weapon pack's weapon by the pack's registry key ("evo_rifle": the Evo pack's
+tag is named dmr), any other by its tag's last name */
+static char const *ae_obj_weapon_name(long object_index)
+{
+	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
+	short slot = object && object->definition_index != NONE ? ae_weapon_pack_definition_slot(object->definition_index) : 0;
+
+	return slot > 0 ? ae_weapon_slots_name(slot) : ae_obj_object_name(object_index);
+}
+
 /* the name of the weapon a unit holds (a unit datum), "" for none */
 static char const *ae_obj_held_weapon(struct unit_datum const *unit)
 {
@@ -927,7 +939,7 @@ static void ae_obj_watch_units(long now)
 			ae_obj_state.hurt_amount[slot] = 0.0;
 			ae_obj_fields_begin(&fields);
 			ae_obj_who(&fields, iterator.datum_index);
-			ae_obj_fields_text(&fields, "weapon", ae_obj_object_name(weapons[0]));
+			ae_obj_fields_text(&fields, "weapon", ae_obj_weapon_name(weapons[0]));
 			ae_obj_emit("spawn", &fields);
 		}
 		/* (the start kit comes a moment after the spawn) */

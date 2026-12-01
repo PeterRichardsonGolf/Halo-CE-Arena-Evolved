@@ -319,7 +319,8 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               writes a pending game for the profile, as a game not ended before a restart: found at the next read of
 	                               career.txt and counted as a quit (-1 EXP, logged); with crashed the crash mark is written too, so
 	                               the game is forgiven (logged, nothing counted)
-	menu profiles [edit [colours|plain]]
+	menu profiles [edit [colours|plain] | first-start]
+	                               first-start: the first start's NAME YOUR PROFILE page, staged (makes and writes nothing);
 	                               PROFILES opened; edit: the first profile's EDIT page over it (a PC with no profile:
 	                               one named DEV is made first); colours: its colours have the focus, on the one
 	                               after the profile's; plain: drawn as on a PC with no Spartan model. From the menus
@@ -376,6 +377,9 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               (rc9) the FORGE doors, from the menus: hub (the real hub, as the FORGE row opens it); the made-up
 	                               scenes start and write nothing: building (the pack at 40 %), needs (the game's maps missing),
 	                               maps (NEW MAP's list), keys (FORGE KEYS); mymaps: MY MAPS from this PC's saved maps, as they are. Only the 64-bit Linux build has Forge
+	menu mcc found-notice
+	                               (rc10) the MCC FOUND notice (MCC turned up since the last start) opened over the menu; it writes
+	                               nothing. From the menus
 	menu steam <state> [<percent>]
 	                               (1.0) STEAM ACCOUNT staged with no Steam traffic, from the menus: signed-out, typing (a name
 	                               and a password typed), guard-code, guard-app, missing (signed in, MCC's shared files not

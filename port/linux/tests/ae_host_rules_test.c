@@ -17,8 +17,8 @@ int main(void)
 	{
 		CHECK(ae_host_rule_count(row) >= 2);
 		CHECK(ae_host_rule_label(row)[0] != 0);
-		CHECK(ae_host_rule_help(row, 0)[0] != 0);
-		CHECK(strstr(ae_host_rule_help(row, 0), "this PC hosts") != NULL);
+		CHECK(ae_host_rule_help(row)[0] != 0);
+		CHECK(strstr(ae_host_rule_help(row), "this PC hosts") != NULL);
 	}
 	/* words from the config's text */
 	CHECK(ae_host_rule_index(AE_HR_TEXT_CHAT, "links", 0, 0) == 1);
@@ -51,14 +51,14 @@ int main(void)
 		!strcmp(writes[0].value, "team_proximity"));
 	CHECK(ae_host_rule_writes(AE_HR_CLIENT_TIMEOUT, 6, writes) == 1 && !strcmp(writes[0].value, "300"));
 	CHECK(ae_host_rule_writes(AE_HR_TEXT_CHAT, 3, writes) == 0);
-	/* the help names the lock */
-	CHECK(strstr(ae_host_rule_help(AE_HR_TEXT_CHAT, 1), "PUBLIC") != NULL);
+	/* TEXT CHAT is a row as any other: no lock in a PUBLIC game */
+	CHECK(strstr(ae_host_rule_help(AE_HR_TEXT_CHAT), "PUBLIC") == NULL);
 	/* the summary */
-	ae_host_rules_summary("on", "balanced", "team_global", 0, text, (int)sizeof(text));
+	ae_host_rules_summary("on", "balanced", "team_global", text, (int)sizeof(text));
 	CHECK(!strcmp(text, "TEAMS BALANCED, VOICE ON"));
-	ae_host_rules_summary("on", "off", "off", 1, text, (int)sizeof(text));
+	ae_host_rules_summary("off", "off", "off", text, (int)sizeof(text));
 	CHECK(!strcmp(text, "TEAMS LOCKED, VOICE OFF, CHAT OFF"));
-	ae_host_rules_summary("off", "allow", "off", 0, text, 12);
+	ae_host_rules_summary("off", "allow", "off", text, 12);
 	CHECK(strlen(text) < 12);
 	if (failures)
 		return 1;

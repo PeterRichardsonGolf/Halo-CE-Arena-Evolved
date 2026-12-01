@@ -852,14 +852,14 @@ def test_get_maps_download_peer_mid_game(roots):
 
 def test_get_maps_old_server(roots):
     """0.9.3 GET MAPS: a server before 0.9.3 drops the hello (debug.map_share_test "download-silent"): the guest
-    says it needs 0.9.3, fetches nothing and never joins"""
+    says it did not answer, fetches nothing and never joins"""
     host, guest = roots
     xbox, mod, ce = three_maps()
     make_root(host, xbox=xbox)
     make_root(guest)
     host_text, guest_text = run_pair("get-maps-old", host, guest, host_env={"HALO_MAP_SHARE_TEST": "download-silent"},
                                      guest_env=get_maps_env("sharecreek"), start=5, seconds=45)
-    assert "map download: done: Test host needs version 0.9.3 to share maps." in guest_text, guest_text[-4000:]
+    assert "map download: done: Test host did not answer. Try again later." in guest_text, guest_text[-4000:]
     assert not (guest / "maps_shared").exists() or not list((guest / "maps_shared").iterdir())
     assert "joins the game in progress" not in host_text
 

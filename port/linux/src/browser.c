@@ -1385,7 +1385,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 	snprintf(text, sizeof(text), "%d", game->score_limit);
 	form_add(form, sizeof(form), "score_limit", text);
 	form_add(form, sizeof(form), "teams", game->teams ? "1" : "0");
-	snprintf(text, sizeof(text), "%d", delta_legacy_announce());
+	snprintf(text, sizeof(text), "%u", network_version_advertised_for_map(game->map));
 	form_add(form, sizeof(form), "version", text);
 	host_fields(form, sizeof(form), game);
 	/* (last: a full one may be cut short, and a list from before rosters

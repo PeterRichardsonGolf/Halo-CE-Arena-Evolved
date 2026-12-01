@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG_TABLE = ROOT / "port" / "linux" / "src" / "port_config.c"
 PLAYER_TABLE = ROOT / "port" / "linux" / "src" / "ae_config_players.c"
 ID = re.compile(r"[a-z0-9-]+")
+# a backslash before a pattern's symbol in an expect's log text (expect.py matches that text as plain text)
+PATTERN_ESCAPE = re.compile(r"\\[()\[\]{}.*+?|^$]")
 DEV_RULES = ROOT / "port" / "linux" / "game" / "ae_dev_cmd_rules.c"
 MAX_TESTS, MAX_CHECKS, MAX_SETS, CHECK_LENGTH, MAX_NUMBER = 64, 3, 16, 60, 32767
 MAX_SETUPS, SETUP_LENGTH, EXPECT_LENGTH = 10, 119, 95
@@ -499,6 +501,10 @@ def lint(path, keys=None, players=None):
                 bad(at_line, f"expect's rule is {len(rule)} characters, at most {EXPECT_LENGTH}")
             elif rule.split()[0] not in EXPECT_RULES:
                 bad(at_line, f"expect rule '{rule.split()[0]}' is not one expect.py judges")
+            elif (rule.startswith("log ") or rule.startswith("no log ")) and PATTERN_ESCAPE.search(rule):
+                # (a tag path's backslash, weapons\plasma_cannon, is text; one before a pattern's symbol is not)
+                escaped = PATTERN_ESCAPE.search(rule).group(0)
+                bad(at_line, f'log text is plain text, not a pattern: drop the backslash in "{escaped}"')
             elif expect.validate(rule):
                 bad(at_line, f"expect rule: {expect.validate(rule)}")
         elif key == "requires":

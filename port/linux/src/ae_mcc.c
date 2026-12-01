@@ -821,6 +821,12 @@ int ae_mcc_use_migration(int state, int use, int asked_again)
 	return AE_MCC_MIGRATE_NONE;
 }
 
+int ae_mcc_found_notice_due(int last_start, int missing_told_before, int state, int use, int told)
+{
+	return state == AE_MCC_FOUND && use == AE_MCC_USE_YES && !told &&
+		(last_start == 0 || (last_start < 0 && missing_told_before));
+}
+
 int ae_mcc_path_storable(const char *path)
 {
 	const unsigned char *character;

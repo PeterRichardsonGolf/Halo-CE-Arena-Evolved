@@ -153,56 +153,6 @@ int ae_bot_records_store_save(void)
 	return 1;
 }
 
-/* a kill's weapon name for the record: a pack weapon's registry display name ("HEAVY REVOLVER"; spec open question 7: a
-   pack weapon's damage tag can carry its base's name), else the report's name from the tag's path (ae_pgr_weapon_name).
-   The pack weapon is the registry weapon whose tag's folder holds the damage tag, the deepest such folder */
-static void weapon_name(long damage_tag, char *out, size_t size)
-{
-	char const *path = damage_tag != NONE ? tag_get_name(damage_tag) : NULL;
-	struct ae_weapon_registry_row const *best = NULL, *pack = NULL;
-	size_t best_length = 0;
-	unsigned int index;
-	int packs = 0;
-
-	out[0] = 0;
-	if (!path || !size)
-		return;
-	for (index = 0; index < ae_weapon_registry_count(); index++)
-	{
-		struct ae_weapon_registry_row const *row = ae_weapon_registry_at(index);
-		long definition = row ? ae_weapon_id_definition(row->id) : NONE;
-		char const *weapon = definition != NONE ? tag_get_name(definition) : NULL;
-		char const *slash = weapon ? strrchr(weapon, '\\') : NULL;
-		size_t folder = slash ? (size_t)(slash - weapon) + 1 : 0;
-		char const *root_end = weapon && !strncmp(weapon, "ae\\packs\\", 9) ? strchr(weapon + 9, '\\') : NULL;
-
-		if (!root_end || !row->display || !row->display[0])
-			continue;
-		/* (its pack's folder, ae/packs/<pack>/: the weapon when it is the only one of its pack the tag is in) */
-		if (!strncmp(path, weapon, (size_t)(root_end - weapon) + 1) && (!pack || pack->id != row->id))
-		{
-			pack = row;
-			packs++;
-		}
-		if (strncmp(path, weapon, folder) || folder <= best_length)
-			continue;
-		best = row;
-		best_length = folder;
-	}
-	if (!best && packs == 1)
-		best = pack;
-	if (best)
-	{
-		size_t at;
-
-		for (at = 0; best->display[at] && at + 1 < size; at++)
-			out[at] = (char)toupper((unsigned char)best->display[at]);
-		out[at] = 0;
-		return;
-	}
-	ae_pgr_weapon_name(path, out, size);
-}
-
 /* the ranking's place of a player (zero based, a shared place its best); -1 when not ranked */
 static int place_of(struct ae_scoreboard_stat const *ranked, long count, long player_index)
 {
@@ -321,7 +271,7 @@ static void record_now(struct ae_social_plan const *plan, char profiles[][AE_BOT
 		{
 			struct ae_bot_weapon *weapon = &bot->weapons[bot->weapon_count];
 
-			weapon_name(summary->weapons[index].tag, weapon->name, sizeof(weapon->name));
+			ae_glue_pgcr_weapon_name(summary->weapons[index].tag, weapon->name, sizeof(weapon->name));
 			weapon->kills = summary->weapons[index].kills;
 			if (weapon->name[0] && weapon->kills > 0)
 				bot->weapon_count++;

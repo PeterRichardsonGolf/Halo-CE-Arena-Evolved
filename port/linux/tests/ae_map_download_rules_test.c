@@ -82,6 +82,15 @@ static void test_room(void)
 	CHECK(!ae_map_download_refusal_kept(0x0100007FUL, 0, 0));
 	CHECK(!ae_map_download_refusal_kept(0x0100007FUL, 0x0200007FUL, 0));
 	CHECK(!ae_map_download_refusal_kept(0, 0, 0));
+	/* (behind a tunnel agent every player is one address: the port tells the connections apart, so one person's refusal
+	does not hold for another's) */
+	CHECK(ae_map_download_connection_key(0x0100007FUL, 5000) != ae_map_download_connection_key(0x0100007FUL, 5001));
+	CHECK(ae_map_download_connection_key(0x0100007FUL, 5000) == ae_map_download_connection_key(0x0100007FUL, 5000));
+	CHECK(ae_map_download_connection_key(0, 5000) == 0 && ae_map_download_connection_key(0x0100007FUL, 0) != 0);
+	CHECK(!ae_map_download_refusal_kept(ae_map_download_connection_key(0x0100007FUL, 5000),
+		ae_map_download_connection_key(0x0100007FUL, 5001), 0));
+	CHECK(ae_map_download_refusal_kept(ae_map_download_connection_key(0x0100007FUL, 5000),
+		ae_map_download_connection_key(0x0100007FUL, 5000), 0));
 	/* (the same guest back later: the slot was free between, so its refusal is gone and its hello answered) */
 	CHECK(ae_map_download_hello_action(0, ae_map_download_refusal_kept(0x0100007FUL, 0, 100)) ==
 		AE_MAP_DOWNLOAD_HELLO_ANSWER);

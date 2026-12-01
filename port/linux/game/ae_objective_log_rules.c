@@ -69,7 +69,7 @@ static struct { char const *ev; char const *keys; } const ae_obj_events[] =
 	/* race: a flag touched (by order, team = the flag's), a lap done (lap_s = its time) */
 	{ "race_flag", WHO " flag" },
 	{ "race_lap", WHO " lap lap_s" },
-	/* a player's unit appears (weapon: the tag's last name, none unarmed); dies (killer -1: none, kb: the killer is a bot,
+	/* a player's unit appears (weapon: a weapon pack's registry key, "evo_rifle", else the tag's last name; none unarmed); dies (killer -1: none, kb: the killer is a bot,
 	cause: kill | fall | suicide | oob | vehicle | betrayal | quit | other); a kill (the killer's place, then the victim's
 	velocity, the killing damage's name, head 0/1, the killer-victim distance); damage reaching a player's unit (film
 	level: the owner p, the victim, the amount, what the victim has left in percent, the damage's name, head, kind: weapon |

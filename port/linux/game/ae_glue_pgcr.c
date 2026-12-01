@@ -1,4 +1,5 @@
 /* The post-game report screen's contact with the game (see the header). */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,8 @@
 #include "ae_glue_social_game.h"
 #include "ae_pgcr_data.h"
 #include "ae_scoreboard.h"
+#include "ae_weapon_ids.h"
+#include "ae_weapon_registry.h"
 #include "ae_strip_model.h"
 
 /* game_engine.c's ranking (populate_statistic_buffer, _postgame_statistic_ranking 0): ae_scoreboard_stat's layout */
@@ -90,6 +93,56 @@ static unsigned int rgba_of(real red, real green, real blue)
 	return ((unsigned int)(PIN(red, 0.0f, 1.0f) * 255.0f + 0.5f) << 24) |
 		((unsigned int)(PIN(green, 0.0f, 1.0f) * 255.0f + 0.5f) << 16) |
 		((unsigned int)(PIN(blue, 0.0f, 1.0f) * 255.0f + 0.5f) << 8) | 0xFF;
+}
+
+/* a weapon's name from its damage tag: a pack weapon's registry display name ("HEAVY REVOLVER": a pack weapon's damage tag
+   can carry its base's name), else the name from the tag's path (ae_pgr_weapon_name). The pack weapon is the registry
+   weapon whose tag's folder holds the damage tag, the deepest such folder, or the only weapon of the pack the tag is in */
+void ae_glue_pgcr_weapon_name(long damage_tag, char *out, size_t size)
+{
+	char const *path = damage_tag != NONE ? tag_get_name(damage_tag) : NULL;
+	struct ae_weapon_registry_row const *best = NULL, *pack = NULL;
+	size_t best_length = 0;
+	unsigned int index;
+	int packs = 0;
+
+	out[0] = 0;
+	if (!path || !size)
+		return;
+	for (index = 0; index < ae_weapon_registry_count(); index++)
+	{
+		struct ae_weapon_registry_row const *row = ae_weapon_registry_at(index);
+		long definition = row ? ae_weapon_id_definition(row->id) : NONE;
+		char const *weapon = definition != NONE ? tag_get_name(definition) : NULL;
+		char const *slash = weapon ? strrchr(weapon, '\\') : NULL;
+		size_t folder = slash ? (size_t)(slash - weapon) + 1 : 0;
+		char const *root_end = weapon && !strncmp(weapon, "ae\\packs\\", 9) ? strchr(weapon + 9, '\\') : NULL;
+
+		if (!root_end || !row->display || !row->display[0])
+			continue;
+		/* (its pack's folder, ae/packs/<pack>/: the weapon when it is the only one of its pack the tag is in) */
+		if (!strncmp(path, weapon, (size_t)(root_end - weapon) + 1) && (!pack || pack->id != row->id))
+		{
+			pack = row;
+			packs++;
+		}
+		if (strncmp(path, weapon, folder) || folder <= best_length)
+			continue;
+		best = row;
+		best_length = folder;
+	}
+	if (!best && packs == 1)
+		best = pack;
+	if (best)
+	{
+		size_t at;
+
+		for (at = 0; best->display[at] && at + 1 < size; at++)
+			out[at] = (char)toupper((unsigned char)best->display[at]);
+		out[at] = 0;
+		return;
+	}
+	ae_pgr_weapon_name(path, out, size);
 }
 
 static void fill_row(struct ae_pgr_row *row, struct ae_scoreboard_stat const *stat, int teams, int clock,
@@ -172,9 +225,7 @@ static void fill_row(struct ae_pgr_row *row, struct ae_scoreboard_stat const *st
 		row->summary = *summary;
 		for (index = 0; index < summary->weapon_count && index < AE_PGCR_SUMMARY_WEAPONS; index++)
 		{
-			char const *path = summary->weapons[index].tag != NONE ? tag_get_name(summary->weapons[index].tag) : NULL;
-
-			ae_pgr_weapon_name(path, row->weapon_name[index], sizeof(row->weapon_name[index]));
+			ae_glue_pgcr_weapon_name(summary->weapons[index].tag, row->weapon_name[index], sizeof(row->weapon_name[index]));
 		}
 	}
 }

@@ -124,14 +124,38 @@ the maximum its newest or above it: hosts of OpenCE's next versions are
 joined before a release follows them, as most of its raises leave the game's
 messages as they were (tools/test_delta.py checks them; they stay numbers
 here, which the command repository reads). A host
-never checks a client's version: the client does (network_client_manager.c),
-so the range is the client's. */
-#define HALO_PORT_NETWORK_VERSION_MINIMUM 44
+checks a client's version only for a game on an MCC map (ae_net_door_rules.h):
+the client does otherwise (network_client_manager.c), so the range is the
+client's. */
+#define HALO_PORT_NETWORK_VERSION_MINIMUM 43
 /* (Arena Evolved: its own version, as OpenCE, which joins hosts of its own
 version alone (39 since OpenCE build-282); ChupathingyCE 0.8.0f (32) joins up to 37, so neither joins the other by number. A host of OpenCE's next version
 is shown as newer, never joined until this game follows it; DELTA_LEGACY_PRESUMED is 0 in
 Arena Evolved for the same reason) */
 #define HALO_PORT_NETWORK_VERSION_MAXIMUM 44
+/* ... the oldest version this build plays with (the minimum above, by another name): 43 sends what 44 sends (44 changed
+MCC package sharing alone: the wire records are the same), so a build of 44 joins a host of 43 and a host of 44 takes
+its machines. A version raised for a change the version before it still plays with leaves this where it is; one it
+cannot play with raises it to the new version (and the delta table's row is breaking). */
+#define HALO_PORT_NETWORK_VERSION_OLDEST HALO_PORT_NETWORK_VERSION_MINIMUM
+/* ... the oldest version a game on an MCC map plays with: a host of 44 leaves out of a package the base resources a
+machine of 43 cannot find on its own */
+#define HALO_PORT_NETWORK_VERSION_OLDEST_MCC 44
+/* ... the version a host says it is of when network.advertise_version chooses no other. Builds released before there
+was a range join only a host that advertises their own version, so while a newer version plays with an older one, keep
+this at the version the players' builds are of */
+#define HALO_PORT_NETWORK_VERSION_ADVERTISED HALO_PORT_NETWORK_VERSION
+/* ... whether a machine of network version theirs plays with this build's (mcc: in a game on an MCC map) */
+#define HALO_PORT_NETWORK_VERSION_PLAYS(theirs, mcc) \
+	((unsigned int)(theirs) >= ((mcc) ? HALO_PORT_NETWORK_VERSION_OLDEST_MCC : HALO_PORT_NETWORK_VERSION_OLDEST) && \
+	(unsigned int)(theirs) <= HALO_PORT_NETWORK_VERSION)
+/* ... the version a join request says: the host's advertised one when it is older than this build's and this build plays
+with it (a host of a build before the range takes only its own), else this build's (0: the host's is not known) */
+static inline unsigned int halo_port_join_version_to_say(unsigned int advertised)
+{
+	return advertised && advertised < (unsigned int)HALO_PORT_NETWORK_VERSION &&
+		HALO_PORT_NETWORK_VERSION_PLAYS(advertised, 0) ? advertised : (unsigned int)HALO_PORT_NETWORK_VERSION;
+}
 /* ... the numbers in use (port/linux/src/delta.c): the three above, until a
 legacy table (docs/delta.md) widens them; code asks these, not the numbers */
 int delta_legacy_announce(void);
@@ -146,8 +170,8 @@ port/linux/game/game_modes.h's game_modes_kind), for the server browser */
 /* ... the host plays the distributed netcode (always, since the lockstep
 netcode was removed; hosts of version 4 built before then may not) */
 #define HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG 0x01
-/* ... whether a client joins a host that advertises this version and these flags: at least this build's own
-network version (no older host, whatever the wider range above: the range is what the other machines' messages
+/* ... whether a client joins a host that advertises this version and these flags: at least the oldest version this
+build plays with (no older host, whatever the wider range above: the range is what the other machines' messages
 leave out, the floor is what this build refuses), inside minimum..maximum (delta_legacy_minimum/maximum), and on the
 distributed netcode. The one test: the join (network_client_manager.c), AE's lobby (ae_glue_lobby.c) and the game
 lists' rows (halo_port_advertised_join_state, below) all ask it,
@@ -155,12 +179,12 @@ and port/linux/tests/ae_lobby_compat_test.c checks it. */
 static inline int halo_port_advertised_joinable(unsigned int theirs, unsigned int flags, unsigned int minimum,
 	unsigned int maximum)
 {
-	return theirs >= (unsigned int)HALO_PORT_NETWORK_VERSION && theirs >= minimum && theirs <= maximum &&
+	return theirs >= (unsigned int)HALO_PORT_NETWORK_VERSION_OLDEST && theirs >= minimum && theirs <= maximum &&
 		(flags & HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG) != 0;
 }
 /* AE: what the game lists say of a host that advertises this version and these flags, which they keep listed, dimmed,
 when it is not joined (the Online Games screen browser_screen.c, the PC menus' lists menu_functions.c): joined (as the
-test above says, and only then), or why not. A host under this build's version must update (whatever the range); one
+test above says, and only then), or why not. A host under the oldest version this build plays with must update (whatever the range); one
 over the maximum is newer than this game, which must; one inside both and off the distributed netcode plays the
 lockstep netcode this game no longer has. port/linux/tests/ae_lobby_compat_test.c checks it. */
 enum
@@ -177,7 +201,7 @@ static inline int halo_port_advertised_join_state(unsigned int theirs, unsigned 
 		return HALO_PORT_JOIN_OK;
 	if (theirs > maximum)
 		return HALO_PORT_JOIN_HOST_NEWER;
-	if (theirs < (unsigned int)HALO_PORT_NETWORK_VERSION || theirs < minimum)
+	if (theirs < (unsigned int)HALO_PORT_NETWORK_VERSION_OLDEST || theirs < minimum)
 		return HALO_PORT_JOIN_HOST_OLDER;
 	return HALO_PORT_JOIN_HOST_LOCKSTEP;
 }

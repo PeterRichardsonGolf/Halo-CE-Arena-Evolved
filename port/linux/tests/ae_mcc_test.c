@@ -398,6 +398,19 @@ static void migration_tests(void)
 	CHECK(ae_mcc_use_migration(AE_MCC_NOT_FOUND, AE_MCC_USE_ASK, 0) == AE_MCC_MIGRATE_NONE);
 	CHECK(ae_mcc_use_migration(AE_MCC_INCOMPLETE, AE_MCC_USE_NO, 0) == AE_MCC_MIGRATE_NONE);
 	CHECK(ae_mcc_use_from_text("") == AE_MCC_USE_ASK && ae_mcc_use_from_text("NO") == AE_MCC_USE_NO);
+	/* (the MCC FOUND notice: found and used now, not found at the last start, not told) */
+	CHECK(ae_mcc_found_notice_due(0, 0, AE_MCC_FOUND, AE_MCC_USE_YES, 0));
+	CHECK(ae_mcc_found_notice_due(0, 1, AE_MCC_FOUND, AE_MCC_USE_YES, 0));
+	/* (no record: only an upgrader an earlier start told MCC was missing) */
+	CHECK(ae_mcc_found_notice_due(-1, 1, AE_MCC_FOUND, AE_MCC_USE_YES, 0));
+	CHECK(!ae_mcc_found_notice_due(-1, 0, AE_MCC_FOUND, AE_MCC_USE_YES, 0));
+	/* (found at the last start too, told already, or not in use: nothing) */
+	CHECK(!ae_mcc_found_notice_due(1, 1, AE_MCC_FOUND, AE_MCC_USE_YES, 0));
+	CHECK(!ae_mcc_found_notice_due(0, 1, AE_MCC_FOUND, AE_MCC_USE_YES, 1));
+	CHECK(!ae_mcc_found_notice_due(0, 1, AE_MCC_FOUND, AE_MCC_USE_NO, 0));
+	CHECK(!ae_mcc_found_notice_due(0, 1, AE_MCC_FOUND, AE_MCC_USE_ASK, 0));
+	CHECK(!ae_mcc_found_notice_due(0, 1, AE_MCC_NOT_FOUND, AE_MCC_USE_YES, 0));
+	CHECK(!ae_mcc_found_notice_due(0, 1, AE_MCC_INCOMPLETE, AE_MCC_USE_YES, 0));
 }
 
 static void small_tests(void)

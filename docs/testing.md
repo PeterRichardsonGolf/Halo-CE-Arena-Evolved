@@ -21,6 +21,10 @@ if it lacks something, add it there (with a test in `tools/test_ae_test.py`).
 | Every field of every seeded AE gametype (the save root's `z/arena_audit.tsv`, written with `HALO_ARENA_AUDIT=1`) as a report, or two audits compared | `python3 tools/ae_gametype_audit.py <arena_audit.tsv>`, `... --diff OLD.tsv NEW.tsv` |
 | A change to AE's seeded gametypes, as a new seed revision (below) | `python3 tools/ae_gametype_change.py --gametypes "AE FFA SNPR" --set universal_variant.respawn_time_growth=0 --why "..." [--dry-run]` |
 
+Before launching an owner's TEST RUN, use `tools/ae_test/owner_ready.py`: it syncs the tree to the build box, configures
+and builds it, deploys the build and lists to AE Latest, runs each owner's preflight, and passes the launcher's exact
+gate before it prints `READY`. This replaces the separate sync, build, deploy and preflight launch steps.
+
 Weapon pack tests (spec keys, or the same names as `run.py` options): `pack_loadout` (`primary`, `secondary`,
 `both`) and `pack_map_spawns` make the test host's gametype use the weapon pack (`HALO_NETWORK_TEST_PACK_LOADOUT`,
 `HALO_NETWORK_TEST_PACK_MAP_SPAWNS`; the stock loadout values stay the assault rifle / pistol fallbacks);

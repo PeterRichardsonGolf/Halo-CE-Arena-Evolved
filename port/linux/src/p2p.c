@@ -2994,9 +2994,6 @@ static int parse_invite(const char *text, unsigned char *host_hash, unsigned cha
 (p2p_join_listing), till another invite is joined: its identifier */
 static unsigned char listed_host[P2P_IDENTIFIER_SIZE];
 static int listed_host_known;
-/* the listing joined is a dedicated server's that a master server lists (an
-approved operator's, by its key: a player's host cannot say it is one) */
-static int listed_host_dedicated;
 /* ... and the masters that listed it, by their key ids */
 static unsigned char listed_host_masters[P2P_LISTING_MAXIMUM_MASTERS][P2P_LISTING_MASTER_KEY_ID_SIZE];
 static int listed_host_master_count;
@@ -3031,7 +3028,6 @@ static int join_invite(const char *text)
 	/* (any invite's game is no listed one, unless p2p_join_listing says) */
 	listed_host_known = 0;
 p2p_direct_endpoint_set_locked(0, 0); /* AE hook */
-	listed_host_dedicated = 0;
 	listed_host_master_count = 0;
 	p2p_identifier_from_hash(hash, host);
 	if (!memcmp(host, identifier, P2P_IDENTIFIER_SIZE))
@@ -3299,7 +3295,6 @@ pthread_mutex_unlock(&p2p_lock); /* AE hook */
 	{
 		p2p_identifier_from_hash(hash, listed_host);
 		listed_host_known = 1;
-		listed_host_dedicated = listing->dedicated && listing->master;
 		listed_host_master_count = listing->master ? listing->master_key_id_count : 0;
 		if (listed_host_master_count > P2P_LISTING_MAXIMUM_MASTERS)
 			listed_host_master_count = P2P_LISTING_MAXIMUM_MASTERS;
@@ -3321,18 +3316,6 @@ int p2p_joined_listed_host(void)
 	reached = peer && peer->connected;
 	pthread_mutex_unlock(&p2p_lock);
 	return reached;
-}
-
-int p2p_joined_listed_dedicated(void)
-{
-	int dedicated;
-
-	if (!p2p_joined_listed_host())
-		return 0;
-	pthread_mutex_lock(&p2p_lock);
-	dedicated = listed_host_dedicated;
-	pthread_mutex_unlock(&p2p_lock);
-	return dedicated;
 }
 
 int p2p_joined_listing_masters(unsigned char (*key_ids)[P2P_LISTING_MASTER_KEY_ID_SIZE], int maximum)

@@ -238,6 +238,35 @@ char **SDL_GlobDirectory(const char *path, const char *pattern, SDL_GlobFlags fl
 
 /* ---------- no devices */
 
+SDL_Window *SDL_GL_GetCurrentWindow(void)
+{
+	headless_set_error("the server has no window");
+	return NULL;
+}
+
+SDL_DisplayID SDL_GetDisplayForWindow(SDL_Window *window)
+{
+	(void)window;
+	headless_set_error("the server has no display");
+	return 0;
+}
+
+const SDL_DisplayMode *SDL_GetCurrentDisplayMode(SDL_DisplayID display)
+{
+	(void)display;
+	headless_set_error("the server has no display");
+	return NULL;
+}
+
+bool SDL_EnumerateDirectory(const char *path, SDL_EnumerateDirectoryCallback callback, void *userdata)
+{
+	(void)path;
+	(void)callback;
+	(void)userdata;
+	headless_set_error("the server lists no folders by callback");
+	return false;
+}
+
 SDL_FunctionPointer SDL_GL_GetProcAddress(const char *name)
 {
 	(void)name;

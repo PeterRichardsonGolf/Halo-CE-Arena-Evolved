@@ -48,6 +48,7 @@ boolean network_distributed_client_send_reliably(void *message, word size);
 boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
 long ae_network_game_server_free_machine_slots(void);
 unsigned long ae_network_game_server_unjoined_address(long slot);
+unsigned long ae_network_game_server_unjoined_port(long slot);
 boolean main_menu_is_active(void);
 int config_boolean(const char *name);
 long config_integer(const char *name);
@@ -98,8 +99,10 @@ struct peer
 	unsigned long address;
 	unsigned long since;
 	unsigned long heard;
-	/* (the address of the connection at this slot refused last: its hellos again are not answered) */
+	/* (connection_key of the connection at this slot refused last: its hellos again are not answered) */
 	unsigned long refused_address;
+	/* (connection_key of a download peer's connection) */
+	unsigned long key;
 	unsigned long refused_at;
 };
 
@@ -245,6 +248,15 @@ static int peers_cap(
 	return ae_map_download_peers_setting(config_integer("server.map_download_peers"));
 }
 
+/* what tells the connection at a slot from another one, a tunnel agent's connections (one address for every player behind
+it) included: its address and the port it connects from; 0 for none */
+static unsigned long connection_key(
+	long slot)
+{
+	return ae_map_download_connection_key(ae_network_game_server_unjoined_address(slot),
+		ae_network_game_server_unjoined_port(slot));
+}
+
 static void server_answer(
 	long slot,
 	int answer,
@@ -262,6 +274,7 @@ static void server_answer(
 		csmemset(peer, 0, sizeof(*peer));
 		peer->on = TRUE;
 		peer->address = address;
+		peer->key = connection_key(slot);
 		peer->since = peer->heard = now;
 		frame_send(FALSE, slot, &frame);
 		error(_error_silent, "map download: machine #%ld is a download peer (%ld of %d)", slot, peer_count(), peers_cap());
@@ -269,7 +282,7 @@ static void server_answer(
 	}
 	frame.kind = AE_MAP_DOWNLOAD_KIND_REFUSE;
 	frame.reason = -answer;
-	peer->refused_address = address;
+	peer->refused_address = connection_key(slot);
 	peer->refused_at = system_milliseconds();
 	peer->answering = TRUE;
 	frame_send(FALSE, slot, &frame);
@@ -291,7 +304,7 @@ int ae_map_download_server_message(
 		return FALSE;
 	peer = &peers[slot];
 	/* (a peer that is not at its slot any more is forgotten: another machine may be there) */
-	if (peer->on && ae_network_game_server_unjoined_address(slot) != peer->address)
+	if (peer->on && connection_key(slot) != peer->key)
 		csmemset(peer, 0, sizeof(*peer));
 	if (frame_of((word const *)message, (word)size, TRUE, &frame))
 	{
@@ -303,7 +316,7 @@ int ae_map_download_server_message(
 		address = ae_network_game_server_unjoined_address(slot);
 		/* (another connection at the slot since a refusal, or the refusal old: its hello is answered) */
 		if (peer->refused_address &&
-			!ae_map_download_refusal_kept(peer->refused_address, address, system_milliseconds() - peer->refused_at))
+			!ae_map_download_refusal_kept(peer->refused_address, connection_key(slot), system_milliseconds() - peer->refused_at))
 		{
 			peer->refused_address = 0;
 		}
@@ -406,7 +419,7 @@ static void server_update(
 
 	for (slot = 0; slot < MACHINES; slot++)
 	{
-		if (peers[slot].on && ae_network_game_server_unjoined_address(slot) != peers[slot].address)
+		if (peers[slot].on && connection_key(slot) != peers[slot].key)
 		{
 			error(_error_silent, "map download: download peer #%ld left", slot);
 			csmemset(&peers[slot], 0, sizeof(peers[slot]));
@@ -414,7 +427,7 @@ static void server_update(
 		/* (review 0.9.3e: a refused connection that left its slot leaves no refusal behind: the same guest back later
 		from the same address is answered) */
 		if (!peers[slot].on && peers[slot].refused_address && !ae_map_download_refusal_kept(peers[slot].refused_address,
-			ae_network_game_server_unjoined_address(slot), system_milliseconds() - peers[slot].refused_at))
+			connection_key(slot), system_milliseconds() - peers[slot].refused_at))
 		{
 			peers[slot].refused_address = 0;
 		}
@@ -821,16 +834,16 @@ static void guest_update(
 			return;
 		}
 		/* (the hello said and no answer before the connection ended: a server before 0.9.3 drops the hello, and the
-		engine ends a join that hears nothing for 5 s) */
+		engine ends a join that hears nothing for 5 s; a server that did not answer is not said to need a version) */
 		if (!ae_lobby_download_connected())
 		{
-			server_failed(guest.hello_sent ? AE_MAP_DOWNLOAD_OUTCOME_OLD : AE_MAP_DOWNLOAD_OUTCOME_OFFLINE,
+			server_failed(AE_MAP_DOWNLOAD_OUTCOME_OFFLINE,
 				"the connection ended before an answer");
 			return;
 		}
-		/* (no answer: a server before 0.9.3 drops the hello) */
+		/* (no answer: a server before 0.9.3 drops the hello, and a busy one's refusal can go unheard) */
 		if (now - guest.since >= AE_MAP_DOWNLOAD_ANSWER_MS)
-			server_failed(AE_MAP_DOWNLOAD_OUTCOME_OLD, "no answer to the hello");
+			server_failed(AE_MAP_DOWNLOAD_OUTCOME_OFFLINE, "no answer to the hello");
 		return;
 	default:
 		break;

@@ -64,6 +64,7 @@ int main(void)
 	CHECK(ae_join_helper_cause_of_rejection(-1) == AE_JH_GENERIC);
 	CHECK(ae_join_helper_cause_of_reason(AE_STR_ERR_NO_ANSWER) == AE_JH_NO_ANSWER);
 	CHECK(ae_join_helper_cause_of_reason(AE_STR_ERR_VERSION) == AE_JH_UPDATE_VERSION);
+	CHECK(ae_join_helper_cause_of_reason(AE_STR_ERR_HUNG_UP) == AE_JH_HUNG_UP);
 	CHECK(ae_join_helper_cause_of_reason(AE_STR_ERR_HOST_UPDATE) == AE_JH_HOST_OLDER);
 	CHECK(ae_join_helper_cause_of_reason(AE_STR_ERR_NOT_INVITE) == AE_JH_GENERIC);
 	/* every cause has a title, a reason and one action; the updates offer UPDATE, the retries an again */

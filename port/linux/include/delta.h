@@ -303,7 +303,7 @@ command repository's watch adds a row when it follows OpenCE's raise
 	X(41, "build-334", breaking) /* both vote messages' entries changed (kind first), a dedicated server's map vote (messages 94 and 95), a co-op game's dedicated flag */ \
 	X(42, "build-344", breaking) /* (never released alone: build-344 went out at 43) MCC integration: the join request's version word, the settings record's two MCC identities (64 bytes), the checkpoint epoch in every distributed message's header, message kinds 96 to 106 */ \
 	X(43, "build-344", breaking) /* a rider standing on a vehicle (the unit state's deck part, message 107, the settings' riding bit), the chat host flag, co-op cutscene sound time */ \
-	X(44, "build-355", breaking) /* MCC package offers automatic under Map Sharing, a dedicated MCC host, a joiner may satisfy omitted base resources with its own validated local files (the wire records are 43's; the version gates the MCC admission and share messages 103 to 106) */
+	X(44, "build-355", additive) /* MCC package offers automatic under Map Sharing, a dedicated MCC host, a joiner may satisfy omitted base resources with its own validated local files (the wire records are 43's, so 43 plays with 44 off MCC maps: HALO_PORT_NETWORK_VERSION_OLDEST_MCC; the version gates the MCC admission and share messages 103 to 106) */
 
 /* ---------- the legacy table (port/linux/src/delta.c)
 

@@ -167,6 +167,7 @@ void main_goto_main_menu(void);
 #include "ae_screen_settings.h"
 #include "ae_screen_steam.h"
 #include "ae_screen_steam_first.h"
+#include "ae_mcc_offer.h"
 #include "ae_steam_rules.h"
 #include "ae_glue_lobby.h"
 #include "ae_hooks.h"
@@ -5249,6 +5250,13 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 				staged = TRUE;
 				words -= 2;
 			}
+			if (words == 2 && !strcmp(cmd->word[1], "first-start"))
+			{
+				opened = (boolean)ae_screen_profiles_first_start_open_staged();
+				menu_chief_stage_end();
+				answer(source, line, opened, opened ? "profiles first-start open" : "menu profiles first-start: did not open");
+				break;
+			}
 			opened = (boolean)ae_screen_profiles_dev_open(words < 2 ? 0 : words == 2 ? 1 :
 				!strcmp(cmd->word[1], "progress") ? (!strcmp(cmd->word[2], "export") ? 4 : !strcmp(cmd->word[2], "files") ? 5 : 6) :
 				!strcmp(cmd->word[2], "colours") ? 2 : 3);
@@ -5336,6 +5344,19 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 			}
 			menu_ok = (boolean)ae_screen_maps_hub_open_staged((int)cmd->number, (int)cmd->seed);
 			answer(source, line, menu_ok, menu_ok ? "MAPS & MODS open (made-up data)" : "menu maps: did not open");
+			break;
+		}
+		if (!strcmp(cmd->word[0], "mcc"))
+		{
+			boolean menu_ok;
+
+			if (game_in_progress() && !main_menu_is_active())
+			{
+				answer(source, line, FALSE, "menu: from the menus only (leave this game first)");
+				break;
+			}
+			menu_ok = (boolean)ae_mcc_offer_open_found_notice_staged(NULL);
+			answer(source, line, menu_ok, menu_ok ? "mcc found-notice open" : "menu mcc found-notice: did not open");
 			break;
 		}
 		if (!strcmp(cmd->word[0], "steam"))

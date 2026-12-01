@@ -97,6 +97,7 @@ static const char *const strings[AE_NUMBER_OF_STRINGS] =
 	"The host did not answer",
 	"The host turned the join down",
 	"The host closed its game",
+	"The server hung up before answering. Try again.",
 	/* (Task 14: the profiles; a guest's name is its profile name: 11 characters at most) */
 	"Player %d is editing a profile",
 	"Enter a name",

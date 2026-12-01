@@ -1137,6 +1137,32 @@ void ae_mcc_missing_told(void)
 	config_write("game.mcc_missing_told", build_identity_version());
 }
 
+int ae_mcc_found_notice_pending(void)
+{
+	char const *last;
+	int last_start, found, due;
+
+#if defined(__APPLE__) || defined(HALO_ANDROID)
+	return 0;
+#endif
+	detect();
+	if (getenv("HALO_MCC_USE"))
+		return 0;
+	last = config_string("game.mcc_last_start");
+	last_start = !strcmp(last, "found") ? 1 : !strcmp(last, "not found") ? 0 : -1;
+	found = mcc.result.state == AE_MCC_FOUND;
+	due = ae_mcc_found_notice_due(last_start, config_string("game.mcc_missing_told")[0] != 0, mcc.result.state,
+		ae_mcc_use_from_text(config_string("game.mcc_use")), config_boolean("game.mcc_found_told"));
+	if (last_start != (found ? 1 : 0))
+		config_write("game.mcc_last_start", found ? "found" : "not found");
+	return due;
+}
+
+void ae_mcc_found_notice_told(void)
+{
+	config_write("game.mcc_found_told", "true");
+}
+
 int ae_mcc_redetect(void)
 {
 	int state;

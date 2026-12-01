@@ -1886,6 +1886,16 @@ static const struct config_setting config_settings[] =
 	{ "game.mcc_missing_told", _config_string, "\"\"", NULL, _environment_value, /* AE hook */
 		_platform_desktop,
 		"The version whose first start said MCC was not found (once a version)." },
+	{ "game.first_profile_asked", _config_boolean, "false", NULL, _environment_value, /* AE hook */
+		_platform_desktop,
+		"Whether the first start's NEW PROFILE step (a name for player 1's profile, shown with no profile or one\n"
+		"still called Player) was answered. Naming the profile sets it; PROFILES > EDIT > RENAME changes the name." },
+	{ "game.mcc_last_start", _config_string, "\"\"", NULL, _environment_value, /* AE hook */
+		_platform_desktop,
+		"What the last start's MCC detection found: \"found\", \"not found\", or \"\" before any start recorded it." },
+	{ "game.mcc_found_told", _config_boolean, "false", NULL, _environment_value, /* AE hook */
+		_platform_desktop,
+		"Whether the MCC FOUND notice (MCC found at a start after one that had none) was shown. Shown once." },
 	{ "game.steam_first_start_asked", _config_boolean, "false", NULL, _environment_value, /* AE hook */
 		_platform_desktop,
 		"Whether the first start's MCC FROM STEAM page (sign in with Steam for MCC's files, shown with no MCC\n"
@@ -2383,6 +2393,16 @@ static const struct config_setting config_settings[] =
 		"joining (the host sees this machine's public address, as when\n"
 		"joining). False (Arena Evolved's default: an opt-in, as SERVER PINGS):\n"
 		"no pings; the games' estimated pings (~) only." },
+	{ "network.advertise_version", _config_integer, "0", "HALO_NET_ADVERTISE_VERSION", _environment_value, /* AE hook */
+		_platform_all,
+		"When you host: the network version your game says it is of. 0: this\n"
+		"build's. Builds from before this setting join only a host of their own\n"
+		"version: an older one this build plays with (43) lets that version's\n"
+		"players join, and turns away those of this version; this build and\n"
+		"later ones join either. An MCC map's game says 44 at least." },
+	{ "debug.net_join_version", _config_integer, "0", "HALO_NET_JOIN_VERSION", _environment_value, _platform_all, /* AE hook */
+		"Testing: the network version a join request says (0: the host's, when it is older and this build plays\n"
+		"with it, else this build's)." },
 	{ "network.host_public", _config_boolean, "true", "HALO_NET_HOST_PUBLIC", _environment_value, _platform_all,
 		"Whether a new game of Create Game > Internet starts as PUBLIC (listed\n"
 		"in everyone's server browser: anyone can see and join it) or, false,\n"
@@ -2407,9 +2427,8 @@ static const struct config_setting config_settings[] =
 		"to be heard by proximity voice chat (5 to 100)." },
 	{ "network.text_chat", _config_string, "\"on\"", "HALO_NET_TEXT_CHAT", _environment_value, _platform_all,
 		"Hosting: the text chat: \"on\" (links in lines are refused), \"links\"\n"
-		"(links allowed) or \"off\", in either case. Always off in a game a\n"
-		"player hosts that is listed in the server browser (a public internet\n"
-		"game); a dedicated server's follows this setting, listed or not." },
+		"(links allowed) or \"off\", in either case, in every game you host:\n"
+		"public, private, LAN, or a dedicated server's." },
 	{ "network.marks", _config_boolean, "true", "HALO_NET_MARKS", _environment_value, _platform_all, /* AE hook */
 		"Hosting: players can mark and call on the wheel in games you host.\n"
 		"Off, nobody's marks are made or shown." },
@@ -2788,7 +2807,9 @@ static const struct config_setting config_settings[] =
 		"bots fill it (0 to 300)." },
 	{ "server.password", _config_string, "\"\"", "HALO_SERVER_PASSWORD", _environment_value, _platform_server,
 		"The password the server browser asks for (the invite link still joins);\n"
-		"empty for none. Never logged." },
+		"empty for none. Never logged. Players who join through a tunnel agent\n"
+		"(server.tunnel_addresses) cannot prove it and are refused: give a\n"
+		"passworded server a direct port." },
 	{ "server.public", _config_boolean, "true", "HALO_SERVER_PUBLIC", _environment_value, _platform_server,
 		"List the server in everyone's server browser (on the master servers,\n"
 		"with network.online); false: joined by its invite link and on the LAN." },
@@ -3694,8 +3715,9 @@ static const struct config_setting config_settings[] =
 		"0 off. The dev console's \"nav show off|routes|all\" changes it mid-game." },
 	{ "debug.bot_vehicles", _config_integer, "1", "HALO_BOT_VEHICLES", _environment_value, _platform_all, /* AE hook */
 		"Bots and vehicles: 0 they leave them alone, 1 they take a Warthog's or a\n"
-		"turret's gun and ride with a teammate (the default), 2 they also drive\n"
-		"a Warthog or Ghost (a test: not good enough to play yet)." },
+		"turret's gun and ride with a teammate, and drive a Warthog or Ghost on\n"
+		"Blood Gulch only (the default), 2 they also drive on every other map (a\n"
+		"test: not good enough to play yet)." },
 	{ "debug.bots_drive_classic", _config_boolean, "false", "HALO_BOTS_DRIVE_CLASSIC", _environment_set_is_true, _platform_all, /* AE hook */
 		"Bots at a vehicle's wheel drive by the 0.8 rules: full speed until a few\n"
 		"units before a sharp turn. Off (the default), they plan their speed ahead\n"

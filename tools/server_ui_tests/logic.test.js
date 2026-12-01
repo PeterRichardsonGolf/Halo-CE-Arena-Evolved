@@ -331,6 +331,15 @@ test("the console's completion and history", () => {
   step = app.historyStep(history, 0, -1);
   assert.strictEqual(step.text, 'sv_status');
   assert.deepStrictEqual(app.historyStep(history, 1, 1), { index: 2, text: '' });
+  // (a line with a password is not kept: the same rule as the game console's)
+  for (const line of ['sv_password hunter2', 'SV_Password hunter2', '\tsv_password\thunter2', 'rcon "sv_kick 3"',
+    'sv_rcon_password abc', 'sv_set server.web_password hunter2', 'sv_set "server.password" x', 'config community.key abc',
+    'SV_SET Server.Publisher_Key abcd', 'later sv_password abc', 'later sv_set server.web_password x', 'sv_set server.alert_webhook https://example.invalid/x']) {
+    assert.ok(app.lineHasSecret(line), line);
+  }
+  for (const line of ['later sv_status', 'later', 'sv_set server.name Test', 'sv_kick 3', 'sv_passwordx abc', 'say password', 'sv_set', '', '   ', null]) {
+    assert.ok(!app.lineHasSecret(line), String(line));
+  }
 });
 
 test('elements are made without HTML, and no style or handler attribute gets in', () => {

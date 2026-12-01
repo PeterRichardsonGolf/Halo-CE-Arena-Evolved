@@ -65,6 +65,7 @@ symbols in this file:
 #include "math/real_math.h"
 #include "ae_dev_cmd.h" /* AE hook */
 #include "ae_console_paste.h" /* AE hook */
+#include "ae_console_secret_rules.h" /* AE hook */
 
 /* ---------- constants */
 
@@ -226,6 +227,9 @@ static boolean console_process_command(
 	short previous_command_count;
 	short newest_previous_command_index = (console_globals.newest_previous_command_index + 1) % MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS;
 
+	/* (AE: a line with a password is not kept for Up: ae_console_secret_rules.h) */
+	if (!ae_console_secret_line(command)) /* AE hook */
+	{
 	console_globals.newest_previous_command_index = newest_previous_command_index;
 	/* port: no longer than the slot (a command can come from the telnet
 	console) */
@@ -236,6 +240,7 @@ static boolean console_process_command(
 
 
 	console_globals.previous_command_count = MIN(console_globals.previous_command_count + 1, MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS);
+	}
 	console_globals.selected_previous_command_index = NONE;
 
 	return hs_compile_and_evaluate(command);
@@ -430,12 +435,16 @@ void console_startup(
 		while (fgets(buffer, NUMBEROF(buffer)-1, file))
 		{
 			strtok(buffer, "\r\n\t");
+			/* (AE: a line with a password is not kept for Up: ae_console_secret_rules.h) */
+			if (!ae_console_secret_line(buffer)) /* AE hook */
+			{
 			newest_previous_command_index = (console_globals.newest_previous_command_index + 1) % MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS;
 
 			console_globals.newest_previous_command_index = newest_previous_command_index;
 			strcpy(console_globals.previous_commands[newest_previous_command_index], buffer);
 
 			console_globals.previous_command_count = MIN(console_globals.previous_command_count + 1, MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS);
+			}
 
 			console_globals.selected_previous_command_index = NONE;
 #ifdef HALO_CONSOLE_BRINGUP_LOG

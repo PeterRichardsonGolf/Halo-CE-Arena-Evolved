@@ -1257,7 +1257,7 @@ static void card_for_page(struct card *card)
 		}
 		card->title = "MCC FILE STATUS";
 		card->sections[0].body = ae_steam_shared_state(&S.status) == AE_STEAM_SHARED_READY ?
-			"All three are here. Maps that need them play now; Workshop maps install with WORKSHOP MAPS." :
+			"All three are downloaded. Maps that need them play now; Workshop maps install with WORKSHOP MAPS." :
 			"Resources many MCC and Workshop maps need, from Halo: CE Anniversary on Steam. They go to mcc_maps/_shared.";
 		card->section_count = 1;
 		card->files = 1;

@@ -107,6 +107,8 @@ enum ae_string_id
 	/* (0.7.5: what a refused join says instead of "Lobby full") */
 	AE_STR_ERR_REFUSED,
 	AE_STR_ERR_HOST_CLOSED,
+	/* (the host closed the connection before it answered the join) */
+	AE_STR_ERR_HUNG_UP,
 	/* (Task 14: the profiles) */
 	AE_STR_ERR_PROFILE_EDITING,
 	AE_STR_ERR_NAME_EMPTY,

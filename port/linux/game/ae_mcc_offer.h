@@ -11,7 +11,10 @@ told once a version when Steam has no MCC. HALO_MCC_OFFER_ANSWER=use or not_now 
 
 #include "ae_widgets.h"
 
-/* opens the one that is due over the stack (not twice a run); 1 when one opened */
+/* opens the one that is due over the stack (not twice a run); 1 when one opened. Also records, once a start, whether
+MCC was found (game.mcc_last_start): the MCC FOUND notice is for MCC that turned up since the last start */
 int ae_mcc_offer_open(struct ae_density const *density);
+/* (DEV MODE's menu mcc found-notice) the notice opened, written nowhere */
+int ae_mcc_offer_open_found_notice_staged(struct ae_density const *density);
 
 #endif

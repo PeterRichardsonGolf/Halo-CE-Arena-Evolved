@@ -76,7 +76,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "hitch", "hitch <50-5000> [after <1-600>]", 1 },
 	{ "join_lan", "join_lan", 1 },
 	{ "camera", "camera third|first [<1-4>]", 1 },
-	{ "menu", "menu settings [player <1-4>] find [<text>] | menu game_options <filter> [change <option>=<value> ...] | menu tournament [filter casual|comp] [focus <id>] | menu matchmaking [online] [focus <id>] | menu career [player <1-4>] [focus <id>] | menu challenges [player <1-4>] | menu skulls [questions] | menu randomizer hub|hub-off|ai|weapons|pickups|loadout|loadout-ae|loadout-set|setups|delete|itemset|name | menu skullrules [reset] | menu scoring [off|on] | menu coopoptions [changed] | menu saved [empty] [delete] | menu theater [empty] [delete] | menu leaderboard [<1-10>] [empty] | menu endcard [players <1-4>] [last] [best] | menu campaign [seat | players <2-4>] [error] [workshop [demo|fault|none|saved|damaged]] [save <1-10> <0-3>] [focus skip|continue|squad|down|door|formations|dialog|items] [difficulty <0-3>] | menu coop [players <1-4>] | menu hostvote [lan] [now|join] | menu lan | menu steam <state> [<percent>] | menu playlist [edit <name>] | menu browser | menu gametype | menu tab | menu credits | menu network [reached|unreached|unknown] | menu bots [player <1-4>] [focus <name>] [sort games|last|record] | menu records [player <1-4>] | menu music [song|playlist] [mcc|standin|none] | menu maps [installed|required|browse|workshop|mods|sets] [<state>] | menu profiles [edit [colours|plain]] [walk <ms>] [turn <deg>] | menu profiles progress export|files|import | menu classic <page> | menu forge [hub|building|needs|maps|keys] | menu daily [today|past|online|unreached|unreached-custom|loading|empty|closed]", 1 },
+	{ "menu", "menu settings [player <1-4>] find [<text>] | menu game_options <filter> [change <option>=<value> ...] | menu tournament [filter casual|comp] [focus <id>] | menu matchmaking [online] [focus <id>] | menu career [player <1-4>] [focus <id>] | menu challenges [player <1-4>] | menu skulls [questions] | menu randomizer hub|hub-off|ai|weapons|pickups|loadout|loadout-ae|loadout-set|setups|delete|itemset|name | menu skullrules [reset] | menu scoring [off|on] | menu coopoptions [changed] | menu saved [empty] [delete] | menu theater [empty] [delete] | menu leaderboard [<1-10>] [empty] | menu endcard [players <1-4>] [last] [best] | menu campaign [seat | players <2-4>] [error] [workshop [demo|fault|none|saved|damaged]] [save <1-10> <0-3>] [focus skip|continue|squad|down|door|formations|dialog|items] [difficulty <0-3>] | menu coop [players <1-4>] | menu hostvote [lan] [now|join] | menu lan | menu steam <state> [<percent>] | menu mcc found-notice | menu playlist [edit <name>] | menu browser | menu gametype | menu tab | menu credits | menu network [reached|unreached|unknown] | menu bots [player <1-4>] [focus <name>] [sort games|last|record] | menu records [player <1-4>] | menu music [song|playlist] [mcc|standin|none] | menu maps [installed|required|browse|workshop|mods|sets] [<state>] | menu profiles [edit [colours|plain] | first-start] [walk <ms>] [turn <deg>] | menu profiles progress export|files|import | menu classic <page> | menu forge [hub|building|needs|maps|keys] | menu daily [today|past|online|unreached|unreached-custom|loading|empty|closed]", 1 },
 	{ "botskill", "botskill [<bot> <shooting> <movement>|<bot> clear|clear]", 1 },
 	{ "social", "social exp <id>|all <0-99999> | reset [<id>|all] | match <id> <0-4999>|tier <1-19> | mode <id> auto|<skill> | roster <id> [seed <n>] | pending <id> [crashed] | maps hide smp|<file>|none | calibration <profile|me> unset|new|some|alot | start <id> [map <name>] [seed <n>] [variant br|evo|magnum|protomag|singleshot|none] [now] | start <id> vote [seed <n>] [votes <a,b,c>] [left <0-10>] [party <1-4>] | start <id> postgame [result win|tie|loss|quit] | postgame win|tie|loss|rankup|place <p> <n> [<id>] [exp <n>] | career xp <n> | career rank <1-30> <1-11> | career games <playlist> <n> [<wins> [<ties>]] | career challenge done <1-6> | career last <xp> [rankup] [challenge] | career art auto|off | carnage <id> [seed <n>] [players <1-4>] [cursor <name>]  (each: [player <1-4>] where it applies)", 1 },
 	{ "botstyle", "botstyle [<bot> <style> [<weapon>]|<bot> clear|clear]", 1 },
@@ -1040,7 +1040,8 @@ static void check(struct ae_dev_cmd *cmd)
 			break;
 		}
 		/* (menu profiles [edit [colours|plain]] [walk <ms>] [turn <deg>]: PROFILES, the first profile's EDIT page over it;
-		colours: its colours have the focus; plain: as on a PC with no Spartan model) */
+		colours: its colours have the focus; plain: as on a PC with no Spartan model; menu profiles first-start: the first
+		start's NAME YOUR PROFILE page, staged) */
 		if (n >= 1 && same_text(cmd->word[0], "profiles"))
 		{
 			/* (walk <0-9999> and turn <-360..360> in any order after the rest: him held at that millisecond of his walk and
@@ -1056,7 +1057,8 @@ static void check(struct ae_dev_cmd *cmd)
 					break;
 				n -= 2;
 			}
-			bad = !(n == 1 || (n >= 2 && n <= 3 && same_text(cmd->word[1], "edit") &&
+			bad = !(n == 1 || (n == 2 && same_text(cmd->word[1], "first-start")) ||
+				(n >= 2 && n <= 3 && same_text(cmd->word[1], "edit") &&
 				(n == 2 || same_text(cmd->word[2], "colours") || same_text(cmd->word[2], "plain"))) ||
 				(n == 3 && same_text(cmd->word[1], "progress") && (same_text(cmd->word[2], "export") ||
 				same_text(cmd->word[2], "files") || same_text(cmd->word[2], "import"))));
@@ -1308,6 +1310,12 @@ static void check(struct ae_dev_cmd *cmd)
 				else
 					bad = 1;
 			}
+			break;
+		}
+		/* (rc10 menu mcc found-notice: the MCC FOUND notice, staged: written nowhere) */
+		if (n >= 1 && same_text(cmd->word[0], "mcc"))
+		{
+			bad = !(n == 2 && same_text(cmd->word[1], "found-notice"));
 			break;
 		}
 		/* (1.0 menu steam <state> [<percent>]: STEAM ACCOUNT staged (ae_steam_rules.h's states), or first-start: the first-start

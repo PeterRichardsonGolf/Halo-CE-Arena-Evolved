@@ -25,6 +25,7 @@ Its log: "ae steam first start: asked", "answered not now | sign in | mcc folder
 #include "../src/ae_draw.h"
 #include "../src/ae_mcc.h"
 #include "../src/ae_steam_client.h"
+#include "ae_community_screen.h"
 #include "ae_hooks.h"
 #include "ae_motion.h"
 #include "ae_screen_main_menu.h"
@@ -83,7 +84,7 @@ int ae_steam_first_start_asking(void)
 {
 	struct ae_steam_status status;
 
-	if (!ae_steam_client_built() || config_boolean(ASKED_KEY) || ae_mcc_state() != AE_MCC_NOT_FOUND)
+	if (!ae_steam_client_built() || config_boolean(ASKED_KEY) || ae_mcc_state() != AE_MCC_NOT_FOUND || ae_community_headless())
 		return 0;
 	/* (the client starts here, so a kept sign-in is known) */
 	ae_steam_client_open();

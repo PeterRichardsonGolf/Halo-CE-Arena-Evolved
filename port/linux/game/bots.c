@@ -574,6 +574,27 @@ static long bots_surface_below(real_point3d const *point, real_point3d *ground)
 	return NONE;
 }
 
+int halo_server_mode(void);
+
+/* a bot's spawn, one line: where, and whether the level has a floor within 3 world units below that point (a ray
+straight down against the level's collision, structure only) */
+static void bots_spawn_log(long bot_index, real_point3d const *position)
+{
+	struct collision_result collision;
+	real_point3d start = *position;
+	real_vector3d down = { 0.0f, 0.0f, -3.4f };
+	boolean floor;
+
+	/* (a dedicated server's objective log already says where each spawn is) */
+	if (halo_server_mode())
+		return;
+	start.z += 0.4f;
+	floor = collision_test_vector(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit),
+		&start, &down, NONE, &collision) && collision.type == _collision_result_structure;
+	platform_log("ae bots: spawn bot %ld at %.2f %.2f %.2f, floor below %s (%.2f)", bot_index, position->x, position->y,
+		position->z, floor ? "yes" : "no", floor ? position->z - collision.point.z : 0.0f);
+}
+
 /* the surface a unit stands on (a biped's support surface), and its point */
 static long bots_unit_surface(long unit_index, real_point3d *point)
 {
@@ -3037,6 +3058,7 @@ static void bots_bot_update(struct bots_bot *bot, long bot_index, struct player_
 	{
 		/* (spawned: it looks the way its unit faces) */
 		bot->unit_index = tick.player->unit_index;
+		bots_spawn_log(bot_index, &tick.position); /* AE hook */
 		bot->yaw = (real)atan2(tick.object->object.forward.j, tick.object->object.forward.i);
 		bot->pitch = 0.0f;
 		bot->last_vitality = tick.object->object.body_vitality + tick.object->object.shield_vitality;

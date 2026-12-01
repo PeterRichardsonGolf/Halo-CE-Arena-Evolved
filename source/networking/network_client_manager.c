@@ -871,6 +871,10 @@ static struct
 known, the host's own game); a client has the host's policies of the versions
 that have them (network_distributed.c's aim assist policy, version 32) */
 static unsigned int network_game_client_joined_version = 0xFFFF;
+/* the network version the join request says: the host's advertised one when it is older and this build plays with it
+(a host of a build before the range takes only its own), else this build's */
+static word network_game_client_join_version = HALO_PORT_NETWORK_VERSION; /* AE hook */
+unsigned int ae_net_door_join_version(unsigned int advertised); /* AE hook */
 
 unsigned int network_game_client_host_network_version(
 	void)
@@ -2338,6 +2342,7 @@ boolean network_game_client_initiate_join_game(
 		&client->join_parameters,
 		join_parameters,
 		sizeof(*join_parameters));
+	network_game_client_join_version = (word)ae_net_door_join_version(game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES ? network_game_client_advertised_versions[game - client->available_games].version : 0); /* AE hook */
 
 	success = network_connection_connect(client->connection, address, 0);
 
@@ -3260,7 +3265,7 @@ static boolean network_game_client_idle_joining(
 				message_header *message;
 
 				csmemset(&join_game_request, 0, sizeof(join_game_request));
-				join_game_request.network_version = HALO_PORT_NETWORK_VERSION; /* port: explicit shared agreement */
+				join_game_request.network_version = network_game_client_join_version; /* port: explicit shared agreement */ /* AE hook */
 				network_game_generate_local_machine_name(join_game_request.machine_name);
 				csmemcpy(
 					join_game_request.join_token,
@@ -3607,13 +3612,13 @@ boolean network_game_client_version_compatible(
 	unsigned int ours = (unsigned int)delta_legacy_announce();
 	boolean distributed = (flags & HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG) != 0;
 	char message[400];
-	/* AE: no host below this machine's own network version (28) is joined, whatever
-	the range above: older AE hosts lack the grenade/teleporter netcode fixes, hosts
+	/* AE: no host below the oldest network version this machine plays with
+	(HALO_PORT_NETWORK_VERSION_OLDEST) is joined, whatever the range above: older AE hosts lack the grenade/teleporter netcode fixes, hosts
 	of 24 do not send units' integrated lights, hosts of 25 and 26 (Arena
 	Evolved 0.2.2-beta, DamnationCE 0.3.40) do not share Custom Edition maps, and
 	hosts of 27 (OpenCE build-189 to 200, DamnationCE 0.3.41) decide held players,
 	a map's first BSP, lights and a readied second weapon otherwise */
-	unsigned int ae_floor = (unsigned int)HALO_PORT_NETWORK_VERSION;
+	unsigned int ae_floor = (unsigned int)HALO_PORT_NETWORK_VERSION_OLDEST;
 
 	if (theirs < ae_floor) /* AE */
 	{

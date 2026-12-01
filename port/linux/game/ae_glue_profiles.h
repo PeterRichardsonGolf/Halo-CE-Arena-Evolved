@@ -46,6 +46,8 @@ struct ae_result ae_profile_switch(short local_player, int profile_index);
 /* a new profile with that name (1-11 characters, not another profile's), as upstream's (player_profile_new):
 its index; at the menus only. Nobody plays with it until a switch */
 struct ae_result ae_profile_new(const char *name, int *profile_index);
+/* whether the log lines of ae_profile_new / ae_profile_rename print the names (on by default); off prints "(name hidden)" */
+void ae_profiles_log_names(int on);
 /* player 1's profile when none is active (nothing chose one since the game started: only CAMPAIGN and a game do):
 the one used last, else the first on this PC, read into profile; its index, NONE for none on this PC */
 struct player_profile;

@@ -292,6 +292,9 @@ boolean mcc_share_game_handles_message(word const *message, word size);
 void mcc_share_game_handle_message(long machine_index, word const *message, word size, boolean from_stream);
 #include "mcc_load_network.h" /* port: MCC send-only loading progress */
 #include "mcc_admission.h" /* port: MCC validation before players and precaching */
+boolean mcc_level_name(char const *name); unsigned int network_version_advertised(int mcc); /* AE hook */
+int ae_net_search_answered(unsigned long address); /* AE hook */
+void ae_net_door_version_heard(unsigned int version); /* AE hook */
 #include "mcc_ui_teams.h" /* port: port/linux/game/mcc_ui_teams.c */
 boolean network_map_vote_handles_message(word const *message, word size);
 int ae_map_check_handles_message(word const *message, word size); /* AE hook */
@@ -1931,7 +1934,7 @@ static boolean network_game_server_handle_message_client_broadcast_game_search(
 	static unsigned long last_advertised_time = 0;
 	unsigned long now = system_milliseconds();
 	boolean broadcast_due = !last_advertised_time || now - last_advertised_time >= GAME_ADVERTISEMENT_INTERVAL;
-	boolean answer_directly = source_address && source_address->port != NETWORK_GAME_CLIENT_PORT;
+	boolean answer_directly = source_address && source_address->port != NETWORK_GAME_CLIENT_PORT && ae_net_search_answered(source_address->address.long_words[0]); /* AE hook */
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_server_message_handler.c",
@@ -1997,8 +2000,8 @@ static boolean network_game_server_handle_message_client_broadcast_game_search(
 			/* the native builds' network version and netcode (a client
 			refuses a host of another version, or of the lockstep netcode
 			older builds had: network_client_manager.c) */
-			advertisement.reserved[HALO_PORT_ADVERTISED_VERSION_OFFSET] = (byte)(delta_legacy_announce() & 0xFF);
-			advertisement.reserved[HALO_PORT_ADVERTISED_VERSION_OFFSET + 1] = (byte)(delta_legacy_announce() >> 8);
+			advertisement.reserved[HALO_PORT_ADVERTISED_VERSION_OFFSET] = (byte)(network_version_advertised(mcc_level_name(game->map.name)) & 0xFF); /* AE hook */
+			advertisement.reserved[HALO_PORT_ADVERTISED_VERSION_OFFSET + 1] = (byte)(network_version_advertised(mcc_level_name(game->map.name)) >> 8); /* AE hook */
 			advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] =
 				HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG;
 #ifdef HALO_GAME_BROWSER
@@ -2246,6 +2249,7 @@ static boolean network_game_server_handle_message_client_join_game_request(
 							transport_address_to_string(&source_address));
 						network_game_server_refuse_with(_rejection_code_name_refused);
 					}
+					ae_net_door_version_heard(join_game_request.network_version); /* AE hook */
 					if (!name_refused && network_game_server_accept_client_machine_into_game(server, server_client_machine))
 					{
 						struct message_server_machine_accepted acceptance;

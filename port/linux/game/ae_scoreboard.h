@@ -34,6 +34,10 @@ struct ae_scoreboard_stat
 /* AE's scoreboard draws this frame's view: HUD STYLE AE, a game engine running, a full-screen view */
 boolean ae_scoreboard_on(void);
 
+/* (game_engine_post_rasterize_in_game, each view each frame) a line in the log when a view's BACK is first held: the view,
+who draws its scoreboard (AE's or the game's), its HUD style, the players on the screen, the view's size and the fade */
+void ae_scoreboard_log_view(long local_player_index, boolean back_held, real fade);
+
 /* (interface.c) the HUD is not drawn under AE's scoreboard once it has faded in (it would show through its title) */
 boolean ae_scoreboard_hides_hud(short local_player_index);
 

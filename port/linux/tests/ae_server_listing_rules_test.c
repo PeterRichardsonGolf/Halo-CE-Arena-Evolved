@@ -80,6 +80,8 @@ static void test_bots(void)
 	CHECK(ae_browser_seat_flags(24, 24, -1) == 1);
 	CHECK(ae_browser_seat_flags(0, 24, -1) == 2);
 	CHECK(ae_browser_seat_flags(1, 0, -1) == 0);
+	/* (every AE listing says the people in players: 8 people of 8 is full, 1 person with 7 bots in an 8 game is not) */
+	CHECK(ae_browser_seat_flags(8, 8, 0) == 1 && ae_browser_seat_flags(1, 8, 7) == 0 && ae_browser_seat_flags(7, 8, 3) == 0);
 	ae_browser_players_text(text, sizeof(text), 0, 16, 8);
 	CHECK(!strcmp(text, "0 / 16 \xC2\xB7 8 bots"));
 	ae_browser_players_text(text, sizeof(text), 2, 16, 1);

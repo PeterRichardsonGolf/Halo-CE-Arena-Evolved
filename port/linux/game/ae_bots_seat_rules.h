@@ -34,6 +34,10 @@ int ae_seat_count(struct ae_seat_table const *table);
 
 /* a step from its name ("recruit" .. "demon", any case) or its number ("1" .. "7"): 1-7, or 0 */
 int ae_seat_step_of_name(char const *name);
+/* the shooting steps (movement 0) or the movement steps (movement 1) the seats hold, as text: "HEROIC" when they are all one step, else "NORMAL - HEROIC" (lowest - highest);
+1, or 0 (out empty) when no seat holds a pair */
+int ae_seat_range_text(struct ae_seat_table const *table, int movement, char *out, unsigned long size);
+
 /* a step's or a level's name ("RECRUIT" .. "DEMON"; "?" out of range) */
 char const *ae_seat_step_name(int step);
 char const *ae_seat_level_name(int level);

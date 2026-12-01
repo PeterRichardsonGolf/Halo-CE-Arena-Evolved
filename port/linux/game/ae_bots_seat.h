@@ -24,6 +24,8 @@ void ae_bots_seat_skill_clear(void);
 boolean ae_bots_seat_skill_levels(long seat, int *shooting_level, int *movement_level);
 /* how many seats hold a pair */
 int ae_bots_seat_skill_count(void);
+/* the seats' shooting (movement 0) or movement (movement 1) steps as text ("HEROIC", "NORMAL - HEROIC"); 1, or 0 with none (ae_seat_range_text) */
+int ae_bots_seat_skill_range(int movement, char *out, unsigned long size);
 
 /* (0.9.3) a seat's PLAY STYLE (ae_bots_style_rules.h: aggression, jumpiness, patience, a favourite weapon; mild, the
 strength stays the skill's): set (FALSE for a seat out of range), one seat or every seat back to none (today's

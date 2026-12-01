@@ -503,6 +503,7 @@ static void rest_tests(void)
 	CHECK(ok("menu tournament filter comp", 1) && ok("menu tournament filter casual focus doubles", 1) &&
 		refused("menu tournament filter") && refused("menu tournament filter loud")&& refused("menu tournament filter comp x"));
 	CHECK(ok("menu profiles", 1) && ok("menu profiles edit", 1) && refused("menu profiles new") && refused("menu profiles edit 2"));
+	CHECK(ok("menu profiles first-start", 1) && refused("menu profiles first-start 2") && refused("menu profiles first"));
 	CHECK(ok("menu profiles edit colours", 1) && ok("menu profiles edit plain", 1) && refused("menu profiles colours") &&
 		refused("menu profiles edit colours 2"));
 	CHECK(ok("menu career", 1) && ok("menu career player 2", 1) && cmd.number == 1 && ok("menu career focus doubles", 1) &&
@@ -535,6 +536,7 @@ static void rest_tests(void)
 	CHECK(ok("menu maps installed delete", 1) && cmd.number == 0 && cmd.seed == 5 && ok("menu MAPS Required Found", 1));
 	CHECK(refused("menu maps dance") && refused("menu maps mods delete") && refused("menu maps browse consent now") &&
 		refused("menu maps workshop offline"));
+	CHECK(ok("menu mcc found-notice", 1) && refused("menu mcc") && refused("menu mcc found"));
 	/* (1.0 menu steam <state> [<percent>]: STEAM ACCOUNT staged with no Steam traffic; first-start: the first-start page) */
 	CHECK(ok("menu steam signed-out", 1) && ok("menu steam typing", 1) && ok("menu steam guard-code", 1) &&
 		ok("menu steam guard-app", 1) && ok("menu steam missing", 1) && ok("menu steam ready", 1) &&

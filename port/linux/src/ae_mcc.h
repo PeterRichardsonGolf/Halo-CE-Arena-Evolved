@@ -223,6 +223,9 @@ menus' question's "not now") is turned on; "no" is asked once more (asked_again:
 or "yes", changes nothing */
 enum { AE_MCC_MIGRATE_NONE, AE_MCC_MIGRATE_TURN_ON, AE_MCC_MIGRATE_ASK };
 int ae_mcc_use_migration(int state, int use, int asked_again);
+/* the MCC FOUND notice: MCC found and in use now, not found at the last start (last_start: 1 found, 0 not found, -1 not
+recorded; with no record, an earlier start that told the player MCC was missing counts), not told before */
+int ae_mcc_found_notice_due(int last_start, int missing_told_before, int state, int use, int told);
 /* whether a path is one the settings can keep: not empty, under 256
 characters, no control characters */
 int ae_mcc_path_storable(const char *path);
@@ -269,6 +272,11 @@ int ae_mcc_offer_pending(char *root, size_t size);
 void ae_mcc_offer_answered(int use);
 /* MCC not found by this version's first start (and game.mcc_use not "no"): told once a version */
 int ae_mcc_missing_pending(void);
+/* the MCC FOUND notice (ae_mcc_offer.c) is due: records this start's result in game.mcc_last_start (found: 1; not found or
+incomplete: 0) and says whether MCC turned up since the last start. Call it once a start, before the other two dialogs */
+int ae_mcc_found_notice_pending(void);
+/* the notice was shown: never shown again */
+void ae_mcc_found_notice_told(void);
 void ae_mcc_missing_told(void);
 /* the detection run again (LOOK AGAIN): its state */
 int ae_mcc_redetect(void);

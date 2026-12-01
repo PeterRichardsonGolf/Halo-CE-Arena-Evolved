@@ -498,7 +498,8 @@ static void search_update(void)
 			unsigned long theirs = seen_build_of(p->addresses[mm.trying]);
 
 			/* (no answer is not a refusal: the search's end reads as before for it) */
-			if (!failure.reason[0] || !strcmp(failure.reason, ae_string(AE_STR_ERR_NO_ANSWER)))
+			if (!failure.reason[0] || !strcmp(failure.reason, ae_string(AE_STR_ERR_NO_ANSWER)) ||
+				!strcmp(failure.reason, ae_string(AE_STR_ERR_HUNG_UP)))
 				snprintf(mm.line, sizeof(mm.line), "%s did not answer, trying the next %s server", name, p->label);
 			else
 			{

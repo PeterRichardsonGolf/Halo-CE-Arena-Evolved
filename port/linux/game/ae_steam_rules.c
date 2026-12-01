@@ -248,7 +248,7 @@ char const *ae_steam_file_state_text(int state)
 {
 	switch (state)
 	{
-	case AE_STEAM_FILE_HERE: return "HERE";
+	case AE_STEAM_FILE_HERE: return "DOWNLOADED";
 	case AE_STEAM_FILE_MISSING: return "MISSING";
 	case AE_STEAM_FILE_DOWNLOADING: return "DOWNLOADING";
 	case AE_STEAM_FILE_NEXT: return "NEXT";

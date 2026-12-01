@@ -47,11 +47,11 @@ int ae_host_rule_writes(int row, int index, struct ae_host_rule_write writes[2])
 /* the config setting a row reads (VOTES NEEDED: the threshold; its percent is network.votekick_percent) */
 char const *ae_host_rule_setting(int row);
 
-/* the row's help; locked: TEXT CHAT held OFF in a PUBLIC game. The line ends "Kept for the games this PC hosts." */
-char const *ae_host_rule_help(int row, int locked);
+/* the row's help. The line ends "Kept for the games this PC hosts." */
+char const *ae_host_rule_help(int row);
 
-/* HOST RULES...'s summary: "TEAMS BALANCED, VOICE ON", with ", CHAT OFF" when text chat is off or held. The text of
-network.text_chat, network.team_change and network.voice_mode, locked as above */
-void ae_host_rules_summary(char const *chat, char const *team, char const *voice, int locked, char *out, int size);
+/* HOST RULES...'s summary: "TEAMS BALANCED, VOICE ON", with ", CHAT OFF" when text chat is off. The text of
+network.text_chat, network.team_change and network.voice_mode */
+void ae_host_rules_summary(char const *chat, char const *team, char const *voice, char *out, int size);
 
 #endif

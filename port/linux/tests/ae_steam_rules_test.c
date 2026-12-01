@@ -213,7 +213,7 @@ int main(void)
 	CHECK(ae_steam_file_state(&status, 2) == AE_STEAM_FILE_NEXT);
 	status.files_known = 0;
 	CHECK(ae_steam_file_state(&status, 0) == AE_STEAM_FILE_CHECKING);
-	CHECK(!strcmp(ae_steam_file_state_text(AE_STEAM_FILE_HERE), "HERE") &&
+	CHECK(!strcmp(ae_steam_file_state_text(AE_STEAM_FILE_HERE), "DOWNLOADED") &&
 		!strcmp(ae_steam_file_state_text(AE_STEAM_FILE_MISSING), "MISSING") &&
 		!strcmp(ae_steam_file_state_text(AE_STEAM_FILE_DOWNLOADING), "DOWNLOADING") &&
 		!strcmp(ae_steam_file_state_text(AE_STEAM_FILE_NEXT), "NEXT") &&

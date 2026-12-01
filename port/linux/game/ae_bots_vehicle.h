@@ -17,7 +17,7 @@ bots alike; the vehicles are the gametype's (its vehicle set).
   too: it rides home without pulling a trigger).
 - Leaving: wrecked, flipped, no driver a while, a vehicle parked a while, near
   its goal or carried away from it (ae_bots_vehicle_rules.h has the numbers).
-- DRIVER (debug.bot_vehicles 1: the open maps and maps with a nav file of routes; 2: everywhere): an empty
+- DRIVER (debug.bot_vehicles 1: the open maps of ae_bots_vehicle_map_is_open, Blood Gulch; 2: everywhere): an empty
   Warthog or Ghost near its way when its goal is far; it steers for the route's
   points (the walkable surfaces' path, searched from the vehicle), slows for
   turns, backs off when stalled, waits a moment for a teammate bot on its way
@@ -27,8 +27,8 @@ bots alike; the vehicles are the gametype's (its vehicle set).
 
 halo.log: "bots: bot N took the <seat> seat of a <vehicle>", "bots: bot N left
 the <vehicle> (<reason>)", each minute "bots: vehicle tick T: ...".
-debug.bot_vehicles: 0 never, 1 seats and driving on the open maps and maps with routes (default), 2 seats and driving
-everywhere.
+debug.bot_vehicles: 0 never, 1 seats everywhere and driving on the open maps (Blood Gulch; the default), 2 seats and
+driving everywhere.
 Included by ae_bots.h, after cseries.h.
 */
 

@@ -249,6 +249,13 @@ A co-op entry (`<level>:coop`) is ended as a game is: by `sv_end_game`,
 It has no scores: the server goes back to the lobby at once (no postgame),
 and a level won ends it with `game_ended`'s reason `score`.
 
+`server.password` and a tunnel agent: a player who joins through a tunnel or
+relay agent (an address in `server.tunnel_addresses`, which is the computer's
+own addresses by default) cannot prove the password, and is refused. Give a
+passworded server a direct port; the server logs one warning at start when
+`server.tunnel_addresses` is a list of addresses, or at the first refused join
+when it is `auto`.
+
 `sv_set` (and the settings of the web page, `PUT /api/settings`) changes
 these settings, which `sv_settings` and `GET /api/settings` list:
 `server.name`, `server.max_players`, `server.min_players`,
@@ -523,13 +530,8 @@ event. An older game is told the game is closed.
 
 A dedicated server's text chat is its `network.text_chat`'s, listed or
 not: `on` by default (lines with links refused), `links`, or `off`, live
-(`sv_set network.text_chat off`). A game a player hosts has no text chat
-while it is listed in the server browser; a dedicated server is the
-exception, and the players who join it from the browser's dedicated servers
-have the chat as it says, as long as a master server lists it (the
-masters' word that it is an approved operator's; a listing's own flag is
-not enough, so a dedicated server listed by the brokers alone, before its
-operator is approved, has none for them).
+(`sv_set network.text_chat off`). A game a player hosts follows its own
+host's `network.text_chat` the same way, listed or not.
 
 The settings `sv_set` does not change (`server.web_viewer_password`,
 `server.web_owner_password`, `server.web_port`, `server.web_bind`, `server.web_trusted_proxy`, `server.web_insecure_http`, `server.web_hosts`, the
@@ -1054,6 +1056,15 @@ teams instead (if it has one); it is checked when the lobby opens and
 again when its countdown would begin. With no entry left, the server
 stops with exit code 3 (2 when no rotation map is there), or plays
 `bloodgulch:slayer` with `server.rotation_fallback`.
+
+A player alone on a server waits for another one when `server.min_players` is
+2 or more: the lobby does not count down, and a game that ends with one
+player left goes back to the lobby and waits again (the bots of
+`server.bots_fill` count toward it). The lobby of the
+AE menus says how many players it waits for ("Starts when 2 people are in. 1
+is in now."), and the classic menus' lobby of a client alone in a team game
+says "Waiting for another player" (not "You must form 2 teams"). With the
+default `server.min_players` of 1 a lone player starts the countdown.
 
 ## Gametype files
 

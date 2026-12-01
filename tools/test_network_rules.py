@@ -121,15 +121,15 @@ def test_policy_setting_is_documented():
 
 
 def test_the_version_and_the_wire():
-    """(Arena Evolved: OpenCE's network 44 on a Delta wire of its own, chupa-38z; network 30 to 32, 34 to 36, 38 to 44 are
+    """(Arena Evolved: OpenCE's network 44 on a Delta wire of its own, chupa-38z; network 30 to 32, 34 to 36, 38 to 43 are
     OpenCE's breaking raises, and its range is the wire alone: port/linux/src/ae_delta_wire.c)"""
     limits = (ROOT / "port/linux/include/halo_port_limits.h").read_text(encoding="utf-8")
     delta = (ROOT / "port/linux/include/delta.h").read_text(encoding="utf-8")
     assert "#define HALO_PORT_NETWORK_VERSION 44\n" in limits
-    assert "#define HALO_PORT_NETWORK_VERSION_MINIMUM 44\n" in limits
+    assert "#define HALO_PORT_NETWORK_VERSION_MINIMUM 43\n" in limits
     assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 44\n" in limits
     assert '#define DELTA_WIRE "chupa-38z"' in delta
-    for number in (30, 31, 32, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44):
+    for number in (30, 31, 32, 34, 35, 36, 38, 39, 40, 41, 42, 43):
         assert re.search(rf'X\({number}, "build-\d+", breaking\)', delta)
 
 

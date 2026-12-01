@@ -53,4 +53,7 @@ address (host byte order) is one: a tunnel agent's, whose every player comes fro
 int ae_flow_address_is_tunnel(char const *setting, int dedicated, unsigned long address, unsigned long const *own,
 	long own_count);
 
+/* whether the setting is just "auto" (spaces around it and the case ignored), not a list of addresses */
+int ae_flow_tunnel_setting_is_auto(char const *setting);
+
 #endif

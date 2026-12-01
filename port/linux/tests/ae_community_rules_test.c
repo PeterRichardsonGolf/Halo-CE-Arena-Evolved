@@ -120,12 +120,39 @@ static void guard(void)
 	CHECK(ae_community_input_open((unsigned long)-200, 300));
 }
 
+static void first_profile(void)
+{
+	/* none, or one with the default name: asked */
+	CHECK(ae_first_profile_asks(0, 0, 0, 0));
+	CHECK(ae_first_profile_asks(0, 0, 0, 1));
+	CHECK(ae_first_profile_asks(0, 0, 1, 1));
+	/* one with a name of its own, or more than one: not */
+	CHECK(!ae_first_profile_asks(0, 0, 1, 0));
+	CHECK(!ae_first_profile_asks(0, 0, 2, 0));
+	CHECK(!ae_first_profile_asks(0, 0, 2, 1));
+	/* answered, or headless: never */
+	CHECK(!ae_first_profile_asks(1, 0, 0, 0));
+	CHECK(!ae_first_profile_asks(0, 1, 0, 0));
+	CHECK(!ae_first_profile_asks(1, 1, 1, 1));
+
+	CHECK(ae_profile_name_is_default("Player"));
+	CHECK(ae_profile_name_is_default(" player "));
+	CHECK(ae_profile_name_is_default("PLAYER"));
+	CHECK(!ae_profile_name_is_default("Player1"));
+	CHECK(!ae_profile_name_is_default("Players"));
+	CHECK(!ae_profile_name_is_default(""));
+	CHECK(!ae_profile_name_is_default("   "));
+	CHECK(!ae_profile_name_is_default("Pl ayer"));
+	CHECK(!ae_profile_name_is_default(NULL));
+}
+
 int main(void)
 {
 	states();
 	who_is_asked();
 	answers();
 	guard();
+	first_profile();
 	if (failures)
 	{
 		printf("%d failures\n", failures);

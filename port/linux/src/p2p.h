@@ -131,9 +131,17 @@ reached only by its invite. Going private makes a new invite, if the old one
 was listed */
 void p2p_set_hosting_public(int public);
 /* whether the game this machine hosts is listed in everyone's server
-browser (PUBLIC, and network.public_lobby): the text chat is off in one a
-player hosts (a dedicated server's follows network.text_chat) */
+browser (PUBLIC, and network.public_lobby) */
 int p2p_hosting_listed(void);
+/* the network version a host advertises (its game's advertisement, its listings): network.advertise_version's when this
+build announces its own and plays with it, else the announced one; in a game on an MCC map (mcc) one an MCC game plays
+with (halo_port_limits.h). The _for_map form takes the map's name. */
+unsigned int network_version_advertised(int mcc);
+/* whether the game this machine hosts has a password (Server Setup's PASSWORD, server.password:
+p2p_set_hosting_password): its host then takes a join that comes from the internet straight to its port only
+as ae_net_door_rules.h says */
+int p2p_hosting_has_password(void);
+unsigned int network_version_advertised_for_map(const char *map);
 /* the password of the game hosted for the internet (Server Setup's
 PASSWORD; NULL or empty: none): its listing lets only those who know it
 join from the server browser (its invite link still joins it). Setting or
@@ -237,14 +245,8 @@ invite), remembering its host: nonzero if it held an invite */
 int p2p_join_listing(const struct p2p_listing *listing);
 /* whether this machine is in the public game it joined from the server
 browser: the tunnel still reaches its host, and no other invite was joined
-since. Such a game has no text chat, whatever its host says
-(port/linux/game/network_chat.c), unless it is a dedicated server's: */
+since */
 int p2p_joined_listed_host(void);
-/* whether the public game joined (p2p_joined_listed_host) is a dedicated
-server's that a master server lists: an approved operator's, whose chat
-follows its network.text_chat (a listing's own dedicated flag, which any
-host may set, is not enough) */
-int p2p_joined_listed_dedicated(void);
 /* the key ids of the masters that listed the game being joined, if it was
 joined from the server browser (master_key_ids): how many, 0 if not known (an
 invite's, a LAN's) */

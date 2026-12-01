@@ -36,6 +36,7 @@ enum
 	AE_JH_HELD,             /* (0.7.9) code 74: kicked a moment ago, held out; the minutes ride the code (detail) */
 	AE_JH_NO_PLAYER,        /* (0.7.9) code 76: joined the lobby and added no player in time */
 	AE_JH_ADMIN_SLOTS,      /* (0.7.9) code 77: the last places are kept for the server's admins */
+	AE_JH_HUNG_UP,          /* the host closed the connection before it answered the join (no refusal came) */
 	AE_JH_CAUSES
 };
 

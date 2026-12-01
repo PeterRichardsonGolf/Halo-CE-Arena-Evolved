@@ -36,6 +36,28 @@ int main(void)
 		!ae_seat_step_of_name("12"));
 	CHECK(!strcmp(ae_seat_step_name(5), "ELITE") && !strcmp(ae_seat_level_name(0), "RECRUIT") &&
 		!strcmp(ae_seat_step_name(0), "?") && !strcmp(ae_seat_level_name(7), "?"));
+	/* (the range the seats hold: one step, or lowest - highest; none: nothing) */
+	{
+		char range[40];
+
+		ae_seat_clear(&table);
+		CHECK(!ae_seat_range_text(&table, 0, range, sizeof(range)) && !range[0]);
+		ae_seat_set(&table, 0, 4, 2);
+		ae_seat_set(&table, 5, 4, 7);
+		CHECK(ae_seat_range_text(&table, 0, range, sizeof(range)) && !strcmp(range, "HEROIC"));
+		ae_seat_set(&table, 9, 3, 1);
+		CHECK(ae_seat_range_text(&table, 0, range, sizeof(range)) && !strcmp(range, "NORMAL - HEROIC"));
+		ae_seat_set(&table, 2, 7, 7);
+		CHECK(ae_seat_range_text(&table, 0, range, sizeof(range)) && !strcmp(range, "NORMAL - DEMON"));
+		CHECK(ae_seat_range_text(&table, 0, range, 7) && !strcmp(range, "NORMAL"));
+		/* (the movement steps: seats 0, 5, 9, 2 hold 2, 7, 1, 7) */
+		CHECK(ae_seat_range_text(&table, 1, range, sizeof(range)) && !strcmp(range, "RECRUIT - DEMON"));
+		ae_seat_clear(&table);
+		ae_seat_set(&table, 1, 5, 3);
+		CHECK(ae_seat_range_text(&table, 1, range, sizeof(range)) && !strcmp(range, "NORMAL"));
+		CHECK(!ae_seat_range_text(&table, 1, range, 0));
+		ae_seat_clear(&table);
+	}
 	if (failures)
 		printf("%d failures\n", failures);
 	else

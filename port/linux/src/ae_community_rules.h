@@ -75,4 +75,11 @@ void ae_community_answer(int use, int list_row_on, struct ae_community_writes *w
 AE_COMMUNITY_INPUT_GUARD_MS (the clock wrapping is allowed for) */
 int ae_community_input_open(unsigned long opened_at, unsigned long now);
 
+/* the first start's profile step: asked once, never headless, when no profile has a name of its own (none, or the one
+profile is called by the default name) */
+int ae_first_profile_asks(int asked, int headless, int profile_count, int only_profile_is_default);
+
+/* "Player" (the name a player with no profile gets in games), spaces around it and the case ignored */
+int ae_profile_name_is_default(const char *name);
+
 #endif

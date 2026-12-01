@@ -98,6 +98,10 @@ int main(void)
 	expect(ae_flow_same_machine("abc", NULL), 0, "none known: not the other machine");
 	expect(ae_flow_same_machine("", ""), 0, "neither told: not the same machine");
 	expect(ae_flow_same_machine(NULL, NULL), 0, "neither known: not the same machine");
+	expect(ae_flow_tunnel_setting_is_auto("auto") && ae_flow_tunnel_setting_is_auto(" AUTO ") && ae_flow_tunnel_setting_is_auto("Auto"), 1,
+		"auto in any case");
+	expect(ae_flow_tunnel_setting_is_auto("auto, 10.0.0.5") || ae_flow_tunnel_setting_is_auto("") || ae_flow_tunnel_setting_is_auto("10.0.0.5") ||
+		ae_flow_tunnel_setting_is_auto(NULL), 0, "a list or none is not auto");
 	/* the host's rule for a machine that joins from an address another is at: the same hardware id, and not a tunnel
 	agent's address (every player of a tunnel shares it) */
 	expect(!ae_flow_address_is_tunnel("auto", 1, IP, own, 2) && ae_flow_same_machine("abc", "abc"), 0,

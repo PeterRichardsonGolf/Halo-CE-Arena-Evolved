@@ -72,6 +72,8 @@ Called from the main loop every frame (main.c).
 #include "ae_weapon_selection_game.h" /* AE hook */
 #include <string.h>
 
+#include "ae_net_flow_rules.h"
+
 /* the platform layer's (port/linux/src/port_config.c) */
 const char *config_string(char const *name);
 int config_boolean(char const *name);
@@ -2604,6 +2606,11 @@ void server_update(
 			server_log(_server_log_info, "server", "ready (tunnel %ld/udp, web %s, listing %s)",
 				config_boolean("network.online") ? config_integer("network.tunnel_port") : 0L, web,
 				!config_boolean("network.online") ? "LAN only" : config_boolean("server.public") ? "public" : "by invite");
+			/* (a join through a tunnel agent carries no password proof; "auto" says it at the first refused join instead) */
+			if (config_string("server.password")[0] && config_string("server.tunnel_addresses")[0] &&
+				!ae_flow_tunnel_setting_is_auto(config_string("server.tunnel_addresses")))
+				server_log(_server_log_warning, "server", "server.password with server.tunnel_addresses: players through the "
+					"tunnel cannot prove the password and are refused; give passworded servers a direct port.");
 		}
 	}
 	server.status_file_seconds += seconds;

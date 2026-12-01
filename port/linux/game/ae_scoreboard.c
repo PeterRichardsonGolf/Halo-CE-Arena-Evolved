@@ -217,6 +217,22 @@ boolean ae_scoreboard_on(void)
 	return (boolean)(game_engine && ae_hud_style_is_ae());
 }
 
+void platform_log(char const *format, ...);
+
+void ae_scoreboard_log_view(long local_player_index, boolean back_held, real fade)
+{
+	static boolean held[MAXIMUM_LOCAL_PLAYERS];
+
+	if (local_player_index < 0 || local_player_index >= MAXIMUM_LOCAL_PLAYERS)
+		return;
+	if (back_held && !held[local_player_index])
+		platform_log("scoreboard: view %ld BACK held: drawn by %s, hud style %s, %d players on the screen, view %dx%d, fade %.2f",
+			local_player_index + 1, ae_scoreboard_on() ? "AE" : "the game", ae_hud_style_is_ae() ? "ae" : "classic",
+			(int)local_player_count(), (int)(render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0),
+			(int)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0), (double)fade);
+	held[local_player_index] = back_held;
+}
+
 boolean ae_scoreboard_hides_hud(short local_player_index)
 {
 	/* (game over too: the engine's own messages are drawn after the HUD, by game_engine_post_rasterize) */

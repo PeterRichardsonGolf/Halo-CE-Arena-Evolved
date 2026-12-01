@@ -22,7 +22,10 @@ Its log: the glue's ("ae profiles: ..."), "ae profiles screen: open", "ae profil
 
 #include "cseries.h"
 #include "interface/player_ui.h"
+#include "../src/ae_community_rules.h"
 #include "../src/ae_draw.h"
+#include "ae_community_screen.h"
+#include "ae_hooks.h"
 #include "ae_glue_profile_move.h"
 #include "ae_glue_profiles.h"
 #include "ae_motion.h"
@@ -36,6 +39,9 @@ Its log: the glue's ("ae profiles: ..."), "ae profiles screen: open", "ae profil
 #include "menu_chief.h"
 
 void platform_log(char const *format, ...);
+/* port_config.c */
+int config_boolean(const char *name);
+int config_write_boolean(const char *name, int value);
 unsigned long system_milliseconds(void);
 boolean game_in_progress(void);
 boolean main_menu_is_active(void);
@@ -123,7 +129,20 @@ static struct
 	short for_player;
 	ae_screen_profiles_made for_done;
 	void *for_context;
+	/* the first start's NAME YOUR PROFILE page (0: PROFILES' own; 1 live; 2 staged): required, refusals inline in the
+	field, nothing with the name in the log */
+	int first_start;
+	unsigned long opened_at;
+	char error[96];
+	char error_for[AE_TEXT_MAXIMUM];
+	/* the profile could not be made or renamed (not a name rule): B leaves the page, for this run */
+	int leave_ok;
 } screen;
+
+/* the first start's page was left with B after the profile could not be saved: not asked again this run */
+static int first_skipped;
+
+#define FIRST_ASKED_KEY "game.first_profile_asked"
 
 static struct ae_screen_class const profiles_class;
 static void rows_files(void);
@@ -599,14 +618,99 @@ static int edit_pointer(struct ae_pointer const *pointer)
 
 /* ---------- NEW PROFILE */
 
+static int first_error_shown(void);
+
 static void name_field(struct ae_field *field)
 {
 	memset(field, 0, sizeof(*field));
 	field->label = "NAME";
 	field->placeholder = "Up to 11 characters";
 	field->text = &screen.name;
-	field->flags = AE_FIELD_FOCUSED | (screen.typing ? AE_FIELD_EDITING : 0);
+	field->flags = AE_FIELD_FOCUSED | (screen.typing ? AE_FIELD_EDITING : 0) | (first_error_shown() ? AE_FIELD_ERROR : 0);
+	/* (the error's own line is drawn by the page, in menu blue: the widget's is one blank space) */
+	field->error = first_error_shown() ? " " : NULL;
 	field->caret_since = screen.caret_since;
+}
+
+/* ---------- the first start's page: its refusals */
+
+/* whether the inline error stands (it goes as soon as the text is another one) */
+static int first_error_shown(void)
+{
+	return screen.first_start && screen.error[0] && !strcmp(screen.error_for, screen.name.text);
+}
+
+static void first_error(char const *why, char const *kind)
+{
+	snprintf(screen.error, sizeof(screen.error), "%s", why);
+	snprintf(screen.error_for, sizeof(screen.error_for), "%s", screen.name.text);
+	platform_log("ae first start: profile refused (%s)", kind);
+	ae_sound_request(AE_SOUND_FAILURE, 0);
+	/* (a PC that cannot save a profile is not held on this page: B goes on without one) */
+	if (!strcmp(kind, "failed"))
+		screen.leave_ok = 1;
+}
+
+static char const *first_refusal_kind(char const *reason)
+{
+	if (!strcmp(reason, ae_string(AE_STR_ERR_NAME_EMPTY)))
+		return "empty";
+	if (!strcmp(reason, ae_string(AE_STR_ERR_NAME_CHARACTER)))
+		return "character";
+	if (!strcmp(reason, ae_string(AE_STR_ERR_NAME_LONG)))
+		return "long";
+	if (!strcmp(reason, ae_string(AE_STR_ERR_NAME_TAKEN)))
+		return "taken";
+	return "failed";
+}
+
+/* the name typed on the first start's page: made (or the default profile renamed), player 1 plays with it, asked no more */
+static void name_first(void)
+{
+	struct ae_result result;
+	int made = -1, index = screen.editing, spaces;
+
+	/* (nothing, or only spaces: the glue trims, and the staged page makes nothing, so the rule is here for both) */
+	for (spaces = 0; screen.name.text[spaces] == ' '; spaces++)
+		;
+	if (!screen.name.length || !screen.name.text[spaces])
+	{
+		first_error(ae_string(AE_STR_ERR_NAME_EMPTY), "empty");
+		return;
+	}
+	if (ae_profile_name_is_default(screen.name.text))
+	{
+		first_error("Pick your own name: everyone without one is Player.", "default");
+		return;
+	}
+	if (screen.first_start == 1)
+	{
+		/* (the glue's own lines carry the name: hidden while it runs) */
+		ae_profiles_log_names(0);
+		if (screen.renaming)
+			result = ae_profile_rename(screen.editing, screen.name.text);
+		else
+		{
+			result = ae_profile_new(screen.name.text, &made);
+			if (result.ok && made == -1)
+				snprintf(result.reason, sizeof(result.reason), "%s", ae_string(AE_STR_ERR_PROFILE_NEW)), result.ok = 0;
+			index = made;
+		}
+		ae_profiles_log_names(1);
+		if (!result.ok)
+		{
+			first_error(result.reason, first_refusal_kind(result.reason));
+			return;
+		}
+		/* (the profile exists either way; a failed switch leaves player 1 on the profile used last) */
+		(void)ae_profile_switch(0, index);
+		config_write_boolean(FIRST_ASKED_KEY, 1);
+		platform_log("ae first start: profile named");
+	}
+	else
+		platform_log("ae first start: profile named (staged)");
+	ae_sound_request(AE_SOUND_FORWARD, 0);
+	ae_ui_remove(&screen.made);
 }
 
 /* the name typed: the profile made, player 1 plays with it, back to the list on it */
@@ -636,6 +740,11 @@ static void name_create(void)
 	struct ae_result result;
 	int made = -1;
 
+	if (screen.first_start)
+	{
+		name_first();
+		return;
+	}
 	if (screen.renaming)
 	{
 		name_rename();
@@ -703,8 +812,9 @@ static void typing_end(int keep)
 		return;
 	screen.typing = 0;
 	ae_field_edit_end(&screen.field_edit, keep);
-	platform_log("ae profiles screen: name '%s' %s", screen.name.text, keep ? "kept" : "dropped");
-	if (keep && screen.name.length)
+	if (!screen.first_start)
+		platform_log("ae profiles screen: name '%s' %s", screen.name.text, keep ? "kept" : "dropped");
+	if (keep && (screen.name.length || screen.first_start))
 		name_create();
 	else
 		ae_sound_request(keep ? AE_SOUND_FAILURE : AE_SOUND_BACK, 0);
@@ -721,7 +831,7 @@ static void keyboard_done(int keep, void *context)
 		screen.caret_since = ae_motion_now();
 		return;
 	}
-	if (keep && screen.name.length)
+	if (keep && (screen.name.length || screen.first_start))
 		name_create();
 }
 
@@ -761,6 +871,131 @@ static void draw_new(void)
 		screen.for_player == 2 ? "Letters, numbers and spaces. Player 3 plays with it once it is made." :
 		screen.for_player == 3 ? "Letters, numbers and spaces. Player 4 plays with it once it is made." :
 		"Letters, numbers and spaces. Player 1 plays with it once it is made.");
+}
+
+/* ---------- the first start's page (the first-start pages' frame: a lead and the field on the left, a card on the right) */
+
+static void first_put(struct ae_density const *d, int font, float size, float x, float baseline, unsigned int color,
+	char const *text, float tracking)
+{
+	float top = baseline - ae_draw_cap_height(font, size), shadow = 1.5f * d->unit;
+
+	if (tracking > 0.0f)
+	{
+		ae_draw_text_tracked(font, size, tracking, x + shadow, top + shadow, AE_ALIGN_LEFT, 0x000000AAu, text);
+		ae_draw_text_tracked(font, size, tracking, x, top, AE_ALIGN_LEFT, color, text);
+	}
+	else
+	{
+		ae_draw_text(font, size, x + shadow, top + shadow, AE_ALIGN_LEFT, 0x000000AAu, text);
+		ae_draw_text(font, size, x, top, AE_ALIGN_LEFT, color, text);
+	}
+}
+
+static float first_paragraph(struct ae_density const *d, int draw, float x, float baseline, float width, float size,
+	float pitch, unsigned int color, char const *text, int maximum)
+{
+	char lines[6][160];
+	int count = ae_wrap_text(AE_FONT_BODY, size, text, width, lines, maximum > 6 ? 6 : maximum), index;
+
+	for (index = 0; index < count; index++)
+		if (draw)
+			first_put(d, AE_FONT_BODY, size, x, baseline + (float)index * pitch, color, lines[index], 0.0f);
+	return baseline + (float)(count > 0 ? count - 1 : 0) * pitch;
+}
+
+static void first_label(struct ae_density const *d, int draw, float x, float baseline, char const *text)
+{
+	if (draw)
+		first_put(d, AE_FONT_BODY, d->unit * 14.5f, x, baseline, AE_COLOR_MUTED, text, 0.14f);
+}
+
+/* the lead, the NAME field and the line under it; the bottom, from y0 (draw 0 measures, and leaves the field's well) */
+static float first_left(struct ae_density const *d, int draw, float x, float y0, float width)
+{
+	float unit = d->unit, body = unit * 21.0f, note = unit * 18.0f, pitch = unit * 31.0f, baseline, field_top;
+	struct ae_field field;
+	struct ae_rect well;
+	char const *lead = screen.renaming ?
+		"Your profile is still called Player. Pick the name other players see: in lobbies, on the scoreboard and in chat." :
+		"Pick the name other players see: in lobbies, on the scoreboard and in chat. Player 1 plays with it.";
+
+	baseline = first_paragraph(d, draw, x, y0 + unit * 24.0f, width * 0.74f, body, pitch, AE_COLOR_TITLE, lead, 3);
+	field_top = baseline + unit * 40.0f;
+	name_field(&field);
+	ae_field_well(d, x, field_top, width, &field, &well);
+	if (draw)
+	{
+		(void)ae_widget_field(d, x, field_top, width, &field, HIT_FIELD);
+		screen.well = well;
+		if (first_error_shown())
+			ae_draw_text(AE_FONT_BODY, note, x, well.y + well.height + unit * 18.0f, AE_ALIGN_LEFT, AE_COLOR_WARNING,
+				screen.error);
+		else
+			ae_draw_text(AE_FONT_BODY, note, x, well.y + well.height + unit * 18.0f, AE_ALIGN_LEFT, AE_COLOR_MUTED,
+				"Letters, numbers and spaces. Not \"Player\": that is the name for no profile.");
+	}
+	return well.y + well.height + unit * 18.0f + note - y0;
+}
+
+static float first_card(struct ae_density const *d, int draw, float x, float y0, float width)
+{
+	float unit = d->unit, inner = width - unit * 56.0f, tx = x + unit * 28.0f, baseline, small = unit * 15.0f;
+	float body = unit * 19.0f, pitch = unit * 28.0f, rule_x = x + unit * 20.0f, rule_width = width - unit * 40.0f;
+
+	baseline = y0 + unit * 46.0f;
+	first_label(d, draw, tx, baseline, "WHO SEES IT");
+	baseline = first_paragraph(d, draw, tx, baseline + unit * 38.0f, inner * 0.92f, body, pitch, AE_COLOR_TEXT,
+		"Players in the games you host or join. With GAME STATS on, the match pages too.", 3);
+	baseline += unit * 40.0f;
+	if (draw)
+		ae_draw_rect(rule_x, baseline - unit * 8.0f, rule_width, 1.0f, 0.0f, AE_COLOR_RULE);
+	baseline += unit * 30.0f;
+	first_label(d, draw, tx, baseline, "WHAT IT KEEPS");
+	baseline = first_paragraph(d, draw, tx, baseline + unit * 38.0f, inner * 0.92f, body, pitch, AE_COLOR_TEXT,
+		"Your colour, controls, campaign progress and service record, on this PC.", 3);
+	baseline += unit * 40.0f;
+	if (draw)
+		ae_draw_rect(rule_x, baseline - unit * 8.0f, rule_width, 1.0f, 0.0f, AE_COLOR_RULE);
+	baseline += unit * 30.0f;
+	first_label(d, draw, tx, baseline, "CHANGE IT LATER");
+	if (draw)
+		first_put(d, AE_FONT_ROW, unit * 18.0f, tx, baseline + unit * 32.0f, AE_COLOR_TITLE, "PROFILES > EDIT > RENAME", 0.0f);
+	return baseline + unit * 32.0f + unit * 48.0f - y0;
+}
+
+static void draw_first_start(void)
+{
+	struct ae_flow_screen *flow = &screen.made.flow;
+	struct ae_layout layout;
+	struct ae_density content;
+	float scale = ae_settings_ui_scale(), fit, x, width, y0, panel_x, panel_width, help_baseline, room, card_height;
+	char const *help;
+
+	ae_draw_current_layout(&layout);
+	x = ae_flow_left_x(flow);
+	width = flow->frame.rect.width * AE_FLOW_ROWS_WIDTH;
+	y0 = ae_frame_y(&flow->frame, AE_FLOW_CONTENT_Y);
+	panel_x = flow->frame.rect.x + flow->frame.rect.width * AE_FLOW_PANEL_X + ae_flow_u(flow, AE_FLOW_INSET_U);
+	panel_width = ae_flow_right_x(flow) - ae_flow_u(flow, AE_FLOW_INSET_U) - panel_x;
+	help_baseline = ae_flow_content_bottom(flow) - ae_flow_u(flow, 44.0f);
+	room = help_baseline - ae_draw_cap_height(AE_FONT_BODY, ae_flow_u(flow, 21.0f)) - ae_flow_u(flow, 12.0f) - y0;
+	/* (a little smaller, in 4 % steps down to 60 %, until both columns fit: UI SCALE 130 %) */
+	for (fit = 1.0f; fit > 0.6f; fit -= 0.04f)
+	{
+		ae_density_full(layout.height * layout.scale, scale * fit, &content);
+		if (first_left(&content, 0, x, y0, width) <= room && first_card(&content, 0, panel_x, y0, panel_width) <= room)
+			break;
+	}
+	first_left(&content, 1, x, y0, width);
+	card_height = first_card(&content, 0, panel_x, y0, panel_width);
+	ae_draw_rect(panel_x, y0, panel_width, card_height, 0.0f, AE_COLOR_PANEL);
+	ae_draw_rect(panel_x, y0, panel_width, ae_flow_u(flow, 3.0f) * fit, 0.0f, AE_COLOR_ACCENT);
+	first_card(&content, 1, panel_x, y0, panel_width);
+	help = screen.typing ? (screen.renaming ? "Enter renames it. Esc puts the name back." :
+		"Enter makes the profile. Esc puts the name back.") :
+		"A name is needed to go on. A opens the keyboard; on a keyboard, type and press Enter.";
+	first_put(&flow->density, AE_FONT_BODY, ae_flow_u(flow, 21.0f), x, help_baseline, AE_COLOR_TITLE, help, 0.0f);
 }
 
 /* ---------- the screen */
@@ -827,14 +1062,26 @@ static void profiles_draw(struct ae_screen *instance)
 		}
 		break;
 	default:
-		ae_flow_title(flow, screen.renaming ? "RENAME" : "NEW PROFILE", screen.renaming ? screen.editing_name : "PROFILES");
-		draw_new();
+		if (screen.first_start)
+		{
+			ae_flow_title(flow, screen.renaming ? "NAME YOUR PROFILE" : "NEW PROFILE", "BEFORE YOU PLAY");
+			draw_first_start();
+		}
+		else
+		{
+			ae_flow_title(flow, screen.renaming ? "RENAME" : "NEW PROFILE",
+				screen.renaming ? screen.editing_name : "PROFILES");
+			draw_new();
+		}
 		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_A,
 			screen.renaming ? (screen.typing ? "Rename it" : "Type a name") : screen.typing ? "Make it" : "Name it",
 			AE_ACTION_ACCEPT);
 		break;
 	}
-	flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_B, ae_string(AE_STR_BACK), AE_ACTION_BACK);
+	/* (the first start's page cannot be left: no B prompt) */
+	if (!(page->kind == PAGE_NEW && screen.first_start && !screen.leave_ok))
+		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_B, page->kind == PAGE_NEW && screen.first_start ? "Play without" :
+			ae_string(AE_STR_BACK), AE_ACTION_BACK);
 	ae_flow_draw_prompts(flow);
 }
 
@@ -1226,6 +1473,15 @@ static int profiles_handle(struct ae_screen *instance, struct ae_event const *ev
 
 	if (page->kind == PAGE_NEW)
 	{
+		/* (the first start's page: the press that answered the page before it is not taken) */
+		if (screen.first_start && !screen.typing &&
+			(event->action == AE_ACTION_ACCEPT || event->action == AE_ACTION_START || event->action == AE_ACTION_BACK) &&
+			!ae_community_input_open(screen.opened_at, ae_motion_now()))
+		{
+			if (event->action == AE_ACTION_BACK)
+				ae_sound_request(AE_SOUND_FAILURE, 0);
+			return 1;
+		}
 		/* (typing: Enter or START keeps (and makes it), Esc or B restores; the rest is the typing's) */
 		if (screen.typing)
 		{
@@ -1236,7 +1492,23 @@ static int profiles_handle(struct ae_screen *instance, struct ae_event const *ev
 			return 1;
 		}
 		if (event->action == AE_ACTION_BACK)
+		{
+			/* (required: B stays on the page and says so) */
+			if (screen.first_start)
+			{
+				if (screen.leave_ok)
+				{
+					first_skipped = 1;
+					platform_log("ae first start: profile skipped for this run (the profile could not be saved)");
+					ae_sound_request(AE_SOUND_BACK, 0);
+					ae_ui_remove(&screen.made);
+					return 1;
+				}
+				first_error("Pick a name to go on.", "back");
+				return 1;
+			}
 			return 0;
+		}
 		if (event->action == AE_ACTION_ACCEPT)
 		{
 			if (event->device == AE_DEVICE_KEYBOARD_MOUSE)
@@ -1244,7 +1516,7 @@ static int profiles_handle(struct ae_screen *instance, struct ae_event const *ev
 			else
 				keyboard_open();
 		}
-		else if (event->action == AE_ACTION_START && screen.name.length)
+		else if (event->action == AE_ACTION_START && (screen.name.length || screen.first_start))
 			name_create();
 		return 1;
 	}
@@ -1315,7 +1587,7 @@ static void profiles_pointer(struct ae_screen *instance, struct ae_pointer const
 
 	if (ae_prompts_pointer(page->flow.prompts, page->flow.prompt_count, pointer, HIT_PROMPTS, &event))
 	{
-		if (event.action == AE_ACTION_BACK && !screen.typing)
+		if (event.action == AE_ACTION_BACK && !screen.typing && !screen.first_start)
 		{
 			ae_sound_request(AE_SOUND_BACK, 0);
 			ae_ui_pop();
@@ -1327,7 +1599,8 @@ static void profiles_pointer(struct ae_screen *instance, struct ae_pointer const
 	if (page->kind == PAGE_NEW)
 	{
 		/* (a click on the field starts typing into it) */
-		if (pointer->left_clicks && !screen.typing && ae_hit_at(pointer->x, pointer->y, 0, &hit) && hit.id == HIT_FIELD)
+		if (pointer->left_clicks && !screen.typing && ae_hit_at(pointer->x, pointer->y, 0, &hit) && hit.id == HIT_FIELD &&
+			(!screen.first_start || ae_community_input_open(screen.opened_at, ae_motion_now())))
 			typing_begin();
 		return;
 	}
@@ -1343,6 +1616,8 @@ static void profiles_pointer(struct ae_screen *instance, struct ae_pointer const
 
 static void profiles_leave(struct ae_screen *instance)
 {
+	if (page_of(instance)->kind == PAGE_NEW && screen.first_start)
+		platform_log("ae first start: profile closed");
 	if (page_of(instance)->kind == PAGE_NEW && screen.typing)
 	{
 		screen.typing = 0;
@@ -1471,4 +1746,84 @@ int ae_screen_profiles_dev_open(int edit)
 	else if (edit >= 5 && files_begin() && edit == 6)
 		screen.stage_import_ask = 1;
 	return 1;
+}
+
+/* the first start's NAME YOUR PROFILE page: what the profiles on this PC are, and whether it is asked */
+static int first_profile_state(int *rename_index)
+{
+	struct ae_profile_summary list[AE_PROFILES_MAXIMUM];
+	short count = 0;
+
+	*rename_index = -1;
+	if (!ae_profiles_list(list, AE_PROFILES_MAXIMUM, &count).ok)
+		count = 0;
+	if (count == 1 && ae_profile_name_is_default(list[0].name))
+		*rename_index = list[0].index;
+	return ae_first_profile_asks(config_boolean(FIRST_ASKED_KEY), ae_community_headless(), count, *rename_index >= 0);
+}
+
+int ae_first_profile_asking(void)
+{
+	static int answered_no;
+	int rename;
+
+	if (answered_no || first_skipped)
+		return 0;
+	if (first_profile_state(&rename))
+		return 1;
+	answered_no = 1;
+	return 0;
+}
+
+static int first_start_open(int staged)
+{
+	int rename = -1;
+
+	if (ae_ui_holds(&screen.list) || ae_ui_holds(&screen.edit))
+		return 0;
+	if (!staged)
+	{
+		if (ae_ui_depth() || !first_profile_state(&rename))
+			return 0;
+	}
+	else
+		(void)ae_ui_remove(&screen.made);
+	if (ae_ui_holds(&screen.made))
+		return 0;
+	memset(&screen, 0, sizeof(screen));
+	screen.list.kind = PAGE_LIST;
+	screen.edit.kind = PAGE_EDIT;
+	screen.made.kind = PAGE_NEW;
+	screen.files.kind = PAGE_FILES;
+	screen.side_index = -1;
+	screen.first_start = staged ? 2 : 1;
+	screen.opened_at = ae_motion_now();
+	profiles_read();
+	ae_text_init(&screen.name, "", NAME_LIMIT, 0);
+	if (rename >= 0)
+	{
+		screen.renaming = 1;
+		screen.editing = rename;
+		snprintf(screen.editing_name, sizeof(screen.editing_name), "Player");
+	}
+	memset(&screen.made.flow, 0, sizeof(screen.made.flow));
+	screen.made.flow.hit_rows = HIT_ROWS;
+	screen.made.flow.hit_prompts = HIT_PROMPTS;
+	if (!ae_ui_push(&profiles_class, AE_OWNER_ANY, &screen.made))
+		return 0;
+	ae_ui_replace_menus();
+	platform_log("ae first start: profile asked (%s)%s", screen.renaming ? "default name" : "no profile",
+		staged ? " (staged)" : "");
+	(void)ae_settings_ui_scale();
+	return 1;
+}
+
+int ae_screen_profiles_first_start_open(void)
+{
+	return first_start_open(0);
+}
+
+int ae_screen_profiles_first_start_open_staged(void)
+{
+	return first_start_open(1);
 }

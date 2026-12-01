@@ -59,6 +59,7 @@ int ae_join_helper_cause_of_reason(int reason)
 	case AE_STR_ERR_NO_ANSWER: return AE_JH_NO_ANSWER;
 	case AE_STR_ERR_REFUSED: return AE_JH_TURNED_AWAY;
 	case AE_STR_ERR_HOST_CLOSED: return AE_JH_HOST_CLOSED;
+	case AE_STR_ERR_HUNG_UP: return AE_JH_HUNG_UP;
 	case AE_STR_ERR_LOBBY_FULL: return AE_JH_FULL;
 	case AE_STR_ERR_NO_GAME: return AE_JH_NOT_FOUND;
 	default: return AE_JH_GENERIC;
@@ -291,6 +292,12 @@ void ae_join_helper_words(int cause, char const *detail, char const *map, struct
 		words->action_kind = AE_JH_ACTION_AGAIN;
 		set(words->action, (int)sizeof(words->action), "RETRY");
 		break;
+	case AE_JH_HUNG_UP:
+		set(words->title, (int)sizeof(words->title), "THE SERVER HUNG UP");
+		set(words->reason, (int)sizeof(words->reason), "The server closed the connection before it answered. Try again.");
+		words->action_kind = AE_JH_ACTION_AGAIN;
+		set(words->action, (int)sizeof(words->action), "TRY AGAIN");
+		break;
 	case AE_JH_FULL:
 		set(words->title, (int)sizeof(words->title), "THE GAME IS FULL");
 		set(words->reason, (int)sizeof(words->reason), "It takes no more players right now. Try again in a moment: "
@@ -307,8 +314,8 @@ void ae_join_helper_words(int cause, char const *detail, char const *map, struct
 		break;
 	case AE_JH_PASSWORD:
 		set(words->title, (int)sizeof(words->title), "PASSWORD NEEDED");
-		set(words->reason, (int)sizeof(words->reason), "This game has a password, and the one this PC gave was not "
-			"right. Ask the host for it.");
+		set(words->reason, (int)sizeof(words->reason), "This game has a password. Join it from the server browser, "
+			"which asks for it, or from its invite link; a join by address carries none. Ask the host for the password.");
 		words->action_kind = AE_JH_ACTION_AGAIN;
 		set(words->action, (int)sizeof(words->action), "TRY AGAIN");
 		break;

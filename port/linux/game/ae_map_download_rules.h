@@ -104,6 +104,9 @@ later from the same address into the same slot was ignored for good): the refuse
 the connection at the slot now (0 for none), and the refusal's age. It holds while the same address is there, for
 AE_MAP_DOWNLOAD_REFUSAL_MS at most (a refused connection is never counted heard, so it still times out) */
 int ae_map_download_refusal_kept(unsigned long refused_address, unsigned long slot_address, unsigned long age_ms);
+/* what tells one connection from another at a machine slot, behind a tunnel agent (one address for every player) too: from
+the connection's address and the port it connects from. 0 only for no address; two ports of one address differ */
+unsigned long ae_map_download_connection_key(unsigned long address, unsigned long port);
 /* server.map_download_peers kept to 0 .. AE_MAP_DOWNLOAD_PEERS_MOST */
 int ae_map_download_peers_setting(long value);
 /* whether a download peer is let go: silent for idle_ms, or there for visit_ms */

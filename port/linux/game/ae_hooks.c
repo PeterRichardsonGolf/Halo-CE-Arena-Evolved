@@ -22,6 +22,7 @@ screen is open.
 #include "ae_community_screen.h"
 #include "ae_screen_banned.h"
 #include "ae_screen_community.h"
+#include "ae_screen_profiles.h"
 #include "ae_screen_steam_first.h"
 #include "ae_team_override.h"
 #include "ae_glue_player_settings.h"
@@ -573,6 +574,9 @@ static boolean ae_ui_process_body(
 		/* (0.7.6: BANNED PLAYERS, the bans.txt of the data folder) */
 		else if (views == 38)
 			ae_screen_banned_open();
+		/* (the first start's NAME YOUR PROFILE page, staged: makes and writes nothing) */
+		else if (views == 39)
+			ae_screen_profiles_first_start_open_staged();
 		/* (TEST RUN's list screen: needs DEV MODE) */
 		else if (views == 36)
 		{
@@ -614,6 +618,9 @@ static boolean ae_ui_process_body(
 		{
 			if (ae_community_screen_asking())
 				ae_screen_community_open();
+			/* (rc10) the page after it: a name for player 1's profile, when there is none or it is still "Player" */
+			else if (ae_first_profile_asking())
+				ae_screen_profiles_first_start_open();
 			/* (1.0) the page after it: MCC FROM STEAM, for a PC with no MCC and no Steam sign-in, once) */
 			else if (ae_steam_first_start_asking())
 				ae_screen_steam_first_open();

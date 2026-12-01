@@ -16,11 +16,6 @@ static struct widget_instance *named(struct widget_instance *w,char const *name,
  return NULL;
 }
 static void visible_set(struct widget_instance *w,boolean visible){if(w)w->visible=visible;}
-/* menu_functions.c's TEXT CHAT row, which the function holds at OFF while a
-game is listed: none here */
-#define TEXT_CHAT_SPINNER "text_chat_spinner"
-#define TEXT_CHAT_OFF 2
-static int p2p_hosting_listed(void){return 0;}
 /* (Arena Evolved's parts of the function: the gametype edited, its rules, the
 silent options and the game modes: none here, no gametype being edited) */
 struct game_variant {char human_readable_game_description[64];short game_engine_index;};

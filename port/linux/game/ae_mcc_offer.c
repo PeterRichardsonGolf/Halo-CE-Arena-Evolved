@@ -10,6 +10,7 @@ ae_mcc_platform.c's. LOOK AGAIN runs the detection once more and opens the dialo
 
 #include "cseries.h"
 #include "../src/ae_mcc.h"
+#include "ae_community_screen.h"
 #include "ae_mcc_offer.h"
 #include "ae_screen_attention.h"
 
@@ -26,6 +27,13 @@ static void found_picked(short button, void *context)
 	(void)context;
 	ae_mcc_offer_answered(button == 0);
 	platform_log("mcc offer: MCC FOUND answered %s", button == 0 ? "USE MCC FILES" : "NOT NOW");
+}
+
+static void found_notice_picked(short button, void *context)
+{
+	(void)button;
+	(void)context;
+	platform_log("mcc offer: MCC FOUND notice closed");
 }
 
 static int open_found(void)
@@ -61,6 +69,41 @@ static int open_found(void)
 		platform_log("mcc offer: scripted answer %s", scripted);
 		ae_attention_pick(!strcmp(scripted, "use") ? 0 : 1);
 	}
+	return 1;
+}
+
+static int open_found_notice(int staged)
+{
+	static char const *const list[] =
+	{
+		"MCC maps, MCC servers and Halo 1 Workshop maps",
+		"MCC's medals and HD HUD",
+		"MCC's music and announcers in the menus",
+	};
+	struct ae_attention_spec spec;
+
+	memset(&spec, 0, sizeof(spec));
+	spec.title = "MCC FOUND";
+	spec.body = "Halo: The Master Chief Collection is on this PC now. Arena Evolved reads its files, never changes them, "
+		"and turns these on:";
+	spec.list = list;
+	spec.list_count = 3;
+	spec.buttons[0] = "CONTINUE";
+	spec.button_count = 1;
+	spec.focus = 0;
+	spec.danger = -1;
+	spec.back = 0;
+	spec.note = "SETTINGS > SYSTEM > MCC > MCC FILES turns it off.";
+	spec.back_label = "Continue";
+	if (have_density)
+		spec.density = offer_density;
+	spec.picked = found_notice_picked;
+	if (!ae_attention_open(&spec))
+		return 0;
+	/* (told once, even when the game closes with it up) */
+	if (!staged)
+		ae_mcc_found_notice_told();
+	platform_log("mcc offer: MCC FOUND notice shown%s", staged ? " (staged)" : "");
 	return 1;
 }
 
@@ -119,8 +162,20 @@ static int open_missing(void)
 	return 1;
 }
 
+int ae_mcc_offer_open_found_notice_staged(struct ae_density const *density)
+{
+	if (density)
+	{
+		offer_density = *density;
+		have_density = 1;
+	}
+	return open_found_notice(1);
+}
+
 int ae_mcc_offer_open(struct ae_density const *density)
 {
+	int notice = 0;
+
 	if (offered)
 		return 0;
 	offered = 1;
@@ -129,8 +184,14 @@ int ae_mcc_offer_open(struct ae_density const *density)
 		offer_density = *density;
 		have_density = 1;
 	}
+	/* (asked first and always, so this start's result is recorded even when another dialog wins; headless runs
+	record nothing) */
+	if (!ae_community_headless())
+		notice = ae_mcc_found_notice_pending();
 	if (ae_mcc_offer_pending(found_root, sizeof(found_root)))
 		return open_found();
+	if (notice)
+		return open_found_notice(0);
 	if (ae_mcc_missing_pending())
 		return open_missing();
 	return 0;

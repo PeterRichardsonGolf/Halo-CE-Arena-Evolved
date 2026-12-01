@@ -6,7 +6,7 @@
 # of it is downloaded.
 # Check each on the pad first, then on mouse + keyboard (typing and Enter signs in).
 list steam-rc2
-revision 3
+revision 4
 title 1.0.0-rc2 STEAM ACCOUNT
 
 test signed-out
@@ -68,7 +68,7 @@ title SIGNED IN: downloading, 37 %
 menus
 setup menu steam downloading 37
 check The row reads DOWNLOADING  37 %, the bar a third full
-check The card: file 1 HERE, 2 DOWNLOADING, 3 NEXT
+check The card: file 1 DOWNLOADED, 2 DOWNLOADING, 3 NEXT
 check B asks first; WAIT stays, CANCEL AND LEAVE leaves
 expect 1 cmd menu ok
 
@@ -76,7 +76,7 @@ test files-ready
 title SIGNED IN: all three files here
 menus
 setup menu steam ready
-check SHARED MAP FILES: READY; the card: three HERE
+check SHARED MAP FILES: READY; the card: three DOWNLOADED
 check A once only arms it: "DOWNLOAD AGAIN?"
 check WORKSHOP MAPS says 3 INSTALLED
 expect 1 cmd menu ok

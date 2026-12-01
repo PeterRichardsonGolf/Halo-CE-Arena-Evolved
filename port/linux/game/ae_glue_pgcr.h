@@ -21,4 +21,8 @@ void ae_glue_pgcr_keep(struct ae_pgr_report const *report);
 /* a new game starts: the kept report goes */
 void ae_glue_pgcr_forget(void);
 
+/* a weapon's name for the report and the bots' records, from its damage tag: a pack weapon's registry display name, else the
+name from the tag's path (ae_pgr_weapon_name); empty with no tag */
+void ae_glue_pgcr_weapon_name(long damage_tag, char *out, size_t size);
+
 #endif
