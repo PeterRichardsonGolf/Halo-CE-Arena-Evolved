@@ -16,7 +16,9 @@ SOURCE_DIRS = ("port/linux", "source")
 CALL = re.compile(r"\b(?:v?s?n?printf|fprintf|vfprintf|snwprintf|platform_log|error_printf|log_printf)\s*\(")
 LITERALS = re.compile(r'[^;"]*?((?:"(?:[^"\\]|\\.)*"\s*)+)', re.S)
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
-CONVERSION = re.compile(r"%[-+ #0']*(\*|\d+)?(\.(\*|\d+))?(hh|h|ll|l|z|j|t|L|I64|I32|I)?([diouxXeEfFgGaAcspn%])")
+# no 'n' conversion and no ' flag (the Windows C library refuses both); a space flag counts only before a width, so that
+# prose such as '50% of' or '100% sure' does not read as '% o' or '% s'
+CONVERSION = re.compile(r"%([-+ #0]*)(\*|\d+)?(\.(\*|\d+))?(hh|h|ll|l|z|j|t|L|I64|I32|I)?([diouxXeEfFgGaAcsp%])")
 
 
 def bad_conversions(text):
@@ -28,7 +30,7 @@ def bad_conversions(text):
         if at < 0:
             return bad
         match = CONVERSION.match(text, at)
-        if not match:
+        if not match or (" " in match.group(1) and match.group(2) is None):
             bad.append(text[max(0, at - 20):at + 12])
             return bad
         at = match.end()
@@ -49,8 +51,13 @@ def test_a_bare_percent_sign_is_found():
     assert len(found) == 1 and len(found[0]) == 1 and found[0][0].startswith("50% with")
 
 
+@pytest.mark.parametrize("text", ["50% of the team", "100% sure", "20% need it", "count %n", "%'d each"])
+def test_prose_after_a_percent_sign_is_found(text):
+    assert bad_conversions(text)
+
+
 def test_valid_conversions_pass():
-    source = 'void f(char *b) { snprintf(b, 64, "%d%% %-5s %.2f %llu %zu %c %p", 1, "a", 1.0, 2ull, 3, 4, b); }'
+    source = 'void f(char *b) { snprintf(b, 64, "%d%% %-5s %.2f %llu %zu %c %p % 4d", 1, "a", 1.0, 2ull, 3, 4, b, 5); }'
     assert [bad_conversions(text) for _, text in format_strings(source)] == [[]]
 
 

@@ -10,8 +10,8 @@ release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
 - WINDOWS: opening CAMPAIGN > CO-OP OPTIONS ended the game. The help text of the PER PLAYER row ("50% with 3 players")
   held a percent sign that the game's text printing read as the start of a format, and the Windows C library stops the
-  program on that. The sign is now printed as text, and a new test checks every format string in the sources for such a
-  sign. Reported with its cause and the fix by 0P3N50URC3-F0R3V3R (#22,
+  program on that. The sign is now printed as text, and a new test checks the format strings of the printf calls in
+  the sources for such a sign. Reported with its cause and the fix by 0P3N50URC3-F0R3V3R (#22,
   https://github.com/PeterRichardsonGolf/Halo-CE-Arena-Evolved/issues/22).
 - A game hosted on an @mcc or Workshop map listed the version of the game without MCC's; the listing now names the MCC
   version, as it does for any game on MCC's maps.
