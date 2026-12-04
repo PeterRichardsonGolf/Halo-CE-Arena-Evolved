@@ -53,6 +53,15 @@ static DWORD anisotropic_filtering(void)
 	return test_anisotropy;
 }
 
+/* (AE: display.anisotropic's own level, ae_texture_filter.c: none here, the setting above is what is tested) */
+static void ae_texture_anisotropy(DWORD *min_filter, DWORD *anisotropy, DWORD mip_filter, int hires)
+{
+	(void)min_filter;
+	(void)anisotropy;
+	(void)mip_filter;
+	(void)hires;
+}
+
 /* a new sampler for each state, its inputs kept */
 static GLuint sampler_get(int stage, const DWORD *inputs)
 {

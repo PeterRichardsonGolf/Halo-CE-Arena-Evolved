@@ -25,6 +25,7 @@ enum { _object_type_biped, _object_type_vehicle, _object_type_weapon };
 #define WEAPON 0x10004L
 #define OBJECTS 5
 
+enum { NUMBER_OF_OUTGOING_OBJECT_FUNCTIONS = 4 };
 struct object_data
 {
 	short type;
@@ -33,6 +34,7 @@ struct object_data
 	long parent_object_index;
 	long damage_flags;
 	struct { short size; } node_matrices;
+	real outgoing_function_values[NUMBER_OF_OUTGOING_OBJECT_FUNCTIONS];
 };
 struct object_datum { struct object_data object; };
 struct biped_datum
@@ -56,6 +58,11 @@ static struct player_datum players[2];
 static void *player_data;
 static real_matrix4x3 nodes[OBJECTS];
 static real_vector3d zero_vector;
+/* (the plasma lights' frame: none here) */
+static void plasma_lighting_frame_begin(void) {}
+static void plasma_lighting_frame_end(void) {}
+/* (a body the host only draws as its ragdoll lies: none here) */
+static real_matrix4x3 *biped_ragdoll_drawn_nodes(long object_index) { (void)object_index; return NULL; }
 #define global_zero_vector3d (&zero_vector)
 
 static void object_iterator_new(struct object_iterator *iterator, long mask, long flags) { iterator->next = 0; }
@@ -132,6 +139,17 @@ static void biped_get_physics_pill(long index, real_point3d *base, real *height,
 }
 static real game_time_get_tick_fraction(void) { return 1.0f; }
 static boolean cinematic_in_progress(void) { return in_cinematic; }
+/* (display.direct_camera, off here: the view stays the observer's) */
+static unsigned long config_changes(void) { return 0; }
+static int config_boolean(const char *name) { (void)name; return 0; }
+static boolean director_inhibited_facing(short local_player_index) { (void)local_player_index; return FALSE; }
+static void player_control_get_facing_direction(short local_player_index, real_vector3d *forward)
+{
+	(void)local_player_index;
+	(void)forward;
+}
+real vehicle_riding_kept_dyaw(short local_player_index) { (void)local_player_index; return 0.f; }
+static void observer_up_from_forward(real_vector3d const *forward, real_vector3d *up) { (void)forward; (void)up; }
 
 #include "under_test.inc"
 

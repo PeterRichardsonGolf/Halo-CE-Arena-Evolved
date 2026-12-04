@@ -5727,18 +5727,7 @@ void network_game_reset_to_pregame_ui(
 	}
 	if (network_game_is_splitscreen_local())
 	{
-		/* port: the Xbox's split-screen postgame screens are not in a game
-		map, and the PC menus are what this build shows. The machine is the
-		host, so it gets the lobby. That screen's created event lets the
-		countdown run; the map select screen does not, so a match opened
-		there never starts. If the lobby is not there, the main menu:
-		staying in the match with no screen cannot be left. */
-		char const *widget_name = pc_menus_screen(
-			"ui\\shell\\main_menu\\multiplayer_type_select\\connected\\pregame\\connected_pregame_screen");
-
-		if (global_network_game_server_get())
-			network_game_server_pause_countdown(global_network_game_server_get(), TRUE);
-		if (!ui_widget_load_by_name_or_tag(widget_name, NONE, NULL, NONE, NONE, NONE, NONE))
+		if (network_game_is_quickstart_local())
 		{
 			if (!ui_widget_load_by_name_or_tag(
 				"ui\\shell\\main_menu\\multiplayer_type_select\\split_screen\\pregame\\splitscreen_pregame_wrapper_normal",

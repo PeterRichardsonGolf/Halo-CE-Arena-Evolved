@@ -45,11 +45,12 @@ def generated(fault=None):
         [structure(render, name) for name in
          ['interpolation_quaternion', 'interpolation_rotation', 'interpolated_object', 'interpolated_camera',
           'carried_rider', 'carried_object']] +
-        [re.search(r'^static ' + name + r';$', render, re.M).group() for name in
+        [re.search(r'^static ' + name + r';', render, re.M).group() for name in
          [r'struct interpolated_object \*interpolated_objects',
           r'struct interpolated_camera interpolated_cameras\[MAXIMUM_LOCAL_PLAYERS\]',
+          'boolean interpolation_cut_pending', 'long interpolation_cut_tick = NONE',
           'long interpolation_tick', 'long interpolation_frame', 'boolean interpolation_rendering',
-          'boolean interpolation_drawing', r'struct observer_result carried_cameras\[MAXIMUM_LOCAL_PLAYERS\]',
+          'boolean interpolation_drawing', r'struct observer_result direct_cameras\[MAXIMUM_LOCAL_PLAYERS\]', r'struct observer_result carried_cameras\[MAXIMUM_LOCAL_PLAYERS\]',
           r'struct carried_rider carried_riders\[HALO_PORT_MAXIMUM_NETWORK_PLAYERS\]',
           r'struct carried_object carried_objects\[CARRIED_OBJECTS\]',
           r'real_matrix4x3 carried_nodes\[CARRIED_NODES\]', 'long carried_frame', 'short carried_object_count',
@@ -63,10 +64,10 @@ def generated(fault=None):
           'correction_drawn', 'correction_add', 'distance_squared', 'pose_jumps', 'render_interpolation_tick',
           'render_interpolation_frame_begin', 'render_interpolation_frame_end',
           'render_interpolation_carry_family', 'render_interpolation_carried_nodes',
-          'render_interpolation_object_node_matrices', 'render_interpolation_object_point',
+          'interpolated_object_node_matrices', 'render_interpolation_object_node_matrices', 'render_interpolation_object_point',
           'render_interpolation_correct_object',
           'render_interpolation_camera_unmoved', 'observer_blend', 'observer_cut',
-          'render_interpolation_blended_camera', 'render_interpolation_carried_camera',
+          'render_interpolation_fraction', 'render_interpolation_blended_camera', 'render_interpolation_carried_camera',
           'render_interpolation_direct_camera', 'render_interpolation_camera']] +
         [function(read(RIDING), name) for name in
          ['vehicle_riding_correction_identity', 'riding_correction_matrix', 'vehicle_riding_correction_compose',

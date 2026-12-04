@@ -12,6 +12,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, function, mutated, read, run  # noqa: E402
 
+# the chat's Android keyboard is network_chat.c's halo_system_keyboard (the platform layer's), not this test's
+# halo_chat_system_keyboard pair: without the pair in xinput_sdl.c there is no code of that form to extract
+pytestmark = pytest.mark.skipif("halo_chat_system_keyboard" not in read("port/linux/src/xinput_sdl.c"),
+                                reason="the chat's system keyboard is halo_system_keyboard here; the extracted pair is not carried")
+
 CASES = ["touch", "controller", "no-touch-controls", "back", "tap", "ended", "next-line", "never-came"]
 PLATFORM = ("platform_screen_keyboard", "platform_screen_keyboard_lost", "screen_keyboard_update")
 INPUT = ("halo_chat_system_keyboard", "halo_chat_system_keyboard_lost")

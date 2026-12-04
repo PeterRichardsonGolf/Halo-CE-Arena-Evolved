@@ -209,6 +209,7 @@ static const char *platform_folder(enum port_folder folder) {(void)folder;return
 static const char *platform_mcc_root(void) {return getenv("TEST_DATA_ROOT");}
 static int mcc_local_package_path(const char *a, const char *b, char *c, unsigned long d) {(void)a;(void)b;(void)c;(void)d;return 0;}
 static int ae_mcc_translate_path(const char *xbox_path, char *host_path, unsigned long size) {(void)xbox_path;(void)host_path;(void)size;return 0;}
+static const char *ae_mac_chupa_read_folder(const char *cursor, char *path, unsigned long size, const char **rest) {(void)cursor;(void)path;(void)size;(void)rest;return NULL;}
 '''
     for name in ("trim_separators", "names_match", "log_file_name", "host_path_under", "translate_workshop", "translate_elsewhere", "platform_translate_path"):
         translation += function(native, name) + "\n"

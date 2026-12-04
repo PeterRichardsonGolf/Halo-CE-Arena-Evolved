@@ -27,6 +27,7 @@ typedef int boolean;
 #define system_milliseconds() 1
 enum {_message_server_game_settings_update};
 struct network_game {struct {char name[64];} map;byte mcc_content_sha256[32],mcc_metadata_sha256[32];byte local_data[1];};
+struct network_game_client;
 struct transport_address {int unused;};
 /* (AE's record rules: no stock / legacy / replay layouts here, a CE host's pieces are not CE, no Chupa link) */
 #define HALO_PORT_STOCK_NETWORK_GAME_SIZE 1
@@ -47,6 +48,10 @@ static boolean ae_chupa_link_record_size_taken(unsigned long size) {return size=
 static void ae_chupa_link_record_arrived(byte *record,unsigned long size) {(void)record;(void)size;}
 static void network_game_client_rejected_by_game(struct network_game_client *c,struct transport_address *a,int code) {(void)c;(void)a;(void)code;}
 enum {_rejection_code_game_is_closed};
+/* (the stock layout and the wire's widening, source/networking/network_server_message_handler.c: the record goes out as it is here) */
+static void const *network_game_server_settings_record(void const *game,long *size) {(void)size;return game;}
+static void const *network_game_server_wire_game(void const *game,long *size) {(void)size;return game;}
+static boolean network_game_server_sending_settings;
 struct network_game_client {int unused;};
 struct network_game_server {int unused;};
 struct network_game_server_client_machine {int unused;};
@@ -106,7 +111,7 @@ int main(void)
  piece.total_size=sizeof(game);piece.length=0;
  assert(!network_game_client_receive_game_settings_piece(NULL,&piece,NULL));
  piece.length=49;assert(!network_game_client_receive_game_settings_piece(NULL,&piece,NULL));
- piece.offset=127;piece.length=2;assert(!network_game_client_receive_game_settings_piece(NULL,&piece,NULL));
+ piece.offset=sizeof(game)-1;piece.length=2;assert(!network_game_client_receive_game_settings_piece(NULL,&piece,NULL));
  /* A complete unterminated name never reaches the string consumers. */
  memset(&game,0xff,sizeof(game));sent=0;
  assert(!network_game_server_send_game_settings_to_all_machines(&server,&game,sizeof(game)));

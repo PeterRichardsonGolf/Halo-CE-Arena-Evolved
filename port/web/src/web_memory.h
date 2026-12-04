@@ -1,20 +1,14 @@
-/*
-WEB_MEMORY.H
-
-The browser build's memory size, for mcc_memory.c's MCC map window (upstream
-keeps it in its own web_memory.c; this build's browser memory layout is
-web_main.c's, and it plays no MCC maps: the window is never made). As
-xbox_memory.c's: the WebAssembly memory's size in bytes.
-*/
-
+/* Browser memory ownership. Fixed map windows never belong to the C heap. */
 #ifndef HALO_WEB_MEMORY_H
 #define HALO_WEB_MEMORY_H
 
 #include <stddef.h>
+#include "../../linux/game/cache_file_formats.h"
 
-static inline size_t web_memory_bytes(void)
-{
-	return (size_t)__builtin_wasm_memory_size(0) << 16;
-}
+#define WEB_HEAP_LIMIT CUSTOM_EDITION_TAG_CACHE_ADDRESS
+
+size_t web_memory_bytes(void);
+void web_memory_initialize(void);
+void *web_custom_edition_tag_cache(void);
 
 #endif

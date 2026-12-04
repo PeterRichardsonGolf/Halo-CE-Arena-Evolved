@@ -12,6 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run, structure  # noqa: E402
 
 SOURCE = "port/linux/game/custom_edition_scripts.c"
+
+# the Custom Edition script converter is not in this tree (custom_edition_scripts_convert is a stub in
+# port/linux/game/cev_glue.c: a map whose scripts need it is not taken), so there is no source to extract from
+pytestmark = pytest.mark.skipif(not (Path(__file__).resolve().parents[3] / SOURCE).is_file(),
+                                reason="the Custom Edition script converter (custom_edition_scripts.c) is not carried: "
+                                       "the loader pieces are compared, not ported")
 FUNCTIONS = ("script_string_get", "missing_value", "node_make_inert", "engine_global_missing", "function_find_by_name",
              "script_string_shared", "function_call_convert")
 

@@ -307,6 +307,8 @@ def build(cc, kind, directory):
 	# (Arena Evolved 0.3.7: the players' own settings, port_config.c's hook: ae_config_players.c)
 	shutil.copy(ROOT / "port/linux/src/ae_config_players.c", source)
 	shutil.copy(ROOT / "port/linux/src/ae_config_players.h", source)
+	# (the macOS application folder's declarations, port_config.c's include: header only, its code is a Mac's)
+	shutil.copy(ROOT / "port/linux/src/ae_mac_folder.h", source)
 	# (TARGET FRAMERATE's words and carry-over, port_config.c's "../game/" include: header only)
 	(directory / "game").mkdir(parents=True, exist_ok=True)
 	shutil.copy(ROOT / "port/linux/game/ae_target_framerate_rules.h", directory / "game")

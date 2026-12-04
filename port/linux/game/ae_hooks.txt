@@ -15,9 +15,6 @@ port/linux/game/menu_functions.c	ae_input_controller_assigned(0); /* AE hook */
 port/linux/game/menu_functions.c	void pc_menu_lobby_adding(unsigned char adding) { lobby_join.adding = adding != 0; } /* AE hook */
 # (0.9.4 perf audit, owner 11-16) a setting's index remembered by its name's pointer, checked again by name: every
 # config_*() call walked the ~700 settings comparing names (5.6 % of the game's CPU); callers pass literals
-port/linux/src/port_config.c	static struct { const char *name; long index; } remembered[256]; unsigned int slot = (unsigned int)(((size_t)name >> 3) & 255); long found = -1; /* AE hook */
-port/linux/src/port_config.c	if (remembered[slot].name == name && remembered[slot].index >= 0 && remembered[slot].index < (long)NUMBER_OF_CONFIG_SETTINGS && !strcmp(config_settings[remembered[slot].index].name, name)) return remembered[slot].index; /* AE hook */
-port/linux/src/port_config.c	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS && found < 0; index++) { if (!strcmp(config_settings[index].name, name)) found = (long)index; } if (found >= 0) { remembered[slot].index = found; remembered[slot].name = name; } return found; /* AE hook */
 port/linux/src/port_config.c	{ "display.arena_menus", _config_boolean, "true", "HALO_ARENA_MENUS", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "display.arena_menus_scale", _config_integer, "100", "HALO_ARENA_MENUS_SCALE", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "forge.last_map", _config_string, "\"\"", NULL, _environment_value, /* AE hook */\n_platform_all,
@@ -4612,7 +4609,6 @@ source/hs/hs.c	HS_EVALUATE_RETURN_SHORT(game_difficulty_level_get_ignore_easy_ev
 source/hs/hs.c	#include "ae_skip_training.h" /* AE hook */
 port/linux/src/port_config.c	{ "game.campaign_ae_weapons", _config_boolean, "false", "HALO_CAMPAIGN_AE_WEAPONS", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "game.campaign_ae_weapons_share", _config_integer, "60", "HALO_CAMPAIGN_AE_WEAPONS_SHARE", _environment_value, /* AE hook */\n_platform_all,
-port/linux/src/port_config.c	{ "network.coop_score_type", _config_string, "\"cooperative\"", "HALO_NET_COOP_SCORE_TYPE", _environment_value, /* AE hook */\n_platform_all,
 source/game/game.c	#include "ae_campaign_glue.h" /* AE hook */
 source/saved games/game_state.c	#include "ae_campaign_glue.h" /* AE hook */
 source/game/game.c	ae_campaign_tick(); /* AE hook */
@@ -4675,14 +4671,10 @@ source/cache/xbox_texture_cache.c	{ extern boolean tag_injector_tag_injected(lon
 source/game/game.c	{ extern void tag_injector_tick(void); tag_injector_tick(); } /* AE hook */
 source/models/models.c	_render_model_menu_bit, /* AE hook */
 source/models/models.c	if (TEST_FLAG(flags, _render_model_menu_bit)) model_parameters.geometry_flags = FLAG(_rasterizer_geometry_no_sort_bit) | FLAG(_rasterizer_geometry_no_queue_bit) | FLAG(_rasterizer_geometry_no_fog_bit); /* AE hook */
-# (campaign randomizer, off by default: port/linux/game/randomizer.c) a level played alone swaps its actors, the weapons lying in it
+# (campaign randomizer: port/linux/game/randomizer.c) a level played alone swaps its actors, the weapons lying in it
 # and those the actors carry, and the players' starting weapons, by game.randomizer*; a saved game keeps a number of the copied tags
 # (randomizer_save_signature) so that one made with other copies is not taken
-port/linux/src/port_config.c	{ "game.randomizer", _config_boolean, "false", "HALO_RANDOMIZER", _environment_value, _platform_all, /* AE hook */
-port/linux/src/port_config.c	{ "game.randomizer_enemies", _config_boolean, "false", "HALO_RANDOMIZER_ENEMIES", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "game.randomizer_allies", _config_boolean, "false", "HALO_RANDOMIZER_ALLIES", _environment_value, _platform_all, /* AE hook */
-port/linux/src/port_config.c	{ "game.randomizer_pickups", _config_boolean, "false", "HALO_RANDOMIZER_PICKUPS", _environment_value, _platform_all, /* AE hook */
-port/linux/src/port_config.c	{ "game.randomizer_enemy_weapons", _config_boolean, "false", "HALO_RANDOMIZER_ENEMY_WEAPONS", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "game.randomizer_pool", _config_string, "\"any\"", "HALO_RANDOMIZER_POOL", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "game.randomizer_type", _config_string, "\"grunt\"", "HALO_RANDOMIZER_TYPE", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "game.randomizer_ally_pool", _config_string, "\"as_enemies\"", "HALO_RANDOMIZER_ALLY_POOL", _environment_value, _platform_all, /* AE hook */

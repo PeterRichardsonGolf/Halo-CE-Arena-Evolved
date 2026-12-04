@@ -26,6 +26,9 @@ boolean pc_menu_new_game_apply(void) { return confirmed; }
 static void network_game_server_start_now(void *server) { started++; }
 static boolean load_screen(char const *name) { screen = name; loaded++; return TRUE; }
 #define ui_widget_load_by_name_or_tag(name, ...) load_screen(name)
+/* (AE: the lobby's own pregame screen after a game, and a split screen host's countdown: neither here) */
+static boolean ae_lobby_take_pregame_ui(void) { return FALSE; }
+static boolean ae_split_screen_hosting(void) { return FALSE; }
 #define error(...) CHECK(FALSE, "screen load failed")
 
 #include "under_test.inc"

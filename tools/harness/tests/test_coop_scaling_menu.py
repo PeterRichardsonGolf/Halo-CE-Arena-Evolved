@@ -69,9 +69,9 @@ def test_team_wipe_generated_screen():
     captions = root.find(f"strings[@name='{help_widget.get('string_list')}']")
     assert all(item.get('text').count('\\n') <= 1 for item in captions)
     for row in rows:
-        # option_bkds draws its lower stroke in units 26 and 27.
+        # (the classic co-op screen's rows are his: 23 high)
         height = int(widgets[row.get('widget')].get('height'))
-        assert height == 28
+        assert height == 23
         assert int(row.get('y')) + height < help_top
     committed = Path(__file__).resolve().parents[3] / 'port/assets/menus/ce' / name
     assert committed.read_text() == text

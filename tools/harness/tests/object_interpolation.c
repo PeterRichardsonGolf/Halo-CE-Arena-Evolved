@@ -27,6 +27,10 @@ static real_vector3d const *global_zero_vector3d = &zero;
 static struct object_datum object = { { 0, { NODES * sizeof(real_matrix4x3) } } };
 static real_matrix4x3 nodes[NODES];
 static long interpolation_tick, interpolation_frame;
+/* (a cut the scripts made: none here) */
+static boolean interpolation_cut_pending;
+static long interpolation_cut_tick __attribute__((unused)) = NONE;
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 static boolean interpolation_rendering = TRUE, interpolation_drawing = TRUE;
 static real interpolation_fraction;
 

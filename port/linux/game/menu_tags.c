@@ -71,8 +71,6 @@ int platform_audio_devices(int recording, char (*names)[128], int maximum);
 /* the game's network server (this machine hosts: network_game_globals.c) */
 void *global_network_game_server_get(void);
 boolean network_game_is_active(void);
-/* whether the pause menu has CHANGE TEAMS (team_change.c, ChupathingyCE 0.8) */
-boolean team_change_pause_offered(void);
 struct network_game *network_game_get_game(void);
 
 /* cache_files.c's (port) */
@@ -104,7 +102,7 @@ texts (SETTINGS, and END GAME or FRIENDLY FIRE), and a campaign level's
 played as a multiplayer map its SAVE MAP.. and LEAVE GAME and their texts
 (pause_campaign_stripped_rows) */
 #define PAUSE_PATCH_TAGS 44
-#define PAUSE_MAXIMUM_ADDED 4
+#define PAUSE_MAXIMUM_ADDED 3
 /* what a frame of ui.map's is drawn as in a game map, which has not got it */
 #define BLANK_PNG "ce/port/blank__0.png"
 #define UI_WIDGET_DEFINITION_TAG 'DeLa'
@@ -395,7 +393,7 @@ static char const *const port_function_names[] =
 	"port steam init", "port steam close", "port steam choose", "port steam back",
 	/* (CE MAPS' BROWSE MAPS: FractumSeraph's map archive, map_archive.c) */
 	"port archive init", "port archive close", "port archive choose", "port archive back",
-	"port pause end game", "port coop friendly fire", "port pause change teams",
+	"port pause end game", "port coop friendly fire",
 	"port coop begin", "port coop player 2 list initialize", "port coop player 2",
 	"port lobby open", "port lobby add player", "port lobby join", "port lobby leave", "port lobby player menu",
 	"port join4 open", "port join4 back", "port join4 done", "port join4 playing", "port join4 opener",
@@ -1816,8 +1814,7 @@ events (its A and Start) running the function and opening the widget (if
 not NONE); with other_text, a second text, which the game data input (input)
 chooses between */
 static void *pause_button(struct cache_file_tag_instance *instances, struct ui_widget_definition const *model,
-	char const *name, char const *text, long function, long widget_tag, char const *other_text, long input,
-	boolean close)
+	char const *name, char const *text, long function, long widget_tag, char const *other_text, long input)
 {
 	struct ui_widget_definition *button = allocate(sizeof(*button));
 	struct ui_widget_event_handler_reference *handlers =
@@ -1852,8 +1849,6 @@ static void *pause_button(struct cache_file_tag_instance *instances, struct ui_w
 	for (handler = 0; handler < model->event_handlers.count; handler++)
 	{
 		handlers[handler].flags = FLAG(_event_handler_run_function_bit);
-		if (close)
-			handlers[handler].flags |= FLAG(_event_handler_close_current_widget_bit);
 		handlers[handler].function = (short)function;
 		handlers[handler].script[0] = 0;
 		reference_set(&handlers[handler].widget_tag, UI_WIDGET_DEFINITION_TAG, widget_tag);
@@ -1968,15 +1963,8 @@ static void pause_restrict(struct ui_widget_definition const *list, boolean host
 	}
 }
 
-/* the list's buttons: a team game's CHANGE TEAMS (change_teams: Halo PC's,
-ChupathingyCE 0.8's team_change.c; it closes the player's pause), SETTINGS
-(unless the map's own list has one), a Custom Edition team game's CHOOSE TEAM,
-and the host's END GAME or network co-op's FRIENDLY FIRE (whose text says
-the machine's choice: menu_functions.c), put before LEAVE GAME or REVERT TO
-SAVED (quit); returns how many were added, and how much taller the list grew
-for them (growth) */
 static long pause_list_patch(struct cache_file_tag_instance *instances, struct ui_widget_definition *list, long quit,
-	boolean host, boolean change_teams, boolean authored_settings, short *growth)
+	boolean host, boolean authored_settings, short *growth)
 {
 	struct ui_widget_child_reference *children = xbox_pointer(list->child_widgets.address);
 	long count = list->child_widgets.count, added = 0, child;
@@ -1992,20 +1980,12 @@ static long pause_list_patch(struct cache_file_tag_instance *instances, struct u
 
 	if (settings_widget == NONE || spacing <= 0)
 		return 0;
-	if (change_teams)
-	{
-		names[added] = "pause/change_teams_button";
-		tags[added] = next_tag();
-		buttons[added] = pause_button(instances, model, names[added], "CHANGE TEAMS",
-			function_index("port pause change teams", "pause", 0), NONE, NULL, NONE, TRUE);
-		added++;
-	}
 	if (!authored_settings)
 	{
 		names[added] = "pause/settings_button";
 		tags[added] = next_tag();
 		buttons[added++] = pause_button(instances, model, "pause/settings_button", "SETTINGS",
-			function_index("profile set edit begin", "pause", 0), build.widget_tags[settings_widget], NULL, NONE, FALSE);
+			function_index("profile set edit begin", "pause", 0), build.widget_tags[settings_widget], NULL, NONE);
 	}
 	if (inject_team && widget_named(PAUSE_TEAM_SCREEN) != NONE)
 	{
@@ -2013,7 +1993,7 @@ static long pause_list_patch(struct cache_file_tag_instance *instances, struct u
 		tags[added] = next_tag();
 		buttons[added] = pause_button(instances, model, names[added], "CHOOSE TEAM",
 			function_index("unwired choose team", "pause", 0), build.widget_tags[widget_named(PAUSE_TEAM_SCREEN)],
-			NULL, NONE, FALSE);
+			NULL, NONE);
 		if (buttons[added] && !pause_team_enabled())
 			pause_button_disable(buttons[added]);
 		added++;
@@ -2024,14 +2004,14 @@ static long pause_list_patch(struct cache_file_tag_instance *instances, struct u
 		tags[added] = next_tag();
 		buttons[added++] = pause_button(instances, model, "pause/friendly_fire_button", "FRIENDLY FIRE ON",
 			function_index("port coop friendly fire", "pause", 0), NONE, "FRIENDLY FIRE OFF",
-			game_data_input_index("port coop friendly fire text", "pause", 0), FALSE);
+			game_data_input_index("port coop friendly fire text", "pause", 0));
 	}
 	else if (!authored_settings && host)
 	{
 		names[added] = "pause/end_game_button";
 		tags[added] = next_tag();
 		buttons[added++] = pause_button(instances, model, "pause/end_game_button", "END GAME",
-			function_index("port pause end game", "pause", 0), NONE, NULL, NONE, FALSE);
+			function_index("port pause end game", "pause", 0), NONE, NULL, NONE);
 	}
 	if (!added)
 		return 0;
@@ -2155,7 +2135,7 @@ static void pause_box_fit(struct ui_widget_definition *screen, long box_child, l
 	short height)
 {
 	struct ui_widget_child_reference *children = xbox_pointer(screen->child_widgets.address);
-	short room = (short)(screen->bounds.y1 - screen->bounds.y0 - 4);
+	short room = (short)(screen->bounds.y1 - screen->bounds.y0);
 	short top = children[box_child].vertical_offset;
 	short up = (short)MAX(0, MIN(top - 2, top + height - room));
 	long child;
@@ -2426,31 +2406,6 @@ static boolean pause_rebuild(struct tag_block const *screens, long quit_function
 	return TRUE;
 }
 
-/* port: a multiplayer pause screen's B and Back (the keyboard's Escape and
-Backspace in the menus, on controller 1) close only the pressing player's
-pause, as its RESUME GAME does: the Xbox's close every open widget, so one
-split-screen player's B closed the others' pauses too (ui_widget.c's
-event_handler_dispatch). A campaign's pause is the whole game's, and keeps
-its own. Returns how many handlers changed */
-static long pause_back_patch(struct ui_widget_definition *screen)
-{
-	struct ui_widget_event_handler_reference *handlers = xbox_pointer(screen->event_handlers.address);
-	long b = name_index("b", event_names, NUMBEROF(event_names));
-	long back = name_index("back", event_names, NUMBEROF(event_names));
-	long handler, changed = 0;
-
-	for (handler = 0; handler < screen->event_handlers.count; handler++)
-	{
-		if ((handlers[handler].event_type == b || handlers[handler].event_type == back) &&
-			TEST_FLAG(handlers[handler].flags, _event_handler_close_all_widgets_bit))
-		{
-			SET_FLAG(handlers[handler].flags, _event_handler_close_all_widgets_bit, FALSE);
-			SET_FLAG(handlers[handler].flags, _event_handler_close_current_widget_bit, TRUE);
-			changed++;
-		}
-	}
-	return changed;
-}
 #include "custom_edition_menu_tags.inl"
 
 static void pause_patch(struct cache_file_tag_instance *instances)
@@ -2458,9 +2413,8 @@ static void pause_patch(struct cache_file_tag_instance *instances)
 	long collection = tag_loaded('Soul', MULTIPLAYER_COLLECTION);
 	long quit_function = ui_function_named("mp game player quit");
 	boolean host = global_network_game_server_get() != NULL;
-	boolean change_teams = team_change_pause_offered();
 	struct tag_block const *screens;
-	long patched_list = NONE, added = 0, buttons = 0, screen, backs = 0;
+	long patched_list = NONE, added = 0, buttons = 0, screen;
 	short grow = 0, box_height = 0;
 	boolean box_redrawn = FALSE, rebuilt, authored_settings;
 
@@ -2503,7 +2457,7 @@ static void pause_patch(struct cache_file_tag_instance *instances)
 			quit = pause_quit_button(list, quit_function);
 			if (quit == NONE || patched_list != NONE)
 				continue;
-			added = pause_list_patch(instances, list, quit, host, change_teams, authored_settings, &grow);
+			added = pause_list_patch(instances, list, quit, host, authored_settings, &grow);
 			if (!added)
 				return;
 			buttons = list->child_widgets.count;
@@ -2514,7 +2468,6 @@ static void pause_patch(struct cache_file_tag_instance *instances)
 		}
 		if (list_child == NONE)
 			continue;
-		backs += pause_back_patch(definition);
 		if (authored_settings && custom_edition_pause_center(definition, list_child))
 			continue;
 		for (child = 0; child < definition->child_widgets.count; child++)
@@ -2552,10 +2505,7 @@ static void pause_patch(struct cache_file_tag_instance *instances)
 		}
 	}
 	if (patched_list != NONE)
-		platform_log("menus: the pause menu has %sSETTINGS%s", change_teams ? "CHANGE TEAMS, " : "",
-			host ? " and END GAME" : "");
-	if (backs)
-		platform_log("menus: the pause screens' B and Back close only their player's pause (%ld)", backs);
+		platform_log("menus: the pause menu has SETTINGS%s", host ? " and END GAME" : "");
 }
 
 /* ---------- the in-game join box's button key
@@ -2950,7 +2900,7 @@ static long pause_campaign_stripped_rows(struct cache_file_tag_instance *instanc
 	if (forge)
 	{
 		void *button = pause_button(instances, tag_get(UI_WIDGET_DEFINITION_TAG, rows[revert].widget_tag.index),
-			FORGE_SAVE_MAP_BUTTON, "SAVE MAP..", FORGE_SAVE_MAP_FUNCTION, NONE, NULL, NONE, FALSE);
+			FORGE_SAVE_MAP_BUTTON, "SAVE MAP..", FORGE_SAVE_MAP_FUNCTION, NONE, NULL, NONE);
 
 		save_tag = next_tag();
 		if (!button)
@@ -2960,7 +2910,7 @@ static long pause_campaign_stripped_rows(struct cache_file_tag_instance *instanc
 	if (quit != NONE && leave_function != NONE)
 	{
 		void *button = pause_button(instances, tag_get(UI_WIDGET_DEFINITION_TAG, rows[quit].widget_tag.index),
-			"pause/leave_game_button", "LEAVE GAME", leave_function, NONE, NULL, NONE, FALSE);
+			"pause/leave_game_button", "LEAVE GAME", leave_function, NONE, NULL, NONE);
 
 		leave_tag = next_tag();
 		if (!button)
@@ -3046,7 +2996,7 @@ static void pause_campaign_patch(struct cache_file_tag_instance *instances)
 				return;
 		}
 		if (pause_list_patch(instances, list, revert, build.stripped_campaign && network_game_is_active() &&
-			global_network_game_server_get() != NULL, FALSE, FALSE, &grow))
+			global_network_game_server_get() != NULL, FALSE, &grow))
 		{
 			struct ui_widget_child_reference *placed = xbox_pointer(list->child_widgets.address);
 			struct ui_widget_definition const *button =

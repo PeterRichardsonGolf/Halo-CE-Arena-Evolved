@@ -50,8 +50,10 @@ def test_tick_finds_it():
     taken = tick.index('object_get_node_matrices(iterator.index)')
     assert tick.index('record->pose_jumps = continuing && pose_jumps(', taken) > taken
     assert 'record->moves_valid = continuing;' in tick
-    frame = function(source, 'render_interpolation_object_node_matrices')
-    assert 'boolean snap = record->pose_jumps ||' in frame
+    # (the blend is in interpolated_object_node_matrices, which render_interpolation_object_node_matrices calls; a still pose is
+    # drawn as it is, before the jump test)
+    frame = function(source, 'interpolated_object_node_matrices')
+    assert 'boolean snap = record->still || record->pose_jumps ||' in frame
 
 
 @pytest.mark.parametrize('case', CASES)

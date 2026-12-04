@@ -52,7 +52,6 @@ static void director_update(real dt) {}
 /* a custom campaign's cameras' log (no campaign here) */
 static void custom_campaign_note_camera(short camera_point_index) { (void)camera_point_index; }
 static void observer_update(real dt) {}
-static void sound_definitions_played_beyond_clear(void) {}
 #define _camera_script_mode_point 1
 static struct
 {

@@ -25,7 +25,8 @@ int main(void)
 	CHECK(!join4_back(1) && join4_back(0), "port 0 controls Back when already playing");
 	playing[0] = playing[1] = FALSE;
 	join4.state[0] = _join4_choosing;
-	CHECK(!join4_back(0), "an empty lobby still allows backing out of the spinner");
+	resets = 0;
+	CHECK(join4_back(0) && resets == 1, "with no player in the game, port 0's Back leaves the screen from its spinner");
 	join4.state[0] = _join4_away;
 	CHECK(join4_back(0), "an empty screen can be dismissed");
 	return 0;

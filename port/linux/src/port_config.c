@@ -1765,20 +1765,24 @@ static const struct config_setting config_settings[] =
 		"Build Firefight's data at the main menu: the campaign maps' tags the enemies, ships and\n"
 		"weapons of a Firefight game are copied from (the same data as the randomizer's, and\n"
 		"the pictures of its scenery), once, from the player's own campaign maps." },
-	{ "game.randomizer", _config_boolean, "false", "HALO_RANDOMIZER", _environment_value, _platform_all, /* AE hook */
-		"The campaign randomizer (port/linux/game/randomizer.c): a campaign level played alone\n"
-		"or in split screen on one machine swaps its actors and weapons as it loads, by the\n"
-		"rows below. Needs tag_pack/watanoge_randomizer.pack (python3 tools/tag_pack.py\n"
-		"watanoge_randomizer); without it the level plays as the map has it. Never in a network\n"
-		"game. false: nothing here is read." },
-	{ "game.randomizer_enemies", _config_boolean, "false", "HALO_RANDOMIZER_ENEMIES", _environment_value, _platform_all, /* AE hook */
-		"Swap the enemies' actors for those of game.randomizer_pool." },
+	{ "game.randomizer", _config_boolean, "true", "HALO_RANDOMIZER", _environment_value, _platform_all,
+		"Settings > Gameplay. true: after the difficulty of one of the ten\n"
+		"campaign levels, a screen sets how that level's enemies and weapons\n"
+		"are swapped. The choice is kept for the later levels. A co-op game\n"
+		"that is actually randomized is listed with \"[RNDM MOD]\" before its\n"
+		"level's name, and a player whose build cannot run it is refused.\n"
+		"A slayer game is not randomized." },
+	{ "game.randomizer_enemies", _config_boolean, "true", "HALO_RANDOMIZER_ENEMIES", _environment_value, _platform_all,
+		"The randomizer screen. true: a squad's actors are taken from the\n"
+		"pool, except one with a command list or in a conversation." },
 	{ "game.randomizer_allies", _config_boolean, "false", "HALO_RANDOMIZER_ALLIES", _environment_value, _platform_all, /* AE hook */
 		"Swap the player's allies' actors, from game.randomizer_ally_pool." },
-	{ "game.randomizer_pickups", _config_boolean, "false", "HALO_RANDOMIZER_PICKUPS", _environment_value, _platform_all, /* AE hook */
-		"Swap the weapons lying in the level for those of game.randomizer_pickup_pool." },
-	{ "game.randomizer_enemy_weapons", _config_boolean, "false", "HALO_RANDOMIZER_ENEMY_WEAPONS", _environment_value, _platform_all, /* AE hook */
-		"Swap the weapons the actors carry for those of game.randomizer_weapon_pool." },
+	{ "game.randomizer_pickups", _config_boolean, "true", "HALO_RANDOMIZER_PICKUPS", _environment_value, _platform_all,
+		"The randomizer screen. true: a weapon lying in the level is swapped\n"
+		"for another, except one a script names." },
+	{ "game.randomizer_enemy_weapons", _config_boolean, "true", "HALO_RANDOMIZER_ENEMY_WEAPONS", _environment_value, _platform_all,
+		"The randomizer screen. true: the weapon an actor is given is swapped\n"
+		"for another that actor can hold." },
 	{ "game.randomizer_pool", _config_string, "\"any\"", "HALO_RANDOMIZER_POOL", _environment_value, _platform_all, /* AE hook */
 		"The actors the enemies become: \"any\", \"covenant\", \"flood\", \"human\", or \"one\"\n"
 		"(game.randomizer_type)." },
@@ -3018,11 +3022,13 @@ static const struct config_setting config_settings[] =
 		"the list was hashed, naming it by its level's path or by its plain name),\n"
 		"\"no-tag-cache\" (a machine without Custom Edition's maps' memory). Read only in\n"
 		"a network test (debug.network_test)." },
-	{ "network.coop_score_type", _config_string, "\"cooperative\"", "HALO_NET_COOP_SCORE_TYPE", _environment_value, /* AE hook */
+	{ "network.coop_score_type", _config_string, "\"competitive\"", "HALO_NET_COOP_SCORE_TYPE", _environment_value,
 		_platform_all,
-		"How a co-op game's campaign score (game.campaign_score) is kept, as the\n"
-		"host's setting has it: \"cooperative\" (the players' points added together,\n"
-		"one score for all) or \"competitive\" (each player's own)." },
+		"How a co-op game's campaign score (game.campaign_score) is kept, split\n"
+		"screen and online: \"competitive\" (INDIVIDUAL) gives each player a\n"
+		"score of their own, \"cooperative\" (TEAM) adds the players' scores\n"
+		"together. SCORING TYPE in co-op's Server Setup > Co-op Options and\n"
+		"Settings > Gameplay > Scoring's CO-OP SCORING write it; the host's counts." },
 	{ "network.coop_public", _config_boolean, "false", "HALO_NET_COOP_PUBLIC", _environment_value, _platform_all,
 		"Whether an online co-op game (Create Game > Internet, a SINGLEPLAYER\n"
 		"map) starts as PUBLIC or, false, PRIVATE: Server Setup's LISTING in\n"
@@ -5490,10 +5496,22 @@ static void config_names_hash(void)
 static long config_setting_index(const char *name)
 {
 	size_t index;
-	static struct { const char *name; long index; } remembered[256]; unsigned int slot = (unsigned int)(((size_t)name >> 3) & 255); long found = -1; /* AE hook */
 
-	if (remembered[slot].name == name && remembered[slot].index >= 0 && remembered[slot].index < (long)NUMBER_OF_CONFIG_SETTINGS && !strcmp(config_settings[remembered[slot].index].name, name)) return remembered[slot].index; /* AE hook */
-	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS && found < 0; index++) { if (!strcmp(config_settings[index].name, name)) found = (long)index; } if (found >= 0) { remembered[slot].index = found; remembered[slot].name = name; } return found; /* AE hook */
+	if (!__atomic_load_n(&config_names_hashed, __ATOMIC_ACQUIRE))
+		config_names_hash();
+	if (__atomic_load_n(&config_names_hashed, __ATOMIC_ACQUIRE))
+	{
+		unsigned long slot = config_name_hash(name) % CONFIG_NAME_SLOTS;
+
+		while (config_name_slots[slot])
+		{
+			index = config_name_slots[slot] - 1;
+			if (!strcmp(config_settings[index].name, name))
+				return (long)index;
+			slot = (slot + 1) % CONFIG_NAME_SLOTS;
+		}
+		return -1;
+	}
 	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
 	{
 		if (!strcmp(config_settings[index].name, name))

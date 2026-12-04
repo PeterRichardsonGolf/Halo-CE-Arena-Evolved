@@ -256,6 +256,9 @@ static void level_description(struct widget_instance *description,char const *pr
 static int refreshes;
 void ui_widget_port_multiplayer_maps_refresh(void) {refreshes++;}
 enum {_map_family_xbox,_map_family_custom_edition,_map_family_halomd};
+static boolean custom_edition_menu_widget(struct widget_instance const *widget) {return 0;}
+boolean pc_menu_map_list_initialize(struct widget_instance *widget) {(void)widget; return 0;}
+boolean pc_menu_map_stash(struct widget_instance *list) {(void)list; return 0;}
 /* (his map list's other kinds, menu_functions.c: MCC's browsers, the import, the daily challenges, Forge, the folders' scan:
 none of them is in this fixture, which lists the Xbox's maps and the Custom Edition ones) */
 #define CUSTOM_EDITION_MAP_CATEGORY_LENGTH 64
@@ -368,6 +371,24 @@ static boolean map_kind_allowed(short kind, boolean singleplayer, boolean forge_
 }
 static short map_kind_count(short kind, short multiplayer_map_count, char const *category) {return kind == MAP_KIND_MULTIPLAYER ? multiplayer_map_count : 0;}
 static short map_kind_display_index(short kind, short entry) {return map_kind_custom(kind) ? NONE : entry;}
+/* (his Custom Edition menus' widgets and the chosen row's mark, menu_functions.c: no Custom Edition screen is in this fixture) */
+static struct widget_instance *map_kind_chosen_list = NULL;
+static void (*map_kind_chosen_text)(short entry, wchar_t *text) = NULL;
+static short map_kind_chosen_entry = NONE;
+static short ce_menu_stock_map(short entry) {return NONE;}
+static void map_screen_row_text(short entry, wchar_t *text) {text[0] = 0;}
+#define PORT_ROW_TEXT_BASE 0x7100
+wchar_t const *ui_widget_port_row_text(short string_list_index) {(void)string_list_index; return NULL;}
+short ui_widget_port_multiplayer_maps(char const *const **names, short *last_stock);
+short ui_widget_port_xbox_multiplayer_maps(char const *const **names)
+{
+    short last;
+
+    return xbox_multiplayer_map_count(ui_widget_port_multiplayer_maps(names, &last));
+}
+#define CONTROL_LABEL_BASE 0x7200
+static wchar_t const *const control_labels[1] = {NULL};
+wchar_t const *pc_menu_gamepad_text(struct widget_instance *widget) {(void)widget; return NULL;}
 '''
 
 MENU_MAIN = r'''

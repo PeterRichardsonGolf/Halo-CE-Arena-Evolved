@@ -13,6 +13,8 @@ struct platform_input_state { unsigned char keys[TEST_SCANCODE_COUNT], mouse_but
 #define network_chat_typing() FALSE
 /* Arena Evolved: TEST RUN's note box and chooser type too (ae_test_run_card.c) */
 #define ae_test_run_typing() FALSE
+/* Arena Evolved: the overlay menu's typing (halo_overlay_menu.h): none here */
+#define overlay_menu_typing() FALSE
 #define platform_screen_keyboard(show, password) ((void)0)
 typedef struct { unsigned short wButtons; BYTE bAnalogButtons[8]; SHORT sThumbLX, sThumbLY; } XINPUT_GAMEPAD;
 #define SDL_BUTTON_X1 4

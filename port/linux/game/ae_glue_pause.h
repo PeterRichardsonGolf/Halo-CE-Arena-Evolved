@@ -5,7 +5,7 @@ The AE pause menu's contact with the game (ae_glue_pause.c), for its screen (ae_
 where a player's view is, the game card's facts, and each row's action, which calls the engine function the classic
 pause menu's button calls (no new game logic):
 
-- CHANGE TEAMS: team_change_ask (menu_functions.c "port pause change teams");
+- CHANGE TEAMS: team_change_ask (team_change.c);
 - END GAME: game_engine_end_game (menu_functions.c "port pause end game", the host's, while the game runs);
 - QUIT: network_game_client_local_player_quit, and player_ui_local_player_left_multiplayer_game in split screen
   (ui_widget_event_handler_functions.c "mp game player quit"); a multiplayer map played alone: main_goto_main_menu;

@@ -557,7 +557,9 @@ def generate_android_build(n: Writer, sln: Any) -> None:
             continue
         objects.append(guest_object(source, platform_cflags))
     # the high-res HUD's textures (port/assets/hud; port/linux/src/hud_hires.c)
-    for source in (hud_assets_build(n, "android", gen_dir / "hud_hires_assets.c")
+    # (their bytes the host's: host_assets_c, embed_assets.py --host, embedded_assets.h; the image's 64 MB window has little room)
+    host_assets_c = gen_dir / "embedded_assets_host.c"
+    for source in (hud_assets_build(n, "android", gen_dir / "hud_hires_assets.c", host_output=host_assets_c)
                    + ui_fonts_build(n, "android", gen_dir / "ui_fonts.c", sln)):
         objects.append(guest_object(source, platform_cflags))
     # the settings file's parser (port/third_party/tomlc17)
@@ -727,7 +729,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
     host_objects.append(table_obj)
     # the files the guest image's tables number (embed_assets.py --host)
     assets_obj = host_obj_dir / "embedded_assets_host.c.o"
-    n.build(outputs=assets_obj, rule="android_host_cc", inputs=guest["host_assets_c"], variables={"cflags": host_cflags})
+    n.build(outputs=assets_obj, rule="android_host_cc", inputs=host_assets_c, variables={"cflags": host_cflags})
     host_objects.append(assets_obj)
     n.rule(
         name="android_host_link",

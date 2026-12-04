@@ -136,6 +136,19 @@ def test_defaults_are_his_where_the_owner_said():
         assert config_row(key).startswith('{ "%s", _config_boolean, "false"' % key), key
 
 
+def test_pve_defaults_are_his_whole():
+    """the randomizer's four switches on and co-op scoring individual, with his rows' words and no AE mark; AE's
+    own control defaults stay"""
+    his = text(ROOT / "port/linux/src/port_config.c")
+    for key in ("game.randomizer", "game.randomizer_enemies", "game.randomizer_pickups", "game.randomizer_enemy_weapons"):
+        row = config_row(key)
+        assert row.startswith('{ "%s", _config_boolean, "true"' % key) and "AE hook" not in row, key
+    assert "The randomizer screen. true: a squad's actors are taken from the" in his
+    score = config_row("network.coop_score_type")
+    assert score.startswith('{ "network.coop_score_type", _config_string, "\\"competitive\\""') and "AE hook" not in score
+    assert config_row("controls.zoom").startswith('{ "controls.zoom", _config_string, "\\"Z, Mouse Right\\""')
+
+
 def test_dev_verbs_the_staged_tests_need():
     """C18: the score verb is the game's own; Firefight can be won and rewarded from DEV MODE"""
     rules = text(GAME / "ae_dev_cmd_rules.c")

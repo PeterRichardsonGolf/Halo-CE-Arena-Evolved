@@ -42,7 +42,7 @@ def generated(fault=None):
         [function(source, name) for name in
          ['lerp', 'point_lerp', 'vector_length', 'basis_is_rotation', 'quaternion_from_basis', 'basis_from_quaternion',
           'rotation_from_matrix', 'matrix_blend_rotations', 'correction_significant', 'correction_advance',
-          'correction_drawn', 'distance_squared', 'render_interpolation_tick', 'interpolated_object_node_matrices']])
+          'correction_drawn', 'distance_squared', 'pose_jumps', 'render_interpolation_tick', 'interpolated_object_node_matrices']])
     if fault:
         code = mutated(code, *fault)
     return (('config.inc', config), ('under_test.inc', code))

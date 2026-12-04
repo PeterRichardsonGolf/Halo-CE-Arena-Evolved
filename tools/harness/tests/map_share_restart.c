@@ -163,28 +163,6 @@ static void map_share_map_hash_remember(char const *path, byte const *hash)
 	(void)hash;
 }
 
-/* (map_share_files.c's: a version as its hash's first 32 bits, and the one
-written beside an Xbox map sent unpacked; the test's maps are of their
-versions, so none is written) */
-static unsigned long version_writes;
-
-static unsigned long map_share_hash_version(byte const *hash)
-{
-	unsigned long version = (unsigned long)hash[0] << 24 | (unsigned long)hash[1] << 16 |
-		(unsigned long)hash[2] << 8 | (unsigned long)hash[3];
-
-	return version ? version : 1;
-}
-
-static boolean map_share_version_beside_write(char const *path, byte const *hash, unsigned long version)
-{
-	(void)path;
-	(void)hash;
-	(void)version;
-	version_writes++;
-	return TRUE;
-}
-
 /* (map_share.c's: a downloaded map named in custom_maps' list of them) */
 static void downloaded_maps_mark(char const *path)
 {

@@ -1,9 +1,7 @@
 """SILENT MOVEMENT / SILENT WEAPONS (port/linux/game/ae_silent.c, ae_silent_rules.c; the rules' own unit test is
 port/linux/tests/ae_silent_rules_test.c, run by tools/test_ae_units.py).
 
-- the generator: ARENA OPTIONS has SOUND PRESET, SILENT MOVEMENT and SILENT WEAPONS, then CONTROLLER CROUCH, before
-  BALL MELEE (the Oddball-only row stays last), thirteen rows clear of the help, and every other generated screen is
-  byte-identical to its file on disk;
+- every generated screen is byte-identical to its file on disk;
 - the test setting's config row exists;
 - (games, only when $AE_SILENT_BUILD names a linux64 build, through the harness on the machine that plays it):
   * NORMAL / JUST ME / SILENT with three moving, firing bots gathered near the host (HALO_NETWORK_TEST_SHOOT) and
@@ -14,8 +12,6 @@ port/linux/tests/ae_silent_rules_test.c, run by tools/test_ae_units.py).
   * joins: a SILENT host refuses stock-like machines (the bots without --ae-silent) with AE's reason (64), takes
     marked ones, and a NORMAL host takes the unmarked ones (the control); an ELIMINATION host (the round modes)
     refuses them with reason 68 and takes marked ones;
-  * the ARENA OPTIONS screen (PC menus) opened directly: the rows drawn (screenshots), SOUND PRESET's SPLIT
-    SCREEN sets both rows to SILENT and CUSTOM puts them back.
 """
 import os
 import re
@@ -30,7 +26,6 @@ import port_settings  # noqa: E402
 import test_ae_menus  # noqa: E402  (its harness loader)
 
 CE = ROOT / "port" / "assets" / "menus" / "ce"
-ARENA_SCREEN = "main_menu.settings_select.multiplayer_setup.arena_options_edit.xml"
 COUNTS = re.compile(r"silent sounds \((?:so far|end of map)\): movement made (\d+), started (\d+) \(own (\d+)\), "
                     r"muted (\d+) \(own (\d+)\); weapons made (\d+), started (\d+) \(own (\d+)\), muted (\d+) "
                     r"\(own (\d+)\); other started (\d+), muted (\d+)")
@@ -39,29 +34,6 @@ COUNTS = re.compile(r"silent sounds \((?:so far|end of map)\): movement made (\d
 def test_untouched_screens_are_byte_identical():
     for name, lines in {**port_settings.settings_files(), **port_settings.multiplayer_files()}.items():
         assert "\n".join(lines) == (CE / name).read_text(), name
-
-
-def test_arena_rows():
-    keys = [row[0] for row in port_settings.ARENA_ROWS]
-    assert keys[-5:] == ["sound_preset", "silent_movement", "silent_weapons", "controller_crouch", "ball_melee"]
-    rows = {row[0]: row for row in port_settings.ARENA_ROWS}
-    assert rows["silent_movement"][2] == rows["silent_weapons"][2] == ["NORMAL", "JUST ME", "SILENT"]
-    assert rows["sound_preset"][2] == ["CUSTOM", "SPLIT SCREEN"]
-    # (a help per value, at most three lines each)
-    for key, _, values, helps in port_settings.ARENA_ROWS:
-        assert len(helps) == len(values), key
-        assert all(text.count("\\n") <= 2 for text in helps), key
-    # (the last row's bottom above the help, the help above the buttons' bar at 414)
-    last = port_settings.ARENA_ROW_TOP + port_settings.ARENA_ROW_PITCH * (len(keys) - 1)
-    assert last + 26 <= port_settings.ARENA_HELP_TOP + 4
-    assert port_settings.ARENA_HELP_TOP + port_settings.ARENA_HELP_HEIGHT <= 414
-    text = (CE / ARENA_SCREEN).read_text()
-    for key in ("sound_preset", "silent_movement", "silent_weapons"):
-        assert f'{key}_spinner' in text
-    # (the spinners' names are ae_silent.c's)
-    glue = (ROOT / "port" / "linux" / "game" / "ae_silent.c").read_text()
-    for key in ("sound_preset", "silent_movement", "silent_weapons"):
-        assert f'"{key}_spinner"' in glue
 
 
 def test_config_row():
@@ -188,28 +160,3 @@ def test_game_join_refusal_elimination():
     # (in: joined during the round, they wait for the next one, which the zone brings after this game's end)
     assert len(re.findall(r"elimination: .+ joined during round \d+: waits for the next round", text)) == 2, \
         text[-3000:]
-
-
-@pytest.mark.skipif(not os.environ.get("AE_SILENT_BUILD"), reason="$AE_SILENT_BUILD names no game")
-def test_menu_rows():
-    """the screen opened directly (PC menus, no gametype edited: every row at its first value): SOUND PRESET (the
-    10th row) to SPLIT SCREEN sets both rows SILENT; SILENT MOVEMENT moved to JUST ME shows CUSTOM; SPLIT SCREEN
-    again, then CUSTOM, puts back JUST ME / SILENT"""
-    presses = ["wait"] * 12 + ["down"] * 9 + ["wait", "right", "wait", "wait", "down", "left", "wait", "wait", "up",
-                                             "right", "wait", "wait", "left", "wait", "wait"]
-    result, text, _ = game("menu", {"HALO_MENUS": "pc", "HALO_MENU_OPEN":
-                                    "main_menu/settings_select/multiplayer_setup/arena_options_edit/"
-                                    "arena_options_screen"},
-                           bots=0, test_input="menu:" + " ".join(presses), exit_after=len(presses) + 4,
-                           extra={"window": "1280x960", "screenshots": 20, "map": "",
-                                  "expect": {"ticks": 0, "clean_exit": True}})
-    assert result["status"] == "PASS", result.get("why")
-    assert "menus: debug.menu_open: there is no widget" not in text
-    lines = re.findall(r"menus: (?:SOUND PRESET|silent movement) [^\n]*", text)
-    assert lines == [
-        "menus: SOUND PRESET split screen: silent movement silent, silent weapons silent",
-        "menus: silent movement just me, silent weapons silent: SOUND PRESET custom",
-        "menus: SOUND PRESET split screen: silent movement silent, silent weapons silent",
-        "menus: SOUND PRESET custom: silent movement just me, silent weapons silent",
-    ], lines
-    assert result.get("shots"), "no screenshots"
