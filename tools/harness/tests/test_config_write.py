@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run, structure  # noqa: E402
 
 CASES = ["long-string", "all-escaped", "too-long", "answer-only"]
-NAMES = ["config_setting_index", "config_text_is_false", "config_set_from_text", "config_append", "config_copy",
+NAMES = ["config_name_hash", "config_names_hash", "config_setting_index", "config_text_is_false", "config_set_from_text", "config_append", "config_copy",
          "config_line_key", "config_line_section",
          # AE: config_write's own helpers (port_config.c, AE's): whether the file already has a setting's line
          "config_line_commented_key", "config_text_has_key", "config_write"]
@@ -33,6 +33,9 @@ def generated(fault=None, faulty_function=None):
         structure(source, "config_value"), structure(source, "config_text"),
         f"#define CONFIG_MAXIMUM_WRITTEN_STRING {constant(source, 'CONFIG_MAXIMUM_WRITTEN_STRING')}",
     ]) + "\n"
+    # the settings by name's table (config_setting_index's lookup)
+    start = source.index("enum\n{\n\tCONFIG_NAME_SLOTS")
+    types += source[start:source.index("static int config_names_hashed;", start) + len("static int config_names_hashed;")] + "\n"
     text = ""
     for name in NAMES:
         code = function(source, name)

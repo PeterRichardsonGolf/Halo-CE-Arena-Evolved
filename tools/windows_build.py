@@ -492,20 +492,6 @@ def generate_windows_target(n: Writer, sln: Any, target: WindowsTarget) -> None:
         depfile="$out.d",
         deps="gcc",
     )
-    n.variable("windows_objcopy", windows_objcopy(cc))
-    redefine_cmd = (
-        f"{cross_prefix}{compile_launcher(sln)}$windows_cc -MMD -MF $out.d $cflags -c $in -o $out "
-        "&& $windows_objcopy $redefines $out"
-    )
-    if sys.platform == "win32":
-        redefine_cmd = f'cmd /c "{redefine_cmd}"'
-    n.rule(
-        name="windows_cc_redefine",
-        command=redefine_cmd,
-        description="WINDOWS CC+WRAP $out",
-        depfile="$out.d",
-        deps="gcc",
-    )
     # ninja quotes the response file's paths for the shell that runs the
     # rule: Windows quoting on Windows, POSIX quoting elsewhere
     rsp_quoting = "windows" if sys.platform == "win32" else "posix"

@@ -39,6 +39,13 @@ with the host ABI.
 
 #include "posix.h"
 
+/* (the close-on-exec flag of a socket call, where the system has it: macOS has none) */
+#ifdef SOCK_CLOEXEC
+#define POSIX_NET_CLOEXEC SOCK_CLOEXEC
+#else
+#define POSIX_NET_CLOEXEC 0
+#endif
+
 /* (the source address preferences of RFC 5014, which older C libraries'
 headers lack) */
 #ifndef IPV6_ADDR_PREFERENCES
@@ -750,7 +757,7 @@ int posix_socket_udp6(const unsigned char *bind_address, unsigned short port, un
 	struct sockaddr_in6 address;
 	socklen_t length = sizeof(address);
 	int only = 1;
-	int result = socket(AF_INET6, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	int result = socket(AF_INET6, SOCK_DGRAM | POSIX_NET_CLOEXEC, 0);
 
 	if (result < 0)
 		return fail();
@@ -823,7 +830,7 @@ int posix_local_ipv6_address(unsigned char *address)
 	socklen_t length = sizeof(route);
 	int found = 0;
 	int preferences = IPV6_PREFER_SRC_TMP;
-	int probe = socket(AF_INET6, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	int probe = socket(AF_INET6, SOCK_DGRAM | POSIX_NET_CLOEXEC, 0);
 
 	if (probe < 0)
 		return 0;
@@ -849,7 +856,7 @@ int posix_ipv6_address_present(const unsigned char *address)
 	/* (binding to it succeeds while the machine has it, deprecated or not) */
 	struct sockaddr_in6 local;
 	int present;
-	int probe = socket(AF_INET6, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	int probe = socket(AF_INET6, SOCK_DGRAM | POSIX_NET_CLOEXEC, 0);
 
 	if (probe < 0)
 		return 0;

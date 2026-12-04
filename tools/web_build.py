@@ -402,14 +402,28 @@ def generate_web_build(n: Writer, sln: Any) -> None:
     # game, and a program that reads maps from the computer's files
 
     game_dir = Path(config["game_sources"])
+    # (the Custom Edition copy's units, port/linux/game/cev: under their own names, as the tools call them; the game
+    # itself has them as the cev_ units, under prefixed names)
+    cev_dir = game_dir / "cev"
+    cev_objects: Dict[str, Path] = {}
+
+    def cev_object(source: Path) -> Path:
+        if source.name not in cev_objects:
+            obj = obj_dir / source.with_suffix(".o")
+            n.build(outputs=obj, rule="web_cc", inputs=source, implicit=implicit_headers,
+                    variables={"cflags": game_cflags})
+            cev_objects[source.name] = obj
+        return cev_objects[source.name]
+
+    cev_schemas = [cev_dir / source.name for source in sorted(cev_dir.glob("tag_schema*.c"))]
     tool_js = build_dir / "tools" / "ce_tags.js"
     tool_object = obj_dir / "tools" / "ce_tags.o"
     n.build(outputs=tool_object, rule="web_cc", inputs=Path("tools/ce_tags.c"),
             variables={"cflags": " ".join([abi, "-std=gnu11", "-w"])})
     tool_objects = [tool_object,
-                    *(obj_dir / (game_dir / f"{name}.o")
+                    *(cev_object(cev_dir / f"{name}.c")
                       for name in ("tag_validate", "tag_bundle", "tag_names", "cache_file_formats")),
-                    *(obj_dir / source.with_suffix(".o") for source in sorted(game_dir.glob("tag_schema*.c")))]
+                    *(cev_object(source) for source in cev_schemas)]
     n.rule(name="web_tool_link", command="$web_emcc $ldflags $in -o $out", description="WEB LINK $out")
     n.build(outputs=tool_js, implicit_outputs=[tool_js.with_suffix(".wasm")], rule="web_tool_link",
             inputs=tool_objects,
@@ -431,8 +445,8 @@ def generate_web_build(n: Writer, sln: Any) -> None:
     n.build(outputs=check_object, rule="web_cc", inputs=Path("tools/tag_names_check.c"), implicit=implicit_headers,
             variables={"cflags": game_cflags})
     n.build(outputs=check_js, implicit_outputs=[check_js.with_suffix(".wasm")], rule="web_tool_link",
-            inputs=[check_object, *(obj_dir / (game_dir / f"{name}.o") for name in ("tag_names", "tag_validate")),
-                    *(obj_dir / source.with_suffix(".o") for source in sorted(game_dir.glob("tag_schema*.c")))],
+            inputs=[check_object, *(cev_object(cev_dir / f"{name}.c") for name in ("tag_names", "tag_validate")),
+                    *(cev_object(source) for source in cev_schemas)],
             variables={"ldflags": " ".join([
                 "-O2", "-g2", "-pthread", "-sNODERAWFS=1", "-sENVIRONMENT=node", "-sEXIT_RUNTIME=1",
                 "-sALLOW_MEMORY_GROWTH=1", "-Wno-pthreads-mem-growth",

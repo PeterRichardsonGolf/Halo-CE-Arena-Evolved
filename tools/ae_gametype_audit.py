@@ -39,6 +39,16 @@ AE_MENU_ROWS = {
     "ae_rifle_menu_rows(": ["universal_variant.weapon_pack", "universal_variant.pack_loadout.primary",
                             "universal_variant.pack_loadout.secondary"],
 }
+# the rows Arena Evolved's own menus edit (ae_glue_setup_options.c's table), which the classic screens no longer carry
+AE_SETUP_OPTIONS = "ae_glue_setup_options.c"
+AE_SETUP_FIELDS = [
+    "universal_variant.ball_melee", "universal_variant.nhe_mode", "universal_variant.flags.controller_crouch",
+    "universal_variant.flags.drop_secondary_first", "universal_variant.flags.drop_secondary_second",
+    "universal_variant.flags.health_style_first", "universal_variant.flags.health_style_second",
+    "universal_variant.flags.nhe_extras", "universal_variant.flags.no_falling_damage",
+    "universal_variant.flags.no_spread", "universal_variant.flags.no_spread_full",
+    "universal_variant.flags.practice", "universal_variant.flags.pregame_countdown",
+]
 # the vehicle screens (menu_functions.c's vehicles_update): each side's set and counts, the variant's set from red's
 VEHICLE_SCREEN_MARK = "options->vehicle_counts["
 VEHICLE_FIELDS_PREFIX = ("options.vehicle_set.", "options.vehicle_counts.")
@@ -158,6 +168,8 @@ def shown_fields(source_root):
     for call, fields in AE_MENU_ROWS.items():
         if call in text:
             shown.update(fields)
+    if (Path(source_root) / "port" / "linux" / "game" / AE_SETUP_OPTIONS).exists():
+        shown.update(AE_SETUP_FIELDS)
     if VEHICLE_SCREEN_MARK in text:
         shown.add("universal_variant.vehicle_set")
         shown.add("*vehicles")

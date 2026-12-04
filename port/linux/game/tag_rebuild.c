@@ -28,6 +28,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* (the C89 build on macOS: its <stdlib.h> declares no strtoull) */
+#if defined(__APPLE__)
+unsigned long long strtoull(const char *text, char **end, int base);
+#endif
 #include <xtl.h>
 
 /* port/linux/src/port_tag_profiles.c's (port_tag_profiles.h) */

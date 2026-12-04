@@ -31,6 +31,10 @@
 #include "../src/posix.h"
 #include "tag_files/tag_groups.h"
 #include <stdlib.h>
+/* (the C89 build on macOS: its <stdlib.h> declares no strtoull) */
+#if defined(__APPLE__)
+unsigned long long strtoull(const char *text, char **end, int base);
+#endif
 #include "mcc_workshop.h"
 #include "../src/steam_downloads.h"
 #include "network_extensions.h"
