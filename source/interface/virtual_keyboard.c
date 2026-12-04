@@ -1,0 +1,1886 @@
+/*
+VIRTUAL_KEYBOARD.C
+
+symbols in this file:
+000E4B50 0100:
+	_virtual_keyboard_initialize (0000)
+000E4C50 0060:
+	_virtual_keyboard_dispose (0000)
+000E4CB0 0140:
+	_virtual_keyboard_launch (0000)
+000E4DF0 0010:
+	_virtual_keyboard_active (0000)
+000E4E00 0010:
+	_virtual_keyboard_last_exit_saved_text (0000)
+000E4E10 0050:
+	_virtual_keyboard_tab_left (0000)
+000E4E60 0050:
+	_virtual_keyboard_tab_right (0000)
+000E4EB0 0050:
+	_virtual_keyboard_tab_up (0000)
+000E4F00 0050:
+	_virtual_keyboard_tab_down (0000)
+000E4F50 0060:
+	_virtual_keyboard_cancel (0000)
+000E4FB0 00d0:
+	_virtual_keyboard_get_character (0000)
+000E5080 0030:
+	_virtual_keyboard_get_current_character (0000)
+000E50B0 0650:
+	_virtual_keyboard_render_internal (0000)
+000E5700 0020:
+	_virtual_keyboard_free_space_in_text_buffer (0000)
+000E5720 0060:
+	_virtual_keyboard_backspace (0000)
+000E5780 0010:
+	_virtual_keyboard_close (0000)
+000E5790 0010:
+	_virtual_keyboard_render (0000)
+000E57A0 0440:
+	_virtual_keyboard_select (0000)
+000E5BE0 0350:
+	_virtual_keyboard_process_internal (0000)
+000E5F30 0010:
+	_virtual_keyboard_process (0000)
+00278CC0 0037:
+	_virtual_keyboard_layout_table (0000)
+00278CF8 0032:
+	??_C@_0DC@DOACNNNI@failed?5to?5load?5virtual?5keyboard?5@ (0000)
+00278D2C 0032:
+	??_C@_0DC@DKJLNFKM@failed?5to?5load?5virtual?5keyboard?5@ (0000)
+00278D60 0022:
+	??_C@_0CC@BINJJDCB@virtual_keyboard_globals?4keyboar@ (0000)
+00278D84 002c:
+	??_C@_0CM@FNHOMJL@c?3?2halo?2SOURCE?2interface?2virtual@ (0000)
+00278DB0 0073:
+	??_C@_0HD@GDAACNMN@?$CIcaption_index?$DO?$DNFIRST_VIRTUAL_KE@ (0000)
+00278E28 0053:
+	??_C@_0FD@HLHLLBE@text_buffer?5?$CG?$CG?5buffer_size?5?$CG?$CG?5?$CB?$CI@ (0000)
+00278E7C 002e:
+	??_C@_0CO@ODBBPCAJ@keycode?5?$DM?5NUMBER_OF_CONFIGURABLE@ (0000)
+00278EAC 002a:
+	??_C@_0CK@MJDENDBH@virtual_keyboard_globals?4keyboar@ (0000)
+00278ED8 0015:
+	??_C@_0BF@LICBHHNC@?$CB?$CCwhat?5key?5is?5this?$DP?$CC?$AA@ (0000)
+00278EF0 0015:
+	??_C@_0BF@LNHKMLGP@keyboard_font_header?$AA@ (0000)
+00278F08 006b:
+	??_C@_0GL@GAMGNLLK@?$CIvirtual_keyboard_globals?4keyboa@ (0000)
+00278F74 0012:
+	??_C@_1BC@IBHDIJNB@?$AA?4?$AAf?$AAo?$AAr?$AAt?$AAu?$AAn?$AAe?$AA?$AA@ (0000)
+00278F88 0027:
+	??_C@_0CH@KEKEOCJD@virtual_keyboard_globals?4buffer_@ (0000)
+00306338 0160:
+	_keyboard_rect (0000)
+00454D10 0068:
+	_virtual_keyboard_globals (0000)
+00454D78 0004:
+	?time_of_last_tab@?1??virtual_keyboard_process_internal@@9@9 (0000)
+*/
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cseries/cseries_windows.h"
+#include "cseries/errors.h"
+#include "bitmaps/bitmap_group.h"
+#include "game/players.h"
+#include "interface/event_manager.h"
+#include "interface/ui_widget.h"
+#include "interface/virtual_keyboard.h"
+#include "input/input.h"
+#include "rasterizer/rasterizer.h"
+#include "saved games/saved_game_files.h"
+#include "tag_files/tag_groups.h"
+#include "text/draw_string.h"
+#include "text/font_group.h"
+#include "text/text_group.h"
+#include "text/unicode.h"
+#include "ae_text_layout.h" /* AE hook */
+#include "text_filter.h" /* port: port/linux/game/text_filter.c */
+#include "halo_onscreen_keyboard.h" /* port: port/linux/game/onscreen_keyboard.c */
+
+/* ---------- constants */
+
+enum
+{
+	VIRTUAL_KEYBOARD_ROW_COUNT = 5,
+	VIRTUAL_KEYBOARD_COLUMN_COUNT = 11,
+	FIRST_VIRTUAL_KEYBOARD_CAPTION_STRING_INDEX = 8,
+	NUMBER_OF_VIRTUAL_KEYBOARD_STRINGS = 11,
+	MAXIMUM_VIRTUAL_KEYBOARD_BUFFER_SIZE = 0x40,
+	MAXIMUM_VIRTUAL_KEYBOARD_SAVED_TEXT_LENGTH = 0x20,
+	VIRTUAL_KEYBOARD_TAB_REPEAT_MILLISECONDS = 250,
+	FIRST_VIRTUAL_KEYBOARD_FORTUNE_STRING_INDEX = 11,
+	NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES = 10,
+	/* port: a free text's (virtual_keyboard_launch_text): 63 characters, and
+	its caption's */
+	MAXIMUM_VIRTUAL_KEYBOARD_FREE_BUFFER_SIZE = 0x80,
+	MAXIMUM_VIRTUAL_KEYBOARD_FREE_CAPTION_LENGTH = 64,
+};
+
+enum virtual_key_code
+{
+	_vkey_1,
+	_vkey_2,
+	_vkey_3,
+	_vkey_4,
+	_vkey_5,
+	_vkey_6,
+	_vkey_7,
+	_vkey_8,
+	_vkey_9,
+	_vkey_0,
+	_vkey_a,
+	_vkey_b,
+	_vkey_c,
+	_vkey_d,
+	_vkey_e,
+	_vkey_f,
+	_vkey_g,
+	_vkey_h,
+	_vkey_i,
+	_vkey_j,
+	_vkey_k,
+	_vkey_l,
+	_vkey_m,
+	_vkey_n,
+	_vkey_o,
+	_vkey_p,
+	_vkey_q,
+	_vkey_r,
+	_vkey_s,
+	_vkey_t,
+	_vkey_u,
+	_vkey_v,
+	_vkey_w,
+	_vkey_x,
+	_vkey_y,
+	_vkey_z,
+	NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS,
+	_vkey_done = NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS,
+	_vkey_shift,
+	_vkey_caps,
+	_vkey_symbols,
+	_vkey_backspace,
+	_vkey_left,
+	_vkey_right,
+	_vkey_space,
+	NUMBER_OF_VIRTUAL_KEYS,
+};
+
+enum
+{
+	_event_tab_left,
+	_event_tab_right,
+	_event_tab_up,
+	_event_tab_down,
+	_event_key_select,
+	_event_cancel,
+	NUMBER_OF_VIRTUAL_KEYBOARD_EVENTS,
+};
+
+/* event_manager.c keeps these private; see header request in the ledger */
+enum
+{
+	_event_type_null,
+	_event_type_left_stick,
+	_event_type_right_stick,
+	_event_type_button,
+};
+
+/* ui_widget.c owns the same private enum. */
+enum ui_audio_feedback_sound
+{
+	_ui_audio_feedback_none,
+	_ui_audio_feedback_cursor,
+	_ui_audio_feedback_forward,
+	_ui_audio_feedback_back,
+	_ui_audio_feedback_flag_failure,
+};
+
+/* ---------- macros */
+
+#define VIRTUAL_KEYBOARD_TAG 'vcky'
+
+#define virtual_keyboard_definition_get(index) \
+	((struct virtual_keyboard_definition *)tag_get(VIRTUAL_KEYBOARD_TAG, (index)))
+#define virtual_keyboard_key_get(definition, index) \
+	((struct virtual_keyboard_key *)xbox_pointer((definition)->keys.address) + (index))
+
+/* ---------- structures */
+
+struct virtual_keyboard_key
+{
+	short keycode;
+	wchar_t character;
+	wchar_t shift_character;
+	wchar_t caps_character;
+	wchar_t symbols_character;
+	wchar_t shift_caps_character;
+	wchar_t shift_symbols_character;
+	wchar_t caps_symbols_character;
+	struct tag_reference unselected_background_bitmap_tag;
+	struct tag_reference selected_background_bitmap_tag;
+	struct tag_reference active_background_bitmap_tag;
+	struct tag_reference sticky_background_bitmap_tag;
+};
+
+struct virtual_keyboard_definition
+{
+	struct tag_reference font_tag;
+	struct tag_reference background_bitmap_tag;
+	struct tag_reference special_key_labels_string_list_tag;
+	struct tag_block keys;
+};
+
+struct virtual_keyboard_globals
+{
+	boolean active;
+	boolean shift_active;
+	boolean caps_active;
+	boolean symbols_active;
+	struct virtual_keyboard_definition *keyboard;
+	short row;
+	short column;
+	word buffer_size;
+	short last_event;
+	short last_key;
+	short number_of_event_repeats;
+	short caption_index;
+	boolean last_exit_saved_text;
+	boolean first_key_replaces_buffer;
+	wchar_t *text_buffer;
+	wchar_t *cursor;
+	unsigned long time_of_last_event;
+	long caret_bitmap_index;
+	wchar_t saved_text[MAXIMUM_VIRTUAL_KEYBOARD_SAVED_TEXT_LENGTH];
+};
+
+#ifndef HALO_64BIT
+typedef char verify_virtual_keyboard_globals_size[
+	sizeof(struct virtual_keyboard_globals) == 0x68 ? 1 : -1];
+#endif
+typedef char verify_virtual_keyboard_key_size[
+	sizeof(struct virtual_keyboard_key) == 0x50 ? 1 : -1];
+
+/* ---------- prototypes */
+
+static boolean virtual_keyboard_cancel(
+	void);
+static wchar_t virtual_keyboard_get_character(
+	word keycode);
+static wchar_t virtual_keyboard_get_current_character(
+	void);
+static void virtual_keyboard_render_internal(
+	void);
+static boolean virtual_keyboard_select(
+	void);
+static void virtual_keyboard_process_internal(
+	void);
+
+/* ---------- globals */
+
+/* name from the 2003 PC demo PDB and the HCEX PDB (file static const char[5][11]); the 55 bytes are
+ * identical to January's, which has no public for it (static) */
+static char const virtual_keyboard_layout_table[VIRTUAL_KEYBOARD_ROW_COUNT][VIRTUAL_KEYBOARD_COLUMN_COUNT] =
+{
+	{ _vkey_done, _vkey_1, _vkey_2, _vkey_3, _vkey_4, _vkey_5, _vkey_6, _vkey_7, _vkey_8, _vkey_9, _vkey_0 },
+	{ _vkey_shift, _vkey_a, _vkey_b, _vkey_c, _vkey_d, _vkey_e, _vkey_f, _vkey_g, _vkey_h, _vkey_i, _vkey_j },
+	{ _vkey_caps, _vkey_k, _vkey_l, _vkey_m, _vkey_n, _vkey_o, _vkey_p, _vkey_q, _vkey_r, _vkey_s, _vkey_t },
+	{ _vkey_symbols, _vkey_u, _vkey_v, _vkey_w, _vkey_x, _vkey_y, _vkey_z, _vkey_backspace, _vkey_backspace, _vkey_backspace, _vkey_backspace },
+	{ _vkey_space, _vkey_space, _vkey_space, _vkey_space, _vkey_space, _vkey_space, _vkey_space, _vkey_left, _vkey_left, _vkey_right, _vkey_right },
+};
+
+static rectangle2d keyboard_rect[NUMBER_OF_VIRTUAL_KEYS] =
+{
+	{ 158, 208, 190, 240 }, /* 1 */
+	{ 158, 240, 190, 272 }, /* 2 */
+	{ 158, 272, 190, 304 }, /* 3 */
+	{ 158, 304, 190, 336 }, /* 4 */
+	{ 158, 336, 190, 368 }, /* 5 */
+	{ 158, 368, 190, 400 }, /* 6 */
+	{ 158, 400, 190, 432 }, /* 7 */
+	{ 158, 432, 190, 464 }, /* 8 */
+	{ 158, 464, 190, 496 }, /* 9 */
+	{ 158, 496, 190, 528 }, /* 0 */
+	{ 190, 208, 222, 240 }, /* a */
+	{ 190, 240, 222, 272 }, /* b */
+	{ 190, 272, 222, 304 }, /* c */
+	{ 190, 304, 222, 336 }, /* d */
+	{ 190, 336, 222, 368 }, /* e */
+	{ 190, 368, 222, 400 }, /* f */
+	{ 190, 400, 222, 432 }, /* g */
+	{ 190, 432, 222, 464 }, /* h */
+	{ 190, 464, 222, 496 }, /* i */
+	{ 190, 496, 222, 528 }, /* j */
+	{ 222, 208, 254, 240 }, /* k */
+	{ 222, 240, 254, 272 }, /* l */
+	{ 222, 272, 254, 304 }, /* m */
+	{ 222, 304, 254, 336 }, /* n */
+	{ 222, 336, 254, 368 }, /* o */
+	{ 222, 368, 254, 400 }, /* p */
+	{ 222, 400, 254, 432 }, /* q */
+	{ 222, 432, 254, 464 }, /* r */
+	{ 222, 464, 254, 496 }, /* s */
+	{ 222, 496, 254, 528 }, /* t */
+	{ 254, 208, 286, 240 }, /* u */
+	{ 254, 240, 286, 272 }, /* v */
+	{ 254, 272, 286, 304 }, /* w */
+	{ 254, 304, 286, 336 }, /* x */
+	{ 254, 336, 286, 368 }, /* y */
+	{ 254, 368, 286, 400 }, /* z */
+	{ 158, 112, 190, 208 }, /* done */
+	{ 190, 112, 222, 208 }, /* shift */
+	{ 222, 112, 254, 208 }, /* caps */
+	{ 254, 112, 286, 208 }, /* symbols */
+	{ 254, 400, 286, 528 }, /* backspace */
+	{ 286, 400, 318, 464 }, /* left */
+	{ 286, 464, 318, 528 }, /* right */
+	{ 286, 208, 318, 400 }, /* space */
+};
+
+static struct virtual_keyboard_globals virtual_keyboard_globals= {0};
+/* port: Done of the next launch keeps a name that is not a player profile */
+static boolean virtual_keyboard_free_name;
+/* port: a caption of the caller's for the next launch only (the Steam
+Workshop screen's "Steam account name", "Steam password"...), drawn in
+place of the keyboard's own captions, whose list has the stock ones alone */
+static wchar_t virtual_keyboard_port_caption_next[64];
+/* port: Done with nothing typed keeps the empty text, for the next launch
+only (a search box cleared: the Steam Workshop screen's), not refused as a
+saved game's empty name */
+static boolean virtual_keyboard_port_empty_next;
+static boolean virtual_keyboard_port_empty;
+static wchar_t virtual_keyboard_port_caption[64];
+
+/* port: the keyboard typing a free text (virtual_keyboard_launch_text): a
+menu's text field, not a profile's name, typed on the on-screen keyboard
+the text chat has (port/linux/game/onscreen_keyboard.c, a QWERTY page in
+the menus' look) in this keyboard's place: its processing, drawing and
+taps are this keyboard's, so the menus stand still under it as they do
+under this one. Its Done keeps whatever is typed (no profile's rules),
+under its own caption, up to MAXIMUM_VIRTUAL_KEYBOARD_FREE_BUFFER_SIZE, a
+password's as stars. Kept beside the globals, whose size is the Xbox's */
+static struct
+{
+	boolean active;
+	boolean masked;
+	wchar_t caption[MAXIMUM_VIRTUAL_KEYBOARD_FREE_CAPTION_LENGTH];
+	struct onscreen_keyboard keys;
+	char text[MAXIMUM_VIRTUAL_KEYBOARD_FREE_BUFFER_SIZE / sizeof(wchar_t)];
+	short maximum;
+	unsigned long moved_at;
+} virtual_keyboard_free_text;
+
+/* port: the text as it is drawn (a password's stars) */
+static wchar_t virtual_keyboard_shown_text[MAXIMUM_VIRTUAL_KEYBOARD_FREE_BUFFER_SIZE / sizeof(wchar_t)];
+
+/* port: the computer's keyboard types into the keyboard while it is up
+(port/linux/src/xinput_sdl.c), set as it opens and closes: it is processed
+only while it is up, so its processing cannot end the typing */
+static void virtual_keyboard_set_active(boolean active)
+{
+	extern void platform_text_typing(int typing);
+
+	virtual_keyboard_globals.active = active;
+	platform_text_typing(active);
+	if (!active)
+		virtual_keyboard_free_text.active = FALSE;
+}
+
+/* port: the keyboard definition and its font live in ui.map; during a match the
+loaded cache file is the map, so the pointer taken at initialize is stale or the
+tag is absent. Look the tag up again in the cache file loaded right now and
+report whether the keyboard can be used; never touch a tag that is not loaded. */
+static boolean virtual_keyboard_available(
+	void)
+{
+	long keyboard_index = tag_loaded(VIRTUAL_KEYBOARD_TAG, "ui\\english");
+
+	if (keyboard_index == NONE)
+	{
+		virtual_keyboard_globals.keyboard = NULL;
+		return FALSE;
+	}
+
+	virtual_keyboard_globals.keyboard = virtual_keyboard_definition_get(keyboard_index);
+	if (!virtual_keyboard_globals.keyboard ||
+		virtual_keyboard_globals.keyboard->font_tag.index == NONE ||
+		!font_definition_get(virtual_keyboard_globals.keyboard->font_tag.index))
+	{
+		virtual_keyboard_globals.keyboard = NULL;
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
+/* ---------- public code */
+
+boolean virtual_keyboard_initialize(
+	void)
+{
+	long keyboard_index;
+
+	virtual_keyboard_set_active(FALSE);
+	virtual_keyboard_globals.shift_active = FALSE;
+	virtual_keyboard_globals.caps_active = FALSE;
+	virtual_keyboard_globals.symbols_active = FALSE;
+
+	keyboard_index = tag_loaded(VIRTUAL_KEYBOARD_TAG, "ui\\english");
+	if (keyboard_index != NONE)
+	{
+		virtual_keyboard_globals.keyboard = virtual_keyboard_definition_get(keyboard_index);
+		match_assert(
+			"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+			364,
+			virtual_keyboard_globals.keyboard);
+
+		virtual_keyboard_globals.row = 0;
+		virtual_keyboard_globals.column = 0;
+		virtual_keyboard_globals.buffer_size = 0;
+		virtual_keyboard_globals.last_event = NONE;
+		virtual_keyboard_globals.last_key = NONE;
+		virtual_keyboard_globals.number_of_event_repeats = 0;
+		virtual_keyboard_globals.text_buffer = NULL;
+		virtual_keyboard_globals.cursor = NULL;
+		virtual_keyboard_globals.time_of_last_event = 0;
+	}
+	else
+	{
+		error(2, "failed to load virtual keyboard for '%s' language", "<unknown>");
+	}
+
+	virtual_keyboard_globals.caret_bitmap_index =
+		tag_loaded(BITMAP_GROUP_TAG, "ui\\shell\\bitmaps\\white");
+	if (virtual_keyboard_globals.caret_bitmap_index == NONE)
+	{
+		error(
+			2,
+			"failed to load virtual keyboard caret bitmap '%s'",
+			"ui\\shell\\bitmaps\\white");
+	}
+
+	return virtual_keyboard_globals.keyboard != NULL;
+}
+
+void virtual_keyboard_dispose(
+	void)
+{
+	virtual_keyboard_set_active(FALSE);
+	virtual_keyboard_globals.shift_active = FALSE;
+	virtual_keyboard_globals.caps_active = FALSE;
+	virtual_keyboard_globals.symbols_active = FALSE;
+	virtual_keyboard_globals.keyboard = NULL;
+	virtual_keyboard_globals.row = 0;
+	virtual_keyboard_globals.column = 0;
+	virtual_keyboard_globals.buffer_size = 0;
+	virtual_keyboard_globals.last_event = NONE;
+	virtual_keyboard_globals.last_key = NONE;
+	virtual_keyboard_globals.number_of_event_repeats = 0;
+	virtual_keyboard_globals.text_buffer = NULL;
+	virtual_keyboard_globals.cursor = NULL;
+	virtual_keyboard_globals.time_of_last_event = 0;
+
+	event_manager_flush();
+
+	return;
+}
+
+boolean virtual_keyboard_launch(
+	wchar_t *text_buffer,
+	word buffer_size,
+	short caption_index)
+{
+	boolean result = FALSE;
+
+	/* port: refuse to open when the keyboard's tags are not loaded (in a match) */
+	if (!virtual_keyboard_available())
+		return FALSE;
+
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		418,
+		text_buffer && buffer_size && !(buffer_size&1) && !virtual_keyboard_globals.active);
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		419,
+		(caption_index>=FIRST_VIRTUAL_KEYBOARD_CAPTION_STRING_INDEX) && (caption_index<NUMBER_OF_VIRTUAL_KEYBOARD_STRINGS));
+
+	if (!virtual_keyboard_globals.active && virtual_keyboard_globals.keyboard)
+	{
+		event_manager_flush();
+		virtual_keyboard_globals.row = 0;
+		virtual_keyboard_globals.column = 0;
+		virtual_keyboard_set_active(TRUE);
+		virtual_keyboard_globals.text_buffer = text_buffer;
+		virtual_keyboard_globals.cursor = text_buffer + ustrlen(text_buffer);
+		virtual_keyboard_globals.buffer_size = buffer_size;
+		if (virtual_keyboard_globals.buffer_size >= MAXIMUM_VIRTUAL_KEYBOARD_BUFFER_SIZE)
+			virtual_keyboard_globals.buffer_size = MAXIMUM_VIRTUAL_KEYBOARD_BUFFER_SIZE;
+		virtual_keyboard_globals.last_event = NONE;
+		virtual_keyboard_globals.time_of_last_event = system_milliseconds();
+		virtual_keyboard_globals.caption_index = caption_index;
+		/* port: (the caller's caption, this launch's alone) */
+		csmemcpy(virtual_keyboard_port_caption, virtual_keyboard_port_caption_next, sizeof(virtual_keyboard_port_caption));
+		virtual_keyboard_port_caption_next[0] = 0;
+		virtual_keyboard_port_empty = virtual_keyboard_port_empty_next;
+		virtual_keyboard_port_empty_next = FALSE;
+		virtual_keyboard_globals.shift_active = FALSE;
+		virtual_keyboard_globals.caps_active = FALSE;
+		virtual_keyboard_globals.symbols_active = FALSE;
+		virtual_keyboard_globals.first_key_replaces_buffer = TRUE;
+		ustrncpy(
+			virtual_keyboard_globals.saved_text,
+			text_buffer,
+			MAXIMUM_VIRTUAL_KEYBOARD_SAVED_TEXT_LENGTH);
+		virtual_keyboard_globals.saved_text[MAXIMUM_VIRTUAL_KEYBOARD_SAVED_TEXT_LENGTH - 1] = L'\0';
+		virtual_keyboard_globals.last_exit_saved_text = FALSE;
+		ui_play_audio_feedback_sound(_ui_audio_feedback_forward);
+		result = TRUE;
+	}
+
+	return result;
+}
+
+/* port: the campaign randomizer's profile name (menu_functions.c) */
+void virtual_keyboard_allow_any_name(
+	void)
+{
+	virtual_keyboard_free_name = TRUE;
+}
+
+/* port: the next launch's Done keeps an empty text (menu_functions.c's
+Steam Workshop search) */
+void virtual_keyboard_allow_empty_text(
+	void)
+{
+	virtual_keyboard_port_empty_next = TRUE;
+}
+
+void virtual_keyboard_set_caption(
+	wchar_t const *caption)
+{
+	ustrncpy(virtual_keyboard_port_caption_next, caption, NUMBEROF(virtual_keyboard_port_caption_next) - 1);
+	virtual_keyboard_port_caption_next[NUMBEROF(virtual_keyboard_port_caption_next) - 1] = 0;
+}
+
+/* (virtual_keyboard.h) */
+boolean virtual_keyboard_launch_text(
+	wchar_t *text_buffer,
+	word buffer_size,
+	char const *caption,
+	boolean masked)
+{
+	short index;
+
+	if (!virtual_keyboard_launch(text_buffer, (word)MIN(buffer_size, MAXIMUM_VIRTUAL_KEYBOARD_BUFFER_SIZE),
+		FIRST_VIRTUAL_KEYBOARD_CAPTION_STRING_INDEX))
+	{
+		return FALSE;
+	}
+	virtual_keyboard_free_text.active = TRUE;
+	virtual_keyboard_free_text.masked = masked;
+	for (index = 0; caption && caption[index] && index < MAXIMUM_VIRTUAL_KEYBOARD_FREE_CAPTION_LENGTH - 1; index++)
+		virtual_keyboard_free_text.caption[index] = (wchar_t)(unsigned char)caption[index];
+	virtual_keyboard_free_text.caption[index] = 0;
+	/* (its whole length: past a name's) */
+	virtual_keyboard_globals.buffer_size = (word)MIN(buffer_size & ~1, MAXIMUM_VIRTUAL_KEYBOARD_FREE_BUFFER_SIZE);
+	virtual_keyboard_free_text.maximum = (short)(virtual_keyboard_globals.buffer_size / sizeof(wchar_t) - 1);
+	for (index = 0; text_buffer[index] && index < virtual_keyboard_free_text.maximum; index++)
+	{
+		virtual_keyboard_free_text.text[index] = text_buffer[index] >= L' ' && text_buffer[index] <= L'~' ?
+			(char)text_buffer[index] : '?';
+	}
+	virtual_keyboard_free_text.text[index] = 0;
+	onscreen_keyboard_reset(&virtual_keyboard_free_text.keys);
+	return TRUE;
+}
+
+/* port: a free text's character typed, at its end, and its last deleted */
+static void virtual_keyboard_free_type(
+	char character)
+{
+	size_t length = strlen(virtual_keyboard_free_text.text);
+
+	if ((short)length >= virtual_keyboard_free_text.maximum || character < ' ' || character > '~')
+	{
+		ui_play_audio_feedback_sound(_ui_audio_feedback_flag_failure);
+		return;
+	}
+	virtual_keyboard_free_text.text[length] = character;
+	virtual_keyboard_free_text.text[length + 1] = 0;
+	ui_play_audio_feedback_sound(_ui_audio_feedback_forward);
+}
+
+static void virtual_keyboard_free_delete(
+	void)
+{
+	size_t length = strlen(virtual_keyboard_free_text.text);
+
+	if (length)
+		virtual_keyboard_free_text.text[length - 1] = 0;
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+}
+
+/* port: a free text kept (Done, or Start): into the field's buffer, and the
+keyboard closed as Done closes it */
+static void virtual_keyboard_free_done(
+	void)
+{
+	short index;
+
+	for (index = 0; virtual_keyboard_free_text.text[index] && index < virtual_keyboard_free_text.maximum; index++)
+		virtual_keyboard_globals.text_buffer[index] = (wchar_t)(unsigned char)virtual_keyboard_free_text.text[index];
+	virtual_keyboard_globals.text_buffer[index] = 0;
+	virtual_keyboard_globals.last_exit_saved_text = TRUE;
+	ui_play_audio_feedback_sound(_ui_audio_feedback_back);
+	virtual_keyboard_set_active(FALSE);
+	event_manager_flush();
+}
+
+/* port: the on-screen keyboard's key picked pressed */
+static void virtual_keyboard_free_press(
+	void)
+{
+	char typed;
+
+	switch (onscreen_keyboard_press(&virtual_keyboard_free_text.keys, &typed))
+	{
+	case _onscreen_press_character:
+		virtual_keyboard_free_type(typed);
+		break;
+	case _onscreen_press_delete:
+		virtual_keyboard_free_delete();
+		break;
+	case _onscreen_press_done:
+		virtual_keyboard_free_done();
+		break;
+	default:
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		break;
+	}
+}
+
+void draw_quad(rectangle2d *rectangle, pixel32 color);
+
+/* port: a free text's keyboard drawn over the menus (their 640x480): their
+gradient, dimmed, the field's caption, its text in its box, the keys, and
+the controller's buttons under them */
+static void virtual_keyboard_free_render(
+	void)
+{
+	static wchar_t const *const hints[] = { L"%a-button Type", L"%x-button Delete", L"%y-button Shift",
+		L"%b-button Cancel" };
+	static char const *const hint_words[] = { "Type", "Delete", "Shift", "Cancel" };
+	struct onscreen_keyboard_screen screen;
+	char caption[MAXIMUM_VIRTUAL_KEYBOARD_FREE_CAPTION_LENGTH];
+	rectangle2d bounds;
+	short index;
+	short y;
+
+	/* (the menus under it, dimmed: their gradient's blue down to its dark) */
+	for (y = 0; y < 480; y = (short)(y + 8))
+	{
+		long t = (long)y * 255 / 480;
+
+		bounds.x0 = -320;
+		bounds.x1 = 960;
+		bounds.y0 = y;
+		bounds.y1 = (short)(y + 8);
+		draw_quad(&bounds, (pixel32)(((unsigned long)0xE0 << 24) | ((unsigned long)(0x0A - 0x07 * t / 255) << 16) |
+			((unsigned long)(0x26 - 0x1E * t / 255) << 8) | (unsigned long)(0x49 - 0x35 * t / 255)));
+	}
+	for (index = 0; virtual_keyboard_free_text.caption[index] && index < (short)sizeof(caption) - 1; index++)
+		caption[index] = (char)virtual_keyboard_free_text.caption[index];
+	caption[index] = 0;
+	screen.caption = caption;
+	screen.text = virtual_keyboard_free_text.text;
+	screen.masked = virtual_keyboard_free_text.masked;
+	screen.done_label = "DONE";
+	screen.translucent = FALSE;
+	screen.hints = hints;
+	screen.hint_words = hint_words;
+	screen.hint_count = (short)NUMBEROF(hints);
+	bounds.x0 = 0;
+	bounds.y0 = 0;
+	bounds.x1 = 640;
+	bounds.y1 = 480;
+	text_filter_suspend();
+	onscreen_keyboard_draw_screen(&virtual_keyboard_free_text.keys, &bounds, &screen,
+		virtual_keyboard_globals.keyboard->font_tag.index);
+	text_filter_resume();
+}
+
+boolean virtual_keyboard_active(
+	void)
+{
+	return virtual_keyboard_globals.active;
+}
+
+boolean virtual_keyboard_last_exit_saved_text(
+	void)
+{
+	return virtual_keyboard_globals.last_exit_saved_text;
+}
+
+static boolean virtual_keyboard_tab_left(
+	void)
+{
+	char keycode = virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+
+	do
+	{
+		virtual_keyboard_globals.column--;
+		if (virtual_keyboard_globals.column < 0)
+			virtual_keyboard_globals.column = VIRTUAL_KEYBOARD_COLUMN_COUNT - 1;
+	}
+	while (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == keycode);
+
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+
+	return TRUE;
+}
+
+static boolean virtual_keyboard_tab_right(
+	void)
+{
+	char keycode = virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+
+	do
+	{
+		virtual_keyboard_globals.column++;
+		if (virtual_keyboard_globals.column == VIRTUAL_KEYBOARD_COLUMN_COUNT)
+			virtual_keyboard_globals.column = 0;
+	}
+	while (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == keycode);
+
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+
+	return TRUE;
+}
+
+static boolean virtual_keyboard_tab_up(
+	void)
+{
+	char keycode = virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+
+	do
+	{
+		virtual_keyboard_globals.row--;
+		if (virtual_keyboard_globals.row < 0)
+			virtual_keyboard_globals.row = VIRTUAL_KEYBOARD_ROW_COUNT - 1;
+	}
+	while (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == keycode);
+
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+
+	return TRUE;
+}
+
+static boolean virtual_keyboard_tab_down(
+	void)
+{
+	char keycode = virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+
+	do
+	{
+		virtual_keyboard_globals.row++;
+		if (virtual_keyboard_globals.row == VIRTUAL_KEYBOARD_ROW_COUNT)
+			virtual_keyboard_globals.row = 0;
+	}
+	while (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == keycode);
+
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+
+	return TRUE;
+}
+
+static boolean virtual_keyboard_cancel(
+	void)
+{
+	virtual_keyboard_set_active(FALSE);
+	if (virtual_keyboard_globals.text_buffer)
+	{
+		ustrncpy(
+			virtual_keyboard_globals.text_buffer,
+			virtual_keyboard_globals.saved_text,
+			virtual_keyboard_globals.buffer_size / sizeof(wchar_t));
+		virtual_keyboard_globals.text_buffer[
+			virtual_keyboard_globals.buffer_size / sizeof(wchar_t) - 1] = L'\0';
+	}
+
+	virtual_keyboard_globals.text_buffer = NULL;
+	virtual_keyboard_globals.saved_text[0] = L'\0';
+	virtual_keyboard_globals.last_exit_saved_text = FALSE;
+	virtual_keyboard_free_name = FALSE;
+	ui_play_audio_feedback_sound(_ui_audio_feedback_back);
+
+	return TRUE;
+}
+
+static wchar_t virtual_keyboard_get_character(
+	word keycode)
+{
+	struct virtual_keyboard_key *key;
+	wchar_t character;
+
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		987,
+		virtual_keyboard_globals.keyboard != NULL);
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		988,
+		keycode < NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS);
+
+	key = virtual_keyboard_key_get(virtual_keyboard_globals.keyboard, keycode);
+	if (virtual_keyboard_globals.shift_active)
+	{
+		if (virtual_keyboard_globals.caps_active)
+			character = key->shift_caps_character;
+		else if (virtual_keyboard_globals.symbols_active)
+			character = key->shift_symbols_character;
+		else
+			character = key->shift_character;
+	}
+	else
+	{
+		if (virtual_keyboard_globals.caps_active)
+		{
+			if (virtual_keyboard_globals.symbols_active)
+				character = key->caps_symbols_character;
+			else
+				character = key->caps_character;
+		}
+		else if (virtual_keyboard_globals.symbols_active)
+			character = key->symbols_character;
+		else
+			character = key->character;
+	}
+
+	if (!character)
+		character = 0x7F;
+
+	return character;
+}
+
+static wchar_t virtual_keyboard_get_current_character(
+	void)
+{
+	return virtual_keyboard_get_character(virtual_keyboard_layout_table[
+		virtual_keyboard_globals.row][virtual_keyboard_globals.column]);
+}
+
+static void virtual_keyboard_free_render(void);
+
+static void virtual_keyboard_render_internal(
+	void)
+{
+	real_argb_color caption_color;
+	real_argb_color text_color;
+	struct font_header *keyboard_font_header;
+
+	/* port: a free text's is the on-screen keyboard (onscreen_keyboard.c) */
+	if (virtual_keyboard_free_text.active)
+	{
+		virtual_keyboard_free_render();
+		return;
+	}
+	text_color.alpha = 1.0f;
+	text_color.red = 0.9f;
+	text_color.green = 0.9f;
+	text_color.blue = 0.9f;
+	caption_color = text_color;
+
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		1036,
+		(virtual_keyboard_globals.keyboard != NULL) && (virtual_keyboard_globals.keyboard->font_tag.index != NONE));
+	keyboard_font_header = font_definition_get(virtual_keyboard_globals.keyboard->font_tag.index);
+	match_assert(
+		"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+		1038,
+		keyboard_font_header);
+
+	if (virtual_keyboard_globals.keyboard->background_bitmap_tag.index != NONE)
+	{
+		rectangle2d bounds;
+		struct bitmap_data *bitmap;
+
+		bounds.y0 = 0;
+		bounds.x0 = 0;
+		bounds.y1 = 480;
+		bounds.x1 = 640;
+		bitmap = bitmap_group_get_bitmap_from_sequence(virtual_keyboard_globals.keyboard->background_bitmap_tag.index, 0, 0);
+		match_assert(
+			"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+			1046,
+			bitmap);
+		draw_bitmap_in_rect(bitmap, &bounds, &bounds, NULL, 0xffffffff, NULL, FALSE);
+	}
+
+	draw_string_set_draw_mode(virtual_keyboard_globals.keyboard->font_tag.index, NONE, 0, 0, &caption_color);
+	if (virtual_keyboard_globals.keyboard->special_key_labels_string_list_tag.index != NONE)
+	{
+		rectangle2d bounds;
+		wchar_t *caption = virtual_keyboard_port_caption[0] ? virtual_keyboard_port_caption :
+			unicode_string_list_get_string(
+			virtual_keyboard_globals.keyboard->special_key_labels_string_list_tag.index,
+			virtual_keyboard_globals.caption_index);
+
+		/* port: a free text's own caption */
+		if (virtual_keyboard_free_text.active && virtual_keyboard_free_text.caption[0])
+			caption = virtual_keyboard_free_text.caption;
+
+		bounds.y0 = 78;
+		bounds.x0 = 114;
+		bounds.y1 = 110;
+		bounds.x1 = 640;
+		rasterizer_draw_unicode_string(&bounds, &bounds, NULL, 0, caption);
+	}
+
+	/* port: the text being typed drawn as it is, not hidden by streamer mode
+	(port/linux/game/text_filter.c) */
+	text_filter_suspend();
+	draw_string_set_draw_mode(virtual_keyboard_globals.keyboard->font_tag.index, NONE, 2, 0, &text_color);
+	/* port: a password's text as stars (a free text's, masked) */
+	if (virtual_keyboard_free_text.active && virtual_keyboard_free_text.masked)
+	{
+		short index;
+
+		for (index = 0; virtual_keyboard_globals.text_buffer[index] &&
+			index < (short)NUMBEROF(virtual_keyboard_shown_text) - 1; index++)
+		{
+			virtual_keyboard_shown_text[index] = L'*';
+		}
+		virtual_keyboard_shown_text[index] = 0;
+	}
+	else
+	{
+		ustrncpy(virtual_keyboard_shown_text, virtual_keyboard_globals.text_buffer,
+			NUMBEROF(virtual_keyboard_shown_text) - 1);
+		virtual_keyboard_shown_text[NUMBEROF(virtual_keyboard_shown_text) - 1] = 0;
+	}
+	{
+		rectangle2d bounds;
+
+		bounds.y0 = 118;
+		bounds.x0 = 220;
+		bounds.y1 = 143;
+		bounds.x1 = 420;
+		/* port: a free text's box twice as wide, about the same middle */
+		if (virtual_keyboard_free_text.active)
+		{
+			bounds.x0 = 120;
+			bounds.x1 = 520;
+		}
+		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+		{
+			struct bitmap_data *bitmap = bitmap_group_get_bitmap_from_sequence(virtual_keyboard_globals.caret_bitmap_index, 0, 0);
+
+			if (bitmap)
+			{
+				rectangle2d text_bounds;
+				rectangle2d cursor_bounds;
+
+				draw_unicode_string_compute_bounds(&bounds, virtual_keyboard_shown_text, &text_bounds, &cursor_bounds);
+				text_bounds.x0 -= 2;
+				text_bounds.x1 += 2;
+				draw_bitmap_in_rect(bitmap, &text_bounds, &bounds, NULL, 0x7f7f7f7f, NULL, FALSE);
+			}
+		}
+		rasterizer_draw_unicode_string(&bounds, &bounds, NULL, 0, virtual_keyboard_shown_text);
+	}
+	text_filter_resume(); /* port */
+
+	if (!virtual_keyboard_globals.first_key_replaces_buffer &&
+		virtual_keyboard_globals.caret_bitmap_index != NONE &&
+		(system_milliseconds() / 1000) & 1)
+	{
+		/* port: the text as shown (a password's stars) */
+		wchar_t *character = virtual_keyboard_shown_text;
+		long cursor_index = virtual_keyboard_globals.cursor - virtual_keyboard_globals.text_buffer;
+		short height = keyboard_font_header->descending_height + keyboard_font_header->ascending_height;
+		short cursor_offset = 0;
+		short width = 0;
+		struct bitmap_data *bitmap = bitmap_group_get_bitmap_from_sequence(virtual_keyboard_globals.caret_bitmap_index, 0, 0);
+		rectangle2d caret_bounds;
+
+		if (bitmap)
+		{
+			/* January tests the pointer, not the character; the terminator ends the walk because the font has no glyph for it */
+			ae_text_layout_begin_unicode(virtual_keyboard_globals.keyboard->font_tag.index, virtual_keyboard_globals.text_buffer); /* AE hook */
+			while (character)
+			{
+				struct font_character *font_character = font_get_character_by_ascii_code(keyboard_font_header, *character);
+
+				if (!font_character)
+					break;
+				width = ae_text_layout_advance(0, *character, font_character->character_width, width); /* AE hook */
+				if (character < virtual_keyboard_globals.cursor) cursor_offset = width; /* AE hook */
+				character++;
+			}
+
+			/* 320 is the horizontal center of the 220..420 text box */
+			caret_bounds.x0 = 320 - (width >> 1) + cursor_offset;
+			caret_bounds.x1 = caret_bounds.x0 + 1;
+			caret_bounds.y0 = 120;
+			caret_bounds.y1 = height + 120;
+			draw_bitmap_in_rect(bitmap, &caret_bounds, NULL, NULL, 0xffffffff, NULL, FALSE);
+		}
+	}
+
+	draw_string_set_draw_mode(virtual_keyboard_globals.keyboard->font_tag.index, NONE, 2, 0, &text_color);
+	{
+		struct virtual_keyboard_key *keys = xbox_pointer(virtual_keyboard_globals.keyboard->keys.address);
+		wchar_t string[24] = {0};
+		long key_index;
+
+		for (key_index = 0; key_index < NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS; key_index++)
+		{
+			struct virtual_keyboard_key *key = &keys[key_index];
+			struct font_character *font_character;
+			long bitmap_index;
+			struct bitmap_data *bitmap;
+
+			string[0] = virtual_keyboard_get_character((word)key_index);
+			font_character = font_get_character_by_ascii_code(keyboard_font_header, string[0]);
+			if (!font_character)
+			{
+				string[0] = 0x7F;
+				font_character = font_get_character_by_ascii_code(keyboard_font_header, string[0]);
+			}
+			if (font_character)
+			{
+				rectangle2d key_bounds = keyboard_rect[key_index];
+
+				key_bounds.x0 += 2;
+				key_bounds.x1 += 2;
+				key_bounds.y0 += 5;
+				key_bounds.y1 += 5;
+				rasterizer_draw_unicode_string(&key_bounds, NULL, NULL, 0, string);
+			}
+
+			if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == key_index)
+			{
+				if (virtual_keyboard_globals.last_event == _event_key_select)
+					bitmap_index = key->active_background_bitmap_tag.index;
+				else
+					bitmap_index = key->selected_background_bitmap_tag.index;
+			}
+			else
+			{
+				bitmap_index = key->unselected_background_bitmap_tag.index;
+			}
+
+			if (bitmap_index != NONE)
+			{
+				bitmap = bitmap_group_get_bitmap_from_sequence(bitmap_index, 0, 0);
+				if (bitmap)
+					draw_bitmap_in_rect(bitmap, &keyboard_rect[key_index], NULL, NULL, 0xffffffff, NULL, FALSE);
+			}
+		}
+
+		if (virtual_keyboard_globals.keyboard->special_key_labels_string_list_tag.index != NONE)
+		{
+			for (; key_index < NUMBER_OF_VIRTUAL_KEYS; key_index++)
+			{
+				struct virtual_keyboard_key *key = &keys[key_index];
+				wchar_t *label = unicode_string_list_get_string(
+					virtual_keyboard_globals.keyboard->special_key_labels_string_list_tag.index,
+					(short)(key_index - NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS));
+				long bitmap_index = NONE;
+				struct bitmap_data *bitmap = NULL;
+
+				switch (key_index)
+				{
+				case _vkey_done:
+				case _vkey_backspace:
+				case _vkey_left:
+				case _vkey_right:
+				case _vkey_space:
+					if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == key_index)
+					{
+						if (virtual_keyboard_globals.last_event == _event_key_select)
+							bitmap_index = key->active_background_bitmap_tag.index;
+						else
+							bitmap_index = key->selected_background_bitmap_tag.index;
+					}
+					else
+					{
+						bitmap_index = key->unselected_background_bitmap_tag.index;
+					}
+					break;
+
+				case _vkey_shift:
+					if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == key_index)
+					{
+						if (virtual_keyboard_globals.last_event == _event_key_select)
+							bitmap_index = key->active_background_bitmap_tag.index;
+						else
+							bitmap_index = key->selected_background_bitmap_tag.index;
+					}
+					else if (virtual_keyboard_globals.shift_active)
+					{
+						bitmap_index = key->sticky_background_bitmap_tag.index;
+					}
+					else
+					{
+						bitmap_index = key->unselected_background_bitmap_tag.index;
+					}
+					break;
+
+				case _vkey_caps:
+					if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == key_index)
+					{
+						if (virtual_keyboard_globals.last_event == _event_key_select)
+							bitmap_index = key->active_background_bitmap_tag.index;
+						else
+							bitmap_index = key->selected_background_bitmap_tag.index;
+					}
+					else if (virtual_keyboard_globals.caps_active)
+					{
+						bitmap_index = key->sticky_background_bitmap_tag.index;
+					}
+					else
+					{
+						bitmap_index = key->unselected_background_bitmap_tag.index;
+					}
+					break;
+
+				case _vkey_symbols:
+					if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] == key_index)
+					{
+						if (virtual_keyboard_globals.last_event == _event_key_select)
+							bitmap_index = key->active_background_bitmap_tag.index;
+						else
+							bitmap_index = key->selected_background_bitmap_tag.index;
+					}
+					else if (virtual_keyboard_globals.symbols_active)
+					{
+						bitmap_index = key->sticky_background_bitmap_tag.index;
+					}
+					else
+					{
+						bitmap_index = key->unselected_background_bitmap_tag.index;
+					}
+					break;
+
+				default:
+					match_assert(
+						"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+						1408,
+						!"what key is this?");
+				}
+
+				if (bitmap_index != NONE)
+					bitmap = bitmap_group_get_bitmap_from_sequence(bitmap_index, 0, 0);
+
+				if (label)
+				{
+					rectangle2d label_bounds = keyboard_rect[key_index];
+
+					label_bounds.x0 += 2;
+					label_bounds.x1 += 2;
+					label_bounds.y0 += 5;
+					label_bounds.y1 += 5;
+					rasterizer_draw_unicode_string(&label_bounds, NULL, NULL, 0, label);
+				}
+				if (bitmap)
+					draw_bitmap_in_rect(bitmap, &keyboard_rect[key_index], &keyboard_rect[key_index], NULL, 0xffffffff, NULL, FALSE);
+			}
+		}
+	}
+
+	return;
+}
+
+static long virtual_keyboard_free_space_in_text_buffer(
+	void)
+{
+	return virtual_keyboard_globals.buffer_size -
+		2 * (ustrlen(virtual_keyboard_globals.text_buffer) + 1);
+}
+
+static void virtual_keyboard_backspace(
+	void)
+{
+	if (virtual_keyboard_globals.cursor > virtual_keyboard_globals.text_buffer)
+	{
+		long remaining_size = virtual_keyboard_globals.buffer_size -
+			((byte *)virtual_keyboard_globals.cursor - (byte *)virtual_keyboard_globals.text_buffer);
+
+		if (remaining_size >= 0)
+		{
+			csmemmove(
+				virtual_keyboard_globals.cursor - 1,
+				virtual_keyboard_globals.cursor,
+				remaining_size);
+			virtual_keyboard_globals.text_buffer[virtual_keyboard_globals.buffer_size / 2 - 1] = L'\0';
+			virtual_keyboard_globals.cursor--;
+		}
+	}
+
+	ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+
+	return;
+}
+
+void virtual_keyboard_close(
+	void)
+{
+	virtual_keyboard_cancel();
+
+	return;
+}
+
+void virtual_keyboard_render(
+	void)
+{
+	if (virtual_keyboard_globals.active)
+	{
+		if (virtual_keyboard_available())
+			virtual_keyboard_render_internal();
+		else
+			virtual_keyboard_set_active(FALSE);
+	}
+
+	return;
+}
+
+void virtual_keyboard_process(
+	void)
+{
+	if (virtual_keyboard_globals.active)
+	{
+		if (virtual_keyboard_available())
+			virtual_keyboard_process_internal();
+		else
+			virtual_keyboard_set_active(FALSE);
+	}
+
+	return;
+}
+
+/* ---------- private code */
+
+static boolean virtual_keyboard_select(
+	void)
+{
+	short keycode = virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+
+	switch (keycode)
+	{
+	case _vkey_done:
+		/* port: a free text's Done keeps what is typed, as it is (its menu
+		checks it: virtual_keyboard_launch_text) */
+		if (virtual_keyboard_free_text.active)
+		{
+			virtual_keyboard_globals.last_exit_saved_text = TRUE;
+			ui_play_audio_feedback_sound(_ui_audio_feedback_back);
+			virtual_keyboard_set_active(FALSE);
+			event_manager_flush();
+			break;
+		}
+		/* port: a name kept to one the host's ban command can name: its
+		spaces before and after dropped, and one without a character it can
+		type (player_name_clean) empty, which is refused below */
+		if (!player_name_clean(virtual_keyboard_globals.text_buffer,
+			virtual_keyboard_globals.buffer_size / (long)sizeof(wchar_t)))
+		{
+			virtual_keyboard_globals.text_buffer[0] = 0;
+		}
+		if (ustrcmp(virtual_keyboard_globals.saved_text, virtual_keyboard_globals.text_buffer) != 0)
+		{
+			if (virtual_keyboard_globals.text_buffer[0])
+			{
+				/* port: a randomizer profile is not a player profile */
+				if (virtual_keyboard_free_name ||
+					saved_game_file_name_unique(virtual_keyboard_globals.text_buffer))
+				{
+					virtual_keyboard_globals.last_exit_saved_text = TRUE;
+					virtual_keyboard_free_name = FALSE;
+				}
+				else
+				{
+					display_error(_error_already_a_saved_game_file_with_that_name, NONE, TRUE, FALSE);
+					virtual_keyboard_cancel();
+				}
+			}
+			/* port: (a launch that takes nothing typed) */
+			else if (virtual_keyboard_port_empty)
+			{
+				virtual_keyboard_globals.last_exit_saved_text = TRUE;
+				virtual_keyboard_free_name = FALSE;
+			}
+			else
+			{
+				display_error(_error_cannot_create_saved_game_file_with_empty_name, NONE, TRUE, FALSE);
+				virtual_keyboard_cancel();
+			}
+		}
+		else
+		{
+			virtual_keyboard_globals.last_exit_saved_text = TRUE;
+		}
+		ui_play_audio_feedback_sound(_ui_audio_feedback_back);
+		virtual_keyboard_set_active(FALSE);
+		event_manager_flush();
+		break;
+
+	case _vkey_shift:
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		virtual_keyboard_globals.shift_active = !virtual_keyboard_globals.shift_active;
+		break;
+
+	case _vkey_caps:
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		virtual_keyboard_globals.caps_active = !virtual_keyboard_globals.caps_active;
+		break;
+
+	case _vkey_symbols:
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		virtual_keyboard_globals.symbols_active = !virtual_keyboard_globals.symbols_active;
+		break;
+
+	case _vkey_backspace:
+		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+		{
+			match_assert(
+				"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+				854,
+				virtual_keyboard_globals.buffer_size>0);
+			csmemset(
+				virtual_keyboard_globals.text_buffer,
+				0,
+				virtual_keyboard_globals.buffer_size);
+			virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+		}
+		else
+		{
+			virtual_keyboard_backspace();
+		}
+		break;
+
+	case _vkey_left:
+		if (virtual_keyboard_globals.cursor > virtual_keyboard_globals.text_buffer)
+			virtual_keyboard_globals.cursor--;
+		virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		break;
+
+	case _vkey_right:
+		if (*virtual_keyboard_globals.cursor)
+			virtual_keyboard_globals.cursor++;
+		virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+		ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		break;
+
+	case _vkey_space:
+		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+		{
+			match_assert(
+				"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+				889,
+				virtual_keyboard_globals.buffer_size>0);
+			csmemset(
+				virtual_keyboard_globals.text_buffer,
+				0,
+				virtual_keyboard_globals.buffer_size);
+			virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+		}
+		if (virtual_keyboard_free_space_in_text_buffer() >= 2)
+		{
+			csmemmove(
+				virtual_keyboard_globals.cursor + 1,
+				virtual_keyboard_globals.cursor,
+				virtual_keyboard_globals.buffer_size - ((byte *)virtual_keyboard_globals.cursor - (byte *)virtual_keyboard_globals.text_buffer) - sizeof(wchar_t));
+			*virtual_keyboard_globals.cursor++ = L' ';
+			ui_play_audio_feedback_sound(_ui_audio_feedback_forward);
+		}
+		else
+		{
+			ui_play_audio_feedback_sound(_ui_audio_feedback_flag_failure);
+		}
+		break;
+
+	default:
+		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+		{
+			match_assert(
+				"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+				914,
+				virtual_keyboard_globals.buffer_size>0);
+			csmemset(
+				virtual_keyboard_globals.text_buffer,
+				0,
+				virtual_keyboard_globals.buffer_size);
+			virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+		}
+		{
+			long move_size;
+
+			if (virtual_keyboard_free_space_in_text_buffer() >= 2)
+			{
+				move_size = virtual_keyboard_globals.buffer_size - ((byte *)virtual_keyboard_globals.cursor - (byte *)virtual_keyboard_globals.text_buffer) - sizeof(wchar_t);
+				csmemmove(
+					virtual_keyboard_globals.cursor + 1,
+					virtual_keyboard_globals.cursor,
+					move_size);
+				*virtual_keyboard_globals.cursor++ = virtual_keyboard_get_current_character();
+				if (ustrcmp(virtual_keyboard_globals.text_buffer, L".fortune") == 0)
+				{
+					unsigned long fortune_index = system_milliseconds() % NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES;
+					fortune_index = MIN(fortune_index, NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES - 1);
+					virtual_keyboard_globals.caption_index = FIRST_VIRTUAL_KEYBOARD_FORTUNE_STRING_INDEX +
+						fortune_index;
+					if (virtual_keyboard_globals.saved_text[0])
+					{
+						ustrcpy(virtual_keyboard_globals.text_buffer, virtual_keyboard_globals.saved_text);
+						virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer +
+							ustrlen(virtual_keyboard_globals.text_buffer);
+					}
+					else
+					{
+						csmemset(
+							virtual_keyboard_globals.text_buffer,
+							0,
+							virtual_keyboard_globals.buffer_size);
+						virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+					}
+				}
+				ui_play_audio_feedback_sound(_ui_audio_feedback_forward);
+			}
+			else
+			{
+				ui_play_audio_feedback_sound(_ui_audio_feedback_flag_failure);
+			}
+		}
+		break;
+	}
+
+	if (virtual_keyboard_layout_table[virtual_keyboard_globals.row][virtual_keyboard_globals.column] != _vkey_shift)
+		virtual_keyboard_globals.shift_active = FALSE;
+
+	return TRUE;
+}
+
+/* port: the characters and backspaces typed on the computer's keyboard,
+as its keys would put them (the first replacing the text it began with) */
+static void virtual_keyboard_port_type(
+	void)
+{
+	struct key_stroke key;
+
+	while (input_get_key(&key))
+	{
+		boolean backspace = key.key_code == _key_backspace;
+
+		if (!backspace && ((unsigned char)key.ascii_code < ' ' || (unsigned char)key.ascii_code > '~'))
+			continue;
+		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+		{
+			csmemset(virtual_keyboard_globals.text_buffer, 0, virtual_keyboard_globals.buffer_size);
+			virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+			if (backspace)
+				continue;
+		}
+		if (backspace)
+		{
+			virtual_keyboard_backspace();
+		}
+		else if (virtual_keyboard_free_space_in_text_buffer() >= 2)
+		{
+			csmemmove(
+				virtual_keyboard_globals.cursor + 1,
+				virtual_keyboard_globals.cursor,
+				virtual_keyboard_globals.buffer_size -
+					((byte *)virtual_keyboard_globals.cursor - (byte *)virtual_keyboard_globals.text_buffer) -
+					sizeof(wchar_t));
+			*virtual_keyboard_globals.cursor++ = (wchar_t)(unsigned char)key.ascii_code;
+			ui_play_audio_feedback_sound(_ui_audio_feedback_forward);
+		}
+		else
+		{
+			ui_play_audio_feedback_sound(_ui_audio_feedback_flag_failure);
+		}
+	}
+	return;
+}
+
+/* port: a free text's keyboard's controller and computer keyboard: the
+stick and the d-pad move through its keys (held, again and again), A
+presses the key picked, X deletes, Y turns capitals on or off, Start keeps
+the text and B leaves it as it was; a computer's keys type, and its
+backspace deletes */
+static void virtual_keyboard_free_process(
+	void)
+{
+	unsigned long now = system_milliseconds();
+	struct event_record event;
+	struct key_stroke key;
+
+	while (input_get_key(&key))
+	{
+		if (key.key_code == _key_backspace)
+			virtual_keyboard_free_delete();
+		else if ((unsigned char)key.ascii_code >= ' ' && (unsigned char)key.ascii_code <= '~')
+			virtual_keyboard_free_type((char)key.ascii_code);
+	}
+	while (virtual_keyboard_globals.active && get_next_event(&event, NONE))
+	{
+		short rows_down = 0;
+		short columns_right = 0;
+		boolean first_press = FALSE;
+
+		if (event.type == _event_type_left_stick)
+		{
+			if (event.data.stick.y == SHORT_MAX)
+				rows_down = -1;
+			else if (event.data.stick.y == SHORT_MIN)
+				rows_down = 1;
+			else if (event.data.stick.x == SHORT_MIN)
+				columns_right = -1;
+			else if (event.data.stick.x == SHORT_MAX)
+				columns_right = 1;
+		}
+		else if (event.type == _event_type_button)
+		{
+			first_press = event.data.button.value == 1;
+			switch (event.data.button.index)
+			{
+			case _gamepad_binary_button_dpad_up:
+				rows_down = -1;
+				break;
+			case _gamepad_binary_button_dpad_down:
+				rows_down = 1;
+				break;
+			case _gamepad_binary_button_dpad_left:
+				columns_right = -1;
+				break;
+			case _gamepad_binary_button_dpad_right:
+				columns_right = 1;
+				break;
+			case _gamepad_analog_button_a:
+				if (first_press)
+					virtual_keyboard_free_press();
+				break;
+			case _gamepad_analog_button_x:
+				if (first_press)
+					virtual_keyboard_free_delete();
+				break;
+			case _gamepad_analog_button_y:
+				if (first_press)
+				{
+					virtual_keyboard_free_text.keys.shift = !virtual_keyboard_free_text.keys.shift;
+					ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+				}
+				break;
+			case _gamepad_binary_button_start:
+				if (first_press)
+					virtual_keyboard_free_done();
+				break;
+			case _gamepad_analog_button_b:
+			case _gamepad_binary_button_back:
+				if (first_press)
+					virtual_keyboard_cancel();
+				break;
+			}
+		}
+		/* (a press moves at once; held, again each repeat) */
+		if ((rows_down || columns_right) && (first_press ||
+			now - virtual_keyboard_free_text.moved_at >= ONSCREEN_KEYBOARD_REPEAT_MILLISECONDS))
+		{
+			onscreen_keyboard_move(&virtual_keyboard_free_text.keys, rows_down, columns_right);
+			virtual_keyboard_free_text.moved_at = now;
+			ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+		}
+	}
+}
+
+static void virtual_keyboard_process_internal(
+	void)
+{
+	static unsigned long time_of_last_tab= {0};
+	unsigned long time = system_milliseconds();
+	struct event_record event;
+	long action = NONE;
+	boolean handled = FALSE;
+
+	/* port: a free text's is the on-screen keyboard's */
+	if (virtual_keyboard_free_text.active)
+	{
+		virtual_keyboard_free_process();
+		return;
+	}
+	virtual_keyboard_port_type();
+
+	while (get_next_event(&event, NONE))
+	{
+		switch (event.type)
+		{
+		case _event_type_left_stick:
+			if (event.data.stick.y == SHORT_MAX)
+				action = _event_tab_up;
+			else if (event.data.stick.y == SHORT_MIN)
+				action = _event_tab_down;
+			else if (event.data.stick.x == SHORT_MIN)
+				action = _event_tab_left;
+			else if (event.data.stick.x == SHORT_MAX)
+				action = _event_tab_right;
+			break;
+
+		case _event_type_button:
+			switch (event.data.button.index)
+			{
+			case _gamepad_analog_button_a:
+				if (event.data.button.value == 1)
+					action = _event_key_select;
+				break;
+
+			case _gamepad_analog_button_b:
+			case _gamepad_binary_button_back:
+				if (event.data.button.value == 1)
+					action = _event_cancel;
+				break;
+
+			case _gamepad_binary_button_dpad_up:
+				if (virtual_keyboard_globals.last_event != _event_tab_up ||
+					time - time_of_last_tab >= VIRTUAL_KEYBOARD_TAB_REPEAT_MILLISECONDS ||
+					event.data.button.value == 1)
+				{
+					action = _event_tab_up;
+					time_of_last_tab = time;
+				}
+				break;
+
+			case _gamepad_binary_button_dpad_left:
+				if (virtual_keyboard_globals.last_event != _event_tab_left ||
+					time - time_of_last_tab >= VIRTUAL_KEYBOARD_TAB_REPEAT_MILLISECONDS ||
+					event.data.button.value == 1)
+				{
+					action = _event_tab_left;
+					time_of_last_tab = time;
+				}
+				break;
+
+			case _gamepad_binary_button_dpad_down:
+				if (virtual_keyboard_globals.last_event != _event_tab_down ||
+					time - time_of_last_tab >= VIRTUAL_KEYBOARD_TAB_REPEAT_MILLISECONDS ||
+					event.data.button.value == 1)
+				{
+					action = _event_tab_down;
+					time_of_last_tab = time;
+				}
+				break;
+
+			case _gamepad_binary_button_dpad_right:
+				if (virtual_keyboard_globals.last_event != _event_tab_right ||
+					time - time_of_last_tab >= VIRTUAL_KEYBOARD_TAB_REPEAT_MILLISECONDS ||
+					event.data.button.value == 1)
+				{
+					action = _event_tab_right;
+					time_of_last_tab = time;
+				}
+				break;
+
+			case _gamepad_binary_button_start:
+				if (event.data.button.value == 1)
+				{
+					virtual_keyboard_globals.row = 0;
+					virtual_keyboard_globals.column = 0;
+					action = _event_key_select;
+				}
+				break;
+
+			case _gamepad_analog_button_x:
+				if (event.data.button.value == 1)
+				{
+					if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
+					{
+						match_assert(
+							"c:\\halo\\SOURCE\\interface\\virtual_keyboard.c",
+							635,
+							virtual_keyboard_globals.buffer_size>0);
+						csmemset(
+							virtual_keyboard_globals.text_buffer,
+							0,
+							virtual_keyboard_globals.buffer_size);
+						virtual_keyboard_globals.cursor = virtual_keyboard_globals.text_buffer;
+						virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+						ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+					}
+					else
+					{
+						virtual_keyboard_backspace();
+					}
+					handled = TRUE;
+				}
+				break;
+
+			case _gamepad_analog_button_left_trigger:
+				if (event.data.button.value == 1)
+				{
+					virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+					if (virtual_keyboard_globals.cursor > virtual_keyboard_globals.text_buffer)
+						virtual_keyboard_globals.cursor--;
+					ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+					handled = TRUE;
+				}
+				break;
+
+			case _gamepad_analog_button_right_trigger:
+				if (event.data.button.value == 1)
+				{
+					virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
+					if (*virtual_keyboard_globals.cursor)
+						virtual_keyboard_globals.cursor++;
+					ui_play_audio_feedback_sound(_ui_audio_feedback_cursor);
+					handled = TRUE;
+				}
+				break;
+			}
+			break;
+		}
+	}
+
+	if (action != NONE)
+	{
+		virtual_keyboard_globals.last_key = virtual_keyboard_layout_table[
+			virtual_keyboard_globals.row][virtual_keyboard_globals.column];
+		switch (action)
+		{
+		case _event_tab_left:
+			handled = virtual_keyboard_tab_left();
+			break;
+		case _event_tab_right:
+			handled = virtual_keyboard_tab_right();
+			break;
+		case _event_tab_up:
+			handled = virtual_keyboard_tab_up();
+			break;
+		case _event_tab_down:
+			handled = virtual_keyboard_tab_down();
+			break;
+		case _event_key_select:
+			handled = virtual_keyboard_select();
+			break;
+		case _event_cancel:
+			handled = virtual_keyboard_cancel();
+			break;
+		}
+
+		if (handled == TRUE)
+		{
+			virtual_keyboard_globals.time_of_last_event = time;
+			virtual_keyboard_globals.last_event = action;
+		}
+	}
+
+	return;
+}
+
+/* The "B =BACK" and "A =ENTER" legends are part of the keyboard's background
+bitmap, not widgets, so nothing else can hit-test them; measured on the
+rendered screen (icon and label, with a few pixels of margin). */
+static rectangle2d const keyboard_back_legend_rect= {412, 368, 438, 462};
+static rectangle2d const keyboard_enter_legend_rect= {412, 468, 438, 572};
+
+/* (virtual_keyboard.h) */
+long virtual_keyboard_target_rectangles(
+	rectangle2d *rectangles,
+	long maximum)
+{
+	long count = 0;
+	short key_index;
+
+	for (key_index = 0; key_index < NUMBER_OF_VIRTUAL_KEYS && count < maximum; key_index++)
+		rectangles[count++] = keyboard_rect[key_index];
+	if (count < maximum)
+		rectangles[count++] = keyboard_back_legend_rect;
+	if (count < maximum)
+		rectangles[count++] = keyboard_enter_legend_rect;
+
+	return count;
+}
+
+/* (virtual_keyboard.h) */
+boolean virtual_keyboard_click(
+	short x,
+	short y,
+	long *hit)
+{
+	short key_index, row, column;
+
+	if (hit)
+		*hit = NONE;
+	if (!virtual_keyboard_globals.active)
+		return FALSE;
+	/* port: a free text's: the on-screen keyboard's key under the tap */
+	if (virtual_keyboard_free_text.active)
+	{
+		if (!onscreen_keyboard_pick_at(&virtual_keyboard_free_text.keys, x, y))
+			return FALSE;
+		virtual_keyboard_free_press();
+		return TRUE;
+	}
+	if (x >= keyboard_back_legend_rect.x0 && x < keyboard_back_legend_rect.x1 &&
+		y >= keyboard_back_legend_rect.y0 && y < keyboard_back_legend_rect.y1)
+	{
+		if (hit)
+			*hit = NUMBER_OF_VIRTUAL_KEYS;
+		if (virtual_keyboard_cancel() == TRUE)
+		{
+			virtual_keyboard_globals.time_of_last_event = system_milliseconds();
+			virtual_keyboard_globals.last_event = _event_cancel;
+		}
+		return TRUE;
+	}
+	if (x >= keyboard_enter_legend_rect.x0 && x < keyboard_enter_legend_rect.x1 &&
+		y >= keyboard_enter_legend_rect.y0 && y < keyboard_enter_legend_rect.y1)
+	{
+		if (hit)
+			*hit = NUMBER_OF_VIRTUAL_KEYS + 1;
+		key_index = virtual_keyboard_layout_table[0][0];
+	}
+	else
+	{
+		for (key_index = 0; key_index < NUMBER_OF_VIRTUAL_KEYS; key_index++)
+		{
+			rectangle2d const *rectangle = &keyboard_rect[key_index];
+
+			if (x >= rectangle->x0 && x < rectangle->x1 && y >= rectangle->y0 && y < rectangle->y1)
+				break;
+		}
+		if (key_index == NUMBER_OF_VIRTUAL_KEYS)
+			return FALSE;
+		if (hit)
+			*hit = key_index;
+	}
+	for (row = 0; row < VIRTUAL_KEYBOARD_ROW_COUNT; row++)
+	{
+		for (column = 0; column < VIRTUAL_KEYBOARD_COLUMN_COUNT; column++)
+		{
+			if (virtual_keyboard_layout_table[row][column] == key_index)
+			{
+				virtual_keyboard_globals.row = row;
+				virtual_keyboard_globals.column = column;
+				virtual_keyboard_globals.last_key = key_index;
+				if (virtual_keyboard_select() == TRUE)
+				{
+					virtual_keyboard_globals.time_of_last_event = system_milliseconds();
+					virtual_keyboard_globals.last_event = _event_key_select;
+				}
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
+}

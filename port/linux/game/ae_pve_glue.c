@@ -1,0 +1,92 @@
+/*
+AE_PVE_GLUE.C
+
+What Content Evolved's campaign score, medals, service rank and Firefight stats (ae_pve_glue.h) ask of this build
+and that it has no copy of: the multiplayer score panel's numbers, the social service and
+the Custom Edition level titles.
+*/
+
+#include "cseries/cseries.h"
+
+#include "ae_pve_glue.h"
+#include "ae_pve_rules.h"
+#include "ae_game_side.h"
+#include "community.h"
+#include "social.h"
+#include <stdio.h>
+#include <string.h>
+
+#include "scenario/scenario.h"
+#include "scenario/scenario_definitions.h"
+
+#include "halo_firefight.h"
+#include "../src/ae_community.h"
+
+/* ---------- the stats' gates (the pre-release security review reads these) */
+
+/* a PVE game (a campaign level, co-op included, or a Firefight game): the games the campaign score, medals, rank and stats
+play in. A multiplayer gametype on a campaign map is not one (ae_game_side.h; asked with no game in progress too: these
+writes can come as a level loads or ends) */
+static int pve_game(void)
+{
+	return ae_game_side_loading() == AE_SIDE_PVE;
+}
+
+int ae_pve_records_allowed(void)
+{
+	return ae_pve_rules_records(pve_game(), 0);
+}
+
+int ae_stats_upload_allowed(void)
+{
+	return ae_pve_rules_stats_upload(pve_game(), 0, ae_community_services_on());
+}
+
+int ae_stats_socket_allowed(void)
+{
+	return ae_pve_rules_stats_socket(ae_community_services_on());
+}
+
+/* the transport is not part of this build: a request never leaves */
+int update_request(const char *method, const char *url, const char *headers, const char *body, char *response,
+	int response_size, char *error, int error_size)
+{
+	(void)method;
+	(void)url;
+	(void)headers;
+	(void)body;
+	if (response && response_size > 0)
+		response[0] = 0;
+	if (error && error_size > 0)
+		snprintf(error, (size_t)error_size, "no web client in this build");
+
+	return 0;
+}
+
+/* ---------- Custom Edition level titles */
+
+wchar_t const *custom_edition_maps_level_title(char const *level_name)
+{
+	(void)level_name;
+
+	return NULL;
+}
+
+/* ---------- Forge (port/forge, where the build has it; else no Forge session is ever on) */
+
+#include "opence_features.h"
+
+#if !OPENCE_ENABLE_FORGE
+int g_forge_session_enabled = 0;
+
+int forge_level_is_session(void)
+{
+	return 0;
+}
+
+/* whether a Forge menu is open (the game's chat leaves the keys to it) */
+int forge_menu_open(void)
+{
+	return 0;
+}
+#endif

@@ -1,0 +1,145 @@
+"""Content Evolved's PVE (campaign, co-op, Firefight: his score, medals, HUD, records, end card) and Arena Evolved's
+multiplayer systems (AE HUD, medals, career XP, service record, post-game) stay apart: the game's side
+(port/linux/game/ae_game_side.h) decides which draws and which writes. Source checks of every place that crosses."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GAME = ROOT / "port" / "linux" / "game"
+CODE = (".c", ".h", ".inc", ".cpp", ".m", ".mm")
+
+
+def text(path):
+    return Path(path).read_text(errors="ignore")
+
+
+def code_files(*tops):
+    for top in tops:
+        for path in (ROOT / top).rglob("*"):
+            if path.suffix in CODE and path.is_file() and "/tests/" not in path.as_posix():
+                yield path
+
+
+def function_body(source, signature):
+    """the text of the function whose signature line starts with `signature`, to its closing brace in column 0"""
+    start = source.index(signature)
+    return source[start:source.index("\n}\n", start)]
+
+
+def config_row(key):
+    source = text(ROOT / "port/linux/src/port_config.c")
+    start = source.index('{ "%s",' % key)
+    return source[start:source.index("\n\t{ \"", start)]
+
+
+def test_no_ae_campaign_score_calls_in_engine_files():
+    """C1: the game's score is the only score: no AE score call is left, and the two kept engine hooks are renamed"""
+    for path in code_files("source", "port", "server"):
+        assert "ae_campaign_score_" not in text(path), path
+    assert "ae_campaign_tick();" in text(ROOT / "source/game/game.c")
+    assert "ae_saved_game_taken_note();" in text(ROOT / "source/saved games/game_state.c")
+    for name in ("ae_campaign_score.c", "ae_campaign_score_rules.c", "ae_campaign_medals_rules.c", "ae_screen_end_card.c"):
+        assert not (GAME / name).exists(), name
+
+
+def test_no_score_file_written():
+    """C2: no .score file beside a saved game"""
+    for path in code_files("source", "port"):
+        source = text(path)
+        assert "AE_CAMPAIGN_SCORE_FILE" not in source, path
+        assert '".score"' not in source, path
+
+
+def test_ae_pause_revert_calls_his_penalty():
+    """C3: the AE pause's revert takes the game's penalty; the cost switch is gone"""
+    body = function_body(text(GAME / "ae_glue_pause.c"), "void ae_glue_pause_revert(void)")
+    assert "campaign_score_checkpoint_reverted();" in body and "ae_campaign_score" not in body
+    for path in code_files("port", "source"):
+        assert "campaign_score_revert_cost" not in text(path), path
+
+
+def test_firefight_reads_his_score():
+    """C4: Firefight's files include his score and medals; no header redefines the score's names"""
+    for name in ("firefight.c", "firefight_hud.c", "firefight_objectives.c"):
+        assert '#include "campaign_score.h"' in text(GAME / name), name
+    for path in GAME.glob("ae_*.h"):
+        assert not re.search(r"#define\s+campaign_score_", text(path)), path
+
+
+def test_no_campaign_career_xp():
+    """C5: a campaign level or a Firefight game pays no AE career XP and no campaign challenge"""
+    for path in code_files("port"):
+        source = text(path)
+        assert "ae_career_xp_campaign" not in source, path
+        assert "ae_xp_campaign_award" not in source, path
+    assert "career xp: not paid: not a multiplayer game" in text(GAME / "ae_glue_service_record.c")
+
+
+def test_record_writers_are_multiplayer_only():
+    """C6 / C8: each writer of an AE record, the post-game and the medals asks the game's side"""
+    wanted = {
+        "ae_glue_postgame.c": ["int ae_glue_postgame_due(void)", "void ae_glue_postgame_facts("],
+        "ae_glue_service_record.c": ["int ae_record_store_game("],
+        "ae_glue_bot_records.c": ["void ae_bot_records_tick(void)"],
+        "ae_glue_social_game.c": ["static int game_running(void)"],
+        "ae_medals.c": ["static boolean detecting(void)", "void ae_medals_handle_down("],
+    }
+    for name, signatures in wanted.items():
+        source = text(GAME / name)
+        assert "ae_game_side" in source, name
+        for signature in signatures:
+            body = source[source.index(signature):][:1800]
+            assert "ae_game_is_mp()" in body or "ae_game_side()" in body, (name, signature)
+    pgcr = text(GAME / "ae_glue_pgcr.c")
+    assert "!ae_game_is_mp()" in pgcr
+    postgame = text(GAME / "ae_glue_postgame.c")
+    assert "!ae_game_is_mp()" in postgame and "ae postgame: not drawn: a Firefight game" in postgame
+
+
+def test_hud_style_follows_the_game_side():
+    """C10: the AE HUD answers FALSE in a PVE game, with its log line once"""
+    source = text(GAME / "ae_hud_style.c")
+    body = function_body(source, "boolean ae_hud_style_is_ae(void)")
+    assert "ae_game_side()" in body and "AE_SIDE_PVE" in body
+    assert "hud style: ae chosen, a PVE game: the game's HUD" in body
+
+
+def test_killfeed_is_multiplayer_only():
+    """C11: the AE kill feed is wanted only in a multiplayer game"""
+    body = function_body(text(GAME / "ae_killfeed.c"), "static boolean wanted(short local_player_index)")
+    assert "ae_game_is_mp()" in body
+
+
+def test_pve_records_gate_follows_the_side():
+    """C15: his records are written by a PVE game, not by a multiplayer gametype on a campaign map"""
+    source = text(GAME / "ae_pve_glue.c")
+    assert "ae_game_side_loading() == AE_SIDE_PVE" in source
+    assert "scenario_type_solo" not in function_body(source, "int ae_pve_records_allowed(void)")
+
+
+def test_end_card_is_his():
+    """C9: the game's end-of-level card is not hidden by AE's"""
+    assert "ae_end_card_wanted" not in text(GAME / "campaign_score.c")
+    for path in code_files("port", "source"):
+        assert "ae_end_card" not in text(path), path
+        assert "ae_screen_end_card" not in text(path), path
+
+
+def test_defaults_are_his_where_the_owner_said():
+    """O5 / O6 / O8: his skulls and campaign medals defaults, keycaps on, his multiplayer extras off"""
+    skulls = config_row("game.skulls")
+    assert skulls.startswith('{ "game.skulls", _config_boolean, "true"')
+    medals = config_row("game.campaign_medals")
+    assert medals.startswith('{ "game.campaign_medals", _config_boolean, "true"') and "AE hook" not in medals
+    assert config_row("display.keyboard_glyphs").startswith('{ "display.keyboard_glyphs", _config_boolean, "true"')
+    for key in ("game.multiplayer_medals", "game.multiplayer_score_hud", "social.record_matches"):
+        assert config_row(key).startswith('{ "%s", _config_boolean, "false"' % key), key
+
+
+def test_dev_verbs_the_staged_tests_need():
+    """C18: the score verb is the game's own; Firefight can be won and rewarded from DEV MODE"""
+    rules = text(GAME / "ae_dev_cmd_rules.c")
+    assert "firefight start [<map>] [<variant>] | wave <1-5> | clear | rack | win | objective reward" in rules
+    glue = text(GAME / "ae_campaign_glue.c")
+    assert "score: dev added" in glue and "campaign score: award" in glue
+    assert "campaign_score_award_points(player, points)" in glue

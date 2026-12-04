@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Halo Content Evolved</title>
+<meta name="description" content="Halo Content Evolved is a community project built on OpenCE, bringing new ways to play Halo: Combat Evolved and its Custom Edition content.">
+<meta name="theme-color" content="#030603">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<!-- visits counted with Umami (no cookies); crossorigin: the page is cross-origin isolated (sw.js), and the
+     script's host sends CORS headers but no Cross-Origin-Resource-Policy -->
+<script async src="https://nexus.mrbruh.com/app-state" data-website-id="41f29092-7d68-41d8-b562-c1e3d851a778"
+  crossorigin="anonymous"></script>
+</head>
+<body>
+<main id="launcher">
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#home" aria-label="Halo Content Evolved home">
+        <img class="brand-icon" src="icons/icon-192.png" alt="" width="42" height="42">
+        <span class="brand-copy">
+          <h1>Halo Content Evolved</h1>
+          <span class="tagline">A community project built on OpenCE</span>
+        </span>
+      </a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"
+        aria-controls="main-nav">
+        <span class="hamburger" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <a class="community-link" href="https://discord.gg/chupathingy" rel="noopener">Chupathingy Community <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <button class="nav-backdrop" id="nav-backdrop" type="button" aria-label="Close navigation" hidden></button>
+  <div class="stage">
+    <div class="app-shell">
+      <nav class="menu" id="main-nav" aria-label="Main navigation">
+        <p class="nav-label">Workspace</p>
+        <a href="#home" data-page-link="home">Home</a>
+        <a href="#game-data" data-page-link="game-data">Game data</a>
+        <a href="#features" data-page-link="features">Features</a>
+        <a href="#downloads" data-page-link="downloads">Downloads</a>
+        <p class="nav-label nav-label-secondary">Manage</p>
+        <a href="#settings" data-page-link="settings">Settings and data</a>
+        <a href="#about" data-page-link="about">About</a>
+        <a class="community-menu-link" href="https://discord.gg/chupathingy" rel="noopener">Chupathingy Community <span aria-hidden="true">↗</span></a>
+      </nav>
+      <div class="screens">
+        <section class="screen" id="play-panel" data-page-view="home" aria-labelledby="play-title">
+          <div class="launch-hero">
+            <div class="launch-copy">
+              <p class="eyebrow">The browser edition <span> / </span> Halo CE</p>
+              <h2 id="play-title">Halo Content Evolved</h2>
+              <p class="launch-description">A feature-rich Halo CE project, playable here with your own Xbox disc image.</p>
+              <div class="button-bar launch-actions">
+                <div class="play-row">
+                  <button id="update-button" class="primary play" hidden>Update</button>
+                  <button id="play" class="primary play" disabled>Play</button>
+                  <a class="data-link" href="#data-panel">Set up game data <span aria-hidden="true">→</span></a>
+                  <a class="data-link" href="#downloads">Downloads <span aria-hidden="true">→</span></a>
+                </div>
+                <a class="button primary android-download-link" href="https://github.com/Watanoge/halo-content-evolved/releases/latest/download/halo-contentevolved-release.apk" rel="noopener">Download latest APK <span aria-hidden="true">↗</span></a>
+              </div>
+              <div class="community-stats" id="community-stats" aria-label="Community" hidden>
+                <div><strong id="community-registered">–</strong><span>Registered players</span></div>
+                <div><strong id="community-online">–</strong><span>Currently playing</span></div>
+                <div><strong id="community-hours">–</strong><span>Hours played</span></div>
+              </div>
+              <p id="update-text" class="help note" role="status" hidden></p>
+              <p id="play-note" class="help note"></p>
+            </div>
+            <img class="game-art" src="icons/icon-512.png" alt="Halo Content Evolved emblem" width="192" height="192">
+          </div>
+          <div class="launch-status">
+            <div class="launch-status-heading">
+              <h3>Launch status</h3>
+              <span class="eyebrow">This browser</span>
+            </div>
+          <div class="rows">
+            <div class="row" id="summary-browser"><span class="row-label">Browser</span>
+              <span class="row-value" id="summary-browser-value">Looking…</span></div>
+            <a class="row" id="summary-data" href="#data-panel"><span class="row-label">Game data</span>
+              <span class="row-value" id="summary-data-value">Looking…</span></a>
+            <a class="row" id="summary-mods" href="#data-panel"><span class="row-label">Mods</span>
+              <span class="row-value" id="summary-mods-value">None yet</span></a>
+            <a class="row" id="summary-custom" href="#data-panel"><span class="row-label">Custom maps</span>
+              <span class="row-value" id="summary-custom-value">None yet</span></a>
+            <a class="row" id="summary-mcc" href="#mcc-panel"><span class="row-label">MCC</span>
+              <span class="row-value" id="summary-mcc-value">None yet</span></a>
+            <a class="row" id="summary-profiles" href="#data-panel"><span class="row-label">Tag profiles</span>
+              <span class="row-value" id="summary-profiles-value">None yet</span></a>
+          </div>
+            <p class="help">The game starts in this tab. Saved games and settings stay in this browser.</p>
+          </div>
+        </section>
+
+        <section class="screen project-story" id="project-panel" data-page-view="home" aria-labelledby="project-title">
+          <div class="story-heading">
+            <div>
+              <p class="eyebrow">Project roadmap</p>
+              <h2 id="project-title">A community-built Halo.</h2>
+            </div>
+            <p class="story-intro">From Switch quality-of-life fixes to a feature-rich Halo CE. The long-term goal is to make two decades of Custom Edition content easy to use, create with, and share.</p>
+          </div>
+          <div class="kanban-board" aria-label="Project roadmap">
+            <section class="kanban-column planned" aria-labelledby="planned-title">
+              <div class="kanban-heading"><h3 id="planned-title">Planned</h3><span id="planned-count"></span></div>
+              <div class="feature-list" id="roadmap-planned"></div>
+            </section>
+            <section class="kanban-column doing" aria-labelledby="doing-title">
+              <div class="kanban-heading"><h3 id="doing-title">Doing</h3><span id="doing-count"></span></div>
+              <div class="feature-list" id="roadmap-doing"></div>
+            </section>
+            <section class="kanban-column done" aria-labelledby="done-title">
+              <div class="kanban-heading"><h3 id="done-title">Done</h3><span id="done-count"></span></div>
+              <div class="feature-list" id="roadmap-done"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="screen downloads-page" id="downloads-panel" data-page-view="downloads" aria-labelledby="downloads-title">
+          <div class="download-heading">
+            <div>
+              <p class="eyebrow">Get the latest build</p>
+              <h2 id="downloads-title">Downloads</h2>
+              <p class="download-intro">Choose a platform build or browse the complete release history.</p>
+            </div>
+            <a class="button primary" href="https://github.com/Watanoge/halo-content-evolved/releases/latest" target="_blank" rel="noopener">Latest release <span aria-hidden="true">↗</span></a>
+          </div>
+          <details class="latest-release" id="latest-release-details" open>
+            <summary class="release-heading latest-release-summary">
+              <span class="latest-release-label">Latest release</span>
+              <span id="latest-release-tag" class="release-tag"></span>
+              <time id="latest-release-date" class="release-date">Loading from GitHub…</time>
+            </summary>
+            <div class="latest-release-content">
+              <p id="latest-release-name" class="release-name"></p>
+              <button id="latest-download" class="button primary" type="button">Download</button>
+              <div id="latest-release-notes" class="release-markdown"></div>
+            </div>
+          </details>
+          <div class="release-history">
+            <div class="release-heading">
+              <h3>Previous releases</h3>
+              <a href="https://github.com/Watanoge/halo-content-evolved/releases" target="_blank" rel="noopener">All releases on GitHub ↗</a>
+            </div>
+            <p id="releases-status" class="release-date" role="status">Fetching release notes…</p>
+            <div id="releases-list" class="release-list"></div>
+          </div>
+        </section>
+
+        <section class="screen features-page" id="features-panel" data-page-view="features" aria-labelledby="features-title">
+          <div class="features-heading">
+            <div>
+              <p class="eyebrow">Built for players and creators</p>
+              <h2 id="features-title">Features</h2>
+              <p class="features-intro">A growing set of ways to replay Halo CE, make new experiences, and bring Custom Edition content into the game.</p>
+            </div>
+          </div>
+          <div id="feature-list" class="feature-showcase"></div>
+        </section>
+
+        <section class="screen" id="data-panel" data-page-view="game-data" aria-labelledby="data-title">
+          <h2 id="data-title">Game data</h2>
+          <div class="rows">
+            <div class="row selected"><span class="row-label">Maps</span>
+              <span class="row-value" id="data-status">Looking…</span></div>
+            <div id="import-progress" class="row progress" hidden>
+              <div class="progress-bar"><div id="import-bar"></div></div>
+              <p id="import-text" class="note"></p>
+            </div>
+          </div>
+          <p class="help">The maps are copied out of your own disc image (an .iso of Halo: Combat Evolved for the
+            Xbox) into this browser's storage for this site. Nothing is uploaded, and the site serves no game data.</p>
+          <div class="button-bar">
+            <label class="button" id="image-label">Choose a disc image…
+              <input type="file" id="image-input" accept=".iso,.xiso,application/octet-stream" hidden>
+            </label>
+            <label class="button" id="folder-label">Choose a maps folder…
+              <input type="file" id="folder-input" webkitdirectory multiple hidden>
+            </label>
+          </div>
+          <div class="rows">
+            <div class="row"><span class="row-label">Custom Edition maps</span>
+              <span class="row-value" id="custom-status">Looking…</span></div>
+          </div>
+          <p class="help">A custom_maps folder: Halo Custom Edition maps, in it or in its subfolders (each a category
+            in the game's map lists), with Custom Edition's bitmaps.map, sounds.map and loc.map in the folder itself.
+            Or maps chosen alone, or a zip of them or of a custom_maps folder (as Export makes). They are added to
+            those already here, the maps downloaded from hosts among them.</p>
+          <div class="button-bar">
+            <label class="button" id="custom-label">Add a custom_maps folder…
+              <input type="file" id="custom-input" webkitdirectory multiple hidden>
+            </label>
+            <label class="button" id="custom-files-label">Add maps or a zip…
+              <input type="file" id="custom-files-input" accept=".map,.zip,.bmp,.txt" multiple hidden>
+            </label>
+            <button id="custom-export" disabled>Export the Custom Edition maps</button>
+            <button id="custom-remove" class="danger" disabled>Remove the Custom Edition maps</button>
+          </div>
+        </section>
+
+        <section class="screen" id="mcc-panel" data-page-view="game-data" aria-labelledby="mcc-title">
+          <h2 id="mcc-title">MCC</h2>
+          <div class="rows">
+            <div class="row"><span class="row-label">Shared files (campaign)</span>
+              <span class="row-value" id="mcc-shared-singleplayer">Looking…</span></div>
+            <div class="row"><span class="row-label">Shared files (multiplayer)</span>
+              <span class="row-value" id="mcc-shared-multiplayer">Looking…</span></div>
+            <div class="row"><span class="row-label">MCC maps</span>
+              <span class="row-value" id="mcc-maps-list">Looking…</span></div>
+          </div>
+          <p class="help">Halo 1 maps made for the Master Chief Collection take their textures and sounds from MCC's own
+            resource maps: its <code>halo1/maps/bitmaps.map</code> for campaign maps, and
+            <code>halo1/maps/custom_edition</code>'s <code>bitmaps.map</code> and <code>sounds.map</code> for multiplayer
+            maps. Choose MCC's <code>halo1</code> folder (or its <code>maps</code> or <code>custom_edition</code>
+            folder, or a <code>_shared</code> folder) and only those files are copied, replacing any already here.</p>
+          <div class="button-bar">
+            <label class="button" id="mcc-shared-label">Add MCC's shared files…
+              <input type="file" id="mcc-shared-input" webkitdirectory multiple hidden>
+            </label>
+          </div>
+          <p class="help">Then add MCC maps: a package folder (a Workshop item's, with its ModInfo.json), or a folder of
+            maps, or maps chosen alone. Each goes in a folder of its own, kept apart from your Xbox maps and your
+            Custom Edition maps.</p>
+          <label class="help" for="mcc-package-name">Folder name (optional; defaults to the Workshop ID, the folder's
+            name or the first map's)</label>
+          <input id="mcc-package-name" type="text" maxlength="40" autocomplete="off">
+          <div class="button-bar">
+            <label class="button" id="mcc-folder-label">Add an MCC package folder…
+              <input type="file" id="mcc-folder-input" webkitdirectory multiple hidden>
+            </label>
+            <label class="button" id="mcc-files-label">Add MCC maps…
+              <input type="file" id="mcc-files-input" accept=".map" multiple hidden>
+            </label>
+            <button id="map-import-cancel" hidden>Cancel import</button>
+          </div>
+          <p id="map-import-status" class="help" role="status">Existing packages are never replaced. Quit games in other tabs before importing.</p>
+          <p class="help note">Find imported maps in the game's MCC SINGLEPLAYER and MCC MULTIPLAYER lists. Campaign
+            progression uses the MCC Campaigns setting. A finished import is checked again by the game before loading.</p>
+        </section>
+
+        <section class="screen" id="mods-panel" data-page-view="game-data" aria-labelledby="mods-title">
+          <h2 id="mods-title">Mods</h2>
+          <div class="rows">
+            <p id="mods-status" class="row status">No mods yet.</p>
+            <ul id="mods-list" class="mods"></ul>
+          </div>
+          <p class="help">A mod is a folder with a mod.toml and a tags folder of Halo PC tag files: sounds, textures
+            and text that play over the maps' for you alone. Each is played once added: the game's main menu's Mods
+            turns them off and sets the order they load in.</p>
+          <div class="button-bar">
+            <label class="button" id="mod-label">Add a mod folder…
+              <input type="file" id="mod-input" webkitdirectory multiple hidden>
+            </label>
+          </div>
+        </section>
+
+        <section class="screen" id="profiles-panel" data-page-view="game-data" aria-labelledby="profiles-title">
+          <h2 id="profiles-title">Tag profiles</h2>
+          <div class="rows">
+            <p id="profiles-status" class="row status">No tag profiles yet.</p>
+            <ul id="profiles-list" class="mods"></ul>
+          </div>
+          <p class="help">The Tag Injector's profiles (the game's Settings, Gameplay, Tag Injector), with their tags,
+            so that they play without the maps their tags came from. A profile's export has the multiplayer and
+            campaign profiles that play it; Export all has every one. Import takes such a zip, or a profile's folder
+            or the tag_injector folder of another build's data, and replaces a profile of the same name.</p>
+          <div class="button-bar">
+            <label class="button" id="profiles-zip-label">Import a zip…
+              <input type="file" id="profiles-zip-input" accept=".zip,application/zip" multiple hidden>
+            </label>
+            <label class="button" id="profiles-folder-label">Import a folder…
+              <input type="file" id="profiles-folder-input" webkitdirectory multiple hidden>
+            </label>
+            <button id="profiles-export" disabled>Export all</button>
+          </div>
+        </section>
+
+        <section class="screen" id="room-panel" data-page-view="servers" aria-labelledby="room-title">
+          <h2 id="room-title">Play together</h2>
+          <p id="room-status" class="help">Play system link with friends in their browsers: create a room and send
+            them its link. Each of you then finds the others' games under Multiplayer.</p>
+          <p class="help note">The browsers of a room connect to each other directly. They find each other through
+            public message brokers, which see nothing of the room: what they pass on is sealed with the link's
+            secret. The Linux, Windows and Android builds cannot join a room yet.</p>
+          <div class="button-bar">
+            <button id="room-create">Create a room</button>
+            <button id="room-copy" hidden>Copy the room's link</button>
+            <button id="room-leave" hidden>Leave the room</button>
+          </div>
+        </section>
+
+        <section class="screen" id="servers-panel" data-page-view="servers" aria-labelledby="servers-title">
+          <h2 id="servers-title">Servers</h2>
+          <p id="servers-status" class="help">Looking…</p>
+          <div class="rows">
+            <ul id="servers-list" class="servers"></ul>
+          </div>
+          <p class="help note">Halo Content Evolved plays on both OpenCE's and Chupathingy's game servers: the game's
+            own Join Game lists the games of both, and its top-left tab shows either one. This panel shows the games
+            the official OpenCE master servers list: dedicated servers and the games players host for the internet.
+            Each list is signed, and this page checks it before it shows a game. The listed servers are not
+            contacted: Play here starts the game and joins the one you choose.</p>
+          <div class="button-bar">
+            <button id="servers-refresh">Refresh</button>
+          </div>
+        </section>
+
+        <section class="screen no-bar" id="checks-panel" data-page-view="game-data" aria-labelledby="checks-title">
+          <h2 id="checks-title">This browser</h2>
+          <div class="rows">
+            <ul id="checks" class="checks"></ul>
+          </div>
+          <p id="checks-note" class="help note" hidden></p>
+        </section>
+
+        <section class="screen" id="settings-panel" data-page-view="settings" aria-labelledby="settings-title">
+          <h2 id="settings-title">Settings and data</h2>
+          <div class="rows">
+            <div class="row"><span class="row-label">This site</span>
+              <span class="row-value" id="storage-status"></span></div>
+          </div>
+          <p class="help">The game's own settings (Settings in its menus, and <code>config.toml</code>) travel with
+            exported saved games.</p>
+          <p class="help">Delete everything removes all this site keeps in this browser: the maps, Custom Edition
+            maps, mods, tag profiles, saved games, replays and settings, and the build it keeps for playing offline.
+            The page then starts as on a first visit. Export what you want to keep first.</p>
+          <div class="button-bar">
+            <button id="persist">Keep this site's data</button>
+            <button id="export-saves">Export saved games</button>
+            <button id="download-log">Download the log</button>
+            <button id="delete-data" class="danger">Delete the game data</button>
+            <button id="delete-everything" class="danger">Delete everything</button>
+          </div>
+        </section>
+
+        <section class="screen" id="about-panel" data-page-view="about" aria-labelledby="about-title">
+          <h2 id="about-title">About</h2>
+          <p class="help">Halo Content Evolved is an independent project built on <a href="https://discord.com/invite/OpenCE" rel="noopener">OpenCE</a>, an open-source port based on the Halo: Combat Evolved Xbox decompilation. It began in <a href="https://github.com/thelinkin3000/halo-ce-universal">Thelinkin3000's Switch-focused fork</a> and continues as <a href="https://github.com/Watanoge/halo-content-evolved">Halo Content Evolved</a>. Its home community is <a href="https://discord.gg/chupathingy" rel="noopener">Chupathingy</a>, and its multiplayer plays on both OpenCE's and Chupathingy's game servers.</p>
+          <p class="help">The aim is a feature-rich Halo CE: theater, forge, firefight, social features, scoring, skulls, a campaign randomizer, and easy access to the Custom Edition content community has made over the last 20 years.</p>
+          <dl class="rows facts">
+            <div class="row"><dt class="row-label">Build</dt><dd class="row-value" id="about-build">–</dd></div>
+            <div class="row"><dt class="row-label">Commit</dt><dd class="row-value" id="about-commit">–</dd></div>
+            <div class="row"><dt class="row-label">Network version</dt>
+              <dd class="row-value" id="about-network">–</dd></div>
+          </dl>
+          <div class="button-bar links">
+            <a href="https://discord.gg/chupathingy" rel="noopener">Discord</a>
+            <a href="https://github.com/Watanoge/halo-content-evolved">Project source</a>
+            <a href="https://github.com/OpenCommunityEdition/OpenCE">OpenCE upstream</a>
+            <a href="https://github.com/thelinkin3000/halo-ce-universal">Switch fork</a>
+            <a href="licenses.txt">Licences</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>Halo Content Evolved is an unofficial community project built on <a href="https://discord.com/invite/OpenCE" rel="noopener">OpenCE</a>. It is not endorsed by or affiliated with Microsoft, Xbox Game Studios,
+      Halo Studios or Bungie. Halo and Halo: Combat Evolved are trademarks of Microsoft Corporation;
+      Halo © Microsoft Corporation. No game data is included: you need your own copy of the game.</p>
+  </footer>
+</main>
+
+<div id="game" hidden>
+  <canvas id="canvas" tabindex="0" aria-label="The game"></canvas>
+  <div id="touch" class="touch" hidden></div>
+  <div id="starting" class="starting">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="starting-text">Starting…</p>
+  </div>
+  <div id="invite" class="invite" role="status" hidden>
+    <span>Hosting for the internet: invite players with this link</span>
+    <input id="invite-link" readonly aria-label="The invite link">
+    <button id="invite-copy">Copy</button>
+    <button id="invite-close" aria-label="Hide">Hide</button>
+  </div>
+  <div class="toolbar" id="toolbar">
+    <a class="button" id="discord" href="https://discord.gg/chupathingy" target="_blank" rel="noopener"
+      title="Our Discord, in a new tab (the game goes on)">Join Discord</a>
+    <button id="fullscreen" title="Fullscreen">Fullscreen</button>
+    <button id="leave" title="Back to the launcher (the game stops)">Quit</button>
+  </div>
+</div>
+
+<div id="ask" class="sheet" role="alertdialog" aria-labelledby="ask-title" hidden>
+  <div class="sheet-body">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <div class="actions" id="ask-buttons"></div>
+  </div>
+</div>
+
+<div id="fatal" class="sheet" role="alertdialog" aria-labelledby="fatal-title" hidden>
+  <div class="sheet-body">
+    <h2 id="fatal-title">The game stopped</h2>
+    <p id="fatal-text"></p>
+    <pre id="fatal-log"></pre>
+    <div class="actions">
+      <button id="fatal-log-download">Download the log</button>
+      <button id="fatal-reload" class="primary">Reload</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="download-modal" class="download-modal" aria-labelledby="download-modal-title">
+  <div class="download-modal-heading">
+    <div>
+      <p class="eyebrow">Choose a platform</p>
+      <h2 id="download-modal-title">Download</h2>
+    </div>
+    <button id="download-modal-close" class="icon-close" type="button" aria-label="Close download options">×</button>
+  </div>
+  <p id="download-modal-release" class="download-intro"></p>
+  <div id="download-modal-options" class="download-options"></div>
+</dialog>
+
+<dialog id="feature-carousel" class="feature-carousel" aria-labelledby="feature-carousel-title">
+  <div class="feature-carousel-heading">
+    <div>
+      <p class="eyebrow" id="feature-carousel-kind"></p>
+      <h2 id="feature-carousel-title"></h2>
+    </div>
+    <button id="feature-carousel-close" class="icon-close" type="button" aria-label="Close image gallery">×</button>
+  </div>
+  <div class="feature-carousel-view">
+    <button id="feature-carousel-previous" class="carousel-arrow" type="button" aria-label="Previous image">←</button>
+    <figure>
+      <img id="feature-carousel-image" alt="">
+      <figcaption><span id="feature-carousel-caption"></span><span id="feature-carousel-count" aria-live="polite"></span></figcaption>
+    </figure>
+    <button id="feature-carousel-next" class="carousel-arrow" type="button" aria-label="Next image">→</button>
+  </div>
+  <div id="feature-carousel-thumbnails" class="carousel-thumbnails" aria-label="Choose an image"></div>
+</dialog>
+
+<script src="archive.js"></script>
+<script src="touch.js"></script>
+<script src="net.js"></script>
+<script src="p2p.js"></script>
+<script src="project.js"></script>
+<script src="navigation.js"></script>
+<script src="servers.js"></script>
+<script src="map-import-storage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
