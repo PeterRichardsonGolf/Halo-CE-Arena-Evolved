@@ -259,7 +259,7 @@ int config_write_boolean(const char *name, int value);
 int config_default(char const *name, char *text, unsigned int size);
 char const *config_string(char const *name);
 long config_integer(const char *name);
-int config_profile_text(char const *folder, char const *name, char *text, unsigned int size);
+int config_profile_text(char const *folder, char const *name, char *text, size_t size);
 int config_profile_write(char const *folder, char const *name, char const *value);
 void platform_display_apply(void);
 int halo_hdr_calibration_available(void);
@@ -267,8 +267,8 @@ void halo_hdr_calibration_show(int pattern, int paper_white, int peak_brightness
 void platform_binding_capture_begin(void);
 int platform_binding_capture_poll(int *input);
 void platform_binding_capture_cancel(void);
-void halo_input_name(int input, char *name, unsigned int size);
-void halo_input_shown_name(char const *binding, char *shown, unsigned int size);
+void halo_input_name(int input, char *name, size_t size);
+void halo_input_shown_name(char const *binding, char *shown, size_t size);
 short pc_menu_string_index(long definition_index);
 /* cseries_windows.c's */
 unsigned long system_milliseconds(void);

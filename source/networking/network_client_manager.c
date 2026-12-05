@@ -3586,8 +3586,6 @@ static boolean network_game_client_idle_pregame(
 	}
 	success = check_networking_and_generate_error();
 
-	/* (a replay's playback starts its game at once, its clock from the replay's first tick: no host sends the first update the clock waits for) */ if (network_replay_playback_starting()) { success = network_game_client_game_has_started(client); if (success) { client->next_update_number = 1; network_game_client_late_join_clock_pending = FALSE; network_replay_playback_started(); } return success; } /* AE hook */
-
 	if (success)
 	{
 		if (network_connection_active(client->connection) &&

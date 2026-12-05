@@ -16,7 +16,8 @@ then marks the host as of 32) */
 boolean ae_chupa_link_record_size_taken(unsigned long total_size);
 /* (a client) a whole record of total_size, as the wire has it: an older one
 made 35's in place (the buffer holds 35's), OpenCE's further options at
-their defaults */
+their defaults. Not for a record the legacy converter made native already
+(network_legacy_settings_to_native): the client's receive does not call it then */
 void ae_chupa_link_record_arrived(byte *record, unsigned long total_size);
 /* whether the rules of the network version are played: a client by its
 host's number (not known: this build's own), a host or a game of its own

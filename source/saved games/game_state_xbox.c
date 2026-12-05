@@ -856,13 +856,12 @@ static boolean game_state_read_header_uncached(
 	long read_size;
 	boolean result;
 
-	file = ae_saved_game_file_readable() ? game_state_open_persistent_storage(NULL) : INVALID_HANDLE_VALUE; /* AE hook */
 	result = FALSE;
 	if (corrupted)
 		*corrupted = FALSE;
 	if (directory && (buffer = malloc(sizeof(stack_buffer))) == NULL)
 		return FALSE;
-	file = game_state_open_persistent_storage(directory);
+	file = (directory || ae_saved_game_file_readable()) ? game_state_open_persistent_storage(directory) : INVALID_HANDLE_VALUE; /* AE hook */
 
 	if (file != INVALID_HANDLE_VALUE)
 	{
@@ -893,6 +892,8 @@ static boolean game_state_read_header_uncached(
 			if (!stored_checksum)
 			{
 				CloseHandle(file);
+				if (directory)
+					free(buffer);
 				return FALSE;
 			}
 

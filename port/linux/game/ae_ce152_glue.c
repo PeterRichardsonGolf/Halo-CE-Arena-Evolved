@@ -15,6 +15,7 @@ the server bots' roster calls.
 #include "cseries/cseries.h"
 #include "../include/halo_keyboard.h"
 #include "../include/halo_linux_source_fixups.h"
+#include "../include/halo_port_limits.h"
 #include "../include/halo_ui_pointer.h"
 #include "../src/port_config.h"
 #include "../include/halo_firefight.h"
@@ -32,6 +33,7 @@ the server bots' roster calls.
 void platform_binding_capture_begin(void);
 void platform_binding_capture_begin_keys(void);
 void halo_binding_shown_name(const char *setting, char *shown, size_t size);
+void halo_input_shown_name(const char *binding, char *shown, size_t size);
 int platform_import_file_pick(const char *inbox, char *picked, int size);
 int platform_import_file_pick_available(void);
 
@@ -52,10 +54,40 @@ short bots_bot_joined_kind(long bot_index) { (void)bot_index; return 0; }
 short bots_bot_own_skill(long bot_index) { (void)bot_index; return NONE; }
 boolean bots_game_type_played(long game_engine_index) { (void)game_engine_index; return FALSE; }
 void bots_clear_roster(void) { }
-char const *bots_skill_name(short skill) { (void)skill; return ""; }
+/* (a skill with no name of its own: the word his rows show for "the setting's") */
+char const *bots_skill_name(short skill) { (void)skill; return "default"; }
 char const *bots_setting_key(char const *name) { return name; }
-short bots_difficulty_from_string(char const *skill) { (void)skill; return 1; }
-float bots_difficulty_multiplier_penalty(short difficulty) { (void)difficulty; return 0.0f; }
+
+/* (Firefight's difficulty words and the score multiplier each takes off: his menus' rows) */
+short bots_difficulty_from_string(char const *skill)
+{
+	if (!skill || !skill[0])
+		return 1;
+	if (!strcmp(skill, "easy") || !strcmp(skill, "recruit"))
+		return 0;
+	if (!strcmp(skill, "normal") || !strcmp(skill, "distributed"))
+		return 1;
+	if (!strcmp(skill, "heroic") || !strcmp(skill, "veteran"))
+		return 2;
+	if (!strcmp(skill, "legendary"))
+		return 3;
+	return 1;
+}
+
+float bots_difficulty_multiplier_penalty(short difficulty)
+{
+	switch (difficulty)
+	{
+	case 0:
+		return 0.5f;
+	case 2:
+		return 1.5f;
+	case 3:
+		return 2.0f;
+	default:
+		return 1.0f;
+	}
+}
 
 int bots_describe_unit(long unit_index, char *text, int size)
 {
@@ -231,14 +263,27 @@ int halo_scoreboard_controller_read(int controller_index, short *stick_x, short 
 }
 void platform_binding_capture_begin_keys(void) { platform_binding_capture_begin(); }
 
+/* the first key or button an action's setting (controls.pause) binds, as the keyboard labels it; "-" for none */
 void halo_binding_shown_name(const char *setting, char *shown, size_t size)
 {
-	(void)setting;
-	if (shown && size > 1)
+	const char *text = config_string(setting);
+	char name[64];
+	size_t length;
+
+	if (!shown || !size)
+		return;
+	while (text && (*text == ' ' || *text == ','))
+		text++;
+	length = text ? strcspn(text, ",") : 0;
+	snprintf(name, sizeof(name), "%.*s", (int)length, text ? text : "");
+	while (*name && name[strlen(name) - 1] == ' ')
+		name[strlen(name) - 1] = 0;
+	if (!*name)
 	{
-		shown[0] = '-';
-		shown[1] = 0;
+		snprintf(shown, size, "-");
+		return;
 	}
+	halo_input_shown_name(name, shown, size);
 }
 
 int platform_import_file_pick(const char *inbox, char *picked, int size)
@@ -378,7 +423,9 @@ struct player_starting_location;
 union real_point3d;
 
 int forge_custom_map_is_forge_made(short index) { (void)index; return 0; }
-long forge_get_network_version(void) { return 0; }
+/* (the game's own network version, as forge_runtime_tags.c answers outside a Forge session: his classic browser lists the
+games of that version) */
+long forge_get_network_version(void) { return HALO_PORT_NETWORK_VERSION; }
 int forge_level_loading_multiplayer(void) { return 0; }
 void forge_trigger_save_map_action(void) { }
 
@@ -396,7 +443,8 @@ void forge_events_king_hill(long hill_id, int held, long team_index) { (void)hil
 void forge_events_note(int note, long team_index) { (void)note; (void)team_index; }
 int forge_events_object_bound(long object_index) { (void)object_index; return 0; }
 int forge_respawn_managed_at(float x, float y, float z, int vehicle) { (void)x; (void)y; (void)z; (void)vehicle; return 0; }
-short forge_sections_first_structure_bsp(void) { return NONE; }
+/* (the level's first structure bsp, as a map with no Forge section is played) */
+short forge_sections_first_structure_bsp(void) { return 0; }
 int forge_sections_point_outside(union real_point3d const *point) { (void)point; return 0; }
 
 int forge_sections_seal_move(float const from[3], float to[3], float velocity[3], float radius, float out_normal[3],

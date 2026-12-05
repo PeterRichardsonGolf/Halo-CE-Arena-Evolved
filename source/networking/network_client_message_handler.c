@@ -1194,7 +1194,7 @@ static boolean network_game_client_receive_game_settings_piece(
 					csmemcpy(&network_game_client_settings_staging.local_data, tail, sizeof(tail));
 				}
 				network_game_client_settings_staging_size = 0;
-				ae_chupa_link_record_arrived((byte *)&network_game_client_settings_staging, piece->total_size); /* AE hook */
+				if (!(is_legacy_size && !is_stock_size)) ae_chupa_link_record_arrived((byte *)&network_game_client_settings_staging, piece->total_size); /* AE hook */
 #ifdef HALO_PORT_CONSOLE_LIMITS
 				{
 					int clamped;

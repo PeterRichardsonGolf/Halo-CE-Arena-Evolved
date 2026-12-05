@@ -5515,7 +5515,7 @@ void network_distributed_tick(
 	distributed_last_sent_time = game_time_get();
 	if (connection == _game_connection_network_server || connection == _game_connection_network_client)
 		distributed_log_health();
-	if (connection == _game_connection_network_server) { network_replay_host_tick(); distributed_machines.valid = FALSE; } /* AE hook */
+	if (connection == _game_connection_network_server) distributed_machines.valid = FALSE; /* AE hook */
 	distributed_machines.in_tick = TRUE;
 	if (connection == _game_connection_network_server)
 	{
@@ -6975,7 +6975,6 @@ void network_distributed_handle_message(
 		return;
 	}
 	if (ae_variant_ext_handles_message(message, size)) { ae_variant_ext_handle_message(machine_index, message, size); return; } /* AE hook */
-	if (skulls_tags_handles_message(message, size)) { skulls_tags_handle_message(machine_index, message, size); return; } /* AE hook */
 	if (ae_pgcr_stats_handles_message(message, size)) { ae_pgcr_stats_handle_message(machine_index, message, size); return; } /* AE hook */
 	if (ae_round_handles_message(message, size)) { ae_round_handle_message(machine_index, message, size); return; } /* AE hook */
 	if (ae_server_ingame_handles_message(message, size)) { ae_server_ingame_handle_message(machine_index, message, size); return; } /* AE hook */

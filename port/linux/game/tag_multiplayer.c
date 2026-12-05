@@ -984,6 +984,21 @@ static void client_update(
 	}
 }
 
+/* (a client, network.tag_share off) the host plays tags of a share, which this machine neither asks for nor reads
+past its header: the level would load with the stock tags, so the game is left, as one whose tags cannot be
+downloaded is */
+static void client_share_refused(
+	struct network_game *game)
+{
+	struct share const *remote = &tag_multiplayer.remote;
+
+	if (!remote->active || !game_takes(game) || network_replay_playing() || playing() || tag_multiplayer.asked_id[0])
+		return;
+	snprintf(tag_multiplayer.asked_id, sizeof(tag_multiplayer.asked_id), "%s", "refused");
+	client_leave("The host's game plays tags of its Tag Injector profile. Downloading them needs map "
+		"downloads (network.map_download) and Custom Edition maps (game.custom_edition) on.");
+}
+
 /* ---------- public code */
 
 boolean tag_multiplayer_client_holds_players(
@@ -1320,7 +1335,11 @@ void tag_multiplayer_update(
 				NONE);
 	}
 	if (!tag_share2_on()) /* AE hook */
+	{
+		if (!hosting() && network_game_distributed_client())
+			client_share_refused(game);
 		return;
+	}
 	if (hosting())
 	{
 		host_firefight_profile(game);
@@ -1392,13 +1411,11 @@ void tag_multiplayer_handle_message(
 	} message;
 	struct share *remote = &tag_multiplayer.remote;
 
-	/* (the setting off: message 163 and share v2's are dropped before they are read) */
-	if (!tag_share2_on()) /* AE hook */
-		return;
-	/* (share v2's: its manifest, and a delta asked for and answered) */
+	/* (share v2's: its manifest, and a delta asked for and answered; with the setting off, dropped unread) */
 	if (tag_share2_handles_message(data, size))
 	{
-		tag_share2_handle_message(machine_index, data, size, from_stream);
+		if (tag_share2_on()) /* AE hook */
+			tag_share2_handle_message(machine_index, data, size, from_stream);
 		return;
 	}
 	if (machine_index != NONE || !from_stream || hosting() || size != sizeof(message))
@@ -1412,6 +1429,15 @@ void tag_multiplayer_handle_message(
 		if (remote->active)
 			error(_error_silent, "tag multiplayer: the host plays no multiplayer profile now");
 		csmemset(remote, 0, sizeof(*remote));
+		tag_multiplayer.remote_heard = TRUE;
+		return;
+	}
+	/* (the setting off: that the host plays a share is all that is kept of it; tag_multiplayer_update leaves) */
+	if (!tag_share2_on()) /* AE hook */
+	{
+		csmemset(remote, 0, sizeof(*remote));
+		remote->active = TRUE;
+		remote->kind = message.share.kind;
 		tag_multiplayer.remote_heard = TRUE;
 		return;
 	}

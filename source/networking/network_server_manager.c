@@ -5457,8 +5457,6 @@ static boolean network_game_server_setup_game_from_playlist(
 {
 	boolean success = FALSE;
 
-	if (mcc_ui_network_restart_settings(server)) return TRUE;
-
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x961, server);
 
 	/* port: an MCC game restarted from its pause menu keeps its settings */

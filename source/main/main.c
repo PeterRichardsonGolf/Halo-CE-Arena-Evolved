@@ -4528,7 +4528,6 @@ static boolean main_loop_iteration(
 			network_test_update(main_globals.main_menu_scenario_loaded, main_globals.seconds_elapsed);
 			{ extern void ae_test_run_update(void); ae_test_run_update(); } /* AE hook */
 			{ extern void benchmark_update(boolean main_menu_loaded); benchmark_update(main_globals.main_menu_scenario_loaded); } /* AE hook */
-			{ extern void community_update(boolean main_menu); community_update(main_globals.main_menu_scenario_loaded); } /* AE hook */
 			/* port: the maps packed with zstd: the setting told to the host
 			(port/linux/game/packed_maps.c) */
 			packed_maps_update();

@@ -465,7 +465,6 @@ source/objects/damage.c	for (ae_blood = ae_shield_fx_guest_blood_pop(object_inde
 port/linux/game/network_damage.c	#include "ae_shield_fx.h" /* AE hook */
 port/linux/game/network_damage.c	ae_shield_fx_guest_hit(event->being_damaged_flags, event->body_damage); /* AE hook */
 # (Theater, CE parity) a replay's cinematic camera is told who hurt the player watched (it does nothing but while a replay plays)
-port/linux/game/network_damage.c	{ void network_replay_playback_damage(long, long, long, real_point3d const *); if (event->shield_damage > 0.0f || event->body_damage > 0.0f) network_replay_playback_damage(event->object_index, damage.owner_player_index, damage.owner_object_index, &damage.origin); } /* AE hook */
 port/linux/game/shield_glow.c	#include "ae_shield_fx.h" /* AE hook */
 # OpenCE build-244's overshield effect (display.overshield_effect) gives way to HIT FEEDBACK: ARENA EVOLVED: the
 # two never draw at once (the render hooks above chain both; this one turns OpenCE's off while AE's acts).
@@ -1267,7 +1266,7 @@ port/linux/include/delta.h	#define DELTA_WIRE "chupa-38z" /* AE hook */
 # the number it announces (32: the 13,120-byte game settings record widened, shield-only scenery no static target,
 # a static target's own damage reported); a host drops a Delta machine whose HELLO says a version under 35
 source/networking/network_client_message_handler.c	#include "ae_chupa_link.h" /* AE hook */
-source/networking/network_client_message_handler.c	ae_chupa_link_record_arrived((byte *)&network_game_client_settings_staging, piece->total_size); /* AE hook */
+source/networking/network_client_message_handler.c	if (!(is_legacy_size && !is_stock_size)) ae_chupa_link_record_arrived((byte *)&network_game_client_settings_staging, piece->total_size); /* AE hook */
 port/linux/game/network_damage.c	#include "ae_chupa_link.h" /* AE hook */
 # (0.8.1) HIT COVER (network.hit_cover, ae_hit_cover.c): a client's reported explosion or melee hit needs a line past
 # the level's structure to the target, as its reported shots already do; vehicle collisions are not tested.
@@ -4512,6 +4511,7 @@ source/networking/network_server_message_handler.c	word network_version; /* AE h
 source/saved games/game_state_xbox.c	#include "ae_saved_game_file.h" /* AE hook */
 source/saved games/game_state_xbox.c	if (!directory && !ae_saved_game_file()) return INVALID_HANDLE_VALUE; /* AE hook */\nstrcat(path, directory ? "savegame.bin" : ae_saved_game_file()); /* AE hook */
 source/saved games/game_state_xbox.c	file = ae_saved_game_file_readable() ? game_state_open_persistent_storage(NULL) : INVALID_HANDLE_VALUE; /* AE hook */
+source/saved games/game_state_xbox.c	file = (directory || ae_saved_game_file_readable()) ? game_state_open_persistent_storage(directory) : INVALID_HANDLE_VALUE; /* AE hook */
 # MCC content fingerprints (mcc_resource_check.inl, a Workshop package's gigabyte): whole blocks through the CPU's SHA
 # instructions when it has them (ae_mcc_sha256_blocks.c), the portable rounds otherwise; the digest is the same. In the
 # loop: the fingerprint's prefix leaves a part block, filled first, then the rest goes whole.
@@ -4610,7 +4610,7 @@ port/linux/game/network_distributed.c	case _distributed_to_clients_reliably: net
 port/linux/game/network_distributed.c	} distributed_viewers[DISTRIBUTED_VIEWING_MACHINES][MAXIMUM_LOCAL_PLAYERS]; /* AE hook */
 port/linux/game/network_distributed.c	else if (sender == DISTRIBUTED_RECORDER_MACHINE) network_replay_record(_network_replay_datagram, batch->data, batch->size); /* AE hook */
 port/linux/game/network_distributed.c	HOST_SENDER = DISTRIBUTED_VIEWING_MACHINES, /* AE hook */
-port/linux/game/network_distributed.c	if (connection == _game_connection_network_server) { network_replay_host_tick(); distributed_machines.valid = FALSE; } /* AE hook */
+port/linux/game/network_distributed.c	if (connection == _game_connection_network_server) distributed_machines.valid = FALSE; /* AE hook */
 port/linux/game/network_distributed.c	if (machine_index < 0 || machine_index >= DISTRIBUTED_VIEWING_MACHINES) /* AE hook */
 port/linux/game/network_distributed.c	#include "network_replay.h" /* AE hook */
 port/linux/game/network_distributed.c	long machine_indices[DISTRIBUTED_VIEWING_MACHINES]; short machine_count = distributed_viewing_machines(machine_indices, DISTRIBUTED_VIEWING_MACHINES); /* AE hook */
@@ -4635,7 +4635,6 @@ source/game/game_time.c	/* (a replay's playback: the records of the tick reached
 # (Theater, CE parity) a replay's seek runs up to 60 ticks a frame (CE's network_replay_ticks_per_frame)
 source/game/game_time.c	/* (a replay's seek: the ticks a frame runs) */ long network_replay_ticks_per_frame(long ticks); /* AE hook */
 source/main/main.c	#include "network_replay.h" /* AE hook */
-source/networking/network_client_manager.c	/* (a replay's playback starts its game at once, its clock from the replay's first tick: no host sends the first update the clock waits for) */ if (network_replay_playback_starting()) { success = network_game_client_game_has_started(client); if (success) { client->next_update_number = 1; network_game_client_late_join_clock_pending = FALSE; network_replay_playback_started(); } return success; } /* AE hook */
 source/networking/network_client_manager.c	if (network_player_index == MAXIMUM_NUMBER_OF_PLAYERS && !network_replay_playing() && /* AE hook */
 source/networking/network_client_manager.c	if (network_replay_playing()) return network_replay_playback_idle(client); /* AE hook */
 source/networking/network_client_manager.c	if (network_replay_playing()) return TRUE; /* AE hook */
@@ -4914,7 +4913,6 @@ source/game/players.c	{ extern void firing_range_player_control(long unit_index,
 source/objects/damage.c	#include "firing_range.h" /* AE hook */
 source/objects/damage.c	if (!ignore_difficulty && !firing_range_multiplayer_target(object_index)) /* AE hook */
 source/objects/damage.c	(game_engine_running() || firing_range_multiplayer_target(object_index))) /* AE hook */
-source/objects/damage.c	if (firing_range_damage_ignored(damage->owner_object_index, object_index)) return; /* AE hook */
 source/objects/damage.c	if (!firing_range_multiplayer_target(object_index)) /* AE hook */
 # (the firing range) its level's roster: the campaign's actors copied in as Firefight's are; a Custom Edition or MCC map loaded leaves the range if asked for
 source/cache/cache_files.c	firing_range_tags_loaded("", NONE); /* AE hook */
@@ -5046,7 +5044,6 @@ port/linux/src/port_config.c	{ "community.custom_server", _config_string, "\"\""
 port/linux/src/port_config.c	{ "community.upload_scores", _config_boolean, "false", "HALO_COMMUNITY_UPLOAD_SCORES", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "community.key", _config_string, "\"\"", "HALO_COMMUNITY_KEY", _environment_value, _platform_all, /* AE hook */
 # (1.0.x DAILY CHALLENGE) the community answers picked up each frame, and a challenge's level won: back to the menus (the lobby of a co-op host), never on to the next level
-source/main/main.c	{ extern void community_update(boolean main_menu); community_update(main_globals.main_menu_scenario_loaded); } /* AE hook */
 # (1.0.x DAILY CHALLENGE) a setting a challenge sets for its run is never written to config.toml
 port/linux/src/port_config.c	static int config_write_overridden(long index, const char *name) { static unsigned char told[NUMBER_OF_CONFIG_SETTINGS]; if (!config_overridden[index]) return 0; if (!told[index]) { told[index] = 1; platform_log("settings: %s is set for this run (a daily challenge), config.toml keeps the player's own value", name); } return 1; } /* AE hook */
 port/linux/src/port_config.c	if (config_write_overridden(index, name)) return 0; /* AE hook */
@@ -5157,7 +5154,8 @@ port/linux/game/tag_rebuild.c	if (index == FILES_MAXIMUM) { server_json_document
 port/linux/game/tag_rebuild.c	if (!ae_community_files_entry_ok(size, files_fetch.total + size)) { server_json_document_free(&document); return FALSE; } /* AE hook */
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !game_takes(game)) /* AE hook */
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !network_game_distributed_client() || !game_takes(game) || network_replay_playing() || playing()) /* AE hook */
-port/linux/game/tag_multiplayer.c	if (!tag_share2_on()) /* AE hook */\nreturn;
+port/linux/game/tag_multiplayer.c	if (!tag_share2_on()) /* AE hook */\n{
+port/linux/game/tag_multiplayer.c	if (tag_share2_on()) /* AE hook */
 port/linux/game/tag_multiplayer.c	return tag_share2_on() && hosting() && tag_multiplayer.game_profile[0] && tag_multiplayer.game_kind == _played_campaign && /* AE hook */
 port/linux/game/tag_multiplayer.c	return tag_share2_on() && tag_multiplayer_game_randomizer_profile() != NONE; /* AE hook */
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !share->active || !port_tag_profiles_shared_present(hosting() ? TAG_SHARE_HOST : share->id)) /* AE hook */
@@ -5483,7 +5481,6 @@ port/linux/game/mcc_hud_layout.inl	if ((mcc_hud_layout_work+=count)>4000000u) re
 port/linux/game/mcc_hud_layout.inl	if ((mcc_hud_layout_work+=sprites)>4000000u) return 0; /* AE hook */
 port/linux/game/mcc_hud_ownership.inl	mcc_hud_layout_work=0; /* AE hook */
 port/linux/game/skulls.c	ae_ce_host_tags_differ(count, hash, message.count, message.hash); /* AE hook */
-port/linux/game/network_distributed.c	if (skulls_tags_handles_message(message, size)) { skulls_tags_handle_message(machine_index, message, size); return; } /* AE hook */
 port/linux/game/network_distributed.c	#include "halo_skulls.h" /* AE hook */
 port/linux/game/skulls.c	#include "ae_ce_host.h" /* AE hook */
 # (rc10) the network versions this build plays with: a join request says the host's older version, a host advertises network.advertise_version (an MCC map's game at least 44)

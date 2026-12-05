@@ -1481,7 +1481,7 @@ static boolean files_list_read(
 	for (index = 0; list >= 0 && files_fetch.files && index <= FILES_MAXIMUM; index++) /* AE hook */
 	{
 		int element = server_json_element(&document, list, index);
-		struct files_fetch_file *file = &files_fetch.files[files_fetch.file_count];
+		struct files_fetch_file *file;
 		int token;
 		int stored = 0;
 		double size = 0.0;
@@ -1489,6 +1489,7 @@ static boolean files_list_read(
 		if (element < 0)
 			break;
 		if (index == FILES_MAXIMUM) { server_json_document_free(&document); return FALSE; } /* AE hook */
+		file = &files_fetch.files[files_fetch.file_count];
 		token = server_json_member(&document, element, "stored");
 		if (token >= 0)
 			server_json_get_boolean(&document, token, &stored);
