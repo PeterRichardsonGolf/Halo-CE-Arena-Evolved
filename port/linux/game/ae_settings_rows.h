@@ -115,6 +115,15 @@ short ae_settings_row_of(const char *key);
 /* (0.9.3 FIND A SETTING) words a player would type that the row's label lacks ("FOV" for FIELD OF VIEW, "TEARING" for
 V-SYNC): about forty rows have them; "" for the rest */
 const char *ae_settings_row_keywords(struct ae_settings_row const *row);
+/* whether a value about to be set is the switch to the classic menus (display.arena_menus "true" -> "false"): the one
+edit that asks first */
+int ae_settings_menus_warning_wanted(const char *key, const char *before, const char *value);
+/* the HUD STYLE a switch to the classic menus sets ("classic"); saved gets the style it replaces ("" when that was
+classic already) */
+const char *ae_settings_hud_style_on_switch(const char *style, char *saved, int size);
+/* when the Arena Evolved menus are back: the HUD STYLE to write (the saved one) when the player's is still "classic",
+else NULL */
+const char *ae_settings_hud_style_restore(int arena_menus, const char *style, const char *saved);
 /* a row's values (a run-time row's as set) */
 short ae_settings_value_count(struct ae_settings_row const *row);
 const char *ae_settings_value_text(struct ae_settings_row const *row, short index);

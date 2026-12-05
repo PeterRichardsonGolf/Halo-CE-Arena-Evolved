@@ -35,7 +35,6 @@ from .linux_build import (CUSTOM_EDITION_DEFINES, MBEDTLS_DIR, STB_DIR, game_bro
                           profile_use_flags, updater_defines, xdk_headers)
 from . import check_host_imports
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
-from .forge_build import forge_cflags, forge_source_flags, forge_sources
 from .linux_sysroot import download
 from .macos_toolchain import android_sdk, default_clang, java_home
 from .ninja_syntax import Writer
@@ -634,20 +633,18 @@ def generate_guest_image(n: Writer, sln: Any, config: Dict[str, Any], *, arch: G
             cflags += " " + updater_defines(getattr(sln, "port_release", False))
         if source.as_posix() in VARIADIC_PROTOTYPE_FILES:
             cflags += f" -include {PORT_DIR}/include/halo_android_variadic_prototypes.h"
-        objects.append(guest_object(source, f"{cflags} {forge_source_flags(source)}"))
+        objects.append(guest_object(source, f"{cflags}"))
     dynamic_lighting_objects = []
     for source in port_game_sources(config):
         if source.name in DYNAMIC_LIGHTING_GAME_SOURCES:
-            dynamic_lighting_objects.append(guest_object(source, f"{game_cflags} {forge_source_flags(source)}"))
+            dynamic_lighting_objects.append(guest_object(source, f"{game_cflags}"))
         else:
-            objects.append(guest_object(source, f"{game_cflags} {forge_source_flags(source)}"))
+            objects.append(guest_object(source, f"{game_cflags}"))
     # the dedicated server's director, with the game browser (server/)
     if getattr(sln, "game_browser", False):
         for source in sorted(Path("server/src").glob("*.c")):
             objects.append(guest_object(source, game_cflags))
-    # (Content Extended's Forge: tools/forge_build.py)
-    for source in forge_sources():
-        objects.append(guest_object(source, forge_cflags(game_cflags, ZLIB_DIR)))
+    # (Forge is built into linux64 only, tools/forge_build.py FORGE_HOSTS: no renames and no Forge sources here)
 
     # the platform layer shared with Linux, and the guest runtime
     platform_cflags = " ".join([
@@ -684,7 +681,7 @@ def generate_guest_image(n: Writer, sln: Any, config: Dict[str, Any], *, arch: G
         elif source.name == "updater.c" and updater_cflags:
             objects.append(guest_object(source, f"{platform_cflags} {updater_cflags}"))
         else:
-            objects.append(guest_object(source, f"{platform_cflags} {forge_source_flags(source)}"))
+            objects.append(guest_object(source, f"{platform_cflags}"))
         if source.name == "d3d8_gl.c":
             gl_renderer_object = objects[-1]
         # (display.anti_aliasing's passes: the OpenGL renderer's)
@@ -975,6 +972,8 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         "-O2", "-g", "-fPIC", "-Wall", "-Wno-unused-function", "-D_GNU_SOURCE",
         f"-I{PORT_DIR}/include", f"-I{PORT_DIR}/host", f"-I{SDL_DIR}/include", f"-I{LINUX_DIR}/src",
         f"-I{TOML_DIR}", f"-I{GLSLANG_DIR}", f"-I{BUILD / 'host'}", f"-I{ZLIB_DIR}", f"-I{MBEDTLS_DIR / 'include'}",
+        # (host_mcc_convert.c includes the MCC maps' Vorbis decoder, mcc_vorbis.c, which includes stb_vorbis.c)
+        f"-I{STB_DIR}",
         # (Mbed TLS's settings, as the library is built with them below: its contexts are bigger with threading,
         # and steam_crypto.c makes them)
         "-DMBEDTLS_THREADING_C", "-DMBEDTLS_THREADING_PTHREAD",

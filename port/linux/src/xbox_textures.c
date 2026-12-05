@@ -1944,7 +1944,11 @@ static struct texture_entry *field_entry(const DWORD *resource)
 	entry->size_word = size_word;
 	xgpu_texture_describe(format_word, size_word, &entry->description);
 	entry->target = GL_TEXTURE_3D;
+#ifdef HALO_64BIT
+	entry->address = (unsigned int)data | PLATFORM_CONTIGUOUS_BASE; /* an Xbox address */
+#else
 	entry->address = (unsigned long)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
+#endif
 	entry->size = xgpu_texture_face_size(&entry->description);
 	entry->generation = 1;
 	entry->override = -1;

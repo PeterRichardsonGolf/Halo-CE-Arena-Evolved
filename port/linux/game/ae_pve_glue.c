@@ -47,21 +47,37 @@ int ae_stats_socket_allowed(void)
 	return ae_pve_rules_stats_socket(ae_community_services_on());
 }
 
-/* the transport is not part of this build: a request never leaves */
+/* update.h's update_request where no platform file has one (the Windows build's is win32_update.c's, the web build's
+web_https.c's, a guest's guest_https.c's): over update_https_request, with its certificate checks, the body kept in
+the caller's buffer (NUL terminated, cut to fit); the HTTP status, or 0 and why in error */
+#if !defined(_WIN32) && !defined(HALO_WEB) && !defined(HALO_GUEST)
+#include <stdlib.h>
+#include "../src/update.h"
+
 int update_request(const char *method, const char *url, const char *headers, const char *body, char *response,
 	int response_size, char *error, int error_size)
 {
-	(void)method;
-	(void)url;
-	(void)headers;
-	(void)body;
-	if (response && response_size > 0)
-		response[0] = 0;
-	if (error && error_size > 0)
-		snprintf(error, (size_t)error_size, "no web client in this build");
+	struct update_response answer;
+	unsigned long copied;
 
-	return 0;
+	if (!response || response_size <= 0)
+	{
+		if (error && error_size > 0)
+			snprintf(error, (size_t)error_size, "no room for the answer");
+		return 0;
+	}
+	response[0] = 0;
+	if (!update_https_request(method, url, headers, body, body ? (unsigned long)strlen(body) : 0,
+		(unsigned long)response_size - 1, &answer, error, error_size))
+		return 0;
+	copied = answer.body_size < (unsigned long)response_size - 1 ? answer.body_size : (unsigned long)response_size - 1;
+	if (answer.body)
+		memcpy(response, answer.body, copied);
+	response[copied] = 0;
+	free(answer.body);
+	return answer.status;
 }
+#endif
 
 /* ---------- Custom Edition level titles */
 

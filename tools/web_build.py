@@ -264,7 +264,7 @@ def generate_web_build(n: Writer, sln: Any) -> None:
         f"-include {prefix_header}", f"-include {platform_semantics_header}",
         f"-I{platform_dir}", f"-I{LINUX_DIR}/include", f"-I{PORT_DIR}/src", f"-I{ANDROID_DIR}/host",
         f"-I{TOML_DIR}", f"-I{EXPAT_DIR}", f"-I{KCP_DIR}", f"-I{MONOCYPHER_DIR}", f"-I{ZLIB_DIR}",
-        "-Isource -Isource/cseries", f"-idirafter {XDK_INCLUDE}", GL_DYNAMIC_LIGHTING_DEFINE,
+        "-Isource -Isource/cseries", f"-idirafter {XDK_INCLUDE}",
     ])
     # posix_*.c talk to the C library only, with its own ABI (as on Linux)
     posix_cflags = " ".join([

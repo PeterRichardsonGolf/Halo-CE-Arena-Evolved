@@ -205,21 +205,7 @@ int pthread_create(pthread_t *thread, const pthread_attr_t *attributes, void *(*
 	return 0;
 }
 
-/* (a thread that has already ended cannot be opened: there is nothing to
-wait for) */
-int pthread_join(pthread_t thread, void **result)
-{
-	HANDLE handle = OpenThread(SYNCHRONIZE, FALSE, thread);
-
-	if (handle)
-	{
-		WaitForSingleObject(handle, INFINITE);
-		CloseHandle(handle);
-	}
-	if (result)
-		*result = NULL;
-	return 0;
-}
+/* (pthread_join is win32_ae_thread.c's: it waits on the handle pthread_create kept) */
 
 int pthread_detach(pthread_t thread)
 {

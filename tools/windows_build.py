@@ -639,7 +639,6 @@ def generate_windows_target(n: Writer, sln: Any, target: WindowsTarget) -> None:
             f"-I{XDK_INCLUDE}",
             # (steam_screen.c's calls into the client)
             *(STEAM_CLIENT_DEFINES[:1] if target.steam_client else []),
-            GL_DYNAMIC_LIGHTING_DEFINE,
         ])
         win32_cflags = " ".join([
             abi,
