@@ -16,8 +16,6 @@ root); deleting the profile deletes its folder, the file with it.
 #include "../src/port_config.h"
 #include "../src/ae_config_players.h"
 #include "ae_glue_player_settings.h"
-#include "ae_hooks.h"
-#include "ae_settings_rows.h"
 #include "ae_glue_profiles.h"
 #include "ae_overlay_ping.h"
 #include "ae_player_settings.h"
@@ -115,29 +113,6 @@ void ae_player_settings_flush(void)
 		flush(player);
 }
 
-/* Arena Evolved's menus are on and the player's profile is read: the HUD STYLE the switch to the classic menus replaced
-goes back when it is still CLASSIC (a style the player chose since stays), and the saved style is cleared either way */
-static void hud_style_restored(short player)
-{
-	static char style[AE_PLAYER_SETTINGS_VALUE], saved[AE_PLAYER_SETTINGS_VALUE];
-	const char *put;
-
-	if (!ae_menus_active() || !ae_config_player_text(player, "display.hud_style_before_classic", saved, sizeof(saved)) ||
-		!saved[0])
-		return;
-	style[0] = 0;
-	ae_config_player_text(player, "display.hud_style", style, sizeof(style));
-	put = ae_settings_hud_style_restore(1, style, saved);
-	if (put)
-	{
-		ae_player_setting_put(player, "display.hud_style", put);
-		platform_log("menus: hud style classic -> %s (restored, player %d)", put, player + 1);
-	}
-	else
-		platform_log("menus: hud style kept (player %d changed it in classic)", player + 1);
-	ae_player_setting_put(player, "display.hud_style_before_classic", NULL);
-}
-
 /* the profile's values into the player's memory: read, seeded the first time (and written) */
 static void load(short player, long profile)
 {
@@ -190,7 +165,6 @@ static void load(short player, long profile)
 	}
 	platform_log("ae player settings: player %d %08lX read (%d values)", player + 1, (unsigned long)profile,
 		file->count);
-	hud_style_restored(player);
 }
 
 /* config_write of a per-player setting (the old menus' rows, the MCC mouse's seed): the player's the game worked for */

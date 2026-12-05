@@ -137,7 +137,6 @@ port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profi
 port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profile_edit/ae_profile_item", /* AE hook */
 tools/tests/map_fuzz.c	char const *ae_mcc_refusal_note(void) { return ""; } /* AE hook */
 port/linux/src/port_config.c	{ "display.hud_style", _config_string, "\"ae\"", "HALO_HUD_STYLE", _environment_value, /* AE hook */\n_platform_all,
-port/linux/src/port_config.c	{ "display.hud_style_before_classic", _config_string, "\"\"", "HALO_HUD_STYLE_BEFORE_CLASSIC", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "display.waypoint_style", _config_string, "\"both\"", "HALO_WAYPOINT_STYLE", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "display.waypoint_size", _config_real, "70.0", "HALO_WAYPOINT_SIZE", _environment_value, /* AE hook */\n_platform_all,
 port/linux/game/menu_functions.c	#include "ae_glue_settings.h" /* AE hook */

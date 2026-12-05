@@ -190,9 +190,7 @@ struct group_state
 	struct ae_prompt prompts[PROMPTS];
 	short prompt_count;
 	int dialog;                          /* 0 none, 1 KEEP / UNDO, 2 RESTORE DEFAULTS, 3 already at defaults,
-	                                        4 a display row's KEEP / UNDO (timed), 5 the switch to the classic menus */
-	short menus_row;                     /* (5) the MENUS row asked about */
-	int menus_confirmed;                 /* (5) the switch was confirmed: value_put sets it without asking again */
+	                                        4 a display row's KEEP / UNDO (timed) */
 	short display_row;                   /* (4) the display row changed, and its value before */
 	char display_old[VALUE_TEXT];
 	short then_link;                     /* the KEEP / UNDO asked by a LINK row's A: its row + 1 (0 none) */
@@ -339,8 +337,6 @@ static void pc_text(const char *key, int default_value, char *text, int size)
 }
 
 static void row_value(short player, struct ae_settings_row const *row, char *text, int size);
-static void dialog_open(const char *title, const char *body, const char *const *choices, short count, short safe,
-	short cancel);
 
 /* (0.9.0) GRAPHICS PRESET: what its eight rows hold now (defaults: their defaults), as ae_graphics_preset_of reads them */
 static void preset_rows(short player, int defaults, char now[AE_GRAPHICS_PRESET_ROWS][VALUE_TEXT])
@@ -1869,22 +1865,6 @@ static void value_put(struct ae_settings_row const *row, const char *value, cons
 	char before[VALUE_TEXT], shown[VALUE_TEXT];
 
 	row_value(who.player, row, before, sizeof(before));
-	if (!group.menus_confirmed && ae_settings_menus_warning_wanted(row->key, before, value))
-	{
-		static const char *const choices[] = { "KEEP ARENA EVOLVED", "SWITCH TO CLASSIC" };
-
-		group.menus_row = ae_settings_row_of(row->key);
-		group.dialog = 5;
-		dialog_open("Switch to classic menus?",
-			"Classic menus do not have Arena Evolved's own screens: MATCHMAKING, FIND A SETTING, and the lobby's "
-			"SHUFFLE TEAMS and BOTS rows.
-We recommend Arena Evolved's menus.
-The game restarts to switch. To come back, "
-			"use MENUS in the ARENA EVOLVED settings.",
-			choices, 2, 0, 0);
-		platform_log("ae settings: menus warning asked");
-		return;
-	}
 	if (!row_set(who.player, row, value))
 	{
 		ae_sound_request(AE_SOUND_FAILURE, 0);
@@ -2492,37 +2472,6 @@ static void dialog_picked(short choice, void *context)
 	group.then_switch = 0;
 	group.then_link = 0;
 	group.then_page = 0;
-	if (dialog == 5)
-	{
-		/* KEEP ARENA EVOLVED (0, also B), SWITCH TO CLASSIC (1): the menus switch, and this player's HUD STYLE goes to
-		CLASSIC once with the style it replaces kept for the way back */
-		struct ae_settings_row const *menus = ae_settings_row(group.menus_row);
-		struct ae_settings_row const *style = ae_settings_row(ae_settings_row_of("display.hud_style"));
-
-		if (choice == 1 && menus)
-		{
-			char current[VALUE_TEXT], saved[VALUE_TEXT] = "";
-
-			group.menus_confirmed = 1;
-			value_put(menus, "false", NULL);
-			group.menus_confirmed = 0;
-			if (style)
-			{
-				row_value(who.player, style, current, sizeof(current));
-				row_set(who.player, style, ae_settings_hud_style_on_switch(current, saved, sizeof(saved)));
-				if (saved[0])
-					ae_player_setting_put(who.player, "display.hud_style_before_classic", saved);
-				ae_player_settings_flush();
-				platform_log("menus: hud style %s -> classic (saved %s, player %d)", current, saved[0] ? saved : "none",
-					who.player + 1);
-			}
-			platform_log("ae settings: menus warning: switch");
-		}
-		else
-			platform_log("ae settings: menus warning: stay");
-		refresh();
-		return;
-	}
 	if (dialog == 4)
 	{
 		/* KEEP (0), UNDO (1: also the time running out) */

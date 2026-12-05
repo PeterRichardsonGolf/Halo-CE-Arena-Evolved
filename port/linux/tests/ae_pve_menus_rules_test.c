@@ -29,6 +29,7 @@ int main(void)
 	long fewest, most;
 	int found, each;
 	struct ae_pve_menus_run runs[4];
+	struct ae_pve_menus_press press = { 0, 0 };
 
 	/* multiplayer: does nothing. No multiplayer setting is one of the keys these screens write */
 	CHECK(!ae_pve_menus_key_allowed("game.multiplayer_scoring"));
@@ -147,6 +148,16 @@ int main(void)
 	ae_pve_menus_when_text(50, 100, 21, 14, 10, 2026, 12, text, sizeof text);
 	CHECK(!strcmp(text, "12 NOV 2026"));
 
+	/* the end card: a button held as the card appears does not dismiss it, a new press does; A and B by card */
+	CHECK(!ae_pve_menus_press_step(&press, 1));
+	CHECK(!ae_pve_menus_press_step(&press, 1));
+	CHECK(!ae_pve_menus_press_step(&press, 0));
+	CHECK(ae_pve_menus_press_step(&press, 1));
+	CHECK(!ae_pve_menus_press_step(&press, 1));
+	CHECK(ae_pve_menus_card_a(0, 2, 0) == AE_PVEM_CARD_NEXT_PLAYER && ae_pve_menus_card_a(0, 2, 1) == AE_PVEM_CARD_NEXT_PLAYER);
+	CHECK(ae_pve_menus_card_a(1, 2, 0) == AE_PVEM_CARD_NEXT_MISSION);
+	CHECK(ae_pve_menus_card_a(0, 1, 1) == AE_PVEM_CARD_FINISH && ae_pve_menus_card_a(1, 2, 1) == AE_PVEM_CARD_FINISH);
+	CHECK(!strcmp(ae_pve_menus_card_a_word(AE_PVEM_CARD_NEXT_PLAYER), "Next player") && !strcmp(ae_pve_menus_card_a_word(AE_PVEM_CARD_FINISH), "Finish"));
 	ae_pve_menus_card_sub("THE PILLAR OF AUTUMN", "HEROIC", 0, text, sizeof text);
 	CHECK(!strcmp(text, "THE PILLAR OF AUTUMN \xE2\x80\xA2 HEROIC \xE2\x80\xA2 NO SKULLS"));
 	ae_pve_menus_card_sub("A", "EASY", 4, text, sizeof text);

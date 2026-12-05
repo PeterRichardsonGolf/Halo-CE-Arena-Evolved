@@ -80,25 +80,6 @@ def test_hud_screen():
     assert f'"ce/{HUD}"' in (ROOT / "port" / "assets" / "menus" / "menus.json").read_text()
 
 
-def _help_of(folder, key):
-    rows = {row[1]: row for row in port_settings.SCREENS[folder]["rows"]}
-    return rows[key][3]
-
-
-def test_classic_section_helps_say_what_acts_where():
-    """no CUSTOM HUD row in the classic section; HUD STYLE's helps, the quitters' and the medal rows' words say that the
-    Arena Evolved HUD is a multiplayer one"""
-    assert "display.custom_hud" not in {row[1] for other in port_settings.SCREENS.values() for row in other["rows"]}
-    style = _help_of(HUD_FOLDER, "display.hud_style")
-    assert style[0].startswith("Multiplayer: the score strip") and "Campaign and Firefight" in style[0]
-    assert style[1].startswith("The game's own HUD in every game")
-    hud = "ae_settings/hud/hud"
-    assert _help_of(hud, "display.show_quit_players").endswith("HUD STYLE AE, or split screen.")
-    assert _help_of(hud, "display.medals").startswith("Multiplayer medals")
-    assert _help_of(hud, "display.medal_style").startswith("Multiplayer:")
-    assert _help_of(hud, "display.kill_feed").startswith("Multiplayer:")
-
-
 def test_game_options():
     assert _settings(GAME_FOLDER) == GAME_SETTINGS
     spec = port_settings.SCREENS[GAME_FOLDER]

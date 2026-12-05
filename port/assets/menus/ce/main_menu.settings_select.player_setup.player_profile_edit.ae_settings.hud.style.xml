@@ -142,8 +142,8 @@
 		<string text="Shorter game messages, as Halo 1: NHE's: a\nkilling spree reads Killing Spree!"/>
 		<string text="@16"/>
 		<string text="How large the item waypoints' text and pictures are.\nSplit screen is smaller still; far items gently so."/>
-		<string text="Multiplayer: the score strip under the view and\nArena Evolved's HUD. Campaign and Firefight: the game's."/>
-		<string text="The game's own HUD in every game, with\nArena Evolved's clock and timers."/>
+		<string text="The score strip under the view, with the clock,\nand Arena Evolved's look for its own HUD."/>
+		<string text="The HUD exactly as before: the clock in the\ncorner, no score strip."/>
 		<string text="No clock in a multiplayer game's corner."/>
 		<string text="Display the time remaining until the game ends."/>
 		<string text="Display the time elapsed since the game started."/>

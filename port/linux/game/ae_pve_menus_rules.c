@@ -375,6 +375,30 @@ void ae_pve_menus_when_text(long day, long today, int hour, int minute, int mont
 
 /* ---------- end card */
 
+int ae_pve_menus_press_step(struct ae_pve_menus_press *press, int down)
+{
+	int pressed = 0;
+
+	if (!press->primed)
+		press->primed = 1;
+	else if (down && !press->held)
+		pressed = 1;
+	press->held = down != 0;
+	return pressed;
+}
+
+int ae_pve_menus_card_a(int index, int count, int last_mission)
+{
+	if (index + 1 < count)
+		return AE_PVEM_CARD_NEXT_PLAYER;
+	return last_mission ? AE_PVEM_CARD_FINISH : AE_PVEM_CARD_NEXT_MISSION;
+}
+
+const char *ae_pve_menus_card_a_word(int action)
+{
+	return action == AE_PVEM_CARD_NEXT_PLAYER ? "Next player" : action == AE_PVEM_CARD_FINISH ? "Finish" : "Next mission";
+}
+
 void ae_pve_menus_card_sub(const char *mission, const char *difficulty, int skulls, char *text, size_t size)
 {
 	if (skulls > 0)

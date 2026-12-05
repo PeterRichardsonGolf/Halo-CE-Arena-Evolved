@@ -354,13 +354,13 @@ int main(void)
 	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE") && has_label(AE_SETTINGS_HUD, &pad, "MEDALS"));
 	set("display.medals", "true");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE"));
-	/* BUTTON STYLE: the game's own HUD draws in the campaign, co-op and Firefight whatever HUD STYLE says, so the row shows
-	with either style */
+	/* BUTTON STYLE: HUD STYLE AE's pad buttons are Kenney's glyphs (ae_key_prompts.c), so the row hides on AE; CLASSIC keeps upstream's
+	button pictures, which it chooses, and shows it again */
 	set("display.hud_style", "classic");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE"));
 	set("display.hud_style", "ae");
-	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 45);
+	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 44);
 	set("display.hud_style", "classic");
 	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 45);
 	clock = "down";
@@ -979,25 +979,6 @@ int main(void)
 		for (index = 0; index < ae_settings_row_count(); index++)
 			with += ae_settings_row_keywords(ae_settings_row(index))[0] != 0;
 		CHECK(with >= 30);
-	}
-
-	/* the switch to the classic menus asks first: only MENUS' true -> false */
-	CHECK(ae_settings_menus_warning_wanted("display.arena_menus", "true", "false"));
-	CHECK(!ae_settings_menus_warning_wanted("display.arena_menus", "false", "true"));
-	CHECK(!ae_settings_menus_warning_wanted("display.arena_menus", "true", "true"));
-	CHECK(!ae_settings_menus_warning_wanted("display.hud_style", "true", "false"));
-	CHECK(!ae_settings_menus_warning_wanted(NULL, "true", "false"));
-	{
-		char saved[32] = "x";
-
-		CHECK(!strcmp(ae_settings_hud_style_on_switch("ae", saved, sizeof(saved)), "classic") && !strcmp(saved, "ae"));
-		CHECK(!strcmp(ae_settings_hud_style_on_switch("classic", saved, sizeof(saved)), "classic") && !saved[0]);
-		CHECK(ae_settings_hud_style_restore(1, "classic", "ae") && !strcmp(ae_settings_hud_style_restore(1, "classic", "ae"), "ae"));
-		CHECK(!ae_settings_hud_style_restore(1, "ae", "ae"));
-		CHECK(!ae_settings_hud_style_restore(0, "classic", "ae"));
-		CHECK(!ae_settings_hud_style_restore(1, "classic", ""));
-		/* MENUS' help no longer says online co-op is missing from AE's menus */
-		CHECK(strstr(ae_settings_row(ae_settings_row_of("display.arena_menus"))->help, "co-op") == NULL);
 	}
 
 	if (failures)

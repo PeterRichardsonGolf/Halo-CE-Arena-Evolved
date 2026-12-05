@@ -28,7 +28,7 @@ static const char *const names[] =
 	"display.viewmodel_shield", "display.zoom_blur", "display.passenger_third_person", "display.backpack_weapons", "display.shield_color",
 	"display.shield_glow", "display.shield_glow_intensity", "display.overshield_effect", "display.pistol_color", "display.pistol_trim",
 	/* HUD */
-	"display.hud_style", "display.hud_style_before_classic", "display.hud_area", "display.compact_hud", "display.match_clock",
+	"display.hud_style", "display.hud_area", "display.compact_hud", "display.match_clock",
 	"display.match_clock_labels", "display.campaign_timer", "display.powerup_timers", "display.short_messages",
 	"display.latency_meter", "display.hud_button_style", "display.ally_reticle", "display.player_names", "display.player_name_scale",
 	"display.enemy_name_color", "display.dead_ally_markers", "display.scoreboard_team_layout", "display.scoreboard_background",

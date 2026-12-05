@@ -615,8 +615,7 @@ static struct ae_settings_row const rows[] =
 		VALUES(keys_texts, keys_values), AE_SETTINGS_WHEN_KEYBOARD,
 		"Two keys for every action. {LB} and {RB} change the page there.", 0 },
 	{ AE_SETTINGS_CONTROLS, "KEYBOARD", "KEYBOARD PROMPTS", AE_SETTINGS_TOGGLE, "input.keyboard_prompts", ON_OFF,
-		AE_SETTINGS_WHEN_KEYBOARD, "Show your keys, not a controller's buttons, in AE's HUD and menus and the game's hints. "
-		"The game's own HUD shows your keys too (KEYBOARD GLYPHS in config.toml).", 0 },
+		AE_SETTINGS_WHEN_KEYBOARD, "Show your keys, not a controller's buttons, in the game's hints.", 0 },
 	/* VIEW */
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "FOV", AE_SETTINGS_SLIDER, "display.fov", fov_texts, fov_values, FOV_STEPS,
 		AE_SETTINGS_ALWAYS,
@@ -668,8 +667,7 @@ static struct ae_settings_row const rows[] =
 	/* HUD */
 	{ AE_SETTINGS_HUD, "HUD", "HUD STYLE", AE_SETTINGS_SPINNER, "display.hud_style",
 		VALUES(hud_style_texts, hud_style_values), AE_SETTINGS_ALWAYS,
-		"Multiplayer games: AE's HUD or the game's own. Campaign, co-op and Firefight always use the game's own HUD. "
-		"Some rows below change with it.", 0 },
+		"AE's HUD or Halo CE's. Some rows below change with it.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "HUD AREA", AE_SETTINGS_SPINNER, "display.hud_area", VALUES(area_texts, area_values),
 		AE_SETTINGS_ALWAYS, "Keep the HUD inside 16:9 or 4:3 on a wide screen.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "HUD SAFE AREA", AE_SETTINGS_SPINNER, "display.hud_safe_area", VALUES(safe_texts, safe_values),
@@ -691,17 +689,14 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_HUD, "HUD", "SHORT MESSAGES", AE_SETTINGS_TOGGLE, "display.short_messages", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Kill and pickup messages in fewer words.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "MEDALS", AE_SETTINGS_TOGGLE, "display.medals", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Multiplayer medals you earn, shown in your view. Campaign and Firefight medals: CAMPAIGN > "
-		"SCORING > MEDAL POPUPS.", 0 },
+		AE_SETTINGS_ALWAYS, "Medals you earn shown in your view.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "MEDAL STYLE", AE_SETTINGS_SPINNER, "display.medal_style",
 		VALUES(medal_style_texts, medal_style_values), AE_SETTINGS_WHEN_MEDALS,
-		"Multiplayer: UNIVERSAL: medals by your reticle, with a Killed line. MCC: larger medals on the left.", 0 },
+		"UNIVERSAL: medals by your reticle, with a Killed line. MCC: larger medals on the left.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "KILL FEED", AE_SETTINGS_TOGGLE, "display.kill_feed", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Multiplayer: everyone's kills, listed on your HUD, in place of the game's kill messages and pickup text.", 0 },
+		AE_SETTINGS_ALWAYS, "Everyone's kills, listed on your HUD, in place of the game's kill messages and pickup text.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "BUTTON STYLE", AE_SETTINGS_SPINNER, "display.hud_button_style",
-		VALUES(button_texts, button_values), AE_SETTINGS_ALWAYS,
-		"Button pictures in the game's own HUD (campaign, co-op, Firefight, and multiplayer with HUD STYLE CLASSIC) for a "
-		"controller the game cannot name. Xbox, PlayStation and Switch pads show their own.", 0 },
+		VALUES(button_texts, button_values), AE_SETTINGS_WHEN_NOT_AE_HUD, "How button pictures look in the HUD's hints.", 0 },
 	{ AE_SETTINGS_HUD, "RETICLE", "CROSSHAIR", AE_SETTINGS_SPINNER, "xh.main", NULL, NULL, 0, AE_SETTINGS_ALWAYS,
 		"Your own crosshair, drawn in place of every weapon's reticle: pick one you saved, or STOCK (the weapon's own reticle). {A} opens the "
 		"editor. In a game whose host turned CUSTOM CROSSHAIRS off, each weapon's own reticle shows.", 0 },
@@ -752,7 +747,7 @@ static struct ae_settings_row const rows[] =
 		VALUES(name_size_texts, name_size_values), AE_SETTINGS_ALWAYS, "How big the names over heads are.", 0 },
 	{ AE_SETTINGS_HUD, "NAMES", "ENEMY NAME COLOR", AE_SETTINGS_SPINNER, "display.enemy_name_color",
 		VALUES(enemy_texts, enemy_values), AE_SETTINGS_ALWAYS,
-		"RED shows enemies' names in red. In multiplayer, HUD STYLE AE always does.", 0 },
+		"RED shows enemies' names in red. HUD STYLE AE always does.", 0 },
 	{ AE_SETTINGS_HUD, "NAMES", "DEAD ALLY MARKERS", AE_SETTINGS_TOGGLE, "display.dead_ally_markers", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Team games: a cross where a teammate fell, until they respawn.", 0 },
 	{ AE_SETTINGS_HUD, "SCOREBOARD", "SCOREBOARD LAYOUT", AE_SETTINGS_SPINNER, "display.scoreboard_team_layout",
@@ -763,8 +758,7 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_HUD, "SCOREBOARD", "SCOREBOARD FADE", AE_SETTINGS_SPINNER, "display.scoreboard_fade",
 		VALUES(fade_texts, fade_values), AE_SETTINGS_ALWAYS, "How fast the scoreboard comes and goes.", 0 },
 	{ AE_SETTINGS_HUD, "SCOREBOARD", "SHOW PLAYERS WHO QUIT", AE_SETTINGS_TOGGLE, "display.show_quit_players", ON_OFF,
-		AE_SETTINGS_ALWAYS,
-		"Multiplayer: players who left stay on the scoreboard, greyed. With HUD STYLE CLASSIC only in split screen.", 0 },
+		AE_SETTINGS_ALWAYS, "Players who left stay on the scoreboard, greyed.", 0 },
 	{ AE_SETTINGS_HUD, "SCOREBOARD", "PANEL COLOR", AE_SETTINGS_SPINNER, "display.scoreboard_background_color",
 		VALUES(panel_texts, panel_values), AE_SETTINGS_WHEN_PANEL, "The scoreboard panel's colour.", 0 },
 	{ AE_SETTINGS_HUD, "TRAINING", "WAYPOINTS", AE_SETTINGS_SPINNER, "display.waypoint_style",
@@ -1074,7 +1068,7 @@ static struct ae_settings_row const rows[] =
 		0 },
 	{ AE_SETTINGS_SYSTEM, "MENUS", "MENUS", AE_SETTINGS_SPINNER, "display.arena_menus",
 		VALUES(menus_texts, menus_values), AE_SETTINGS_ALWAYS,
-		"Arena Evolved's menus, or the classic ones. The game restarts to switch.",
+		"Arena Evolved's menus, or the classic ones (online co-op is there for now). The game restarts to switch.",
 		AE_SETTINGS_RESTART },
 	{ AE_SETTINGS_SYSTEM, "FILES", "OPEN GAMETYPES FOLDER", AE_SETTINGS_SUBSCREEN, "action.gametypes_folder", NULL,
 		NULL, 0, AE_SETTINGS_ALWAYS,
@@ -2308,31 +2302,4 @@ short ae_settings_whole_values(struct ae_settings_row const *row, const char *no
 	values[total].value[0] = 0;
 	values[total++].typed = 2;
 	return total;
-}
-
-/* ---------- the switch to the classic menus */
-
-int ae_settings_menus_warning_wanted(const char *key, const char *before, const char *value)
-{
-	return key && before && value && !strcmp(key, "display.arena_menus") && !strcmp(before, "true") &&
-		!strcmp(value, "false");
-}
-
-const char *ae_settings_hud_style_on_switch(const char *style, char *saved, int size)
-{
-	if (saved && size > 0)
-	{
-		if (style && strcmp(style, "classic"))
-			snprintf(saved, (size_t)size, "%s", style);
-		else
-			saved[0] = 0;
-	}
-	return "classic";
-}
-
-const char *ae_settings_hud_style_restore(int arena_menus, const char *style, const char *saved)
-{
-	if (!arena_menus || !style || !saved || !saved[0] || strcmp(style, "classic"))
-		return NULL;
-	return saved;
 }
