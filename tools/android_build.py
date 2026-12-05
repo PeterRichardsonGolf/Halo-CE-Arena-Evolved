@@ -1010,6 +1010,10 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         LINUX_DIR / "src" / "workshop_authors.c",
         # the map lists' IMPORT's JSON reader (host_mcc_import.c)
         LINUX_DIR / "src" / "server_json.c",
+        # the Steam client's QR sign-in (its state machine and the QR encoder) and its server lists' reader, which
+        # steam_downloads.c's AE calls run (ae_steam_downloads_api.inc)
+        LINUX_DIR / "src" / "ae_steam_qr_rules.c", LINUX_DIR / "src" / "ae_steam_qr_matrix.c",
+        LINUX_DIR / "src" / "ae_steam_lists_rules.c",
         # the app reads debug.sample_seconds from config.toml (host_main.c)
         TOML_DIR / "tomlc17.c",
         # the file connection's X25519 and ChaCha20-Poly1305 (host_file_share_crypto.c)
@@ -1022,8 +1026,11 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         # (an MCC map's conversion: the guest's codecs, whose bcdec shifts
         # signed values as the guest's -fwrapv defines, host_mcc_convert.c)
         n.build(outputs=obj, rule="android_host_cc", inputs=source,
-                variables={"cflags": host_cflags + (" -w" if source.name in ("steam_unpack.c", "host_zstd.c") else "") +
+                variables={"cflags": host_cflags + (" -w" if source.name in ("steam_unpack.c", "host_zstd.c", "ae_steam_qr_matrix.c") else "") +
                            (" -fwrapv" if source.name == "host_mcc_convert.c" else "") +
+                           # (the QR encoder is built only where HALO_STEAM_CLIENT says the Steam client's QR sign-in is
+                           # used: the Android host runs it from steam_downloads.c's AE calls)
+                           (" -DHALO_STEAM_CLIENT" if source.name == "ae_steam_qr_matrix.c" else "") +
                            (f" -I{MONOCYPHER_DIR}" if source.name in ("host_file_share_crypto.c", "monocypher.c")
                             else "")},
                 implicit=[build_stamp] if source.name == "host_vk_probe.c" else None)
