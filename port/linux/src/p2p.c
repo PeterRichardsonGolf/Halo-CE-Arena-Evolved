@@ -3898,6 +3898,19 @@ void p2p_hosting_invite_announced(const char *invite)
 void p2p_hosting_rotate_invite(void) { pthread_mutex_lock(&p2p_lock); p2p_new_invite(); pthread_mutex_unlock(&p2p_lock); } /* AE hook */
 
 #endif
+
+#ifndef HALO_GAME_BROWSER
+/* (a build without the game list joins through no invite: nothing to tell) */
+int p2p_joined_invite_details(char *link, int link_size, char *host_key, int key_size, int *listed, int *locked)
+{
+	if (link_size > 0)
+		link[0] = 0;
+	if (key_size > 0)
+		host_key[0] = 0;
+	*listed = *locked = 0;
+	return 0;
+}
+#endif
 /* (p2p.h) */
 const char *p2p_invite_log_text(const char *invite, char *text, int size)
 {
