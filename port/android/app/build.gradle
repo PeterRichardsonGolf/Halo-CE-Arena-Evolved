@@ -64,6 +64,22 @@ if (keystoreFile.exists()) {
 }
 def signed = keystore["storeFile"] != null
 
+// the launcher's static shortcut names the app's id, which a resource cannot take from Gradle:
+// written here, for this build's id
+def applicationIdText = "dev.horrible.chupathingyce"
+def generatedResources = new File(projectDir, "build/generated/res/shortcuts")
+new File(generatedResources, "xml").mkdirs()
+new File(generatedResources, "xml/mcc_shortcuts.xml").text = """<?xml version="1.0" encoding="utf-8"?>
+<!-- written by app/build.gradle, for this build's application id -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="mcc_import" android:enabled="true"
+        android:shortcutShortLabel="@string/mcc_import_label">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="${applicationIdText}" android:targetClass="com.halo.decomp.MccImportActivity" />
+    </shortcut>
+</shortcuts>
+"""
+
 android {
     // The Java package (and so namespace, R and BuildConfig) stays upstream's
     // com.halo.decomp: the native code's JNI functions are named for it
@@ -76,7 +92,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId "dev.horrible.chupathingyce"
+        applicationId applicationIdText
         minSdk 28
         targetSdk 35
         versionCode haloVersionCode
@@ -98,6 +114,7 @@ android {
     sourceSets {
         main {
             java.srcDirs += sdlJava
+            res.srcDirs += generatedResources
             jniLibs.srcDirs = [new File(staged, "jniLibs")]
             assets.srcDirs = [new File(staged, "assets")]
         }

@@ -13,12 +13,12 @@ import java.io.FileNotFoundException;
 
 /**
  * Hands Android's package installer the downloaded new version of the app
- * (Updater), read-only, the one file content://<application id>.update/halo.apk.
- * The bridge (port/android/bridge) has one of its own, for the same.
+ * (Updater), read-only, the one file content://<application ID>.update/halo.apk
+ * (content://dev.horrible.chupathingyce.update/halo.apk; the manifest's
+ * ${applicationId}.update).
  * (The app has no AndroidX, whose FileProvider does the same.)
  */
 public class UpdateProvider extends ContentProvider {
-    // the manifest's authority is the same text (${applicationId}.update)
     static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".update";
     static final String DIRECTORY = "update";
     static final String APK = "halo.apk";
