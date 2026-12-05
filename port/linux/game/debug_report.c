@@ -15,6 +15,7 @@ out. Cancelled (the popup's B), the request waited on is let go. */
 #include "cseries/cseries.h"
 
 #include "../src/community_net.h"
+#include "../src/ae_community_rules.h" /* AE hook */
 #include "community.h"
 #include "debug_report.h"
 #include "social.h"
@@ -114,6 +115,7 @@ static char *debug_report_read(
 			text[kept++] = text[index];
 	}
 	text[kept] = 0;
+	kept = ae_community_redact_report_environment(text, kept); /* AE hook */
 	*size = kept;
 	if (!kept)
 	{

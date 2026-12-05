@@ -9,6 +9,8 @@ Arena Evolved: the community services' opt-in, the settings side (ae_community.h
 #include "platform.h"
 #include "port_config.h"
 
+#include <stdlib.h>
+
 #ifdef HALO_GAME_BROWSER
 
 /* the state last logged (the threads that ask may race on it: at worst the line is written twice) */
@@ -85,3 +87,14 @@ int ae_community_write_answer(int use, int list_row_on)
 }
 
 #endif
+
+long ae_community_redact_report_environment(char *text, long size)
+{
+	static char const *const homes[] = { "HOME", "USERPROFILE" };
+	static char const *const users[] = { "USER", "USERNAME" };
+	int index;
+
+	for (index = 0; index < 2; index++)
+		size = ae_community_redact_report(text, size, getenv(homes[index]), getenv(users[index]));
+	return size;
+}

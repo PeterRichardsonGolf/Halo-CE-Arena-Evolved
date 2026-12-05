@@ -146,8 +146,62 @@ static void first_profile(void)
 	CHECK(!ae_profile_name_is_default(NULL));
 }
 
+/* the text with the folder, name and addresses redacted, as a string (made-up names) */
+static int redacted(char const *in, char const *home, char const *user, char const *expect)
+{
+	char text[512];
+	long size;
+
+	snprintf(text, sizeof(text), "%s", in);
+	size = ae_community_redact_report(text, (long)strlen(text), home, user);
+	return size == (long)strlen(text) && !strcmp(text, expect);
+}
+
+static void files_list_bounds(void)
+{
+	double not_a_number = 0.0;
+
+	not_a_number = not_a_number / not_a_number;
+	CHECK(ae_community_files_entry_ok(0.0, 0.0));
+	CHECK(ae_community_files_entry_ok(1073741824.0, 1073741824.0));
+	CHECK(ae_community_files_entry_ok(1000.0, 4294967296.0));
+	CHECK(!ae_community_files_entry_ok(1073741825.0, 1073741825.0));
+	CHECK(!ae_community_files_entry_ok(1000.0, 4294967297.0));
+	CHECK(!ae_community_files_entry_ok(-1.0, 5.0));
+	CHECK(!ae_community_files_entry_ok(not_a_number, 5.0));
+	CHECK(!ae_community_files_entry_ok(5.0, not_a_number));
+	CHECK(!ae_community_files_entry_ok(1e300, 1e300));
+}
+
+static void report_redaction(void)
+{
+	/* (the home folder, either slash, whole path parts only) */
+	CHECK(redacted("open /var/zed/.local/x", "/var/zed", NULL, "open ~/.local/x"));
+	CHECK(redacted("open C:\\Users\\Zed\\data", "C:/Users/Zed", NULL, "open ~\\data"));
+	CHECK(redacted("/var/zedd/x", "/var/zed", NULL, "/var/zedd/x"));
+	CHECK(redacted("/var/zed", "/var/zed", NULL, "~"));
+	/* (the account name: a whole word of three letters or more) */
+	CHECK(redacted("user zed2 and zed2's and xzed2", NULL, "zed2", "user * and *'s and xzed2"));
+	CHECK(redacted("zed ok", NULL, "zed", "* ok"));
+	CHECK(redacted("zed ok", NULL, "ze", "zed ok"));
+	/* (addresses: a peer's, with its port; loopback, a time and a version kept) */
+	CHECK(redacted("peer 203.0.113.9:5150 joined", NULL, NULL, "peer x.x.x.x:5150 joined"));
+	CHECK(redacted("a 10.0.0.1, b 192.168.1.20.", NULL, NULL, "a x.x.x.x, b x.x.x.x."));
+	CHECK(redacted("lo 127.0.0.1 any 0.0.0.0", NULL, NULL, "lo 127.0.0.1 any 0.0.0.0"));
+	CHECK(redacted("at 12:34:56 build 1.2.3 map 1.2.3.4.5", NULL, NULL, "at 12:34:56 build 1.2.3 map 1.2.3.4.5"));
+	CHECK(redacted("999.1.1.1 and 1.2.3.400", NULL, NULL, "999.1.1.1 and 1.2.3.400"));
+	CHECK(redacted("v6 2001:db8::7 and fe80::1 end", NULL, NULL, "v6 [ip] and [ip] end"));
+	CHECK(redacted("full 2001:db8:0:0:0:0:0:1.", NULL, NULL, "full [ip]."));
+	CHECK(redacted("loop ::1 std::string a::b", NULL, NULL, "loop ::1 std::string a::b"));
+	/* (nothing to find, empty and NULL home) */
+	CHECK(redacted("plain text", "", "", "plain text"));
+	CHECK(ae_community_redact_report(NULL, 4, "/h", "abc") == 0);
+}
+
 int main(void)
 {
+	report_redaction();
+	files_list_bounds();
 	states();
 	who_is_asked();
 	answers();

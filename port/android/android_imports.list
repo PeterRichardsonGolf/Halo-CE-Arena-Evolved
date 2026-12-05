@@ -32,3 +32,6 @@ host_android_import_maps
 host_android_move_game_files
 # the custom maps folder's storage access asked for again at start (host_main.c; xbox_files.c)
 host_android_custom_maps_access
+# the party service's JSON requests (port/linux/src/ae_party_http.c; Android's own, as it has more than the x86-64
+# guests' six registers' arguments)
+host_https_post

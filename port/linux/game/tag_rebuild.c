@@ -20,6 +20,7 @@
 #include "tag_rebuild.h"
 #include "profile_pictures.h"
 #include "../src/community_net.h"
+#include "../src/ae_community_rules.h" /* AE hook */
 #include "../src/map_archive.h"
 #include "../src/server_json.h"
 #include "../src/steam_downloads.h"
@@ -1477,7 +1478,7 @@ static boolean files_list_read(
 	files_fetch.files = (struct files_fetch_file *)malloc(FILES_MAXIMUM * sizeof(*files_fetch.files));
 	if (files_fetch.files)
 		memset(files_fetch.files, 0, FILES_MAXIMUM * sizeof(*files_fetch.files));
-	for (index = 0; list >= 0 && files_fetch.files && index < FILES_MAXIMUM; index++)
+	for (index = 0; list >= 0 && files_fetch.files && index <= FILES_MAXIMUM; index++) /* AE hook */
 	{
 		int element = server_json_element(&document, list, index);
 		struct files_fetch_file *file = &files_fetch.files[files_fetch.file_count];
@@ -1487,12 +1488,14 @@ static boolean files_list_read(
 
 		if (element < 0)
 			break;
+		if (index == FILES_MAXIMUM) { server_json_document_free(&document); return FALSE; } /* AE hook */
 		token = server_json_member(&document, element, "stored");
 		if (token >= 0)
 			server_json_get_boolean(&document, token, &stored);
 		token = server_json_member(&document, element, "size");
 		if (token >= 0)
 			server_json_get_number(&document, token, &size);
+		if (!ae_community_files_entry_ok(size, files_fetch.total + size)) { server_json_document_free(&document); return FALSE; } /* AE hook */
 		token = server_json_member(&document, element, "name");
 		if (!stored || token < 0 || !server_json_get_string(&document, token, file->name, sizeof(file->name)))
 		{

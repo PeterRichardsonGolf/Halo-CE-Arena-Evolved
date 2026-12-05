@@ -773,7 +773,7 @@ profile, or a profile the randomizer plays while it swaps something
 static boolean host_takes(
 	struct network_game const *game)
 {
-	if (!game_takes(game))
+	if (!tag_share2_on() || !game_takes(game)) /* AE hook */
 		return FALSE;
 	if (tag_multiplayer.game_kind == _played_forge)
 		return TRUE;
@@ -994,7 +994,7 @@ boolean tag_multiplayer_client_holds_players(
 	unsigned long now = system_milliseconds();
 	unsigned long since;
 
-	if (!network_game_distributed_client() || !game_takes(game) || network_replay_playing() || playing())
+	if (!tag_share2_on() || !network_game_distributed_client() || !game_takes(game) || network_replay_playing() || playing()) /* AE hook */
 		return FALSE;
 	/* (the host has not told its share yet, which comes after its settings
 	name the map: a player asked for now would join a game in progress at
@@ -1319,6 +1319,8 @@ void tag_multiplayer_update(
 			tag_multiplayer_game_profile_set(config_boolean("game.tag_injection") ? tag_multiplayer_profile_chosen() :
 				NONE);
 	}
+	if (!tag_share2_on()) /* AE hook */
+		return;
 	if (hosting())
 	{
 		host_firefight_profile(game);
@@ -1342,7 +1344,7 @@ boolean tag_multiplayer_hosted(
 boolean tag_multiplayer_campaign_hosted(
 	void)
 {
-	return hosting() && tag_multiplayer.game_profile[0] && tag_multiplayer.game_kind == _played_campaign &&
+	return tag_share2_on() && hosting() && tag_multiplayer.game_profile[0] && tag_multiplayer.game_kind == _played_campaign && /* AE hook */
 		game_takes(network_game_get_game());
 }
 
@@ -1350,7 +1352,7 @@ boolean tag_multiplayer_randomizer_shared(
 	void)
 {
 	if (hosting())
-		return tag_multiplayer_game_randomizer_profile() != NONE;
+		return tag_share2_on() && tag_multiplayer_game_randomizer_profile() != NONE; /* AE hook */
 	return client_share()->active && client_share()->kind == _share_randomizer;
 }
 
@@ -1390,6 +1392,9 @@ void tag_multiplayer_handle_message(
 	} message;
 	struct share *remote = &tag_multiplayer.remote;
 
+	/* (the setting off: message 163 and share v2's are dropped before they are read) */
+	if (!tag_share2_on()) /* AE hook */
+		return;
 	/* (share v2's: its manifest, and a delta asked for and answered) */
 	if (tag_share2_handles_message(data, size))
 	{
@@ -1436,7 +1441,7 @@ boolean tag_multiplayer_share_file(
 {
 	struct share const *share = hosting() ? &tag_multiplayer.hosted : &tag_multiplayer.remote;
 
-	if (!share->active || !port_tag_profiles_shared_present(hosting() ? TAG_SHARE_HOST : share->id))
+	if (!tag_share2_on() || !share->active || !port_tag_profiles_shared_present(hosting() ? TAG_SHARE_HOST : share->id)) /* AE hook */
 		return FALSE;
 	if (path)
 		tag_multiplayer_share_archive_path(share->hash, path, path_size);

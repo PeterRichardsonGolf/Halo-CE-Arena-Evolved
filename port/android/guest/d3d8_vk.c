@@ -562,12 +562,13 @@ void xgpu_static_forget_all(void)
 	}
 }
 
-/* the loader is about to replace these bytes, or start a new map (NULL): the ranges they overlap are let go, so
-no draw reads their older copy */
+/* the loader is about to write [address, address + size), or start a new map (NULL): every range that overlaps it is
+let go (d3d8_gl.c's) */
 void xgpu_static_buffers_invalidate(const void *address, unsigned long size)
 {
 	unsigned long start = (unsigned long)address;
 	int kind;
+	long index;
 
 	if (!address)
 	{
@@ -576,14 +577,13 @@ void xgpu_static_buffers_invalidate(const void *address, unsigned long size)
 	}
 	for (kind = 0; kind < 2; kind++)
 	{
-		long index = (long)static_lists[kind].count - 1;
-
-		for (; index >= 0; index--)
+		for (index = (long)static_lists[kind].count - 1; index >= 0; index--)
 		{
-			if (index < (long)static_lists[kind].count &&
-				static_lists[kind].entries[index].start < start + size &&
-				static_lists[kind].entries[index].start + static_lists[kind].entries[index].size > start)
-				static_forget(&static_lists[kind], static_lists[kind].entries[index].start);
+			unsigned long entry_start = static_lists[kind].entries[index].start;
+			unsigned long entry_size = static_lists[kind].entries[index].size;
+
+			if (entry_start < start + size && start < entry_start + entry_size)
+				static_forget(&static_lists[kind], entry_start);
 		}
 	}
 }

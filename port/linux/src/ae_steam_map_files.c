@@ -6,12 +6,12 @@ whose maps are plain files, read as they are.
 */
 #ifdef HALO_STEAM_CLIENT
 
-#include "host_memory_files.h"
-
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+
+#include "host_memory_files.h"
 
 #ifdef _WIN32
 #define MAP_SEEK(file, offset) _fseeki64(file, (long long)(offset), SEEK_SET)

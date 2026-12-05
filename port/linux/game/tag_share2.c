@@ -53,6 +53,7 @@ boolean tag_multiplayer_archive_hash(char const *host_path, byte *hash, unsigned
 	long *piece_count);
 void tag_multiplayer_archive_hash_free(byte *piece_hashes);
 unsigned long system_milliseconds(void);
+int config_boolean(char const *name);
 
 /* ---------- constants */
 
@@ -66,7 +67,8 @@ enum
 	MANIFEST_ID_DIGITS = 32,
 	MANIFEST_FINGERPRINT_DIGITS = 32,
 	MANIFEST_MACHINES = HALO_PORT_MAXIMUM_NETWORK_MACHINES,
-	/* how long a client waits for the host's answer before it asks again */
+	/* how long a client waits for the host's answer before it asks again; the host builds a machine's delta once in
+	that time and answers a repeat with the offer it kept */
 	DELTA_ASK_AGAIN_MILLISECONDS = 15000,
 };
 
@@ -135,9 +137,13 @@ static struct
 	byte hosted_hash[TAG_MULTIPLAYER_HASH_BYTES];
 	char text[MANIFEST_MAXIMUM_BYTES];
 	unsigned long length;
-	/* ... each client's delta (made: its hash and size) */
+	/* ... each client's delta (made: its hash and size; asked: when its last ask was answered, and which tags) */
 	struct
 	{
+		boolean asked;
+		unsigned long asked_at;
+		short asked_count;
+		word asked_tags[MANIFEST_MAXIMUM_TAGS];
 		boolean made;
 		byte hash[TAG_MULTIPLAYER_HASH_BYTES];
 		unsigned long size;
@@ -294,6 +300,12 @@ static void manifest_fingerprints_seed(
 
 /* ---------- public code */
 
+boolean tag_share2_on(
+	void)
+{
+	return config_boolean("network.tag_share") != 0;
+}
+
 void tag_share2_reset(
 	void)
 {
@@ -310,7 +322,7 @@ void tag_share2_hosted(
 
 	host.length = 0;
 	csmemset(host.deltas, 0, sizeof(host.deltas));
-	if (profile == NONE || !share_hash || !port_tag_profiles_id(profile)[0])
+	if (!tag_share2_on() || profile == NONE || !share_hash || !port_tag_profiles_id(profile)[0])
 		return;
 	while (author_count < MANIFEST_MAXIMUM_AUTHORS && author_count < port_tag_profiles_author_count(profile))
 	{
@@ -338,7 +350,7 @@ void tag_share2_manifest_send(
 	struct manifest_message message;
 	unsigned long offset;
 
-	if (!share2_hosting() || !host.length || machine_index < 0 || machine_index >= MANIFEST_MACHINES)
+	if (!tag_share2_on() || !share2_hosting() || !host.length || machine_index < 0 || machine_index >= MANIFEST_MACHINES)
 		return;
 	/* (message 170 goes to an Arena Evolved of generation 2 or later alone: any other client downloads the share whole) */
 	if (!ae_net_extensions_wire_additions_to(machine_index))
@@ -411,6 +423,26 @@ static void host_delta_requested(
 
 	csmemset(&offer, 0, sizeof(offer));
 	csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash));
+	/* (a repeat within the time the client waits: the offer kept, no new archive to build and hash) */
+	if (host.deltas[machine_index].asked &&
+		system_milliseconds() - host.deltas[machine_index].asked_at < DELTA_ASK_AGAIN_MILLISECONDS)
+	{
+		if (host.deltas[machine_index].made && host.length && request->count == host.deltas[machine_index].asked_count &&
+			!csmemcmp(request->tags, host.deltas[machine_index].asked_tags, request->count * sizeof(word)) &&
+			!csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
+		{
+			csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash));
+			offer.size = host.deltas[machine_index].size;
+			offer.made = 1;
+		}
+		share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
+		network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
+		return;
+	}
+	host.deltas[machine_index].asked = TRUE;
+	host.deltas[machine_index].asked_at = system_milliseconds();
+	host.deltas[machine_index].asked_count = request->count;
+	csmemcpy(host.deltas[machine_index].asked_tags, request->tags, request->count * sizeof(word));
 	host.deltas[machine_index].made = FALSE;
 	if (host.length && !csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
 	{
@@ -449,7 +481,7 @@ void tag_share2_handle_message(
 {
 	struct distributed_message_header header;
 
-	if (!from_stream || size < sizeof(header))
+	if (!tag_share2_on() || !from_stream || size < sizeof(header))
 		return;
 	csmemcpy(&header, data, sizeof(header));
 	if (GET_MESSAGE_TYPE(header.header) != 2 || header.count != 1)
@@ -494,7 +526,7 @@ void tag_share2_handle_message(
 		struct delta_request_message request;
 
 		if (machine_index < 0 || machine_index >= MANIFEST_MACHINES || !share2_hosting() ||
-			size < DELTA_REQUEST_HEAD_BYTES || size > sizeof(request))
+			!ae_net_extensions_wire_additions_to(machine_index) || size < DELTA_REQUEST_HEAD_BYTES || size > sizeof(request))
 			return;
 		csmemset(&request, 0, sizeof(request));
 		csmemcpy(&request, data, size);
@@ -533,6 +565,8 @@ short tag_share2_client_plan(
 	long downloaded;
 	short index;
 
+	if (!tag_share2_on())
+		return _tag_share2_wait;
 	if (port_tag_profiles_shared_present(share_id))
 		return _tag_share2_have;
 	/* (no manifest of this share: a host of a build before them) */

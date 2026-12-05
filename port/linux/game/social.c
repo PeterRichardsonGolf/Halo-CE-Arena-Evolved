@@ -1661,7 +1661,7 @@ static void social_presence_join(
 		locked = listed && p2p_hosting_password();
 		/* (instant join: its invite, past the password, which the server
 		keeps only while it is on: as a private game's) */
-		if (config_boolean("social.instant_join"))
+		if (config_boolean("social.instant_join") && !p2p_hosting_password() && p2p_hosting_internet()) /* AE hook */
 		{
 			listed = listed && !locked;
 			locked = FALSE;

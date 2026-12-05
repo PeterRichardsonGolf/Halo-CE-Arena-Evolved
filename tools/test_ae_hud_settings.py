@@ -159,7 +159,7 @@ def test_settings_stays_in_the_pause_menu():
     tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
     hidden = tags.split("pause_settings_hidden_items[] =")[1].split("};")[0]
     assert "hud_profile_item" not in hidden and "map_files_profile_item" in hidden and "ae_profile_item" in hidden
-    assert '"ae profile picture", /* AE hook */' in tags
+    assert '"ae profile picture"' in (ROOT / "port" / "linux" / "game" / "ae_menu_data_input_names.inc").read_text()
     # (the list holds every row: pause_settings_patch's places)
     places = int(re.search(r"short places\[(\d+)\];", tags).group(1))
     assert places >= len(port_settings.PROFILE_ROWS)

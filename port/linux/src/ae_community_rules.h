@@ -82,4 +82,20 @@ int ae_first_profile_asks(int asked, int headless, int profile_count, int only_p
 /* "Player" (the name a player with no profile gets in games), spaces around it and the case ignored */
 int ae_profile_name_is_default(const char *name);
 
+/* a list of files a server offers (a tag profile's, the Share tab's download): each file at most AE_COMMUNITY_FILE_MAX bytes
+and all of them together at most AE_COMMUNITY_FILES_TOTAL_MAX. Whether a file of this size (a number the server wrote: negative,
+not a number and past the bounds are refused) with total bytes counted with it is taken */
+#define AE_COMMUNITY_FILE_MAX 1073741824.0
+#define AE_COMMUNITY_FILES_TOTAL_MAX 4294967296.0
+int ae_community_files_entry_ok(double size, double total);
+
+/* a log's text made fit to send to the community server: in place, the text only shrinks. The player's home folder
+(home, either slash) becomes "~"; the account name (user, three letters or more, as a whole word) becomes "*"; an IPv4
+address (loopback and 0.0.0.0 kept) becomes "x.x.x.x" and an IPv6 address "[ip]". A NULL or short home / user is not
+looked for. Returns the new size; text[size] is NUL */
+long ae_community_redact_report(char *text, long size, char const *home, char const *user);
+
+/* the same with this process's HOME, USERPROFILE, USER and USERNAME as home and user (ae_community.c) */
+long ae_community_redact_report_environment(char *text, long size);
+
 #endif

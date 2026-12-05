@@ -33,6 +33,7 @@ their numbers never set this build's range.
 #include "platform.h"
 #include "port_config.h"
 #include "master_list.h"
+#include "ae_community.h" /* AE hook */
 #include "server_json.h"
 #include "monocypher.h"
 #include "monocypher-ed25519.h"
@@ -501,7 +502,7 @@ static void *table_thread(void *unused)
 		int reached = 0;
 		unsigned wait;
 
-		if (config_boolean("network.delta") && list && *list)
+		if (config_boolean("network.delta") && ae_community_services_on() /* AE hook */ && list && *list)
 		{
 			snprintf(url, sizeof(url), "%s/v1/delta/legacy", list);
 			reached = fetch_and_take(url, "Delta List");

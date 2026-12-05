@@ -35,7 +35,7 @@ app has none) logcat */
 static void default_sink(int priority, const char *line)
 {
 #ifdef __ANDROID__
-	__android_log_write(priority, "halo", line);
+	__android_log_write(priority, HOST_LOG_TAG, line);
 #else
 	size_t length = strlen(line);
 
@@ -77,7 +77,7 @@ void host_fatal(const char *format, ...)
 	vsnprintf(message, sizeof(message), format, arguments);
 	va_end(arguments);
 	log_sink(HOST_LOG_FATAL, message);
-	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Halo", message, NULL);
+	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Halo CE: Arena Evolved", message, NULL);
 	_exit(1);
 }
 

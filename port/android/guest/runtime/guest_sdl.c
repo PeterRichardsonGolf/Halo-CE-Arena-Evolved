@@ -109,25 +109,64 @@ bool SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags flags, const char *title, cons
 	return host_sdl_show_simple_message_box((unsigned int)flags, title, message) != 0;
 }
 
-bool SDL_ShowMessageBox(const SDL_MessageBoxData *data, int *answer)
-{
-	unsigned int flags[8], texts[8];
-	int ids[8];
-	int index, chosen;
+#define MESSAGE_BOX_BUTTONS 8
 
-	if (!data || data->numbuttons < 0 || data->numbuttons > 8)
-		return false;
-	for (index = 0; index < data->numbuttons; index++)
+/* the host's struct host_message_box (port/android/host/host.h): 32-bit
+members only, and one pointer to it, so that every argument of the call has
+a register (on x86-64, six: tools/check_host_imports.py) */
+struct message_box
+{
+	unsigned int flags;
+	unsigned int title;
+	unsigned int message;
+	int button_count;
+	int button_flags[MESSAGE_BOX_BUTTONS];
+	int button_ids[MESSAGE_BOX_BUTTONS];
+	/* the buttons' texts one after another, each NUL terminated */
+	unsigned int button_texts;
+	unsigned int button_texts_size;
+	/* the host's answer */
+	int chosen;
+};
+
+typedef char message_box_size_check[sizeof(struct message_box) == 92 ? 1 : -1];
+
+bool SDL_ShowMessageBox(const SDL_MessageBoxData *data, int *button)
+{
+	struct message_box box;
+	char texts[1024];
+	size_t used = 0;
+	int count = data->numbuttons < MESSAGE_BOX_BUTTONS ? data->numbuttons : MESSAGE_BOX_BUTTONS;
+	int index;
+
+	memset(&box, 0, sizeof(box));
+	for (index = 0; index < count; index++)
 	{
-		flags[index] = (unsigned int)data->buttons[index].flags;
-		ids[index] = data->buttons[index].buttonID;
-		texts[index] = (unsigned int)(uintptr_t)data->buttons[index].text;
+		const char *text = data->buttons[index].text ? data->buttons[index].text : "";
+		size_t length = strlen(text) + 1;
+
+		if (used + length > sizeof(texts))
+		{
+			count = index;
+			break;
+		}
+		box.button_flags[index] = (int)data->buttons[index].flags;
+		box.button_ids[index] = data->buttons[index].buttonID;
+		memcpy(texts + used, text, length);
+		used += length;
 	}
-	chosen = host_sdl_show_message_box((unsigned int)data->flags, data->title, data->message, data->numbuttons,
-		flags, ids, texts);
-	if (answer)
-		*answer = chosen;
-	return chosen != -1;
+	box.flags = (unsigned int)data->flags;
+	box.title = (unsigned int)(uintptr_t)(data->title ? data->title : "");
+	box.message = (unsigned int)(uintptr_t)(data->message ? data->message : "");
+	box.button_count = count;
+	box.button_texts = (unsigned int)(uintptr_t)texts;
+	box.button_texts_size = (unsigned int)used;
+	box.chosen = -1;
+	if (!host_sdl_show_message_box(&box))
+		return false;
+	if (button)
+		*button = box.chosen;
+	return true;
 }
 
 
@@ -158,9 +197,14 @@ void SDL_Delay(Uint32 milliseconds)
 
 /* ---------- video */
 
+/* the last window made: the game makes one (guest_desktop.c's
+SDL_GetKeyboardFocus) */
+SDL_Window *guest_sdl_window;
+
 SDL_Window *SDL_CreateWindow(const char *title, int width, int height, SDL_WindowFlags flags)
 {
-	return (SDL_Window *)host_sdl_create_window(title, width, height, (long long)flags);
+	guest_sdl_window = (SDL_Window *)host_sdl_create_window(title, width, height, (long long)flags);
+	return guest_sdl_window;
 }
 
 bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *width, int *height)

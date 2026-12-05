@@ -15,12 +15,14 @@ button (ae_key_prompts.h).
 #include "bitmaps/bitmap_color_conversion.h"
 #include "cache/texture_cache.h"
 #include "memory/data.h"
+#include "game/game.h"
 #include "game/players.h"
 #include "input/input_abstraction.h"
 #include "interface/hud.h"
 #include "interface/hud_definitions.h"
 #include "interface/hud_draw.h"
 #include "interface/player_ui.h"
+#include "tag_files/tag_groups.h"
 #include "networking/network_game_globals.h"
 #include "rasterizer/rasterizer.h"
 #include "render/render.h"
@@ -28,6 +30,8 @@ button (ae_key_prompts.h).
 #include "text/font_group.h"
 
 #include "../src/controller_layout.h"
+#include "controller_glyphs.h"
+#include "hud_button_layout.h"
 #include "ae_buttons_tags.h"
 #include "ae_hud_digits.h"
 #include "ae_hud_messages.h"
@@ -516,8 +520,70 @@ boolean mcc_cache_tags_loaded(void);
 boolean game_engine_running(void);
 int ae_buttons_playstation_now(void);
 boolean hud_hires_button_draw(struct icon_hud_element_definition const *icon, rectangle2d *cursor, pixel32 color);
-char const *hud_hires_button_why(void);
-struct bitmap_data const *hud_hires_button_picture(struct icon_hud_element_definition const *icon, real_rectangle2d *clip);
+struct bitmap_data *hud_hires_button_bitmap(short style, short slot);
+int config_boolean(char const *name);
+
+/* why the last mcc_button_picture found nothing (a debug log's; "" when it found one) */
+static char const *mcc_button_why = "";
+
+static struct bitmap_data const *mcc_button_not(char const *why)
+{
+	mcc_button_why = why;
+	return NULL;
+}
+
+/* the picture of a HUD prompt's button icon (one of the HUD globals' button icons) and the part of it the prompt shows (clip: texture
+coordinates, 0 to 1), the art hud_hires_button_draw (hud_hires_tags.c) draws for it: a PlayStation controller's whole icon while one is the
+last used, else the pad family's own art (controller_glyphs.c), else the legacy face, bumper and stick art. NULL: none */
+static struct bitmap_data const *mcc_button_picture(struct icon_hud_element_definition const *icon, real_rectangle2d *clip)
+{
+	static char const *const faces[4] = {
+		"ui\\shell\\bitmaps\\a_butn", "ui\\shell\\bitmaps\\b_butn", "ui\\shell\\bitmaps\\x_butn", "ui\\shell\\bitmaps\\y_butn"};
+	struct icon_hud_element_definition const *buttons;
+	struct bitmap_data const *bitmap;
+	long index;
+	short style, slot;
+
+	mcc_button_why = "";
+	if (!config_boolean("display.high_res_hud") || !hud_globals)
+		return mcc_button_not("no high-res HUD or HUD globals");
+	buttons = TAG_BLOCK_ADDRESS(&hud_globals->messaging.button_icons);
+	if (!buttons)
+		return mcc_button_not("no button icons");
+	for (index = 0; index < 18 && index < hud_globals->messaging.button_icons.count; index++)
+		if (icon == buttons + index)
+			break;
+	if (index >= 18 || index >= hud_globals->messaging.button_icons.count)
+		return mcc_button_not("not one of the HUD globals' button icons");
+	slot = index < 6 ? (short)index : hud_button_control_slot((short)index,
+		icon->frame_rate > 0 ? game_time_get() / icon->frame_rate : 0);
+	if (slot < 0)
+		return mcc_button_not("no slot");
+	if (ae_buttons_playstation_now())
+	{
+		bitmap = index < 4 ? ae_buttons_playstation_whole_bitmap(faces[index]) : NULL;
+		if (!bitmap)
+			return mcc_button_not("no PlayStation picture for it");
+		clip->x0 = 12.0f / 256.0f;
+		clip->y0 = 32.0f / 256.0f;
+		clip->x1 = 148.0f / 256.0f;
+		clip->y1 = 168.0f / 256.0f;
+		return bitmap;
+	}
+	style = controller_glyph_style();
+	bitmap = controller_glyph_bitmap(style, slot, clip);
+	if (bitmap)
+		return bitmap;
+	if (style >= 3)
+		style = 0;
+	bitmap = hud_hires_button_bitmap(style, slot);
+	if (!bitmap)
+		return mcc_button_not("no art for it");
+	clip->x0 = clip->y0 = 0.0f;
+	clip->x1 = (slot < 6 ? 21.0f : slot < 8 ? 50.0f : 36.0f) / (slot < 6 ? 32.0f : 64.0f);
+	clip->y1 = (slot < 6 ? 26.0f : slot < 8 ? 35.0f : 40.0f) / (slot < 6 ? 32.0f : 64.0f);
+	return bitmap;
+}
 
 boolean ae_mcc_prompt_button(struct icon_hud_element_definition const *icon, union rectangle2d *cursor_bounds, pixel32 color,
 	boolean own_color)
@@ -529,19 +595,22 @@ boolean ae_mcc_prompt_button(struct icon_hud_element_definition const *icon, uni
 	{
 		/* (AE's HUD messages: the picture flows in its line as a Custom Edition map's sheet sprite does) */
 		real_rectangle2d clip;
-		struct bitmap_data const *picture = hud_hires_button_picture(icon, &clip);
+		struct bitmap_data const *picture = mcc_button_picture(icon, &clip);
 
 		if (picture)
 			drawn = ae_hud_message_icon(picture, &clip, color, own_color);
 	}
 	else if (mcc && running)
+	{
 		drawn = hud_hires_button_draw(icon, cursor_bounds, color);
+		mcc_button_why = "its draw drew nothing";
+	}
 	/* (debug, the first 4 a run: which way a prompt's button went) */
 	if (logged < 4)
 	{
 		logged++;
 		platform_log("ae key prompts: prompt button: mcc map %d, game %d, playstation %d: %s%s", mcc, running,
-			ae_buttons_playstation_now(), drawn ? "AE's button" : "not AE's: ", drawn ? "" : hud_hires_button_why());
+			ae_buttons_playstation_now(), drawn ? "AE's button" : "not AE's: ", drawn ? "" : mcc_button_why);
 	}
 	return drawn;
 }

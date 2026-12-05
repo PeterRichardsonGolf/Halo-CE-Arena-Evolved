@@ -225,6 +225,9 @@ def test_menus_are_well_formed():
     functions |= set(c_strings(tags, "port_function_names[] =", "};"))
     inputs = set(c_strings(tags, "game_data_input_names[] =", "};"))
     inputs |= set(c_strings(tags, "port_game_data_input_names[] =", "};"))
+    # (the AE names stand in two files the tables include: ae_menu_function_names.inc, ae_menu_data_input_names.inc)
+    for table_names, names in (("ae_menu_function_names.inc", functions), ("ae_menu_data_input_names.inc", inputs)):
+        names |= set(re.findall(r'"([^"\\]*)"', (tags.parent / table_names).read_text(encoding="latin-1")))
     listed = json.loads((MENUS / "menus.json").read_text())["files"]
     files = sorted(MENUS.rglob("*.xml"))
     assert sorted(path.relative_to(MENUS).as_posix() for path in files) == \

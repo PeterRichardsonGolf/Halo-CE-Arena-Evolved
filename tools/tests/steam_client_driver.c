@@ -36,6 +36,7 @@ int update_https_request(const char *method, const char *url, const char *header
 }
 
 /* (the community services are off here, and no address is set: the lists thread asks nothing) */
+int community_net_enabled(void) { return 0; }
 int ae_community_services_on(void) { return 0; }
 int community_net_address(char *server, int size) { (void)size; server[0] = 0; return 0; }
 void update_https_deadline(unsigned long milliseconds) { (void)milliseconds; }

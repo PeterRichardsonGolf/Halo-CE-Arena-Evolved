@@ -1239,3 +1239,4 @@ int host_sdl_show_message_box(struct host_message_box *box)
 	box->chosen = answer;
 	return 1;
 }
+

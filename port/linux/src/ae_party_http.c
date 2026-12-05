@@ -26,25 +26,38 @@ int ae_party_http_post(const char *url, const char *json, int *status, char **bo
 #elif defined(HALO_ANDROID)
 
 /* the app's host (port/android/host/host_https.c) */
-int host_https_post(const char *url, const char *json, int *status, char *body, int body_capacity, int *body_size, char *error,
-	int error_size);
+/* (as master_list.c's and port/android/guest/runtime/guest_host.h's) */
+struct host_https_sizes
+{
+	int headers_size;
+	int body_capacity;
+	int error_size;
+	int status;
+	int body_size;
+};
+int host_https_post(const char *url, const char *json, char *body, char *error, struct host_https_sizes *sizes);
 
 int ae_party_http_post(const char *url, const char *json, int *status, char **body, unsigned long *size)
 {
 	char error[256];
-	int body_size = 0;
+	struct host_https_sizes sizes;
 
+	memset(&sizes, 0, sizeof(sizes));
+	sizes.body_capacity = MAXIMUM_ANSWER;
+	sizes.error_size = (int)sizeof(error);
 	*status = 0;
 	*body = malloc(MAXIMUM_ANSWER + 1);
 	*size = 0;
-	if (!*body || !host_https_post(url, json, status, *body, MAXIMUM_ANSWER, &body_size, error, sizeof(error)))
+	if (!*body || !host_https_post(url, json, *body, error, &sizes))
 	{
+		*status = sizes.status;
 		free(*body);
 		*body = NULL;
 		return 0;
 	}
-	(*body)[body_size] = 0;
-	*size = (unsigned long)body_size;
+	*status = sizes.status;
+	(*body)[sizes.body_size] = 0;
+	*size = (unsigned long)sizes.body_size;
 	return 1;
 }
 

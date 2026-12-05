@@ -39,6 +39,10 @@ enum
 	_tag_share2_have
 };
 
+/* network.tag_share: whether this machine offers its tags to other machines and takes theirs (off: nothing is offered,
+asked for or read, share v1 and v2 alike) */
+boolean tag_share2_on(void);
+
 /* a new game: nothing of the last one's host or clients */
 void tag_share2_reset(void);
 

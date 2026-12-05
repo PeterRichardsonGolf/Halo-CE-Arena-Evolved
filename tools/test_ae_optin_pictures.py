@@ -77,7 +77,9 @@ def test_answers_are_the_screens():
 
 
 def test_functions_are_the_games():
-    source = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
+    game = ROOT / "port" / "linux" / "game"
+    source = (game / "menu_tags.c").read_text() + (game / "ae_menu_function_names.inc").read_text() + \
+        (game / "ae_menu_data_input_names.inc").read_text()
     for name in ("ae community focus", "ae community row", "ae community use", "ae community not now",
                  "ae community update"):
         assert f'"{name}"' in source, name

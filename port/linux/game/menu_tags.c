@@ -437,13 +437,7 @@ static char const *const port_function_names[] =
 	"port password init", "port password edit", "port password join", "port password back",
 	/* (Gamepads' OK in a single-player campaign: pause_settings_patch) */
 	"port profile settings save",
-	"ae mcc use", "ae mcc not now", "ae mcc never ask", "ae mcc browse", /* AE hook */
-	"ae menus open", "ae menus pick", "ae menus focus", "ae menus item", /* AE hook */
-	"ae lobby shuffle teams", /* AE hook */
-	"ae community focus", "ae community row", "ae community use", "ae community not now", /* AE hook */
-	"ae split join open", "ae split join close", "ae split b", "ae split back", "ae split back key", "ae split profile left", "ae split profile right", "ae split continue", /* AE hook */
-	"ae split dev left 0", "ae split dev left 1", "ae split dev left 2", "ae split dev left 3", "ae split dev right 0", "ae split dev right 1", "ae split dev right 2", "ae split dev right 3", "ae split dev pick 0", "ae split dev pick 1", "ae split dev pick 2", "ae split dev pick 3", "ae split prof left 0", "ae split prof left 1", "ae split prof left 2", "ae split prof left 3", "ae split prof right 0", "ae split prof right 1", "ae split prof right 2", "ae split prof right 3", "ae split prof pick 0", "ae split prof pick 1", "ae split prof pick 2", "ae split prof pick 3", "ae split assign 0", "ae split assign 1", "ae split assign 2", "ae split assign 3", "ae split leave 0", "ae split leave 1", "ae split leave 2", "ae split leave 3", "ae split cand left 0", "ae split cand left 1", "ae split cand left 2", "ae split cand left 3", "ae split cand right 0", "ae split cand right 1", "ae split cand right 2", "ae split cand right 3", "ae split cand take 0", "ae split cand take 1", "ae split cand take 2", "ae split cand take 3", "ae split row up", "ae split row down", "ae split own assign", /* AE hook */
-	"ae split lpick left 0", "ae split lpick left 1", "ae split lpick left 2", "ae split lpick left 3", "ae split lpick left 4", "ae split lpick left 5", "ae split lpick left 6", "ae split lpick left 7", "ae split lpick left 8", "ae split lpick left 9", "ae split lpick left 10", "ae split lpick right 0", "ae split lpick right 1", "ae split lpick right 2", "ae split lpick right 3", "ae split lpick right 4", "ae split lpick right 5", "ae split lpick right 6", "ae split lpick right 7", "ae split lpick right 8", "ae split lpick right 9", "ae split lpick right 10", "ae split lpick assign 0", "ae split lpick assign 1", "ae split lpick assign 2", "ae split lpick assign 3", "ae split lpick assign 4", "ae split lpick assign 5", "ae split lpick assign 6", "ae split lpick assign 7", "ae split lpick assign 8", "ae split lpick assign 9", "ae split lpick assign 10", "ae split lobby assign", /* AE hook */
+#include "ae_menu_function_names.inc" /* AE hook */
 	/* (a new profile's screens: Settings' is then being edited, which the
 	Xbox's leaves to its own screens) */
 	"new campaign decision",
@@ -554,10 +548,7 @@ static char const *const port_game_data_input_names[] =
 	/* (the profile settings' picture: on Gamepad Setup's row, the
 	button-layout overlay in its place) */
 	"port gamepad layout preview",
-	"ae mcc status", /* AE hook */
-	"ae profile picture", /* AE hook */
-	"ae split join update", /* AE hook */
-	"ae community update", /* AE hook */
+#include "ae_menu_data_input_names.inc" /* AE hook */
 	/* (the main menu's line under the version number: the renderer, and its driver) */
 	"port renderer textbox", "port build textbox",
 	/* (the campaign randomizer's saved profiles, and its screen's rows) */

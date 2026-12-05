@@ -68,6 +68,7 @@ has is not kept again.
 #include "network_distributed.h"
 #include "ae_firefight_doors.h"
 #include "ae_ce_host.h" /* AE hook */
+#include "ae_skulls_status.h" /* AE hook */
 #include "network_tag_table.h"
 #include "tag_import.h"
 
@@ -601,17 +602,7 @@ static long carried_definition = NONE;
 static void running_skulls_reset(void);
 static void give_and_take_reset(void);
 
-void skulls_dev_status(char *text, long size)
-{
-	struct network_game *game = network_game_get_game();
-
-	snprintf(text, (size_t)size, "skulls status: skulls %d, unlock_mode %d, all_unlocked %d, distributed_client %d, network_game %d, "
-		"engine %d, remote_drops %d, tag %d -> wanted %d, the enemies %s", config_boolean("game.skulls") != 0,
-		(int)skulls_unlock_mode(), config_boolean("game.skulls_all_unlocked") != 0, network_game_distributed_client() != 0,
-		game != NULL, game ? (int)game->variant.game_engine_index : -1, remote_drops != 0,
-		tag_loaded(WEAPON_DEFINITION_TAG, SKULLS_CARRIED_TAG) != NONE, skulls_carried_wanted(),
-		carried_definition != NONE ? "carry skulls" : "carry no skull");
-}
+void ae_skulls_state(int *remote, int *carried) { *remote = remote_drops != 0; *carried = carried_definition != NONE; } /* AE hook */
 
 void skulls_level_loaded(long scenario_tag_index)
 {
@@ -632,17 +623,7 @@ void skulls_level_loaded(long scenario_tag_index)
 	}
 	/* (the skull the enemies carry: a campaign level's, copied in by now) */
 	carried_definition = NONE;
-	if (scenario_tag_index != NONE && scenario_definition_get(scenario_tag_index)->type == _scenario_type_solo)
-	{
-		struct network_game *game = network_game_get_game();
-
-		/* (every input of the decision, for the next look at a level with no skull to be found) */
-		error(_error_silent, "skulls: carried inputs: skulls %d, unlock_mode %d, all_unlocked %d, distributed_client %d, "
-			"network_game %d, engine %d, remote_drops %d, tag %d -> wanted %d", config_boolean("game.skulls") != 0,
-			(int)skulls_unlock_mode(), config_boolean("game.skulls_all_unlocked") != 0, network_game_distributed_client() != 0,
-			game != NULL, game ? (int)game->variant.game_engine_index : -1, remote_drops != 0,
-			tag_loaded(WEAPON_DEFINITION_TAG, SKULLS_CARRIED_TAG) != NONE, skulls_carried_wanted());
-	}
+	ae_skulls_carried_inputs_log(scenario_tag_index); /* AE hook */
 	if (scenario_tag_index != NONE && scenario_definition_get(scenario_tag_index)->type == _scenario_type_solo &&
 		skulls_carried_wanted())
 	{

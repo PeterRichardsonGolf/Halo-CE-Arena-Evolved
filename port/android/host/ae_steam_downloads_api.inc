@@ -1322,7 +1322,7 @@ ae_community_services_on): checked on the game's thread when asked and again, fr
 before the request. Only a GET, with no key, account, token or other header, is sent. What comes back is shown, and a
 server address in it is never connected to. */
 
-int ae_community_services_on(void);
+int community_net_enabled(void);
 int community_net_address(char *server, int size);
 void update_https_deadline(unsigned long milliseconds);
 
@@ -1330,7 +1330,7 @@ void update_https_deadline(unsigned long milliseconds);
 fetched dropped once it is off */
 static void ae_lists_gate(void)
 {
-	steam.lists_on = ae_community_services_on();
+	steam.lists_on = community_net_enabled();
 	if (!steam.lists_on && (steam.list_count || steam.list_item_count))
 	{
 		steam.list_count = steam.list_item_count = 0;

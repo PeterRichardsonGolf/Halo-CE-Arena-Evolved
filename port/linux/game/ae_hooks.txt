@@ -131,8 +131,8 @@ port/linux/src/xbox_files.c	if (ae_mcc_translate_path(xbox_path, host_path, host
 port/linux/game/menu_functions.c	#include "ae_glue_mcc.h" /* AE hook */
 port/linux/game/menu_functions.c	if (!strncmp(name, "ae mcc ", 7)) /* AE hook */\nreturn ae_mcc_menu_event(name, controller);
 port/linux/game/menu_functions.c	if (!strcmp(name, "ae mcc status")) /* AE hook */\ntext_set_length(widget, (wchar_t const *)ae_mcc_status_wide(), 200);
-port/linux/game/menu_tags.c	"ae mcc use", "ae mcc not now", "ae mcc never ask", "ae mcc browse", /* AE hook */
-port/linux/game/menu_tags.c	"ae mcc status", /* AE hook */
+port/linux/game/menu_tags.c	#include "ae_menu_function_names.inc" /* AE hook */
+port/linux/game/menu_tags.c	#include "ae_menu_data_input_names.inc" /* AE hook */
 port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profile_edit/map_files_profile_item", /* AE hook */
 port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profile_edit/ae_profile_item", /* AE hook */
 tools/tests/map_fuzz.c	char const *ae_mcc_refusal_note(void) { return ""; } /* AE hook */
@@ -142,7 +142,6 @@ port/linux/src/port_config.c	{ "display.waypoint_size", _config_real, "70.0", "H
 port/linux/game/menu_functions.c	#include "ae_glue_settings.h" /* AE hook */
 port/linux/game/menu_functions.c	ae_settings_profile_picture(picture); /* AE hook */
 port/linux/game/menu_functions.c	if (!strcmp(name, "ae profile picture")) /* AE hook */\nae_settings_profile_list(widget);
-port/linux/game/menu_tags.c	"ae profile picture", /* AE hook */
 port/linux/src/port_config.c	{ "debug.waypoint_icons", _config_string, "\"\"", "HALO_WAYPOINT_ICONS", _environment_value, /* AE hook */\n_platform_all,
 source/interface/hud.c	hud_item_timers_name_tag_note(&bounds, name, x, y, hud_player_name_scale()); /* AE hook */
 source/interface/hud.c	hud_item_timers_name_tags_begin(); /* AE hook */
@@ -232,7 +231,6 @@ source/cache/cache_files.c	menu_tags_loaded(cache_file_globals.header.name);\nae
 port/linux/game/menu_tags.c	#include "ae_menus_swap.h" /* AE hook */
 port/linux/game/menu_tags.c	#include "ae_classic_screen.h" /* AE hook */
 port/linux/game/menu_tags.c	char const *open = ae_classic_screen_root(config_string("debug.menu_open")); /* AE hook */
-port/linux/game/menu_tags.c	"ae menus open", "ae menus pick", "ae menus focus", "ae menus item", /* AE hook */
 port/linux/game/menu_tags.c	if (ae_menus_swap_tag(tag_index)) /* AE hook */\nreturn TRUE;
 port/linux/game/menu_functions.c	#include "ae_menus_swap.h" /* AE hook */
 port/linux/game/menu_functions.c	if (!strncmp(name, "ae menus ", 9)) /* AE hook */\nreturn ae_menus_swap_event(name, widget, controller, widget_deleted);
@@ -942,7 +940,6 @@ port/linux/game/ui_map_list.c	#include <stddef.h> /* AE hook */
 port/linux/game/ui_map_list.c	add_entry(community[index], ae_map_warm_up_name(community[index], name, 0), ae_map_warm_up_name(community[index], name, 1), ae_map_warm_up_description(community[index], L"Community map"), NONE, 13, community[index]); /* AE hook */
 port/linux/game/ui_map_list.c	ae_map_warm_up_first(ui_map_list + XBOX_MAP_COUNT, ui_map_list_count_value - XBOX_MAP_COUNT, sizeof(ui_map_list[0]), offsetof(struct ui_map_entry, map_name)); /* AE hook */
 # the PC lobby's SHUFFLE (the host deals the teams again at random, evenly: ae_team_shuffle.c)
-port/linux/game/menu_tags.c	"ae lobby shuffle teams", /* AE hook */
 port/linux/game/menu_functions.c	#include "ae_team_shuffle.h" /* AE hook */
 port/linux/game/menu_functions.c	if (!strcmp(name, "ae lobby shuffle teams")) /* AE hook */\nreturn ae_team_shuffle();
 port/linux/game/menu_functions.c	visible_set(named(list, "lobby_button_shuffle", 0), ae_team_shuffle_shown()); /* AE hook */
@@ -1124,10 +1121,6 @@ port/linux/src/xinput_sdl.c	if (port == ae_seats_keyboard_port()) /* AE hook */
 port/linux/src/xinput_sdl.c	if (!console_active && ae_seats_keyboard_plays()) /* AE hook */
 port/linux/src/xinput_sdl.c	if (port_gamepad(gamepads, count, port)) { int ae_previous_player = ae_config_player_enter(port); sdl_gamepad_state(port_gamepad(gamepads, count, port), &physical); ae_config_player_leave(ae_previous_player); } /* AE hook */
 # split screen's JOIN screen (0.3.4, ae_split_screen.c): its handlers and its every-frame update
-port/linux/game/menu_tags.c	"ae split join open", "ae split join close", "ae split b", "ae split back", "ae split back key", "ae split profile left", "ae split profile right", "ae split continue", /* AE hook */
-port/linux/game/menu_tags.c	"ae split dev left 0", "ae split dev left 1", "ae split dev left 2", "ae split dev left 3", "ae split dev right 0", "ae split dev right 1", "ae split dev right 2", "ae split dev right 3", "ae split dev pick 0", "ae split dev pick 1", "ae split dev pick 2", "ae split dev pick 3", "ae split prof left 0", "ae split prof left 1", "ae split prof left 2", "ae split prof left 3", "ae split prof right 0", "ae split prof right 1", "ae split prof right 2", "ae split prof right 3", "ae split prof pick 0", "ae split prof pick 1", "ae split prof pick 2", "ae split prof pick 3", "ae split assign 0", "ae split assign 1", "ae split assign 2", "ae split assign 3", "ae split leave 0", "ae split leave 1", "ae split leave 2", "ae split leave 3", "ae split cand left 0", "ae split cand left 1", "ae split cand left 2", "ae split cand left 3", "ae split cand right 0", "ae split cand right 1", "ae split cand right 2", "ae split cand right 3", "ae split cand take 0", "ae split cand take 1", "ae split cand take 2", "ae split cand take 3", "ae split row up", "ae split row down", "ae split own assign", /* AE hook */
-port/linux/game/menu_tags.c	"ae split lpick left 0", "ae split lpick left 1", "ae split lpick left 2", "ae split lpick left 3", "ae split lpick left 4", "ae split lpick left 5", "ae split lpick left 6", "ae split lpick left 7", "ae split lpick left 8", "ae split lpick left 9", "ae split lpick left 10", "ae split lpick right 0", "ae split lpick right 1", "ae split lpick right 2", "ae split lpick right 3", "ae split lpick right 4", "ae split lpick right 5", "ae split lpick right 6", "ae split lpick right 7", "ae split lpick right 8", "ae split lpick right 9", "ae split lpick right 10", "ae split lpick assign 0", "ae split lpick assign 1", "ae split lpick assign 2", "ae split lpick assign 3", "ae split lpick assign 4", "ae split lpick assign 5", "ae split lpick assign 6", "ae split lpick assign 7", "ae split lpick assign 8", "ae split lpick assign 9", "ae split lpick assign 10", "ae split lobby assign", /* AE hook */
-port/linux/game/menu_tags.c	"ae split join update", /* AE hook */
 # the maps' small =CANCEL prompt widened for the high resolution text (pause box, owner 2026-10-18): ae_glue_ce_maps.c
 port/linux/game/menu_tags.c	ae_ce_map_prompts_fit(); /* AE hook */
 # a multiplayer map's pause SETTINGS hides CHANGE COLOR (its Spartans are ui.map's, blank in a game; owner 2026-10-18)
@@ -1232,7 +1225,6 @@ source/rasterizer/xbox/rasterizer_xbox.c	if (ae_map_look_bitmap_type_error_first
 # the build-232 merge): a stand-in that keeps the Xbox order (owner's CI, 2026-10-18)
 port/linux/src/xbox_textures.c	#ifdef HALO_WEB /* AE hook */
 port/linux/src/xbox_textures.c	/* Arena Evolved has not OpenCE's Custom Edition channel orders (its mods' bitmaps are off): every texture keeps the Xbox's, so the web paths below take that one */ /* AE hook */
-port/linux/src/xbox_textures.c	enum { _custom_edition_channels_xbox }; /* AE hook */
 port/linux/src/xbox_textures.c	static const unsigned char channel_order = _custom_edition_channels_xbox, custom_edition_channel_sources[1][4] = { { 0, 1, 2, 3 } }; /* AE hook */
 port/linux/src/xbox_textures.c	#endif /* AE hook */
 # a layout item's facing turns it on an Xbox map too, as on a Custom Edition map (owner 2026-10-18, the H2 demakes'
@@ -1388,8 +1380,6 @@ port/linux/src/event_upload.c	if (config_string("network.browser_url")[0] && ae_
 port/linux/src/event_upload.c	return config_boolean("network.report_events") && config_boolean("network.report_hosted_games") &&\nconfig_string("network.browser_url")[0] && ae_community_services_on(); /* AE hook */
 port/linux/game/browser_screen.c	#include "../src/ae_community.h" /* AE hook */
 port/linux/game/browser_screen.c	set_status(ae_community_services_on() ? "Opening your profile in the web browser" : AE_COMMUNITY_OFF_TEXT); /* AE hook */
-port/linux/game/menu_tags.c	"ae community focus", "ae community row", "ae community use", "ae community not now", /* AE hook */
-port/linux/game/menu_tags.c	"ae community update", /* AE hook */
 port/linux/game/menu_functions.c	#include "ae_community_screen.h" /* AE hook */
 port/linux/game/menu_functions.c	if (!strncmp(name, "ae community ", 13)) /* AE hook */\nreturn ae_community_menu_event(name, widget, widget_deleted);
 port/linux/game/menu_functions.c	if (!strcmp(name, "ae community update")) /* AE hook */\nae_community_screen_update(widget);
@@ -1403,6 +1393,8 @@ server/platform/control_link.c	if (!ae_community_services_on()) snprintf(text, (
 port/linux/src/delta.c	#include "ae_community.h" /* AE hook */
 port/linux/src/delta.c	if (!delta_legacy_override() && ae_community_services_on()) /* AE hook */\ndelta_refresh(&failed);
 port/linux/src/delta.c	config_boolean("network.legacy_table_fetch") && ae_community_services_on()) /* AE hook */
+port/linux/src/delta_table.c	#include "ae_community.h" /* AE hook */
+port/linux/src/delta_table.c	if (config_boolean("network.delta") && ae_community_services_on() /* AE hook */ && list && *list)
 port/linux/src/event_upload.c	if (!ae_community_services_on()) { pthread_mutex_lock(&upload_lock); for (index = 0; index < upload.count; index++) free(upload.waiting[index].data); upload.count = 0; pthread_mutex_unlock(&upload_lock); return; } /* AE hook */
 # THE BOTS' FALLS AND OWN GRENADES (2026-10-20, ae_bots_falls.inc): the last word on where a bot walks each tick: not
 # off a lethal edge, away from its own live grenade, no throw into a wall
@@ -4028,9 +4020,6 @@ source/interface/hud_messaging.c	#include "ae_split_layout.h" /* AE hook */
 source/interface/hud_messaging.c	hud_calculate_point(local_player_index, &placement, &offset, NULL, ae_split_layout_hud_small(), scale, &point); /* AE hook */
 source/interface/hud_messaging.c	if (ae_split_layout_hud_small() && /* AE hook */
 source/interface/hud_messaging.c	ae_key_prompts_note(element->data, icon_index, ae_split_layout_hud_small() ? 0.75f : 1.0f); /* AE hook */
-port/linux/game/hud_hires_tags.c	#include "ae_split_layout.h" /* AE hook */
-port/linux/game/hud_hires_tags.c	viewport = ae_split_layout_hud_small() ? 0.75f : 1.0f; /* AE hook */
-port/linux/game/hud_hires_tags.c	viewport = ae_split_layout_hud_small() ? 0.75f : 1.0f; /* AE hook */
 # (0.9.0) SPLIT SCREEN's layout (ae_split_layout.c): two players side by side or with side bars, the views and their
 # safe frames, the dividers and bars (black each frame), a side-by-side view's widened field of view and its weapon
 # drawn as one player's in a 16:9 band at the view's foot (an off-centre projection),
@@ -5157,6 +5146,19 @@ port/linux/game/bots.c	if (g_forge_session_enabled) /* AE hook */
 port/linux/game/network_chat.c	extern int forge_menu_open(void); /* AE hook */
 port/linux/game/network_chat.c	boolean forge_menu_has_keys = FALSE; /* AE hook */
 port/linux/game/network_chat.c	forge_menu_has_keys = forge_menu_open() && !chat_input.active && !social_chat_typing(); /* AE hook */
+port/linux/game/social.c	if (config_boolean("social.instant_join") && !p2p_hosting_password() && p2p_hosting_internet()) /* AE hook */
+port/linux/game/debug_report.c	#include "../src/ae_community_rules.h" /* AE hook */
+port/linux/game/debug_report.c	kept = ae_community_redact_report_environment(text, kept); /* AE hook */
+port/linux/game/tag_rebuild.c	#include "../src/ae_community_rules.h" /* AE hook */
+port/linux/game/tag_rebuild.c	for (index = 0; list >= 0 && files_fetch.files && index <= FILES_MAXIMUM; index++) /* AE hook */
+port/linux/game/tag_rebuild.c	if (index == FILES_MAXIMUM) { server_json_document_free(&document); return FALSE; } /* AE hook */
+port/linux/game/tag_rebuild.c	if (!ae_community_files_entry_ok(size, files_fetch.total + size)) { server_json_document_free(&document); return FALSE; } /* AE hook */
+port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !game_takes(game)) /* AE hook */
+port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !network_game_distributed_client() || !game_takes(game) || network_replay_playing() || playing()) /* AE hook */
+port/linux/game/tag_multiplayer.c	if (!tag_share2_on()) /* AE hook */\nreturn;
+port/linux/game/tag_multiplayer.c	return tag_share2_on() && hosting() && tag_multiplayer.game_profile[0] && tag_multiplayer.game_kind == _played_campaign && /* AE hook */
+port/linux/game/tag_multiplayer.c	return tag_share2_on() && tag_multiplayer_game_randomizer_profile() != NONE; /* AE hook */
+port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !share->active || !port_tag_profiles_shared_present(hosting() ? TAG_SHARE_HOST : share->id)) /* AE hook */
 port/linux/game/network_chat.c	if (forge_menu_has_keys) { pad_pressed = 0; requested_port = NONE; } /* AE hook */
 port/linux/game/network_chat.c	pressed = forge_menu_has_keys ? 0 : held & ~chat_actions_held; /* AE hook */
 port/linux/game/tag_pack_conditions.c	#include "opence_features.h" /* AE hook */
@@ -5639,3 +5641,11 @@ port/android/host/steam_downloads.c	else if (steam.view == VIEW_LIST) /* AE hook
 port/android/host/steam_downloads.c	static void ae_lists_gate(void); /* AE hook */
 port/android/host/steam_downloads.c	struct steam_workshop_file list_picture_file; /* AE hook */
 port/android/host/steam_downloads.c	ae_lists_gate(); /* AE hook */
+# Helper lines in Content Evolved's skulls.c and firefight_spawner.c: the verb, the logs and DEV MODE's rack are AE files' (ae_skulls_status.c, ae_firefight_rack.c)
+port/linux/game/skulls.c	#include "ae_skulls_status.h" /* AE hook */
+port/linux/game/skulls.c	void ae_skulls_state(int *remote, int *carried) { *remote = remote_drops != 0; *carried = carried_definition != NONE; } /* AE hook */
+port/linux/game/skulls.c	ae_skulls_carried_inputs_log(scenario_tag_index); /* AE hook */
+port/linux/game/firefight_spawner.c	#include "ae_firefight_rack.h" /* AE hook */
+port/linux/game/firefight_spawner.c	if (ae_firefight_dev_rack_wanted() && rack && !ammo_crate_rolled) { ordnance_roll_add(&roll, _ff_pod_kind_ammo_crate, (byte)FIREFIGHT_ORDNANCE_POD_ANYONE, NONE); ammo_crate_rolled = TRUE; } /* AE hook */
+port/linux/game/firefight_spawner.c	ae_firefight_ordnance_drop_log((long)ff_state.ordnance_drops_made, (int)roll.count, ammo_crate_rolled, rack, first_drop, g_ordnance_forced_weapon != NONE, FF_POD_RACK_TAG); /* AE hook */
+port/linux/game/firefight_spawner.c	if (ff_state.ordnance_pod_kinds[pod] == _ff_pod_kind_ammo_crate) ae_firefight_rack_pod_log(pod, pod_rack_tag(pod) == pod_tag && g_pod_objects[pod] != NONE, pod_rack_tag(pod) == NONE, g_pod_capsule, &ff_state.ordnance_pod_positions[pod], FF_POD_RACK_TAG); /* AE hook */

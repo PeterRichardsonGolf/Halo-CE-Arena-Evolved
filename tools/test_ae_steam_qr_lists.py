@@ -51,7 +51,9 @@ def test_page_model_has_the_qr_row_and_the_lists():
 def test_lists_are_asked_only_with_the_community_services_on():
     api = (HOST / "ae_steam_downloads_api.inc").read_text()
     gate = function(api, "static void ae_lists_gate(void)")
-    assert "ae_community_services_on()" in gate
+    # (community_net_enabled: the community.enabled setting and the consent, as every other request to the community server)
+    assert "steam.lists_on = community_net_enabled();" in gate
+    assert "ae_community_services_on()" not in gate
     ask = function(api, "static void ae_lists_ask(void)")
     assert ask.index("ae_lists_gate();") < ask.index("community_net_address(") < ask.index("steam.want_lists = 1;")
     assert "if (!steam.lists_on)" in ask and ask.index("if (!steam.lists_on)") < ask.index("steam.want_lists = 1;")

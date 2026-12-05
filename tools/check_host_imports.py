@@ -113,7 +113,9 @@ INTEGERS_64 = {"long long", "unsigned long long", "long long int", "unsigned lon
                "Sint64", "Uint64"}
 INTEGERS_32 = {"int", "unsigned int", "unsigned", "short", "unsigned short", "short int", "unsigned short int",
                "char", "unsigned char", "int32_t", "uint32_t", "int16_t", "uint16_t", "int8_t", "uint8_t", "Sint32",
-               "Uint32", "Sint16", "Uint16", "Uint8", "Sint8", "bool", "_Bool", "posix_long", "posix_ulong"}
+               "Uint32", "Sint16", "Uint16", "Uint8", "Sint8", "bool", "_Bool", "posix_long", "posix_ulong",
+               # (steam_downloads.h: an address of the caller's, a 32-bit number in the Android guest)
+               "steam_host_address"}
 # the same name, a different size in the ILP32 guest and the LP64 host
 DIFFERENT_SIZES = {"long", "unsigned long", "long int", "unsigned long int", "size_t", "ssize_t", "intptr_t",
                    "uintptr_t", "ptrdiff_t", "off_t", "time_t"}

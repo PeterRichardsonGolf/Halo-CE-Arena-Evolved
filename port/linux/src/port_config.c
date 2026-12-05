@@ -41,6 +41,10 @@ edits and comments stay.
 #ifndef _WIN32
 #include <unistd.h>
 #endif
+#ifdef HALO_SWITCH
+/* the guest's write is not on the card until the host commits it (port/switch/host/host_main.c) */
+void host_storage_commit(void);
+#endif
 
 /* ---------- the settings */
 
@@ -3208,6 +3212,13 @@ static const struct config_setting config_settings[] =
 		"Fetch ChupathingyCE's signed legacy table (Delta) from network.browser_url\n"
 		"(else GitHub) at start and every few hours. Off in Arena Evolved: its\n"
 		"own wire has no row in those tables, so they change nothing here." },
+	{ "network.tag_share", _config_boolean, "false", "HALO_NET_TAG_SHARE", _environment_value, _platform_all,
+		"Share tags with other machines: a game this machine hosts offers its\n"
+		"Tag Injector profile's tags (a multiplayer or co-op profile, Firefight,\n"
+		"the randomizer, Forge) to the players who join, and a game joined takes\n"
+		"the host's. Both machines need it on. Off: tags are not offered to or\n"
+		"taken from other machines, and a game on a profile's tags is hosted and\n"
+		"joined with the stock ones." },
 	{ "network.legacy_table", _config_string, "\"\"", "HALO_LEGACY_TABLE", _environment_value, _platform_all,
 		"Testing only: an unsigned legacy table file (docs/delta.md) that sets\n"
 		"the OpenCE network versions. Empty for none." },

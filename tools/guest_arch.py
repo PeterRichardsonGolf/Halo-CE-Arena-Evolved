@@ -114,9 +114,9 @@ ARM64_32 = GuestArch(
     elf_arch="aarch64",
     environment_suffix="",
     ld_emulation="aarch64linux",
-    # (below Custom Edition's tag data, and the Switch's loader module above
-    # it: port/android/include/halo_android_abi.h)
-    image_base=0x3b000000,
+    # (Arena Evolved's Android guest: just above the Xbox window, as its image, about 190 MB, does not fit below
+    # Custom Edition's tag data: port/android/include/halo_android_abi.h, which must agree)
+    image_base=0x88000000,
     # (the 64-bit AArch64 library, whose functions take and return the same
     # registers in the guest)
     builtins_flags=(),

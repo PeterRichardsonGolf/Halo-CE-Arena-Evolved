@@ -26,6 +26,8 @@ static int game_in_progress(void) { return 0; }
 static long game_time_get(void) { return 0; }
 static void error(int level, char const *format, ...) { (void)level; (void)format; }
 static void build_message_header(word *header, word length, byte type, byte flags) { (void)length; (void)flags; *header = (word)(type << 2); }
+static int share_on = 1;
+static int config_boolean(char const *name) { return !strcmp(name, "network.tag_share") && share_on; }
 static unsigned long now = 1000;
 static unsigned long system_milliseconds(void) { return now; }
 /* (the downloaded profile: two tags, the first's fingerprint the host's) */
@@ -57,16 +59,19 @@ static int port_tag_profiles_shared_remove(char const *n) { (void)n; return 1; }
 static void port_tag_profiles_shared_path(char const *n, char *p, unsigned long s) { snprintf(p, s, "/s/%s", n); }
 static long port_tag_profiles_share_manifest(char const *f, char const *id, char const *o, long r, int u, char const *const *a, int c, char *t, unsigned long s)
 { (void)f; (void)id; (void)o; (void)r; (void)u; (void)a; (void)c; (void)t; (void)s; return -1; }
-static long port_tag_profiles_share_delta_build(char const *f, long const *t, long c, char const *a) { (void)f; (void)t; (void)c; (void)a; return -1; }
+static int builds;
+static long port_tag_profiles_share_delta_build(char const *f, long const *t, long c, char const *a) { (void)f; (void)t; (void)c; (void)a; builds++; return 3; }
 static int port_tag_profiles_downloaded_apply(long p, char const *d) { (void)p; (void)d; return 1; }
 static int port_tag_profiles_downloaded_identity(long p, char const *id, char const *o, char const *const *a, int c, long r, int u, char const *s)
 { (void)p; (void)id; (void)o; (void)a; (void)c; (void)r; (void)u; (void)s; return 1; }
 static unsigned char sent[8192];
 static word sent_size;
 static int sends;
-static boolean network_distributed_server_send_to_machine_reliably(long m, void *msg, word size) { (void)m; (void)msg; (void)size; return 1; }
+static unsigned char offered[256];
+static int offers;
+static boolean network_distributed_server_send_to_machine_reliably(long m, void *msg, word size) { (void)m; memcpy(offered, msg, size < sizeof(offered) ? size : sizeof(offered)); offers++; return 1; }
 static boolean network_distributed_client_send_reliably(void *msg, word size) { memcpy(sent, msg, size); sent_size = size; sends++; return 1; }
-static boolean tag_multiplayer_archive_hash(char const *p, byte *h, unsigned long *s, byte **ph, long *pc) { (void)p; (void)h; (void)s; *ph = NULL; *pc = 0; return 0; }
+static boolean tag_multiplayer_archive_hash(char const *p, byte *h, unsigned long *s, byte **ph, long *pc) { (void)p; memset(h, 5, 32); *s = 777; *ph = NULL; *pc = 0; return 1; }
 static short map_share_file_hashed(char const *p, short k, unsigned long s, byte const *ph, long pc, byte const *h) { (void)p; (void)k; (void)s; (void)ph; (void)pc; (void)h; return 0; }
 static void tag_multiplayer_share_name(byte const *h, char *id) { (void)h; strcpy(id, "deltaid"); }
 static void tag_multiplayer_share_local_path(byte const *h, char *p, unsigned long s) { (void)h; snprintf(p, s, "/s/delta"); }
@@ -219,6 +224,68 @@ int main(int argc, char **argv)
             tag_share2_handle_message(NONE, (word *)&message, (word)(MANIFEST_HEAD_BYTES + 40), TRUE);
             CHECK(!client.complete, "a short part taken");
         }
+        return 0;
+    }
+    CASE("host-asked-once") {
+        struct delta_request_message request;
+        struct delta_offer_message *offer = (struct delta_offer_message *)offered;
+
+        /* (a host with a manifest; machine 3 asks for two tags, then again at once, then for others, then after the wait) */
+        connection = _game_connection_network_server;
+        host.length = 10;
+        memcpy(host.hosted_hash, share_hash, sizeof(share_hash));
+        memset(&request, 0, sizeof(request));
+        request.header.header = 8;
+        request.header.type = _distributed_message_tag_delta_request;
+        request.header.count = 1;
+        memcpy(request.share_hash, share_hash, sizeof(share_hash));
+        request.count = 2;
+        request.tags[0] = 1;
+        request.tags[1] = 2;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
+        CHECK(builds == 1 && offers == 1 && offer->made == 1 && offer->size == 777, "first ask: %d builds, %d offers", builds, offers);
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
+        CHECK(builds == 1 && offers == 2 && offer->made == 1 && offer->size == 777 && offer->delta_hash[0] == 5,
+            "a repeat rebuilt: %d builds, %d offers", builds, offers);
+        request.tags[1] = 3;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
+        CHECK(builds == 1 && offers == 3 && offer->made == 0, "other tags in the wait built: %d builds", builds);
+        tag_share2_handle_message(4, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
+        CHECK(builds == 2, "another machine's ask refused: %d builds", builds);
+        now += 20000;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
+        CHECK(builds == 3 && offer->made == 1, "an ask after the wait not built: %d builds", builds);
+        return 0;
+    }
+    CASE("off") {
+        /* (network.tag_share off: a host offers nothing, a client asks for nothing, and no message is read) */
+        struct delta_request_message request;
+        byte hosted[32] = { 7 };
+
+        share_on = 0;
+        connection = _game_connection_network_server;
+        host.length = 10;
+        memcpy(host.hosted_hash, share_hash, sizeof(share_hash));
+        memset(&request, 0, sizeof(request));
+        request.header.header = 8;
+        request.header.type = _distributed_message_tag_delta_request;
+        request.header.count = 1;
+        memcpy(request.share_hash, share_hash, sizeof(share_hash));
+        request.count = 1;
+        request.tags[0] = 1;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + sizeof(word)), TRUE);
+        CHECK(builds == 0 && offers == 0 && !host.deltas[3].asked, "a request read: %d builds, %d offers", builds, offers);
+        tag_share2_manifest_send(3);
+        CHECK(offers == 0, "a manifest sent");
+        tag_share2_hosted(3, hosted);
+        CHECK(host.length == 0, "a manifest of the host's share made");
+        connection = _game_connection_network_client;
+        manifest_send(good, 4000);
+        CHECK(!client.total && !client.complete, "a manifest taken");
+        CHECK(tag_share2_client_plan(share_hash, "x", hash, &size) == _tag_share2_wait && sends == 0, "asked for tags: %d", sends);
+        share_on = 1;
+        manifest_send(good, 4000);
+        CHECK(client.complete && client.parsed, "the manifest not taken with it on");
         return 0;
     }
     CHECK(0, "no case %s", case_name);

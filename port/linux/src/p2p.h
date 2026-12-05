@@ -498,6 +498,9 @@ enum
 	/* the port each machine takes the others' map sharing connections on:
 	its game listens there without hosting */
 	P2P_MAP_SHARE_PORT = 5153,
+	/* the port of the host's own file connection (port/android/host/host_file_share.c; mcc_share.c's packages between
+	two machines that have it); nothing here listens on it in the game itself */
+	P2P_FILE_SHARE_PORT = 5154,
 };
 
 /* the identifier (6 bytes) and key hash of the internet play peer of this

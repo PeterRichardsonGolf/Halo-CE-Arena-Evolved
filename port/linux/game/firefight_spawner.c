@@ -63,6 +63,7 @@ Friendly AI Reinforcements, and Round-Scheduled Player Vehicles.
 #include "bots.h"
 #include "cev/cev_names.h"
 #include "cev/custom_edition_cache.h"
+#include "ae_firefight_rack.h" /* AE hook */
 #include "mcc_cache.h"
 #include <stdint.h>
 #include "halo_firefight.h"
@@ -6359,8 +6360,6 @@ static boolean g_ordnance_players_only;
 /* (firefight_spawn_ordnance_weapon_for_all: every player's pod this weapon,
 and nothing else, NONE for a drop's own) */
 static long g_ordnance_forced_weapon = NONE;
-/* (firefight_spawn_ordnance_drop_rack, DEV MODE's: the drop's first rack, even the game's first drop) */
-static boolean g_ordnance_dev_rack = FALSE;
 
 void firefight_spawn_ordnance_drop(boolean heavy_anti_armor)
 {
@@ -6510,11 +6509,7 @@ void firefight_spawn_ordnance_drop(boolean heavy_anti_armor)
 			ordnance_roll_add(&roll, _ff_pod_kind_weapon, owner, g_ordnance_forced_weapon != NONE ? g_ordnance_forced_weapon :
 				ordnance_weapon_pick(heavy || ordnance_roll(FF_ORDNANCE_HEAVY_PERCENT),
 				regular, regular_count, heavy_pool, heavy_count, custom, custom_count));
-			if (g_ordnance_dev_rack && rack && !ammo_crate_rolled)
-			{
-				ordnance_roll_add(&roll, _ff_pod_kind_ammo_crate, (byte)FIREFIGHT_ORDNANCE_POD_ANYONE, NONE);
-				ammo_crate_rolled = TRUE;
-			}
+			if (ae_firefight_dev_rack_wanted() && rack && !ammo_crate_rolled) { ordnance_roll_add(&roll, _ff_pod_kind_ammo_crate, (byte)FIREFIGHT_ORDNANCE_POD_ANYONE, NONE); ammo_crate_rolled = TRUE; } /* AE hook */
 			if (first_drop || g_ordnance_forced_weapon != NONE)
 				continue;
 			if (ordnance_roll(odds->extra_weapon))
@@ -6554,15 +6549,7 @@ void firefight_spawn_ordnance_drop(boolean heavy_anti_armor)
 		}
 		g_pod_content_count = roll.count;
 		csmemset(ff_state.ordnance_pod_spent, 0, sizeof(ff_state.ordnance_pod_spent));
-		/* (the rack comes only after the game's first drop, by chance: said, so that a drop with none says why) */
-		error(_error_silent, "firefight: ordnance drop %ld: %d pods, %s (the rack %s %s)", (long)ff_state.ordnance_drops_made,
-			(int)roll.count, ammo_crate_rolled ? "one the resupply rack" : "no resupply rack",
-			rack ? "is loaded:" : "is not loaded:", FF_POD_RACK_TAG);
-		if (!ammo_crate_rolled)
-		{
-			error(_error_silent, "firefight: no resupply rack in this drop: %s", first_drop ? "the game's first drop has none" :
-				g_ordnance_forced_weapon != NONE ? "a drop of one weapon has none" : "its odds did not roll one");
-		}
+		ae_firefight_ordnance_drop_log((long)ff_state.ordnance_drops_made, (int)roll.count, ammo_crate_rolled, rack, first_drop, g_ordnance_forced_weapon != NONE, FF_POD_RACK_TAG); /* AE hook */
 	}
 
 	/* where each pod lands (ordnance_pod_spot), apart from each other: round
@@ -6637,14 +6624,6 @@ void firefight_spawn_ordnance_weapon_for_all(long weapon_tag)
 	g_ordnance_forced_weapon = weapon_tag;
 	firefight_spawn_ordnance_drop(FALSE);
 	g_ordnance_forced_weapon = NONE;
-}
-
-/* (DEV MODE's firefight rack) a drop as the round's own, with one resupply rack in it even as the game's first */
-void firefight_spawn_ordnance_drop_rack(void)
-{
-	g_ordnance_dev_rack = TRUE;
-	firefight_spawn_ordnance_drop(FALSE);
-	g_ordnance_dev_rack = FALSE;
 }
 
 /* (firefight_objectives.c's Use X only) a weapon of the drops' own, never
@@ -7449,17 +7428,7 @@ static void pod_let_go(short pod, long elapsed, long pod_tag)
 		object_placement_data_new(&placement, pod_tag, NONE);
 		pod_position_at(pod, elapsed, &placement.position, &placement.forward, &placement.up);
 		g_pod_objects[pod] = object_new(&placement);
-		if (ff_state.ordnance_pod_kinds[pod] == _ff_pod_kind_ammo_crate)
-		{
-			if (pod_rack_tag(pod) == pod_tag && g_pod_objects[pod] != NONE)
-				error(_error_silent, "firefight: the resupply rack %s stands at (%.2f, %.2f, %.2f) for pod %d", FF_POD_RACK_TAG,
-					ff_state.ordnance_pod_positions[pod].x, ff_state.ordnance_pod_positions[pod].y,
-					ff_state.ordnance_pod_positions[pod].z, (int)pod);
-			else
-				error(_error_silent, "firefight: no resupply rack for pod %d: %s (the pod is the %s)", (int)pod,
-					pod_rack_tag(pod) == NONE ? "the rack's tag is not loaded" : "the rack could not be made",
-					g_pod_capsule ? "capsule" : "crate");
-		}
+		if (ff_state.ordnance_pod_kinds[pod] == _ff_pod_kind_ammo_crate) ae_firefight_rack_pod_log(pod, pod_rack_tag(pod) == pod_tag && g_pod_objects[pod] != NONE, pod_rack_tag(pod) == NONE, g_pod_capsule, &ff_state.ordnance_pod_positions[pod], FF_POD_RACK_TAG); /* AE hook */
 		if (g_pod_objects[pod] != NONE)
 		{
 			SET_FLAG(object_get(g_pod_objects[pod])->object.flags, _object_cannot_be_garbage_bit, TRUE);

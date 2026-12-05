@@ -1,5 +1,9 @@
-# Host functions the guest imports (declared in port/android/guest/runtime/guest_host.h,
-# defined in port/android/host). tools/android_imports.py generates the stubs.
+# Host functions every guest imports, on Android and on Linux (declared in
+# port/android/guest/runtime/guest_host.h, defined in port/android/host).
+# The Android app's own are in android_imports.list, the Linux desktop's in
+# port/linux/host/host_imports.list. tools/android_imports.py generates the
+# stubs; tools/check_host_imports.py checks the lists against the
+# declarations.
 host_syscall
 host_log
 host_abort
@@ -7,6 +11,8 @@ host_exit
 host_get_tp
 host_set_tp
 host_thread_create
+host_mcc_memory_reserve
+host_mcc_memory_release
 host_memory_watch_initialize
 host_memory_watch_protect
 host_memory_watch_generation
@@ -37,7 +43,6 @@ host_sdl_show_toast
 host_sdl_open_url
 host_sdl_show_simple_message_box
 host_sdl_show_message_box
-host_sdl_open_url
 host_sdl_get_gamepads
 host_sdl_open_gamepad
 host_sdl_gamepad_from_id
@@ -45,6 +50,9 @@ host_sdl_gamepad_axis
 host_sdl_gamepad_button
 host_sdl_gamepad_type
 host_sdl_rumble_gamepad
+# the controller's gyroscope: yaw and pitch are guest addresses of the turn
+# since the last call, in radians (the Switch's in port/switch/host/host_sdl2.c)
+host_sdl_gamepad_gyro
 host_sdl_close_gamepad
 host_sdl_scancode_name
 host_sdl_scancode_from_name
@@ -60,19 +68,33 @@ host_gl_read_buffer
 host_gl_buffer_write
 host_gl_fence_frame
 host_gl_wait_frame
-host_android_path
-host_android_chip_family
-host_gesture_insets
-host_touch_read
-host_touch_look_read
-host_touch_rumble
-host_touch_scene
-host_touch_bindings
-host_touch_devices
-host_https_get
-host_https_post
-
 host_errno
+# HTTPS (port/android/host/host_https.c; the Switch's own port/switch/host/host_https.c)
+host_https_request
+# the server browser's master servers (port/linux/src/master_list.c)
+host_https_get
+# a replay's records kept in the host's memory, outside the guest's
+# (port/android/host/host_replay.c; port/linux/game/network_replay_playback.c)
+host_replay_store_append
+host_replay_store_read
+host_replay_store_free
+host_mcc_import_start
+host_mcc_root
+host_mcc_import_state
+host_mcc_import_progress
+host_mcc_import_question
+host_mcc_import_answer
+host_mcc_import_finish
+# an MCC map's conversion on the host's threads (port/android/host/host_mcc_convert.c)
+host_mcc_convert_workers
+host_mcc_convert_submit
+host_mcc_convert_wait
+host_mcc_convert_output_size
+host_mcc_convert_release
+host_mcc_audio_append
+host_mcc_audio_read
+host_mcc_convert_reset
+
 # an MCC package's fingerprint on the host's threads (port/android/host/host_mcc_hash.c)
 host_mcc_hash_start
 host_mcc_hash_wait

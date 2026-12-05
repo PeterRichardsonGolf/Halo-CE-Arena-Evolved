@@ -117,21 +117,18 @@ test_weapon_pack_recipe_from_map.py needs game data
 test_weapon_pack_rifle.py needs a built binary
 test_weapon_pack_sniper_bolt.py needs game data
 test_weapon_pack_storage.py skips every test without game data
-test_android_render_policy.py fails: imports test_android_ce_texture_cache, deleted with his Android CE texture residency (not merged)
+test_android_ce_texture_cache.py fails: his Android CE texture residency's hooks in AE's xbox_textures.c, d3d8_gl.c and xbox_texture_cache.c are not merged (the unit android_ce_texture_cache.c is)
+test_android_render_policy.py fails: its texture dispatch cases test his Android CE texture residency, whose hooks in AE's xbox_textures.c, d3d8_gl.c and xbox_texture_cache.c are not merged (the unit android_ce_texture_cache.c is)
 test_bots_menu.py fails: port_config.c lacks his bots.enabled server-setup rows: no AE menu screen shows it yet
-test_check_host_imports.py fails: his Android guest_host.h vs AE's host_https_get (5-argument host, not merged: HTTPS guard kept out)
 test_checkpoint_epoch.py fails: his epoch dispatch against AE's network_distributed.c (DISTRIBUTED_VIEWING_MACHINES, ae_flow_entry); needs harness rework
 test_coop_checkpoint.py fails: harness lacks gravity_vehicle_index and objects_host_last_objects; needs harness rework
 test_coop_checkpoint_recovery.py fails: harness test uses his data_array .data member (AE XPTR form); needs harness rework
 test_firefight_menu.py fails: his Firefight option rows (enemy health scale, vehicle spawns, map content) in menu_functions.c / game_engine.h: no AE menu screen shows it yet
 test_forge_tags.py fails: his forge encounter / route spawn hooks in ai.c and firefight_spawner.c (not carried)
-test_guest_base_register.py fails: his android_imports.py base-register mode vs AE's Android guest (his guest arch not merged)
-test_guest_layout.py fails: his Android guest memory layout numbers (his guest arch not merged)
+test_guest_base_register.py fails: its import-stub case runs tools/android_imports.py with his --base-register --prototypes arguments against AE's android_imports.py (his base-register mode not merged: macOS guest only)
 test_host_file_share.py skips: needs the python cryptography module (not in the CI linux image)
-test_host_syscall.py fails: compiles his PS5 / Android host files against AE's headers (his guest arch not merged)
-test_host_units.py fails: his Android / PS5 host units and guest layout (his guest arch not merged)
+test_host_syscall.py fails: port/android/tests/host_syscall_test.c defines guest_address, which host.h (his) also defines inline (his test, his header)
 test_keyboard_glyphs.py 3 of 9 fail: harness stubs (xbox_pointer link) and keyboard label cache; needs harness rework
-test_linux_guest_build.py fails: tools/android_build.py is AE's, without his guest_arch refactor (GUEST_ARCH_SCRIPT); his guest builds not merged
 test_loading_widescreen.py fails: harness stubs for AE's progress_bar_render body (D3DLOCKED_RECT, loading_screen_draw); needs harness rework
 test_mcc_ci.py errors: needs PyYAML (not in the CI linux image)
 test_mcc_preview_menu.py 2 of 3 pass; test_authored_thumbnail_boxes_and_hooks fails on the menu XML picture sizes (the menu XML differs)
@@ -139,8 +136,6 @@ test_menu_button_glyphs.py fails: port_config.c lacks his display.menu_button_gl
 test_network_extensions.py fails: link stubs for AE hooks (config_boolean, ae_net_extensions_machine_is_ae, network_delta_host_holds); needs harness rework
 test_network_settings.py fails: AE's settings piece handler needs more stubs (folded record, sending flag); needs harness rework
 test_prop_assets.py fails: his forge prop list and Android host_main tag_props.bin (forge props / Android host not merged)
-test_ps5_build.py fails: tools/android_build.py has no GLSLANG_DIR (his Android Vulkan / glslang parts not merged)
-test_ps5_host.py fails: tools/android_build.py has no GLSLANG_DIR (his Android Vulkan / glslang parts not merged)
 test_randomizer_menu.py fails: his players.c loadout lines and flat tag_injector.c; AE randomizer is ae_randomizer_*: no AE menu screen shows it yet
 test_scripted_player_pose.py fails: his scripted pose test against AE's distributed_apply_state / byte-pointer fields; needs harness rework
 test_skulls_menu.py fails: port/linux/README.md lacks his game.skulls_random_* settings text: no AE menu screen shows it yet

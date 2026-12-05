@@ -37,7 +37,13 @@ int platform_import_file_pick_available(void);
 
 /* ---------- Steam: the screen's model and the sign-in are ae_ce152_steam.c's (the one Steam client STEAM ACCOUNT uses) */
 
-int steam_net_available(void) { return 1; }
+int community_net_enabled(void);
+
+/* whether his map archive (map_archive.c: the GitHub raw files, the community server's catalog and a plain-HTTP
+mirror) may be contacted: only with the community services consent (community.enabled and the services on), which
+community_net_enabled answers. Without it his MAPS > BROWSE MAPS row is not listed (map_manager.c) and a rebuild
+reports the map as having no archive (_tag_rebuild_map_no_archive). */
+int steam_net_available(void) { return community_net_enabled(); }
 
 /* ---------- his bots API (AE's bots are bots.c's) */
 
@@ -131,6 +137,7 @@ boolean halo_pc_maps_required(void) { return FALSE; }
 /* ---------- Custom Edition maps (the copy in cev/ is not in this build: no folders, no files) */
 
 boolean custom_edition_cache_tags_loaded(void) { return FALSE; }
+boolean custom_edition_cache_stock_tag(long tag_index) { (void)tag_index; return FALSE; }
 boolean custom_edition_bitmap_hardware_format(struct bitmap_data *bitmap, struct D3DBaseTexture *texture)
 {
 	(void)bitmap;
@@ -272,15 +279,6 @@ unsigned char halo_screen_fast_warp(void) { return 0; }
 void halo_screen_warp_blend(unsigned char on) { (void)on; }
 unsigned char halo_screen_fast_blur(void) { return 0; }
 
-/* ---------- pictures: his button bitmaps (hud_hires_tags.c is this build's own: the menus here draw their own) */
-
-struct bitmap_data *hud_hires_button_bitmap(short style, short slot)
-{
-	(void)style;
-	(void)slot;
-	return NULL;
-}
-
 /* ---------- the field textures plasma_occlusion.c writes (xbox_textures.c has them with HALO_GL_DYNAMIC_LIGHTING only) */
 
 #ifndef HALO_GL_DYNAMIC_LIGHTING
@@ -336,6 +334,13 @@ int steam_http_get(struct steam_http *http, char const *host, char const *path, 
 		error[0] = 0;
 	return 0;
 }
+
+#endif
+
+/* (and any 64-bit build without Forge too: port/forge is built into linux64 only, tools/forge_build.py FORGE_HOSTS) */
+#if !defined(HALO_64BIT) || defined(HALO_SERVER) || !defined(OPENCE_ENABLE_FORGE) || !OPENCE_ENABLE_FORGE
+struct player_starting_location;
+union real_point3d;
 
 int forge_custom_map_is_forge_made(short index) { (void)index; return 0; }
 long forge_get_network_version(void) { return 0; }

@@ -87,7 +87,7 @@ def test_image_range_is_the_hosts(name):
     host = host_macros(arch.elf_arch)
     assert host["HALO_GUEST_IMAGE_BASE"] == arch.image_base
     # (tools/guest_image_check.py's copy of HALO_GUEST_IMAGE_RESERVE)
-    assert host["HALO_GUEST_IMAGE_RESERVE"] == guest_image_check.IMAGE_RESERVE
+    assert host["HALO_GUEST_IMAGE_RESERVE"] == guest_image_check.image_reserve(arch)
     window_end = host["HALO_GUEST_WINDOW_BASE"] + host["HALO_GUEST_WINDOW_SIZE"]
     image_end = arch.image_base + host["HALO_GUEST_IMAGE_RESERVE"]
     assert image_end <= host["HALO_GUEST_WINDOW_BASE"] or arch.image_base >= window_end
@@ -102,8 +102,9 @@ def test_window_sizes():
     assert x32["PLATFORM_CONTIGUOUS_SIZE"] == native["PLATFORM_CONTIGUOUS_SIZE"] == DESKTOP_WINDOW
     for name in ("HALO_PORT_TEXTURE_CACHE_PAGE_COUNT", "HALO_PORT_SOUND_CACHE_SIZE"):
         assert x32[name] == native[name], name
-    small = [guest_macros(guest_flags(ARM64_32)), guest_macros(["--target=wasm32", "-DHALO_WEB=1"])]
-    for values in small:
+    # (Arena Evolved's AArch64 guest has twice the Xbox's texture cache pages: halo_port_capacity.h)
+    small = [(guest_macros(guest_flags(ARM64_32)), 0xB00), (guest_macros(["--target=wasm32", "-DHALO_WEB=1"]), 0x580)]
+    for values, pages in small:
         assert values["PLATFORM_CONTIGUOUS_SIZE"] == DEVELOPMENT_KIT_WINDOW
-        assert values["HALO_PORT_TEXTURE_CACHE_PAGE_COUNT"] == 0x580
+        assert values["HALO_PORT_TEXTURE_CACHE_PAGE_COUNT"] == pages
         assert values["HALO_PORT_SOUND_CACHE_SIZE"] == 0x400000

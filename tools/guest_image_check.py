@@ -49,6 +49,13 @@ from guest_arch import GUEST_ARCHES, GuestArch  # noqa: E402
 # the room the host reserves for the image (HALO_GUEST_IMAGE_RESERVE of
 # port/android/include/halo_android_abi.h: tools/test_guest_layout.py)
 IMAGE_RESERVE = 0x05400000
+# (Arena Evolved's AArch64 guest, whose image is about 190 MB: 224 MB)
+IMAGE_RESERVES = {"arm64_32": 0x0e000000}
+
+
+def image_reserve(arch: "GuestArch") -> int:
+    return IMAGE_RESERVES.get(arch.name, IMAGE_RESERVE)
+
 PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_TLS = 1, 2, 3, 7
 PF_X = 1
 MACHINES = {"aarch64": 183, "x86_64": 62}
@@ -78,7 +85,7 @@ def elf_problems(data: bytes, arch: GuestArch) -> List[str]:
     expected_class = 1 if arch.ld_emulation.startswith("elf32") else 2
     if elf_class != expected_class:
         problems.append(f"ELF class {elf_class}, not {expected_class}")
-    reserve_end = arch.image_base + IMAGE_RESERVE
+    reserve_end = arch.image_base + image_reserve(arch)
     lowest = None
     code = []
     for index in range(phnum):
