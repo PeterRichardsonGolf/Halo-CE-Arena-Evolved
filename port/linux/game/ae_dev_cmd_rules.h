@@ -113,6 +113,8 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               percentage of health, 1 to 100, 25; oneway a slab whose top is a floor from above); settings sets a team's
 	                               player biped or hands to the level's tag with <name> in its last name, or the atmosphere (default is the map's own);
 	                               testspawn is MAP SETTINGS' TEST SPAWN for the team: the player spawns as its biped once forge mode play leaves the Monitor
+	pause [classic]                the first local player's pause menu opened as START opens it (AE's with its menus on); classic:
+	                               the PC menus' pause box, whichever menus are on; a game running
 	help [command]                 (dev help only)
 	list weapons|vehicles|items|spots|options
 	biped [list|use <1-4>|off|check <1-4>]
@@ -575,6 +577,7 @@ enum ae_dev_cmd_id
 	AE_DEV_CMD_PLAYER, /* player route <x y z [jump] [crouch] [walk <0.1-1>] [teleport] [save] [revert]>... | go | look <deg> | stop: the host's player walks a route by itself */
 	AE_DEV_CMD_POINT, /* point save|load <name>: the level's state saved to a named file, or loaded from it (a test's start) */
 	AE_DEV_CMD_FORGE, /* forge start <map> | mode monitor|play | status: a Forge session on a level, the Monitor entered, what is placed */
+	AE_DEV_CMD_PAUSE, /* pause: the pause menu opened as START opens it (the menus in use), a game running */
 	AE_DEV_CMD_JOIN_CLOSED, /* join_closed [<1-4>]: a join refused as closed (code 5, a host changing maps) staged that many tries running, in the menus */
 	AE_DEV_CMD_COUNT
 };

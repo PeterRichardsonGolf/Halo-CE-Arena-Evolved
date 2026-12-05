@@ -91,12 +91,33 @@ def test_classic_section_helps_say_what_acts_where():
     assert "display.custom_hud" not in {row[1] for other in port_settings.SCREENS.values() for row in other["rows"]}
     style = _help_of(HUD_FOLDER, "display.hud_style")
     assert style[0].startswith("Multiplayer: the score strip") and "Campaign and Firefight" in style[0]
-    assert style[1].startswith("The game's own HUD in every game")
+    assert style[1] == "The game's own HUD, exactly, in every game."
     hud = "ae_settings/hud/hud"
     assert _help_of(hud, "display.show_quit_players").endswith("HUD STYLE AE, or split screen.")
     assert _help_of(hud, "display.medals").startswith("Multiplayer medals")
     assert _help_of(hud, "display.medal_style").startswith("Multiplayer:")
     assert _help_of(hud, "display.kill_feed").startswith("Multiplayer:")
+
+
+def test_classic_hud_style_rows_say_ae_only_and_gates_are_in_source():
+    """with HUD STYLE CLASSIC the game's own HUD is drawn as it is: the classic section's rows end "HUD STYLE AE only.",
+    the AE menus grey the five rows, and the clock, split screen layout and short messages gates are in the source"""
+    ending = "HUD STYLE AE only."
+    for folder, key in [(HUD_FOLDER, "display.compact_hud"), (HUD_FOLDER, "display.short_messages"),
+                        ("ae_settings/hud/hud", "display.match_clock_labels")]:
+        assert _help_of(folder, key).endswith(ending), key
+    clock = _help_of(HUD_FOLDER, "display.match_clock")
+    assert len(clock) == 4 and all(text.endswith(ending) for text in clock)
+    rows = (ROOT / "port/linux/game/ae_settings_rows.c").read_text()
+    for key in ["compact_hud", "split_hud", "match_clock", "match_clock_labels", "short_messages"]:
+        assert '{ "display.%s", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",' % key in rows, key
+    for path, line in [("source/interface/hud.c", "if (!ae_hud_style_is_ae()) hud_draw_match_timer(); /* AE hook */"),
+                       ("source/interface/hud_item_timers.c",
+                        "if (ae_hud_style_is_ae() && !ae_power_list_hides_clock(render.local_player_index)) /* AE hook */"),
+                       ("source/interface/hud_draw.c",
+                        "if (!ae_hud_style_is_ae()) /* AE hook */\n\t\treturn local_player_count() > 1;"),
+                       ("source/text/text_group.c", "if (!short_messages || !ae_hud_style_is_ae()) /* AE hook */")]:
+        assert line in (ROOT / path).read_text(), path
 
 
 def test_game_options():
@@ -341,3 +362,10 @@ def test_game_custom_edition_map(tmp_path):
         assert re.search(r"picture (the map's sequence \d+, drawn \d+ by \d+|Arena Evolved's glyph [012], drawn \d+ by "
                          r"\d+)$", line), line
     assert not any(re.match(r'view \d+ line " *" style icons: 0 pictures', line) for line in lines)
+
+
+def test_playstation_pads_use_the_game_hud_buttons_like_every_pad():
+    """the message icons' high-res button draw has no PlayStation guard: the game's HUD draws its pad art for every pad"""
+    text = (ROOT / "source/interface/hud_messaging.c").read_text()
+    assert "ae_buttons_playstation_now" not in text
+    assert "\t\tif (hud_hires_button_draw(icon, cursor_bounds, color))\n\t\t\treturn;\n" in text

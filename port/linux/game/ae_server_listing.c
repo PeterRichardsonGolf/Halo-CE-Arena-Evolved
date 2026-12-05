@@ -14,11 +14,14 @@ See ae_server_listing.h.
 #include "ae_server_playlist.h"
 #include "../src/p2p.h"
 #include "../src/port_config.h"
+#include "../src/ae_community.h"
 #include "../src/server_json.h"
 #include "../src/server_log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+void platform_log(char const *format, ...);
 
 /* (from src/p2p_internal.h, which holds <pthread.h>: no <pthread.h> in a game unit, and Windows' game units are not
 given the posix include folder) */
@@ -176,4 +179,18 @@ void ae_server_listing_note_join_word(
 	}
 	if (server_json_get_string(document, server_json_member(document, block, "join_now"), word, sizeof(word)))
 		p2p_lobby_set_master_join_word(listing, listing_size, word);
+}
+
+int ae_server_listing_network_list_allowed(void)
+{
+	static int said;
+
+	if (ae_community_services_on())
+		return 1;
+	if (!said)
+	{
+		said = 1;
+		platform_log("server browser: Chupathingy's game list: off (community services off)");
+	}
+	return 0;
 }

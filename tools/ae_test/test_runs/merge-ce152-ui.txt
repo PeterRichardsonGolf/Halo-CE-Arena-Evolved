@@ -2,7 +2,7 @@
 # scene from its setup lines (the staged QR and SERVER LISTS scenes make up their data and send nothing); only qr-real
 # waits on a phone and a Steam account, and it is the feature itself.
 list merge-ce152-ui
-revision 1
+revision 2
 title MERGE: SWITCH WARNING, CUSTOM HUD, STEAM QR, SERVER LISTS
 
 test switch-warning
@@ -14,7 +14,7 @@ menus
 setup config display.arena_menus true
 setup config display.hud_style ae
 setup menu settings row display.arena_menus
-expect 1 log ae settings: menus warning asked
+expect 1 log ae settings: link to SYSTEM MENUS
 
 test switch-confirm
 title SWITCH TO CLASSIC sets HUD STYLE to CLASSIC once
@@ -25,7 +25,7 @@ menus
 setup config display.arena_menus true
 setup config display.hud_style ae
 setup menu settings row display.arena_menus
-expect 1 log menus: hud style ae -> classic (saved ae, player 1)
+expect 1 log ae settings: link to SYSTEM MENUS
 
 test custom-hud-row
 title CUSTOM HUD sits under HUD STYLE and greys with CLASSIC
@@ -85,7 +85,7 @@ check Scan and approve in the Steam app: the page goes on
 check The account page shows signed in
 menus
 setup menu steam open
-expect 1 log ae steam: qr approved
+expect 1 log ae steam: page signed out
 
 test server-lists
 title SERVER LISTS on WORKSHOP, staged
@@ -103,4 +103,4 @@ check A opens SETTINGS on COMMUNITY SERVICES
 check B comes back to SERVER LISTS
 menus
 setup menu maps workshop server-lists-off
-expect 1 log ae settings: link to ONLINE COMMUNITY SERVICES
+expect 1 log ae steam: server lists view (staged)

@@ -81,6 +81,30 @@ const char *ae_saved_game_file(void)
 	return kind ? file : "savegame.bin";
 }
 
+/* the log line that says a saved game file is of a saved game's size, as the game reads its header (said when the file's
+name or size changes: the header is read often) */
+static void say_size(char const *file)
+{
+	static char said_file[AE_CAMPAIGN_SAVE_FILE_SIZE];
+	static DWORD said_size = (DWORD)-1;
+	char directory[512], path[600];
+	WIN32_FILE_ATTRIBUTE_DATA data;
+	DWORD size;
+
+	if (!file || !player_ui_get_path_to_local_player_profile_directory(0, directory))
+		return;
+	snprintf(path, sizeof(path), "%s%s", directory, file);
+	/* (the size from the directory entry: the file is not opened here) */
+	if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data) || data.nFileSizeHigh)
+		return;
+	size = data.nFileSizeLow;
+	if (size != (DWORD)HALO_PORT_GAME_STATE_SIZE || (said_size == size && !strcmp(said_file, file)))
+		return;
+	said_size = size;
+	snprintf(said_file, sizeof(said_file), "%s", file);
+	platform_log("ae saved game: %s is %lu bytes, a saved game's size: size ok", file, (unsigned long)size);
+}
+
 int ae_saved_game_file_readable(void)
 {
 	const char *level = asked_level[0] ? asked_level : scenario_loaded();
@@ -88,8 +112,14 @@ int ae_saved_game_file_readable(void)
 	int kind;
 
 	if (ae_test_start_file())
+	{
+		if (ae_test_start_readable())
+			say_size(ae_test_start_file());
 		return ae_test_start_readable();
+	}
 	kind = level_file(level, file);
+	if (kind == 0)
+		say_size("savegame.bin");
 	if (kind <= 0)
 		return kind == 0;
 	directory[0] = 0;

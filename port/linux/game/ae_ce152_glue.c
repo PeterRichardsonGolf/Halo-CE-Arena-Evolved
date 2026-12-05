@@ -30,6 +30,7 @@ the server bots' roster calls.
 #include "saved games/playlist_profile.h"
 
 /* (platform.h and sdl_platform.h are not for game files: their calls declared here) */
+void platform_log(char const *format, ...);
 void platform_binding_capture_begin(void);
 void platform_binding_capture_begin_keys(void);
 void halo_binding_shown_name(const char *setting, char *shown, size_t size);
@@ -425,7 +426,17 @@ union real_point3d;
 int forge_custom_map_is_forge_made(short index) { (void)index; return 0; }
 /* (the game's own network version, as forge_runtime_tags.c answers outside a Forge session: his classic browser lists the
 games of that version) */
-long forge_get_network_version(void) { return HALO_PORT_NETWORK_VERSION; }
+long forge_get_network_version(void)
+{
+	static int said;
+
+	if (!said)
+	{
+		said = 1;
+		platform_log("classic game list: it asks for network version %d, Forge games only: no", HALO_PORT_NETWORK_VERSION);
+	}
+	return HALO_PORT_NETWORK_VERSION;
+}
 int forge_level_loading_multiplayer(void) { return 0; }
 void forge_trigger_save_map_action(void) { }
 

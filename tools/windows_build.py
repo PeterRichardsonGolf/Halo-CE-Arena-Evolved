@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from .version import VERSION_SOURCES, identity_defines, release_build, version
+from .version import VERSION_SOURCES, identity_defines, release_build, resource_version, version
 from .voice_assets import announcers_build, voices_build
 from .linux_build import (CUSTOM_EDITION_DEFINES, GAME_DATA_FILES, GL_DYNAMIC_LIGHTING_DEFINE, build_repository, LINUX_PROFILE, ffmpeg_build, MBEDTLS_DIR, MINIUPNPC_DIR, OPTIMISATION, STB_DIR, WINDOWS_PROFILE,
                           XDK_INCLUDE, configuration_defines, game_browser_defines, lto_mode, march_flag, miniupnpc_sources, pgo_mode, compile_launcher, game_defines_and_includes,
@@ -342,15 +342,14 @@ PROFILE_RUNTIME_HEADERS = [
 
 
 def windows_resources() -> Path:
-    """port/windows/halo.rc with the build's number (HALO_BUILD_NUMBER, as
-    updater_defines takes it) in place of @BUILD_NUMBER@, written to
-    build/windows (only when it changes, so that nothing is rebuilt for
-    nothing): the resource compiler runs with /no-preprocess, which leaves it
-    no #define to take the number from"""
-    number = os.environ.get("HALO_BUILD_NUMBER", "0")
-    if not number.isdigit():
-        number = "0"
-    text = (PORT_DIR / "halo.rc").read_text(encoding="utf-8").replace("@BUILD_NUMBER@", number)
+    """port/windows/halo.rc with the build's version (tools/version.py's
+    resource_version: VERSION's four numbers and its text) in place of
+    @FILE_VERSION@ and @VERSION_TEXT@, written to build/windows (only when it
+    changes, so that nothing is rebuilt for nothing): the resource compiler
+    runs with /no-preprocess, which leaves it no #define to take them from"""
+    numbers, text_version = resource_version()
+    text = ((PORT_DIR / "halo.rc").read_text(encoding="utf-8")
+            .replace("@FILE_VERSION@", numbers).replace("@VERSION_TEXT@", text_version))
     path = BUILD / "halo.rc"
     if not path.is_file() or path.read_text(encoding="utf-8") != text:
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -420,7 +420,10 @@ def test_standins_answer_as_the_real_function_does_with_the_feature_absent():
     limits = (ROOT / "port" / "linux" / "include" / "halo_port_limits.h").read_text()
     assert '#include "../include/halo_port_limits.h"' in glue
     assert re.search(r"#define HALO_PORT_NETWORK_VERSION \d+\n", limits)
-    assert "long forge_get_network_version(void) { return HALO_PORT_NETWORK_VERSION; }" in glue
+    network = glue[glue.index("long forge_get_network_version(void)"):]
+    network = network[:network.index("int forge_level_loading_multiplayer(void)")]
+    assert network.rstrip().endswith("return HALO_PORT_NETWORK_VERSION;\n}")
+    assert 'platform_log("classic game list: it asks for network version %d, Forge games only: no", HALO_PORT_NETWORK_VERSION);' in network
     # (his browser: FORGE_ONLY is the version differing from the game's own)
     menus = (GAME / "menu_functions.c").read_text()
     assert "#define BROWSER_FORGE_ONLY (forge_get_network_version() != HALO_PORT_NETWORK_VERSION)" in menus
@@ -467,6 +470,7 @@ static boolean tag_share2_on(void) { return setting_on; }
 static boolean tag_share2_handles_message(unsigned short const *data, unsigned short size) { (void)data; (void)size; return v2_message; }
 static void tag_share2_handle_message(long m, unsigned short const *d, unsigned short s, boolean f) { (void)m; (void)d; (void)s; (void)f; v2_calls++; }
 static void display_error_text_when_main_menu_loaded(wchar_t const *text) { (void)text; shown++; leaves++; }
+static void platform_log(char const *format, ...) { (void)format; }
 static void network_game_abort(void) { aborts++; }
 static void share_id(unsigned char const *hash, char *id) { snprintf(id, 17, "id%02x", hash[0]); }
 static unsigned long system_milliseconds(void) { return 123; }
@@ -547,8 +551,8 @@ int main(void)
 
 def test_tag_share_off_client_still_reads_the_header_and_leaves_a_sharing_hosts_game(tmp_path):
     """With network.tag_share off a client reads message 163 as far as its header (no hash or size kept, share v2's
-    messages dropped unread) and, told the host plays a share, leaves the game once with the text the download path
-    uses; an inactive share is joined; a client already playing, a replay and a game taking no tags are left alone;
+    messages dropped unread) and, told the host plays a share, leaves the game once with the text of the tag_share-off
+    leave (the host sends its own game content); an inactive share is joined; a client already playing, a replay and a game taking no tags are left alone;
     with the setting on the share is kept whole as before."""
     source = (GAME / "tag_multiplayer.c").read_text()
     shapes = re.search(r"enum\n\{\n\t_share_profile,.*?NUMBER_OF_SHARE_KINDS\n\};", source, re.S).group(0)

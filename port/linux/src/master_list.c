@@ -755,6 +755,8 @@ static void ask_network_list(void)
 
 	if (!config_boolean("network.chupathingy_list"))
 		return;
+	if (!ae_server_listing_network_list_allowed()) /* AE hook */
+		return; /* AE hook */
 	memset(&fetched, 0, sizeof(fetched));
 	if (!fetch(CHUPATHINGY_LIST_URL, &fetched))
 		platform_log("server browser: no answer from Chupathingy's game list");

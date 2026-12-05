@@ -167,6 +167,7 @@ names kept. The names over players' heads (hud.c, drawn before the waypoints) ar
 #include "ae_waypoint_ink.h"
 #include "ae_spawners.h" /* AE hook */
 #include "ae_power_list.h" /* AE hook */
+#include "ae_hud_style.h" /* AE hook */
 #include "ae_panels.h" /* AE hook */
 #include "ae_split_layout.h" /* AE hook */
 
@@ -1526,7 +1527,7 @@ void hud_draw_item_timers(
 	if (font_index == NONE)
 		return;
 	/* (not over Halo 1: NHE's maps' countdown) */
-	if (!ae_power_list_hides_clock(render.local_player_index)) /* AE hook */
+	if (ae_hud_style_is_ae() && !ae_power_list_hides_clock(render.local_player_index)) /* AE hook */
 	if (game_engine_match_clock(clock, NUMBEROF(clock)) && !cinematic_nhe_countdown_title_showing())
 	{
 		boolean has_elapsed = game_engine_match_clock_elapsed(elapsed, NUMBEROF(elapsed));

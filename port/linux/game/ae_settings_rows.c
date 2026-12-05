@@ -1036,6 +1036,9 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_ONLINE, "ADVANCED", "PROTOCOL", AE_SETTINGS_SPINNER, "network.protocol",
 		VALUES(protocol_texts, protocol_values), AE_SETTINGS_ALWAYS,
 		"How this PC talks to other machines. AUTO picks the best both have.", 0 },
+#ifndef HALO_WEB
+	{ AE_SETTINGS_ONLINE, "ADVANCED", "IPV6", AE_SETTINGS_TOGGLE, "network.ipv6", ON_OFF, AE_SETTINGS_ALWAYS, "Also join and host over IPv6: it can connect players whose IPv4 joins fail. Both players need it on. Off by default: in games you host, a player you ban could come back over IPv6. The game restarts to change it.", AE_SETTINGS_RESTART },
+#endif
 	/* ACCESSIBILITY (the menus' rows this PC's, the rest the player's own; the two links are HUD's rows) */
 	{ AE_SETTINGS_ACCESSIBILITY, "MENUS", "MENU SIZE", AE_SETTINGS_SPINNER, "display.arena_menus_scale",
 		VALUES(menu_size_texts, menu_size_values), AE_SETTINGS_ALWAYS, "The size of the AE menus' text and rows.",
@@ -1398,6 +1401,7 @@ static struct { const char *key, *words; } const keywords[] =
 	{ "display.ping", "LATENCY" },
 	{ "display.coordinates", "POSITION XYZ" },
 	{ "network.allow_upnp", "ROUTER PORT" },
+	{ "network.ipv6", "INTERNET PROTOCOL NAT CGNAT" },
 	{ "streamer.enabled", "CENSOR PROFANITY" },
 };
 
@@ -1607,6 +1611,16 @@ static const struct
 {
 	{ "display.custom_hud", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
 		"CUSTOM HUD changes AE's HUD, so it needs HUD STYLE AE. {A} goes to HUD STYLE." } },
+	{ "display.compact_hud", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
+		"With HUD STYLE CLASSIC the game's own HUD is drawn as it is: one player, full size. {A} goes to HUD STYLE." } },
+	{ "display.split_hud", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
+		"With HUD STYLE CLASSIC split screen uses the game's own split-screen HUD. {A} goes to HUD STYLE." } },
+	{ "display.match_clock", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
+		"With HUD STYLE CLASSIC the game's own clock shows. {A} goes to HUD STYLE." } },
+	{ "display.match_clock_labels", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
+		"With HUD STYLE CLASSIC the game's own clock shows. {A} goes to HUD STYLE." } },
+	{ "display.short_messages", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
+		"With HUD STYLE CLASSIC the game's messages are its own. {A} goes to HUD STYLE." } },
 	{ "display.target_framerate", AE_SETTINGS_WHEN_SCALING_NATIVE, { "Needs RESOLUTION SCALING: NATIVE",
 		"display.resolution_scaling", "TARGET FRAMERATE needs RESOLUTION SCALING at NATIVE. With ORIGINAL the game already "
 		"draws at a low resolution. {A} goes to RESOLUTION SCALING." } },

@@ -143,3 +143,22 @@ def test_party_autojoin_is_dev_only():
             if "ae_party_client_dev_autojoin(" in path.read_text(errors="replace") and path.name != "ae_party_client.c":
                 callers.append(path.name)
     assert callers == ["ae_glue_party_online.c"]
+
+
+def test_chupathingy_list_is_asked_only_with_community_services_on():
+    """ask_network_list returns before its fetch unless COMMUNITY SERVICES is on, and the gate says so once"""
+    master = (ROOT / "port" / "linux" / "src" / "master_list.c").read_text()
+    body = master[master.index("static void ask_network_list(void)"):]
+    assert body.index("ae_server_listing_network_list_allowed()") < body.index("fetch(CHUPATHINGY_LIST_URL")
+    listing = (ROOT / "port" / "linux" / "game" / "ae_server_listing.c").read_text()
+    gate = listing[listing.index("int ae_server_listing_network_list_allowed(void)"):]
+    assert "ae_community_services_on()" in gate
+    assert "server browser: Chupathingy's game list: off (community services off)" in gate and "said" in gate
+
+
+def test_ipv6_default_is_off_in_config_and_readme():
+    """network.ipv6 is false unless set: the setting's default and both README tables say so"""
+    config = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text()
+    assert re.search(r'\{ "network\.ipv6", _config_boolean, "false", "HALO_NET_IPV6"', config)
+    readme = (ROOT / "port" / "linux" / "README.md").read_text()
+    assert readme.count("| `network.ipv6` | `false` |") == 2 and "| `network.ipv6` | `true` |" not in readme

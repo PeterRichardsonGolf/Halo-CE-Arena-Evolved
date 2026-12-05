@@ -49,4 +49,8 @@ people, this goes in the AE block beside them */
 void ae_server_listing_set_bots(
 	int bots);
 
+/* whether Chupathingy's game list may be asked: only with COMMUNITY SERVICES on, as every other outside fetch of the
+game's. Says once, when it is not */
+int ae_server_listing_network_list_allowed(void);
+
 #endif

@@ -24,6 +24,21 @@ void platform_log(char const *format, ...);
 
 static char asked[300];
 
+/* the screens whose widget path is longer than a DEV MODE word: a short name for each */
+static struct
+{
+	char const *name;
+	char const *path;
+} const named_screens[] =
+{
+	{ "multiplayer_color", PROFILE_EDIT "/color_edit/color_select_screen" },
+	{ "network_setup", PROFILE_EDIT "/network_setup/network_settings_screen" },
+	{ "mcc_download", PROFILE_EDIT "/network_setup/mcc_download/screen" },
+	{ "mcc_packages", PROFILE_EDIT "/network_setup/mcc_packages/mcc_packages_screen" },
+	{ "steam_workshop", PROFILE_EDIT "/network_setup/steam_workshop/steam_workshop_screen" },
+	{ "join_game", "main_menu/multiplayer_type_select/join_game/join_game_screen" },
+};
+
 char const *ae_classic_screen_root(
 	char const *configured)
 {
@@ -43,6 +58,21 @@ static boolean widget_exists(char const *path)
 			name[index] = '\\';
 	}
 	return tag_loaded(UI_WIDGET_DEFINITION_TAG, name) != NONE;
+}
+
+static boolean named_screen_path(char const *page, char *path, size_t size)
+{
+	size_t index;
+
+	for (index = 0; index < sizeof(named_screens) / sizeof(named_screens[0]); index++)
+	{
+		if (!strcmp(page, named_screens[index].name))
+		{
+			snprintf(path, size, "%s", named_screens[index].path);
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 boolean ae_classic_screen_open(
@@ -65,6 +95,8 @@ boolean ae_classic_screen_open(
 		snprintf(path, sizeof(path), PROFILE_EDIT "/player_profile_edit_screen");
 		found = widget_exists(path);
 	}
+	else if (named_screen_path(page, path, sizeof(path)))
+		found = widget_exists(path);
 	else if (!strncmp(page, "main_menu/", 10))
 	{
 		snprintf(path, sizeof(path), "%s", page);

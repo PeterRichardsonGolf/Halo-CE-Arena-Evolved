@@ -84,6 +84,7 @@ unsigned long system_milliseconds(void);
 #include "infection.h"
 #include "ae_dev_cmd.h"
 #include "ae_round_card.h"
+#include "ae_pause.h"
 #include "ae_dev_cmd_rules.h"
 #include "halo_firefight.h"
 #include "halo_skulls.h"
@@ -4687,6 +4688,7 @@ static boolean in_tick(int id)
 	case AE_DEV_CMD_MEDAL:
 	case AE_DEV_CMD_COMPANION:
 	case AE_DEV_CMD_CAMPAIGN_WEAPONS:
+	case AE_DEV_CMD_PAUSE:
 		return TRUE;
 	default:
 		return FALSE;
@@ -5108,6 +5110,14 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 		ae_ui_replace_menus();
 		answer(source, line, (boolean)ae_lobby_join_first_available().ok, "join_lan: searching the LAN");
 		break;
+	case AE_DEV_CMD_PAUSE:
+	{
+		boolean opened = (boolean)ae_pause_dev_open((boolean)(cmd->words == 1));
+
+		answer(source, line, opened, opened ? (cmd->words == 1 ? "pause: the classic pause menu is open" : "pause: the pause menu is open") :
+			"pause: no pause menu opened (one is open already, or the game does not allow one)");
+		break;
+	}
 	case AE_DEV_CMD_JOIN_CLOSED:
 	{
 		/* a join refused as closed (code 5, a host changing maps) over the menus: the join helper's waiting dialog and its

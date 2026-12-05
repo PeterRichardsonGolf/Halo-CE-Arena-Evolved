@@ -1529,6 +1529,7 @@ int ae_screen_campaign_open(void)
 		screen.flow.focus++)
 		;
 	platform_log("ae campaign: open (%s)", screen.campaign.have_profile ? screen.campaign.profile : "no profile");
+	platform_log("ae campaign: the RANDOMIZER row says %s", screen.randomizer_text);
 	platform_log("ae campaign: %d Workshop campaigns listed, %d faults", screen.workshop_count, screen.fault_count);
 	return 1;
 }

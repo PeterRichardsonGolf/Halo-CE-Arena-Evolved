@@ -551,7 +551,8 @@ port/linux/src/port_config.c	{ "debug.digits", _config_string, "\"\"", "HALO_DEB
 source/interface/hud.c	ae_score_strip_unit_hud_drawn(render.local_player_index); /* AE hook */
 source/interface/hud_item_timers.c	void hud_item_timers_ae_place(short *inset, long *baseline) { hud_item_timers_clock_place(inset, baseline); } /* AE hook */
 source/interface/hud_item_timers.c	#include "ae_power_list.h" /* AE hook */
-source/interface/hud_item_timers.c	if (!ae_power_list_hides_clock(render.local_player_index)) /* AE hook */\nif (game_engine_match_clock(clock, NUMBEROF(clock)) && !cinematic_nhe_countdown_title_showing())
+source/interface/hud_item_timers.c	#include "ae_hud_style.h" /* AE hook */
+source/interface/hud_item_timers.c	if (ae_hud_style_is_ae() && !ae_power_list_hides_clock(render.local_player_index)) /* AE hook */\nif (game_engine_match_clock(clock, NUMBEROF(clock)) && !cinematic_nhe_countdown_title_showing())
 source/interface/hud_item_timers.c	if (!ae_power_list_draw(font_index)) /* AE hook */\nif (game_engine_item_timers() && !game_engine_game_over())
 source/interface/hud_item_timers.c	boolean hud_item_timers_ae_corner(short v, rectangle2d *b) { if (v < 0 || v >= MAXIMUM_LOCAL_PLAYERS || !hud_item_timers_top_left[v].valid) return FALSE; *b = hud_item_timers_top_left[v].bounds; return TRUE; } /* AE hook */
 source/interface/hud_item_timers.c	void hud_item_timers_ae_record(real x0, real y0, real x1, real y1) { hud_item_timers_record(x0, y0, x1, y1); } /* AE hook */
@@ -1142,10 +1143,6 @@ source/objects/damage.c	object->object.body_vitality = ae_reach_health_step(heal
 source/objects/damage.c	if (health_style_current() == _health_style_reach && player_index_from_unit_index(object_index) != NONE) object->object.shield_stun_ticks = 0; /* AE hook */
 # OpenCE build-213 merge: COMPACT HUD's split-screen icon scale in single view (AE line, marked at the merge)
 source/interface/hud_messaging.c	scale = hud_split_screen_layout() ? 0.75f : 1.0f; /* AE hook */
-# OpenCE build-213's high-res button art (hud_hires_button_draw) draws the Xbox's faces: while a PlayStation controller
-# is the last used, the message's sprite path is kept, where AE's PlayStation icons are (ae_buttons_tags.c)
-source/interface/hud_messaging.c	int ae_buttons_playstation_now(void); /* AE hook */
-source/interface/hud_messaging.c	if (!ae_buttons_playstation_now() && hud_hires_button_draw(icon, cursor_bounds, color)) /* AE hook */\nreturn;
 # Modded discs moved to discs/<disc>/maps with game.disc (owner 10-18, for OpenCE's client-side mods in mods/):
 # game.mod stays as an earlier version's row, carried into game.disc once (port/linux/src/ae_discs.c)
 port/linux/src/port_config.c	{ "game.disc", _config_string, "\"\"", "HALO_DISC", _environment_value, /* AE hook */\n_platform_desktop,
@@ -1250,9 +1247,9 @@ port/linux/src/xinput_sdl.c	ae_platform_note_keyboard_input(k, m, mouse); /* AE 
 port/linux/src/xinput_sdl.c	ae_platform_note_pad_used(); /* AE hook */
 # OpenCE build-244's display.anisotropic_filtering: its help says Settings' row is AE's display.anisotropic (both filter)
 port/linux/src/port_config.c	{ "display.anisotropic_filtering", _config_integer, "0", "HALO_ANISOTROPIC_FILTERING", _environment_value, /* AE hook */\n_platform_all,
-# OpenCE build-244's match clock (hud_draw_match_timer, display.match_timer) is never drawn: Arena Evolved keeps its
-# own MATCH CLOCK (display.match_clock) on every HUD style (the owner's rule, 2026-10-19)
-source/interface/hud.c	(void)hud_draw_match_timer; /* AE hook */
+# OpenCE build-244's match clock (hud_draw_match_timer, display.match_timer) draws with HUD STYLE CLASSIC; the AE HUD
+# draws Arena Evolved's MATCH CLOCK (display.match_clock) in its place
+source/interface/hud.c	if (!ae_hud_style_is_ae()) hud_draw_match_timer(); /* AE hook */
 # OpenCE build-244's menu language from loc.map: AE's stand-in, no loc.map reader (port/linux/game/ae_ce_locale.c)
 port/linux/game/menu_tags.c	#include "ae_ce_locale.h" /* AE hook */
 port/linux/game/menu_tags.c	#include "ae_tag_salt_rules.h" /* AE hook */
@@ -1518,6 +1515,8 @@ source/interface/hud_item_timers.c	unsigned long ae_config_player_changes(void);
 source/text/text_group.c	if (read_at != ae_config_player_changes()) /* AE hook */
 source/text/text_group.c	read_at = ae_config_player_changes(); /* AE hook */
 source/text/text_group.c	unsigned long ae_config_player_changes(void); /* AE hook */
+source/text/text_group.c	#include "ae_hud_style.h" /* AE hook */
+source/text/text_group.c	if (!short_messages || !ae_hud_style_is_ae()) /* AE hook */
 source/interface/hud.c	if (read_at != ae_config_player_changes()) /* AE hook */
 source/interface/hud.c	read_at = ae_config_player_changes(); /* AE hook */
 source/interface/hud.c	unsigned long ae_config_player_changes(void); /* AE hook */
@@ -3191,6 +3190,7 @@ port/linux/game/network_distributed.c			ae_server_backup_game_file(BANS_FILE); /
 # (0.7.7) the AE master: its pinned default master (placeholder key skipped), ?ae=1 list, the AE fields of a publish, chat_approved
 port/linux/src/master_list.c	#include "../game/ae_master_key.h" /* AE hook */
 port/linux/src/master_list.c	#include "../game/ae_server_listing.h" /* AE hook */
+port/linux/src/master_list.c	if (!ae_server_listing_network_list_allowed()) /* AE hook */\nreturn; /* AE hook */
 port/linux/src/master_list.c	{ AE_MASTER_LIST_URL, AE_MASTER_LIST_KEY }, /* AE hook */
 port/linux/src/master_list.c	if (ae_server_listing_default_usable(masters[index].url, masters[index].key)) /* AE hook */
 port/linux/src/master_list.c	ae_server_listing_note_join_word(&document, entry, listing, listing_size); /* AE hook */
@@ -4013,6 +4013,8 @@ port/linux/src/port_config.c	{ "display.split_hud", { "compact", "one_player", N
 port/linux/game/view_fov.c	unsigned long changes = ae_config_player_changes() ^ (local_player_count() > 1 ? 0x80000000ul : 0ul); /* AE hook */
 port/linux/game/view_fov.c	double degrees = ae_split_layout_fov_degrees(); /* AE hook */
 source/interface/hud_draw.c	#include "ae_split_layout.h" /* AE hook */
+source/interface/hud_draw.c	#include "ae_hud_style.h" /* AE hook */
+source/interface/hud_draw.c	if (!ae_hud_style_is_ae()) /* AE hook */\nreturn local_player_count() > 1;
 source/interface/hud_draw.c	if (local_player_count() > 1 && !ae_split_layout_hud_one_player()) /* AE hook */
 source/interface/hud_unit.c	#include "ae_split_layout.h" /* AE hook */
 source/interface/hud_unit.c	unit_definition_get(unit_get(player->unit_index)->definition_index), ae_split_layout_hud_small()); /* AE hook */
@@ -5648,3 +5650,4 @@ port/linux/game/firefight_spawner.c	#include "ae_firefight_rack.h" /* AE hook */
 port/linux/game/firefight_spawner.c	if (ae_firefight_dev_rack_wanted() && rack && !ammo_crate_rolled) { ordnance_roll_add(&roll, _ff_pod_kind_ammo_crate, (byte)FIREFIGHT_ORDNANCE_POD_ANYONE, NONE); ammo_crate_rolled = TRUE; } /* AE hook */
 port/linux/game/firefight_spawner.c	ae_firefight_ordnance_drop_log((long)ff_state.ordnance_drops_made, (int)roll.count, ammo_crate_rolled, rack, first_drop, g_ordnance_forced_weapon != NONE, FF_POD_RACK_TAG); /* AE hook */
 port/linux/game/firefight_spawner.c	if (ff_state.ordnance_pod_kinds[pod] == _ff_pod_kind_ammo_crate) ae_firefight_rack_pod_log(pod, pod_rack_tag(pod) == pod_tag && g_pod_objects[pod] != NONE, pod_rack_tag(pod) == NONE, g_pod_capsule, &ff_state.ordnance_pod_positions[pod], FF_POD_RACK_TAG); /* AE hook */
+port/linux/src/port_config.c	{ "network.ipv6", _config_boolean, "false", "HALO_NET_IPV6", _environment_value, _platform_all, /* AE hook */

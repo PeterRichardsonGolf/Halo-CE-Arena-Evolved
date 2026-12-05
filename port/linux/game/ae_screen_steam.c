@@ -1135,7 +1135,19 @@ static char const *help_text(void)
 	case IT_CODE_INSTEAD:
 		return "Type the code the Steam app shows, if approving there does not work.";
 	case IT_CANCEL:
+		if (S.page == AE_STEAM_PAGE_QR && S.qr.state == AE_STEAM_QR_APPROVED)
+			return "Approved on your phone: this PC is signing in now. {A} stops it before it finishes.";
+		else if (S.page == AE_STEAM_PAGE_QR && S.qr.size == 0)
+			return "Steam is making the next code; it shows here in a moment. {A} stops the QR sign-in and goes back to the sign-in page.";
+		else if (S.page == AE_STEAM_PAGE_QR)
+			return "A new code comes by itself when one runs out, for up to 5 minutes. {A} stops the QR sign-in and goes back to the sign-in page.";
 		return "Stops signing in. Nothing is kept.";
+	case IT_QR:
+		return "Sign in from your phone, with no password typed here: the Steam app scans a code this screen shows. {A} shows the code.";
+	case IT_QR_RETRY:
+		return "Asks Steam for a new code to scan. Nothing from the last try is kept.";
+	case IT_QR_BACK:
+		return "Back to signing in with your account name and password.";
 	case IT_LOG_OUT:
 		if (S.status.owns == 0)
 			return "Logs the account out of this PC and ends its sign-in with Steam.";

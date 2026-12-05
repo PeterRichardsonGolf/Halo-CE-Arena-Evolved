@@ -16,6 +16,9 @@ after cseries.h (boolean).
 
 /* TRUE: AE's pause took the START the controller pressed (network_game: as ui_check_for_pause_game found it) */
 boolean ae_pause_start_pressed(short controller_index, boolean network_game);
+/* TRUE: the pause menu opened for the first local player as START does (DEV MODE's `pause`): AE's when its menus are on;
+classic: the PC menus' pause box whichever menus are on */
+boolean ae_pause_dev_open(boolean classic);
 /* TRUE while the local player's AE pause is open (its panel, SCOREBOARD, or a screen it opened) */
 boolean ae_pause_player_open(short local_player_index);
 /* TRUE while the local player's pause shows the scoreboard (SCOREBOARD) */

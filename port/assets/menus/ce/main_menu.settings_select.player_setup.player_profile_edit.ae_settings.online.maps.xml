@@ -18,10 +18,11 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_ce_archive" x="54" y="133"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_download_limit" x="54" y="163"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_protocol" x="54" y="193"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_downloads" x="54" y="223"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_download_internet" x="54" y="253"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_share_internet" x="54" y="283"/>
-		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_master_servers" x="54" y="313"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_ipv6" x="54" y="223"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_downloads" x="54" y="253"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_download_internet" x="54" y="283"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_share_internet" x="54" y="313"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_master_servers" x="54" y="343"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/button_bar" y="414"/>
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/button_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
@@ -74,11 +75,20 @@
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/protocol_spinner" type="spinner" left="3" top="2" width="187" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="AUTO|OPENCE|DELTA" setting="network.protocol" values="auto|opence|delta" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 190 19 196">
 		<on event="created" run="port setting load"/>
 	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_ipv6" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/ipv6_label"/>
+		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/ipv6_spinner" x="300" y="1"/>
+	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/ipv6_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="5" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/ipv6_spinner" type="spinner" left="3" top="2" width="187" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ON|OFF" setting="network.ipv6" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 190 19 196">
+		<on event="created" run="port setting load"/>
+	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/op_map_downloads" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_downloads_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_downloads_spinner" x="300" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_downloads_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="5" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_downloads_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="6" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_downloads_spinner" type="spinner" left="3" top="2" width="187" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ASK|ALWAYS|NEVER" setting="network.map_downloads" values="ask|always|never" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 190 19 196">
 		<on event="created" run="port setting load"/>
@@ -87,7 +97,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_download_internet_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_download_internet_spinner" x="300" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_download_internet_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="6" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_download_internet_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="7" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_download_internet_spinner" type="spinner" left="3" top="2" width="187" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ON|OFF" setting="network.map_download_internet" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 190 19 196">
 		<on event="created" run="port setting load"/>
@@ -96,7 +106,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_share_internet_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_share_internet_spinner" x="300" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_share_internet_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="7" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_share_internet_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="8" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/map_share_internet_spinner" type="spinner" left="3" top="2" width="187" height="20" flags="pass_unhandled_to_focused_child left_right_tabs_items" strings="ON|OFF" setting="network.map_share_internet" values="true|false" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" header_bitmap="bitmaps/arrow_sm_left" footer_bitmap="bitmaps/arrow_sm_right" header_bounds="7 -6 19 0" footer_bounds="7 190 19 196">
 		<on event="created" run="port setting load"/>
@@ -105,7 +115,7 @@
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/master_servers_label"/>
 		<child widget="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/master_servers_value" x="286" y="1"/>
 	</widget>
-	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/master_servers_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="8" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/master_servers_label" type="text" controller="1" width="300" height="22" string_list="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/labels" string_index="9" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
 	</widget>
 	<widget name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/online/maps/master_servers_value" type="text" controller="1" width="212" height="22" font="ui\large_ui" color="#FF2896FF" align="center" text_y="1" text_flags="no_focus_test">
 	</widget>
@@ -125,6 +135,7 @@
 		<string text="MAP ARCHIVE:"/>
 		<string text="DOWNLOAD LIMIT:"/>
 		<string text="PROTOCOL:"/>
+		<string text="IPV6:"/>
 		<string text="MAP DOWNLOADS:"/>
 		<string text="INTERNET DOWNLOADS:"/>
 		<string text="INTERNET SHARING:"/>
@@ -137,9 +148,12 @@
 		<string text="Show the online map archive in MAPS &amp; MODS.\nOFF: the game never contacts it."/>
 		<string text="The most map data this PC takes from one host."/>
 		<string text="How this PC talks to other players. Leave on\nAUTO unless a host asks for OPENCE or DELTA."/>
+		<string text="@11"/>
 		<string text="A Custom Edition map a game needs, from the\ncommunity map repository: ask first, or not."/>
 		<string text="Also download maps from a host that is not on\nyour local network (an internet game)."/>
 		<string text="Hosting: also send your maps to players who are\nnot on your local network (an internet game)."/>
 		<string text="The master servers (masters.txt) that answered\nwhen the Server Browser last asked."/>
+		<string text="Also join and host over IPv6 when IPv4 joins\nfail. Both players need it on. After a restart."/>
+		<string text="IPv4 only (the default). In games you host, a\nbanned player cannot come back over IPv6."/>
 	</strings>
 </menus>

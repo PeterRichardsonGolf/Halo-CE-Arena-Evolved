@@ -134,7 +134,7 @@
 	<strings name="main_menu/settings_select/player_setup/player_profile_edit/ae_settings/hud/hud/help_strings">
 		<string text=""/>
 		<string text="Pull the HUD in from the screen's edges, for\nTVs that cut the picture."/>
-		<string text="With the multiplayer game timer on: words under\nthe clock, LEFT and PLAYED."/>
+		<string text="With the multiplayer game timer on: words under\nthe clock, LEFT and PLAYED.\nHUD STYLE AE only."/>
 		<string text="A timer for your own camo or overshield."/>
 		<string text="Multiplayer medals you earn, shown in your\nview."/>
 		<string text="Multiplayer: with MEDALS on. UNIVERSAL: by your\nreticle. MCC: larger, on the left."/>

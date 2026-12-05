@@ -1745,7 +1745,7 @@ void hud_draw_screen(
 			/* (Arena Evolved: OpenCE's match clock is not drawn, the owner's
 			rule: the HUD's clock is Arena Evolved's MATCH CLOCK,
 			display.match_clock, on every HUD style) */
-			(void)hud_draw_match_timer; /* AE hook */
+			if (!ae_hud_style_is_ae()) hud_draw_match_timer(); /* AE hook */
 		}
 
 		if (!game_time_get_paused() &&

@@ -117,6 +117,7 @@ symbols in this file:
 #include "ae_crosshair.h" /* AE hook */
 #include "ae_hud_safe_rules.h" /* AE hook */
 #include "ae_split_layout.h" /* AE hook */
+#include "ae_hud_style.h" /* AE hook */
 
 /* ---------- constants */
 
@@ -1633,6 +1634,8 @@ boolean hud_split_screen_layout(
 	static boolean compact = FALSE;
 
 	/* (two players side by side with SPLIT SCREEN HUD at SAME AS ONE PLAYER fall through to COMPACT HUD's value) */
+	if (!ae_hud_style_is_ae()) /* AE hook */
+		return local_player_count() > 1;
 	if (local_player_count() > 1 && !ae_split_layout_hud_one_player()) /* AE hook */
 		return TRUE;
 	/* (read again when Settings changes it) */

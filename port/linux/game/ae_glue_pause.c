@@ -129,6 +129,19 @@ boolean ae_pause_start_pressed(short controller_index, boolean network_game)
 	return TRUE;
 }
 
+boolean ae_pause_dev_open(boolean classic)
+{
+	boolean network_game = network_game_is_active() ? TRUE : FALSE;
+
+	if (!classic && ae_pause_start_pressed(0, network_game))
+		return TRUE;
+	/* (the classic menus: the pause widget START loads, ui_widget.c ui_check_for_pause_game's) */
+	if ((!classic && ae_menus_active()) || ui_widgets_active_for_local_player(0) || (network_game && !game_engine_allow_pause()))
+		return FALSE;
+	return ui_widget_load_by_name_or_tag(network_coop_active() ? SOLO_PAUSE_SCREEN : ALONE_PAUSE_SCREEN, NONE, NULL, 0,
+		NONE, NONE, NONE) != NULL ? TRUE : FALSE;
+}
+
 boolean ae_pause_player_open(short local_player_index)
 {
 	return ae_screen_pause_holds(local_player_index) ? TRUE : FALSE;

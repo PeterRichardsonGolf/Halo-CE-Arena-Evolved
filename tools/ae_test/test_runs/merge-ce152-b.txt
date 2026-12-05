@@ -1,0 +1,167 @@
+# Content Evolved merge, round B, launched with AE's menus: multiplayer with AE's HUD, medals and kill feed; the campaign and
+# Firefight on Content Evolved's HUD, score, end card and report; carried skulls; the resupply rack; the campaign lobby's
+# RANDOMIZER row. Each test opens on its scene from its setup lines; the key presses (A at the report, the SCOREBOARD) are the
+# only things left to the tester, and each check says so.
+list merge-ce152-b
+revision 1
+title MERGE ROUND B: AE MENUS: MULTIPLAYER, CAMPAIGN, FIREFIGHT
+
+group mp-ae
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 7
+
+test mp-hud-medal-feed
+title MULTIPLAYER: AE HUD, a medal, the kill feed
+check AE's HUD: score strip, motion sensor, ammo group
+check The double kill medal shows on screen
+check The kill feed has a row for the kill
+setup config display.hud_style ae
+setup god me
+setup medal double_kill me
+setup kill 2 by 1
+expect 1 log hud style: ae chosen, a multiplayer game
+expect 1 log medal: player 0 earned medal_double_kill
+expect 1 log killfeed: view 0
+
+group pve
+map b30
+gametype coop
+set game.campaign_score true
+
+test pve-his-hud
+title CAMPAIGN with HUD STYLE AE: his HUD
+check Shield, health, ammo are his, bottom of the screen
+check No AE score strip, no AE ammo group
+check His score panel is bottom right
+setup config display.hud_style ae
+setup god me
+setup campaign_score add 250
+expect 1 log hud style: ae chosen, a PVE game: the game's HUD
+
+test pve-one-score
+title CAMPAIGN: one score, his panel
+check The panel bottom right says 250 points
+check Hold BACK: the board's score for you is the same
+check No second score panel anywhere
+setup config display.hud_style ae
+setup god me
+setup campaign_score reset
+setup campaign_score add 250
+setup campaign_score status
+expect 1 log score: dev added 250 points to player 0
+expect 1 log campaign_score: on, 250 points
+
+test pve-saved-game
+title CAMPAIGN: a saved game made, then read at a revert
+check The level went back to its checkpoint, no error box
+check Pause: SAVE AND QUIT is offered
+check Nothing froze or stuttered at the save
+setup god me
+setup randomizer save
+setup companion revert
+expect 1 log randomizer: the saved game is written
+
+test pve-end-card
+title CAMPAIGN: his end card
+check The level won: his summary card shows
+check Score, time, kills, medals read on it
+check A closes it (key)
+setup god me
+setup campaign_score add 250
+setup companion won
+expect 1 log campaign score: level complete
+
+group skulls
+map b30
+gametype coop
+set game.skulls true
+set game.skulls_unlock_mode play
+set game.skulls_all_unlocked false
+set game.skulls_unlocked outbreak,scarab
+set game.skulls_active outbreak,scarab
+set game.skulls_drop_count 4
+set game.skulls_drop_chance 400
+
+test skulls-campaign
+title CAMPAIGN SKULLS: drop, OUTBREAK, SCARAB
+check Kill an elite: a skull comes off it (first kill: always)
+check OUTBREAK on: flood spores burst from the dead
+check SCARAB on: your pistol or rifle fires rockets
+setup god me
+setup actor commander 4
+setup carried status
+expect 1 log wanted 1, the enemies carry skulls
+
+group campaign-sound
+map b30
+gametype coop
+set game.ragdoll_ai modern
+
+test campaign-sound
+title SILENT CARTOGRAPHER beach: sound
+check Fire each weapon at the elites: no missing sound
+check Grenades, melee, footsteps: nothing cuts out
+check Weapons sound as they did in rc10
+setup god me
+setup actor commander 4
+expect 1 log dev cmd test run: actor commander 4 -> ok
+
+group firefight
+map bloodgulch
+gametype firefight
+set game.firefight_pack true
+set game.campaign_score true
+
+test ff-his-hud
+title FIREFIGHT: his HUD, SET, ROUND, WAVE
+check Wave 1 starts; the HUD shows SET, ROUND, WAVE
+check His HUD, not AE's: shield, health, ammo
+check The score panel bottom right is his
+setup config display.hud_style ae
+setup god me
+setup firefight wave 1
+expect 1 log hud style: ae chosen, a PVE game: the game's HUD
+
+test ff-one-score
+title FIREFIGHT: an objective reward, one score
+check His panel shows 300 points
+check Hold BACK: the board shows the same 300
+check No second score anywhere
+setup god me
+setup firefight objective reward 300
+expect 1 log campaign score: award 300 to player 0
+
+test ff-rack
+title FIREFIGHT: the resupply drop with its rack
+fresh
+check Pods arrive ahead; one holds the resupply rack
+check Walk to the rack: the model is a rack, not a crate
+check The ammo rack refills your weapon (key)
+setup god me
+setup firefight wave 1
+setup firefight rack
+expect 1 log firefight: ordnance drop 1: 2 pods, one the resupply rack
+expect 1 log firefight: the resupply rack
+
+test ff-report
+title FIREFIGHT: his report, A returns to the AE lobby
+fresh
+check The match is won: his report shows, not AE's
+check A (key): back to the AE lobby, not a black screen
+check The lobby's buttons work
+setup god me
+setup firefight wave 1
+setup firefight win
+expect 1 log ev=game_end
+
+group campaign-lobby
+menus
+
+test randomizer-row
+title CAMPAIGN lobby: the RANDOMIZER row
+check A RANDOMIZER row is there, its value says it is ON
+check The RULES line names RANDOMIZER
+check A on it opens the randomizer's setup
+setup menu campaign
+expect 1 log ae campaign: the RANDOMIZER row says

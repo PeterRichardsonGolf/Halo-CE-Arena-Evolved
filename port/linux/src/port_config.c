@@ -2820,10 +2820,13 @@ static const struct config_setting config_settings[] =
 		_platform_all,
 		"Games you host keep to their Delta players' platform limits. false is\n"
 		"for testing." },
-	{ "network.ipv6", _config_boolean, "true", "HALO_NET_IPV6", _environment_value, _platform_all,
-		"Let internet play reach machines over IPv6 too, where this machine has\n"
-		"a global IPv6 address: IPv6 has no NAT, so it connects machines whose\n"
-		"carrier NATs stop IPv4 connections. False uses IPv4 alone." },
+	{ "network.ipv6", _config_boolean, "false", "HALO_NET_IPV6", _environment_value, _platform_all, /* AE hook */
+		"Also connect internet play over IPv6, where this machine has a global\n"
+		"IPv6 address: IPv6 has no NAT, so it connects machines whose carrier\n"
+		"NATs (CGNAT) stop IPv4 connections. Both machines need it on. Off by\n"
+		"default in Arena Evolved: in games you host, a player banned over IPv4\n"
+		"could come back over IPv6, and an IPv6 ban covers one /64 only. False\n"
+		"uses IPv4 alone. Read at start." },
 	{ "network.public_lobby", _config_boolean, "true", "HALO_NET_PUBLIC_LOBBY", _environment_value, _platform_all,
 		"The server browser: public games are listed through the signalling\n"
 		"brokers, and Join Game > Server Browser shows them. False lists no\n"
@@ -3221,12 +3224,12 @@ static const struct config_setting config_settings[] =
 		"(else GitHub) at start and every few hours. Off in Arena Evolved: its\n"
 		"own wire has no row in those tables, so they change nothing here." },
 	{ "network.tag_share", _config_boolean, "false", "HALO_NET_TAG_SHARE", _environment_value, _platform_all,
-		"Share tags with other machines: a game this machine hosts offers its\n"
-		"Tag Injector profile's tags (a multiplayer or co-op profile, Firefight,\n"
-		"the randomizer, Forge) to the players who join, and a game joined takes\n"
-		"the host's. Both machines need it on. Off: tags are not offered to or\n"
-		"taken from other machines, and a game on a profile's tags is hosted and\n"
-		"joined with the stock ones." },
+		"Experimental, off by default, no menu row. True: a game this machine\n"
+		"hosts offers its Tag Injector profile's tags (a multiplayer or co-op\n"
+		"profile, Firefight, the randomizer, Forge) to the players who join, and\n"
+		"a game joined takes the host's. Both machines need it on. False: no\n"
+		"tags are offered or taken: games are hosted with the stock tags,\n"
+		"and a game whose host shares tags is left, with a message." },
 	{ "network.legacy_table", _config_string, "\"\"", "HALO_LEGACY_TABLE", _environment_value, _platform_all,
 		"Testing only: an unsigned legacy table file (docs/delta.md) that sets\n"
 		"the OpenCE network versions. Empty for none." },

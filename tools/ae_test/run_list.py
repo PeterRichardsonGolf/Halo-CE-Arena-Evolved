@@ -221,7 +221,7 @@ def main():
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", HALO_DATA_ROOT=str(root / "data"),
                HALO_SAVE_ROOT=str(root / "save"), HALO_HIDDEN_WINDOW="1", HALO_FULLSCREEN="0", HALO_NO_VSYNC="1",
                HALO_NO_AUDIO="1", HALO_UPDATE_AUTO="false", HALO_NET_ONLINE="false", HALO_NET_ADDRESS=args.address,
-               HALO_NET_BROADCAST=args.broadcast, HALO_ARENA_MENUS="1", HALO_MCC_USE="never", HALO_DEV_MODE="1",
+               HALO_NET_BROADCAST=args.broadcast, HALO_ARENA_MENUS=os.environ.get("HALO_ARENA_MENUS", "1"), HALO_MCC_USE="never", HALO_DEV_MODE="1",
                HALO_TEST_RUN=identity, HALO_TEST_RUN_AUTO=auto_text(args), HALO_EXIT_AFTER=str(args.timeout))
     # (a tester's launch: the PC menus and the bots' events)
     if args.owner:

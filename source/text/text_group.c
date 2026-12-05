@@ -33,6 +33,7 @@ symbols in this file:
 #include "tag_files/tag_files.h"
 #include "cev/custom_edition_maps.h"
 #include "mcc_maps.h"
+#include "ae_hud_style.h" /* AE hook */
 
 #define MULTIPLAYER_GAME_TEXT_TAG_NAME "ui\\multiplayer_game_text"
 #define FIRST_FALLBACK_MULTIPLAYER_GAME_TEXT_STRING 36
@@ -267,7 +268,7 @@ static wchar_t *ae_text_override(long tag_index, short string_index)
 		read_at = ae_config_player_changes(); /* AE hook */
 		short_messages = config_boolean("display.short_messages") != 0;
 	}
-	if (!short_messages)
+	if (!short_messages || !ae_hud_style_is_ae()) /* AE hook */
 		return NULL;
 	return string_index == 87 ? L"Killing Spree!" : L"Killing Spree! (%d)";
 }

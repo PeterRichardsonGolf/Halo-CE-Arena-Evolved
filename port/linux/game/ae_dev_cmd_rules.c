@@ -117,6 +117,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "player", "player route <x y z [jump] [crouch] [walk <0.1-1>] [teleport] [save] [revert]>... | player go | player look <deg> | player stop", 1 },
 	{ "point", "point save|load <name>", 1 },
 	{ "forge", "forge ai <actor> <team> [goal [seconds]] | forge route <points> | forge start <map> | forge mode monitor|play | forge status | forge place <tag path> [x y z [yaw]] | forge copy <n> | forge delete <n> | forge grab <n> | forge snap off|15|45|90 | forge list | forge volume gravity|kill|damage|hurt|oneway [value [x y z]] | forge settings biped|hands red|blue|ffa <name> | forge settings fog default|clear|light|heavy|flood | forge testspawn red|blue|ffa | forge ff infantry|vehicles|vehicle|ghost|heavy|zone|pad|player [all|1-5 [1-3]] | forge ff generator|rack|drop | forge ff ammo <0-100> | forge kill ai | forge move <n> <x> <y> <z> | forge send <line> | forge host <map> [variant] | forge join <a.b.c.d:port> | forge ready | forge face | forge where <n>|last|all|ai", 1 },
+	{ "pause", "pause [classic]", 1 },
 	{ "join_closed", "join_closed [<1-4>]", 1 },
 };
 
@@ -989,6 +990,9 @@ static void check(struct ae_dev_cmd *cmd)
 		bad = n > 1 || (n == 1 && !whole_number(cmd->word[0], 1, 4, &cmd->number));
 		if (!bad && n == 0)
 			cmd->number = 4;
+		break;
+	case AE_DEV_CMD_PAUSE:
+		bad = n > 1 || (n == 1 && !same_text(cmd->word[0], "classic"));
 		break;
 	case AE_DEV_CMD_MOTD_RESET:
 	case AE_DEV_CMD_MOTD_OFFLINE:

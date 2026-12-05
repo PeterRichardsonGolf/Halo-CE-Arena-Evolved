@@ -91,6 +91,8 @@ one, as chosen, so a game listed for every build stays so.
 #include <stdlib.h>
 #include <string.h>
 
+void platform_log(char const *format, ...);
+
 /* (the C library's allocator, as map_share.c's) */
 #undef malloc
 #undef free
@@ -995,8 +997,10 @@ static void client_share_refused(
 	if (!remote->active || !game_takes(game) || network_replay_playing() || playing() || tag_multiplayer.asked_id[0])
 		return;
 	snprintf(tag_multiplayer.asked_id, sizeof(tag_multiplayer.asked_id), "%s", "refused");
-	client_leave("The host's game plays tags of its Tag Injector profile. Downloading them needs map "
-		"downloads (network.map_download) and Custom Edition maps (game.custom_edition) on.");
+	platform_log("tag share: the host plays shared tags and network.tag_share is off here: leaving");
+	client_leave("This host sends its own game content (a Tag Injector profile) to the players who join. Arena Evolved "
+		"does not take that content yet, so the game was left.\n\nJoin another game, or ask the host to play without the "
+		"profile.");
 }
 
 /* ---------- public code */

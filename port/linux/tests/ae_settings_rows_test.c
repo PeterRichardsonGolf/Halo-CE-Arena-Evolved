@@ -569,13 +569,14 @@ int main(void)
 		set("network.map_download", "true");
 		set("network.map_seed", "true");
 		set("discord.presence", "full");
-		CHECK(rows_of(AE_SETTINGS_ONLINE, &pad) == 27); /* (0.9.2: VEHICLE RIDING; MAP ARCHIVE; WORKSHOP FROM STEAM; rc6 REJOIN AFTER A DROP) */
+		CHECK(rows_of(AE_SETTINGS_ONLINE, &pad) == 28); /* (0.9.2: VEHICLE RIDING; MAP ARCHIVE; WORKSHOP FROM STEAM; rc6 REJOIN AFTER A DROP; IPV6) */
+		CHECK(has_label(AE_SETTINGS_ONLINE, &pad, "IPV6"));
 		CHECK(has_label(AE_SETTINGS_ONLINE, &pad, "WORKSHOP FROM STEAM"));
 		CHECK(has_label(AE_SETTINGS_ONLINE, &pad, "VEHICLE RIDING"));
 		set("network.map_download", "false");
 		set("network.map_seed", "false");
 		set("discord.presence", "off");
-		CHECK(rows_of(AE_SETTINGS_ONLINE, &pad) == 22);
+		CHECK(rows_of(AE_SETTINGS_ONLINE, &pad) == 23);
 		CHECK(!has_label(AE_SETTINGS_ONLINE, &pad, "INTERNET DOWNLOADS") && !has_label(AE_SETTINGS_ONLINE, &pad,
 			"DISCORD JOIN BUTTON") && !has_label(AE_SETTINGS_ONLINE, &pad, "WORKSHOP FROM STEAM"));
 		CHECK(!strcmp(ae_settings_value_of(community, 0), "yes") && !strcmp(ae_settings_value_text(community, 1), "OFF"));

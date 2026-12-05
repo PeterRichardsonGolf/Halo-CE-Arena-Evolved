@@ -36,15 +36,23 @@ static boolean setting_is_ae(void)
 setting says. The log line is said once a game that has the setting on AE */
 boolean ae_hud_style_is_ae(void)
 {
-	static boolean said;
+	static boolean said, said_mp;
 	boolean setting = setting_is_ae();
 	enum ae_game_side side = ae_game_side();
 
 	if (side != AE_SIDE_PVE)
 	{
 		said = FALSE;
+		if (side == AE_SIDE_MP && setting && !said_mp)
+		{
+			said_mp = TRUE;
+			platform_log("hud style: ae chosen, a multiplayer game: AE's HUD");
+		}
+		else if (side != AE_SIDE_MP)
+			said_mp = FALSE;
 		return setting;
 	}
+	said_mp = FALSE;
 	if (setting && !said)
 	{
 		said = TRUE;
