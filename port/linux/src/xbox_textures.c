@@ -2108,3 +2108,18 @@ void xgpu_texture_cache_begin_frame(void)
 		}
 	}
 }
+
+#if defined(HALO_ANDROID) || defined(HALO_WEB)
+/* (android_ce_texture_cache.c asks the renderer to let go of a header's GL texture and its binds: this renderer's texture
+cache has none of that residency, nothing is ever resident, so there is nothing to let go of; the Vulkan guest's
+xbox_textures_vk.c has the real ones) */
+void android_ce_texture_gpu_forget(const void *resource)
+{
+	(void)resource;
+}
+
+void android_ce_texture_unbind(const void *resource)
+{
+	(void)resource;
+}
+#endif

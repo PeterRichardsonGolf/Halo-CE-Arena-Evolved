@@ -294,6 +294,10 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               ae, classiccomp); up to three changes. Logs "dev: menu game_options <filter> opened, N changed"
 	join_lan                       (0.9.0) from the menus: search the LAN and join the first game found, as JOIN LAN
 	                               GAMES would (a TEST RUN's joiner joins the host's game by its setup line)
+	menu settings [player <1-4>] row <key>
+	                               (rc11) that setting's group opened for that local player (1 by default) with the row focused
+	                               (<key> as the settings have it, e.g. display.custom_hud). From the menus, or over a SETTINGS
+	                               that is open already
 	menu settings [player <1-4>] find [<text>]
 	                               (0.9.3) SETTINGS' top level, for that local player (1 by default), with <text> in FIND A
 	                               SETTING's field (the field has the focus, the keyboard closed; no text: the field
@@ -368,7 +372,10 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               (1.0) MAPS & MODS staged from made-up data (no files read or changed, nothing sent to the
 	                               network), from the menus, on a page (INSTALLED by default) in a state: installed: list,
 	                               options, folder, delete, in-use, loading, empty, unreadable; required: missing, found; browse:
-	                               consent, results, download, offline, disk-full, bad-list, failed; workshop: list, signed-out;
+	                               consent, results, download, offline, disk-full, bad-list, failed; workshop: list, signed-out, collections-show,
+	                               collections, collection, collection-map, collection-getting, collection-installed,
+	                               collection-get-confirm, collection-remove-confirm, collection-no-room, server-lists,
+	                               server-lists-off, server-lists-loading, server-lists-empty, server-lists-failed, server-list;
 	                               mods: list, moving, restart
 	menu forge [hub|building|needs|maps|keys|mymaps]
 	                               (rc9) the FORGE doors, from the menus: hub (the real hub, as the FORGE row opens it); the made-up
@@ -381,7 +388,8 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               (1.0) STEAM ACCOUNT staged with no Steam traffic, from the menus: signed-out, typing (a name
 	                               and a password typed), guard-code, guard-app, missing (signed in, MCC's shared files not
 	                               here), downloading [<1-100>] (37 by default), ready, workshop (a made-up page of items),
-	                               wrong-password, not-owned, logout (the LOG OUT dialog open); first-start: the first-start
+	                               wrong-password, not-owned, logout (the LOG OUT dialog open), qr (the QR sign-in page on a made-up code), qr-new
+	                               (a new code made), qr-approved, qr-failed; first-start: the first-start
 	                               page that offers the sign-in; open: the real screen on the real client, as SETTINGS opens it
 	social start <id> [map <name>] [seed <n>] [now]
 	                               the TOURNAMENT LOBBY of that playlist, its map the pick's unless one is named (<file> or

@@ -99,6 +99,9 @@ static struct stage const workshop_stages[] = { { "list", AE_HUB_STATE_LIST }, {
 	{ "collection-getting", AE_HUB_STATE_COLL_GETTING }, { "collection-installed", AE_HUB_STATE_COLL_INSTALLED },
 	{ "collection-get-confirm", AE_HUB_STATE_COLL_GET_CONFIRM },
 	{ "collection-remove-confirm", AE_HUB_STATE_COLL_REMOVE_CONFIRM }, { "collection-no-room", AE_HUB_STATE_COLL_NO_ROOM },
+	{ "server-lists", AE_HUB_STATE_SERVER_LISTS }, { "server-lists-off", AE_HUB_STATE_SERVER_LISTS_OFF },
+	{ "server-lists-loading", AE_HUB_STATE_SERVER_LISTS_LOADING }, { "server-lists-empty", AE_HUB_STATE_SERVER_LISTS_EMPTY },
+	{ "server-lists-failed", AE_HUB_STATE_SERVER_LISTS_FAILED }, { "server-list", AE_HUB_STATE_SERVER_LIST },
 	{ NULL, 0 } };
 static struct stage const mods_stages[] = { { "list", AE_HUB_STATE_LIST }, { "moving", AE_HUB_STATE_MOVING },
 	{ "restart", AE_HUB_STATE_RESTART }, { NULL, 0 } };
@@ -147,7 +150,8 @@ const char *ae_hub_stage_names(int tab)
 	case AE_HUB_TAB_REQUIRED: return "missing|found";
 	case AE_HUB_TAB_BROWSE: return "consent|results|download|offline|disk-full|bad-list|failed|again";
 	case AE_HUB_TAB_WORKSHOP: return "list|signed-out|collections-show|collections|collection|collection-map|collection-getting|"
-		"collection-installed|collection-get-confirm|collection-remove-confirm|collection-no-room";
+		"collection-installed|collection-get-confirm|collection-remove-confirm|collection-no-room|server-lists|server-lists-off|"
+		"server-lists-loading|server-lists-empty|server-lists-failed|server-list";
 	case AE_HUB_TAB_MODS: return "list|moving|restart";
 	case AE_HUB_TAB_ITEM_SETS: return "list|empty|options|delete|pick|cant-open|kinds|items|adding|added|refused|contents|remove|failed|biped|switched|new|real-kinds|real-items|real-add|settings|body|body-nofit|body-card|swaps|swaps-empty|swap-weapons|swap-enemies|swap-ranks|swap-slot|swap-delete|swap-new|range|range-wait|picker|picker-waits|home";
 	}

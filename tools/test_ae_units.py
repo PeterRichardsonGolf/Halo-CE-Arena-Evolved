@@ -880,6 +880,9 @@ UNITS = {
                                      ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
     # (HUD STYLE: AE unless the setting reads "classic"; a fake config_string)
     "ae_hud_style_test.c": ([UI / "ae_hud_style.c"], [], []),
+    # (CUSTOM HUD's rules: what a tag is, which group yields for each setting, the stock table's lookup; under the sanitizers)
+    "ae_custom_hud_rules_test.c": ([UI / "ae_custom_hud_rules.c"], ["-fsanitize=address,undefined",
+                                                                    "-fno-sanitize-recover=all"], []),
     # (bug 139: a mode's needs from a map's flags and spawns)
     "ae_mode_guard_rules_test.c": ([UI / "ae_mode_guard_rules.c"], [], []),
     # (Arena Evolved and ChupathingyCE 0.8 in one Delta game: the record by the host's number, its widening, the

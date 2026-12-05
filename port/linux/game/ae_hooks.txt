@@ -137,6 +137,8 @@ port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profi
 port/linux/game/menu_tags.c	"main_menu/settings_select/player_setup/player_profile_edit/ae_profile_item", /* AE hook */
 tools/tests/map_fuzz.c	char const *ae_mcc_refusal_note(void) { return ""; } /* AE hook */
 port/linux/src/port_config.c	{ "display.hud_style", _config_string, "\"ae\"", "HALO_HUD_STYLE", _environment_value, /* AE hook */\n_platform_all,
+port/linux/src/port_config.c	{ "display.hud_style_before_classic", _config_string, "\"\"", "HALO_HUD_STYLE_BEFORE_CLASSIC", _environment_value, /* AE hook */\n_platform_all,
+port/linux/src/port_config.c	{ "display.custom_hud", _config_string, "\"off\"", "HALO_CUSTOM_HUD", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "display.waypoint_style", _config_string, "\"both\"", "HALO_WAYPOINT_STYLE", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "display.waypoint_size", _config_real, "70.0", "HALO_WAYPOINT_SIZE", _environment_value, /* AE hook */\n_platform_all,
 port/linux/game/menu_functions.c	#include "ae_glue_settings.h" /* AE hook */
@@ -801,15 +803,15 @@ source/interface/hud_draw.c	#include "ae_panels.h" /* AE hook */
 source/interface/hud_draw.c	if (ae_panels_hiding_ce()) return; /* AE hook */
 source/interface/hud_draw.c	if (ae_panels_hiding_ce()) return; /* AE hook */
 source/interface/hud_weapon.c	#include "ae_panels.h" /* AE hook */
-source/interface/hud_weapon.c	ae_panels_hide_ce(TRUE); /* AE hook */
+source/interface/hud_weapon.c	ae_panels_hide_ce(!ae_custom_hud_group_shows(AE_CUSTOM_HUD_ARMS, hud_index)); /* AE hook */
 source/interface/hud_weapon.c	ae_panels_hide_ce(FALSE); /* AE hook */
-source/interface/hud_weapon.c	ae_panels_hide_ce(TRUE); /* AE hook */
+source/interface/hud_weapon.c	ae_panels_hide_ce(!ae_custom_hud_group_shows(AE_CUSTOM_HUD_ARMS_GRENADE, ae_custom_hud_grenade_tag(player->unit_index))); /* AE hook */
 source/interface/hud_weapon.c	ae_panels_hide_ce(FALSE); /* AE hook */
 # an H2CE map's weapon HUD number of the weapon's rounds flagged "only when zoomed" is no zoomed readout: under AE it
 # is held back with CE's weapon panel (0.3.4)
 source/interface/hud_weapon.c	if (zoomed_layout && !ae_panels_zoomed_number_kept(state_index)) zoomed_layout = FALSE; /* AE hook */
 source/interface/hud_unit.c	#include "ae_panels.h" /* AE hook */
-source/interface/hud_unit.c	ae_panels_hide_ce((unit_count == 0 || ae_seat_panel_takes_hud(unit_indices[unit_count], unit_indices[0])) && hud_unit != NULL && unit_hud_indices[unit_count] != NONE); /* AE hook */
+source/interface/hud_unit.c	ae_panels_hide_ce((unit_count == 0 || ae_seat_panel_takes_hud(unit_indices[unit_count], unit_indices[0])) && hud_unit != NULL && unit_hud_indices[unit_count] != NONE && !ae_custom_hud_group_shows(AE_CUSTOM_HUD_UNIT, unit_hud_indices[unit_count])); /* AE hook */
 source/interface/hud_unit.c	ae_panels_hide_ce(FALSE); /* AE hook */
 source/interface/hud.c	#include "ae_panels.h" /* AE hook */
 source/interface/hud.c	ae_panels_draw(render.local_player_index); /* AE hook */

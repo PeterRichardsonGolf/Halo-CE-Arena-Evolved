@@ -32,6 +32,16 @@ enum
 	AE_STEAM_LISTS_TOO_LARGE = -2
 };
 
+/* the state of the client's lists as the menus read it (ae_steam_client_lists_read): the community services are off, the lists
+are being asked for, the asking failed, or the lists (maybe none) are here */
+enum
+{
+	AE_STEAM_LISTS_STATE_OFF,
+	AE_STEAM_LISTS_STATE_LOADING,
+	AE_STEAM_LISTS_STATE_FAILED,
+	AE_STEAM_LISTS_STATE_OK
+};
+
 /* a list: its items are items[first] on, count of them */
 struct ae_steam_list
 {

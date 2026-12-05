@@ -2291,7 +2291,7 @@ void hud_render_weapon_interface(
 					&weapon_state);
 			}
 			if (TEST_FLAG(weapon_hud_globals->script_flags, _hud_crosshair_show_bit)) ae_scope_readout_draw(player->local_player_index, player->unit_index, weapon_index); /* AE hook */
-			ae_panels_hide_ce(TRUE); /* AE hook */
+			ae_panels_hide_ce(!ae_custom_hud_group_shows(AE_CUSTOM_HUD_ARMS, hud_index)); /* AE hook */
 			/* port: keep MCC child and inherited HUD components in one safe frame. */
 			mcc_hud_weapon_frame_begin(hud_index);
 			ae_hud_offsets_weapon(weapon->definition_index, hud_index, player->local_player_index); /* AE hook */
@@ -2335,7 +2335,7 @@ void hud_render_weapon_interface(
 			&weapon_state);
 	}
 
-	ae_panels_hide_ce(TRUE); /* AE hook */
+	ae_panels_hide_ce(!ae_custom_hud_group_shows(AE_CUSTOM_HUD_ARMS_GRENADE, ae_custom_hud_grenade_tag(player->unit_index))); /* AE hook */
 	if (!skulls_hud_broken(player->local_player_index, player->unit_index, _skull_malfunction_grenades))
 	{
 		render_grenade_hud(

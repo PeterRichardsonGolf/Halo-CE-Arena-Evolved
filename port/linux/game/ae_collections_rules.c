@@ -424,3 +424,55 @@ void ae_coll_remove_body(char const *name, struct ae_coll const *coll, struct ae
 		summary->removable == 1 ? "is" : "are", kept[0] ? " " : "", kept,
 		kept[0] ? ": this game did not install them (Steam did, or they were put there by hand)." : "");
 }
+
+/* ---------- SHOW: SERVER LISTS */
+
+int ae_server_lists_state(int consent, int loading, int failed, int count)
+{
+	if (!consent)
+		return AE_SERVER_LISTS_OFF;
+	if (loading)
+		return AE_SERVER_LISTS_LOADING;
+	if (failed)
+		return AE_SERVER_LISTS_FAILED;
+	return count > 0 ? AE_SERVER_LISTS_READY : AE_SERVER_LISTS_EMPTY;
+}
+
+int ae_coll_lists_kept(int list_count)
+{
+	return list_count < 0 ? 0 : list_count > AE_COLL_MOST ? AE_COLL_MOST : list_count;
+}
+
+int ae_coll_list_cut(int item_count)
+{
+	return item_count > AE_COLL_ITEMS;
+}
+
+void ae_coll_item_id_text(unsigned long long number, char *text, int size)
+{
+	if (size > 0)
+		snprintf(text, (size_t)size, "%llu", number);
+}
+
+void ae_coll_item_title(char const *steam_title, char const *list_title, char const *id, char *text, int size)
+{
+	if (size <= 0)
+		return;
+	if (steam_title && steam_title[0])
+		snprintf(text, (size_t)size, "%s", steam_title);
+	else if (list_title && list_title[0])
+		snprintf(text, (size_t)size, "%s", list_title);
+	else
+		snprintf(text, (size_t)size, "Workshop item %s", id ? id : "");
+}
+
+void ae_coll_text_copy(char const *from, char *to, int size)
+{
+	int at = 0;
+
+	if (size <= 0)
+		return;
+	for (; from && *from && at < size - 1; from++)
+		to[at++] = (unsigned char)*from >= 32 && (unsigned char)*from < 127 ? *from : '?';
+	to[at] = 0;
+}

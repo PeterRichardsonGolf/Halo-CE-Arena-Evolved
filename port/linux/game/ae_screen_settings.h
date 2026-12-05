@@ -21,6 +21,9 @@ int ae_screen_settings_open(short local_player);
 /* a group's screen over the stack (ae_settings_rows.h's AE_SETTINGS_*), for this local player; 0 when it is not
 built yet or the stack is full */
 int ae_screen_settings_open_group(short group, short local_player);
+/* a group's screen opened on one row of it (its key, as ae_settings_rows.h has it), the focus on the row, for this local player; B comes
+back to where it was opened from. 0 when there is no such row, it is not built or the stack is full */
+int ae_screen_settings_open_row(const char *key, short local_player);
 /* (the DEV `pad open` command) SETTINGS (level 0), its CONTROLS page (1) or the back buttons screen (2); 0 and the text when it cannot open */
 int ae_screen_settings_dev_open(short local_player, int level, const char *focus, char *text, int size);
 

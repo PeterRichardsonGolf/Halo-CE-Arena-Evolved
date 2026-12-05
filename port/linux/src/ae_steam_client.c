@@ -195,6 +195,32 @@ int ae_steam_client_lists_parse(char *text, void *lists, int list_maximum, void 
 	return ae_steam_lists_parse(text, (struct ae_steam_list *)lists, list_maximum, (struct ae_steam_list_item *)items,
 		item_maximum, item_count);
 }
+/* the lists the client holds (steam_downloads_ae_lists_*: ae_steam_downloads.h defines AE_STEAM_LISTS_BRIDGE with them; a
+client without them answers that the lists failed). The asking goes through the client's own gate (the community services) */
+void ae_steam_client_lists_ask(int force)
+{
+#ifdef AE_STEAM_LISTS_BRIDGE
+	if (opened)
+		steam_downloads_ae_lists_ask(force);
+#else
+	(void)force;
+#endif
+}
+
+int ae_steam_client_lists_read(int *state, void *lists, int list_maximum, void *items, int item_maximum, int *item_count)
+{
+	*item_count = 0;
+#ifdef AE_STEAM_LISTS_BRIDGE
+	if (opened)
+		return steam_downloads_ae_lists_read(state, (struct ae_steam_list *)lists, list_maximum,
+			(struct ae_steam_list_item *)items, item_maximum, item_count);
+#else
+	(void)lists; (void)list_maximum; (void)items; (void)item_maximum;
+#endif
+	*state = AE_STEAM_LISTS_STATE_FAILED;
+	return 0;
+}
+
 void ae_steam_client_log_out(void) { steam_downloads_ae_log_out(); }
 void ae_steam_client_download_shared(void) { steam_downloads_ae_download_shared(); }
 void ae_steam_client_cancel_shared(void) { steam_downloads_ae_cancel_shared(); }

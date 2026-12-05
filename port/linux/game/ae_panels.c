@@ -406,7 +406,7 @@ boolean ae_panels_draw(short local_player_index)
 	static struct ae_panel_layout layout;
 	long flags = hud_unit_port_script_flags();
 	long player_index;
-	boolean shield_shown, health_shown;
+	boolean shield_shown, health_shown, ammo_yielded, shield_yielded;
 	real shield_blink, health_blink;
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_LOCAL_PLAYERS)
@@ -433,16 +433,21 @@ boolean ae_panels_draw(short local_player_index)
 	health_blink = ae_panel_script_blink_fade((boolean)(TEST_FLAG(flags, AE_HUD_PANEL_HEALTH_BLINK) ||
 		ae_panels_forced_script_blink()), game_time_get(), snapshot.reduced_motion);
 
-	draw_ammo(local_player_index, &model, &layout, view.scale);
-	draw_shield(local_player_index, &model, &layout, view.scale, shield_shown, health_shown, shield_blink,
-		health_blink);
+	/* (CUSTOM HUD: a group the map's own HUD drew this frame is not drawn here, and not laid round) */
+	ammo_yielded = ae_custom_hud_arms_yielded(local_player_index);
+	shield_yielded = ae_custom_hud_unit_yielded(local_player_index);
+	if (!ammo_yielded)
+		draw_ammo(local_player_index, &model, &layout, view.scale);
+	if (!shield_yielded)
+		draw_shield(local_player_index, &model, &layout, view.scale, shield_shown, health_shown, shield_blink,
+			health_blink);
 
 	/* (the groups drawn, the ammo group first: the messages are laid out under it; the shield group only when
 	something is drawn there, so that labels do not fade over an empty corner) */
 	last[local_player_index].count = 0;
-	last[local_player_index].ammo_drawn = layout.ammo_group_shown;
+	last[local_player_index].ammo_drawn = (boolean)(layout.ammo_group_shown && !ammo_yielded);
 	last[local_player_index].seat_panel = FALSE;
-	if (layout.ammo_group_shown)
+	if (layout.ammo_group_shown && !ammo_yielded)
 		last[local_player_index].rects[last[local_player_index].count++] = layout.ammo_group;
 	/* (a driver with other seats: the panel counts as the ammo group, under a seat's own rows when it has them. The lines keep
 	the width they would have had, not the wider panel's) */
@@ -453,12 +458,12 @@ boolean ae_panels_draw(short local_player_index)
 		{
 			short seats = ae_seat_panel_count(vehicle_index);
 			real box[4];
-			real top = layout.ammo_group_shown ? layout.ammo_group.y1 + SEAT_PANEL_UNDER_ROWS * view.scale :
+			real top = layout.ammo_group_shown && !ammo_yielded ? layout.ammo_group.y1 + SEAT_PANEL_UNDER_ROWS * view.scale :
 				ae_seat_panel_top(view.ammo_origin_y, seats, view.scale);
 			struct ae_panel_rect *rect = &last[local_player_index].rects[0];
 
 			ae_seat_panel_draw(local_player_index, vehicle_index, layout.left_line_x0, top, view.scale, view.view_width, box);
-			if (!layout.ammo_group_shown)
+			if (!layout.ammo_group_shown || ammo_yielded)
 			{
 				rect->x0 = box[0];
 				rect->y0 = box[1];
@@ -474,7 +479,7 @@ boolean ae_panels_draw(short local_player_index)
 			last[local_player_index].seat_panel = TRUE;
 		}
 	}
-	if (shield_shown || health_shown || layout.buff_count)
+	if ((shield_shown || health_shown || layout.buff_count) && !shield_yielded)
 		last[local_player_index].rects[last[local_player_index].count++] = layout.shield_group;
 	last[local_player_index].scale = view.scale;
 	last[local_player_index].valid = TRUE;

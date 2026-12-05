@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "ae_collections_data.h"
 #include "ae_maps_hub_rules.h"
 
 static int failures;
@@ -48,6 +49,20 @@ int main(void)
 	CHECK(ae_hub_stage_find(AE_HUB_TAB_INSTALLED, "delete", &state) && state == AE_HUB_STATE_DELETE);
 	CHECK(ae_hub_stage_find(AE_HUB_TAB_BROWSE, "disk-full", &state) && state == AE_HUB_STATE_DISK_FULL);
 	CHECK(ae_hub_stage_find(AE_HUB_TAB_MODS, "RESTART", &state) && state == AE_HUB_STATE_RESTART);
+	/* WORKSHOP's SERVER LISTS states: each names the staged scene the hub's subtraction gives (state - COLL_SHOW + 1) */
+	{
+		static struct { char const *word; int scene; } const lists[] = {
+			{ "server-lists", AE_COLL_SCENE_SERVER_LISTS }, { "server-lists-off", AE_COLL_SCENE_SERVER_LISTS_OFF },
+			{ "server-lists-loading", AE_COLL_SCENE_SERVER_LISTS_LOADING }, { "server-lists-empty", AE_COLL_SCENE_SERVER_LISTS_EMPTY },
+			{ "server-lists-failed", AE_COLL_SCENE_SERVER_LISTS_FAILED }, { "server-list", AE_COLL_SCENE_SERVER_LIST } };
+		int each;
+
+		for (each = 0; each < 6; each++)
+			CHECK(ae_hub_stage_find(AE_HUB_TAB_WORKSHOP, lists[each].word, &state) &&
+				state - AE_HUB_STATE_COLL_SHOW + 1 == lists[each].scene);
+		CHECK(AE_COLL_SCENE_SERVER_LISTS == AE_COLL_SCENE_NO_ROOM + 1 && AE_COLL_SCENES == AE_COLL_SCENE_SERVER_LIST + 1);
+		CHECK(strstr(ae_hub_stage_names(AE_HUB_TAB_WORKSHOP), "server-lists-failed") != NULL);
+	}
 	CHECK(!ae_hub_stage_find(AE_HUB_TAB_MODS, "delete", &state));
 	CHECK(!ae_hub_stage_find(AE_HUB_TAB_WORKSHOP, "offline", &state));
 	CHECK(ae_hub_stage_find(AE_HUB_TAB_WORKSHOP, "signed-out", &state) && state == AE_HUB_STATE_SIGNED_OUT);

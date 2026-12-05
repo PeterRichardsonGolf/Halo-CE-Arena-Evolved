@@ -132,7 +132,9 @@ def test_row_pictures_are_embedded_and_named():
 
 
 def test_functions_are_named():
-    tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
+    # (the 'ae ...' names are in ae_menu_function_names.inc, included by menu_tags.c's table)
+    tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text() + \
+        (ROOT / "port" / "linux" / "game" / "ae_menu_function_names.inc").read_text()
     source = SWAP_C.read_text()
     for name in ("ae menus open", "ae menus pick", "ae menus focus", "ae menus item"):
         assert f'"{name}"' in tags, name
@@ -170,7 +172,7 @@ def test_switch_runs_after_the_pointer_lets_its_targets_go():
     mouse_body = source[start:source.index("\n}\n", start)]
     # (the targets forgotten unconditionally, at the function's end, at its outermost level)
     # (0.3.5's menu crash fix forgets the deleted widgets there too: ae_ui_deleted_clear, an AE hook)
-    assert mouse_body.rstrip().endswith("\tui_mouse_target_count = 0;\n\tui_mouse_targets_settled = FALSE;\n"
+    assert mouse_body.rstrip().endswith("\tui_mouse_target_count = 0;\n\tui_mouse_dead_count = 0;\n\tui_mouse_targets_settled = FALSE;\n"
                                         "\tae_ui_deleted_clear(); /* AE hook */\n\n\treturn;")
     assert mouse_body.count("return;") == 1
 

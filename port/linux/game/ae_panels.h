@@ -20,6 +20,7 @@ meter and everything else keep drawing.
 
 #include "ae_pure_types.h"
 #include "ae_panel_layout.h"
+#include "ae_custom_hud.h"
 
 /* (hud_weapon.c, hud_unit.c) round CE's weapon / grenade panel and the player's own meters: TRUE holds their
 drawing back while HUD STYLE AE draws its own; FALSE lets the HUD draw again */

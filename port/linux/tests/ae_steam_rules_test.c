@@ -4,6 +4,7 @@ rows, the staged states of DEV MODE's `menu steam`) */
 #include <string.h>
 
 #include "ae_steam_rules.h"
+#include "../src/ae_steam_qr_rules.h"
 
 static int failures;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
@@ -381,6 +382,23 @@ int main(void)
 		!strcmp(ae_steam_item_type(status.item_tags), "MULTIPLAYER"));
 	ae_steam_stage_item_card(2, &status);
 	CHECK(status.item_installed == 2);
+
+	/* the QR sign-in's page: a code waiting or approved, a failure until the player moves on; the page given otherwise */
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_SIGNING_IN, AE_STEAM_QR_WAITING, 0) == AE_STEAM_PAGE_QR);
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_OUT, AE_STEAM_QR_APPROVED, 0) == AE_STEAM_PAGE_QR);
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_SIGNING_IN, AE_STEAM_QR_FAILED, 0) == AE_STEAM_PAGE_QR);
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_OUT, AE_STEAM_QR_FAILED, 1) == AE_STEAM_PAGE_OUT);
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_OUT, AE_STEAM_QR_IDLE, 0) == AE_STEAM_PAGE_OUT);
+	CHECK(ae_steam_page_qr(AE_STEAM_PAGE_IN, AE_STEAM_QR_APPROVED, 0) == AE_STEAM_PAGE_IN);
+	/* the QR panel's module, in whole pixels (the quiet zone is four modules each side) */
+	CHECK(ae_steam_qr_module_px(29, 280.0f) == 7 && ae_steam_qr_module_px(33, 420.0f) == 10);
+	CHECK(ae_steam_qr_module_px(57, 280.0f) == 4 && ae_steam_qr_module_px(57, 420.0f) == 6);
+	CHECK(ae_steam_qr_module_px(57, 100.0f) == 3 && ae_steam_qr_module_px(29, 840.0f) == 22 && ae_steam_qr_module_px(57, 840.0f) == 12);
+	CHECK(ae_steam_stage_find("qr-failed", &stage) && stage == AE_STEAM_STAGE_QR_FAILED);
+	CHECK(ae_steam_stage_find("qr", &stage) && stage == AE_STEAM_STAGE_QR && ae_steam_stage_find("qr-new", &stage) &&
+		ae_steam_stage_find("qr-approved", &stage));
+	ae_steam_stage_status(AE_STEAM_STAGE_QR, 0, &status);
+	CHECK(ae_steam_page(&status, 0) == AE_STEAM_PAGE_OUT);
 
 	if (failures)
 		return 1;

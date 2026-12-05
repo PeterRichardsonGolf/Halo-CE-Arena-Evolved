@@ -162,6 +162,11 @@ drawn for, until halo_menus_art_forget */
 void halo_menus_art_register(void const *texture, char const *png);
 void halo_menus_art_forget(void);
 
+/* where in its widget, and how large, the menus draw a frame of ui.map's that they scale (port/linux/game/menu_tags.c):
+FALSE for any other bitmap, drawn as it is (source/interface/ui_widget.c) */
+struct bitmap_data;
+unsigned char pc_menu_frame_placement(struct bitmap_data const *bitmap, short *x, short *y, short *width, short *height);
+
 /* game.campaign_progression "all_unlocked": every campaign level can be
 chosen, whatever the profiles have reached (menu_functions.c) */
 int campaign_levels_all_unlocked(void);

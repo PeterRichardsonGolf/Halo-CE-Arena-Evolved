@@ -1471,15 +1471,7 @@ char const *pc_menu_ingame_join_name(
 (source/game/players.c) */
 short players_port_local_player_count(
 	void);
-/* port: where in its widget, and how large, the menus draw a frame of
-ui.map's that they scale (port/linux/game/menu_tags.c) */
-boolean pc_menu_frame_placement(
-	struct bitmap_data const *bitmap,
-	short *x,
-	short *y,
-	short *width,
-	short *height,
-	short *texel_y);
+/* port: pc_menu_frame_placement (halo_menus.h, port/linux/game/menu_tags.c) */
 /* port: the scale a menu widget's text is drawn at (1: as authored; port/linux/game/menu_tags.c), and how far the PC
 legend's group of a widget is moved aside for a keyboard key's width (0: not at all; port/linux/game/menu_functions.c) */
 real pc_menu_text_scale(
@@ -9115,7 +9107,7 @@ static void widget_instance_render_recursive(
 			 * rectangle; only the MCC module decodes or owns its texture. */
 			if (mcc_picture_index != NONE && mcc_menu_preview_draw(mcc_picture_index, &bounds, clip, color, &multitexture_params))
 				shown = FALSE;
-			if (shown && pc_menu_frame_placement(bitmap, &frame_x, &frame_y, &frame_width, &frame_height, &texel_y))
+			if (shown && pc_menu_frame_placement(bitmap, &frame_x, &frame_y, &frame_width, &frame_height))
 			{
 				bounds.x0 += frame_x;
 				bounds.y0 += frame_y;

@@ -3657,6 +3657,7 @@ static int parse_invite(const char *text, unsigned char *host_hash, unsigned cha
 (p2p_join_listing), till another invite is joined: its identifier */
 static unsigned char listed_host[P2P_IDENTIFIER_SIZE];
 static int listed_host_known;
+static int listed_host_locked;
 /* ... and the masters that listed it, by their key ids */
 static unsigned char listed_host_masters[P2P_LISTING_MAXIMUM_MASTERS][P2P_LISTING_MASTER_KEY_ID_SIZE];
 static int listed_host_master_count;
@@ -3690,6 +3691,7 @@ static int join_invite(const char *text)
 		return parsed;
 	/* (any invite's game is no listed one, unless p2p_join_listing says) */
 	listed_host_known = 0;
+	listed_host_locked = 0;
 p2p_direct_endpoint_set_locked(0, 0); /* AE hook */
 	listed_host_master_count = 0;
 	p2p_identifier_from_hash(hash, host);
@@ -3788,6 +3790,40 @@ void p2p_joining_host(const unsigned char *identifier)
 		memset(p2p.join_token, 0, sizeof(p2p.join_token));
 	}
 	pthread_mutex_unlock(&p2p_lock);
+}
+
+/* the invite this machine last joined through as a link (halo://join/ and the code p2p_joined_invite gives), its
+host's key hash in hexadecimal into host_key, and whether the game is one the server browser listed (listed) and
+whether it asked a password (locked); the strings are cut to link_size and key_size and NUL terminated; 0 and
+empty strings when no game was joined */
+int p2p_joined_invite_details(char *link, int link_size, char *host_key, int key_size, int *listed, int *locked)
+{
+	char code[2 * (P2P_KEY_HASH_SIZE + P2P_TOKEN_SIZE) + 1];
+	unsigned char host[P2P_IDENTIFIER_SIZE];
+	int result;
+
+	if (link_size > 0)
+		link[0] = 0;
+	if (key_size > 0)
+		host_key[0] = 0;
+	*listed = *locked = 0;
+	code[0] = 0;
+	if (!p2p_joined_invite(code, (int)sizeof(code)))
+		return 0;
+	pthread_mutex_lock(&p2p_lock);
+	if (link_size > 0)
+		snprintf(link, (size_t)link_size, "halo://join/%s", code);
+	if (key_size > 2 * P2P_KEY_HASH_SIZE)
+		p2p_hex(p2p.join_host_hash, P2P_KEY_HASH_SIZE, host_key);
+	p2p_identifier_from_hash(p2p.join_host_hash, host);
+	if (listed_host_known && !memcmp(listed_host, host, P2P_IDENTIFIER_SIZE))
+	{
+		*listed = 1;
+		*locked = listed_host_locked;
+	}
+	pthread_mutex_unlock(&p2p_lock);
+	result = 1;
+	return result;
 }
 
 /* the code of the invite this machine last joined through (its host's key
@@ -3958,6 +3994,7 @@ pthread_mutex_unlock(&p2p_lock); /* AE hook */
 	{
 		p2p_identifier_from_hash(hash, listed_host);
 		listed_host_known = 1;
+		listed_host_locked = listing->locked != 0;
 		listed_host_master_count = listing->master ? listing->master_key_id_count : 0;
 		if (listed_host_master_count > P2P_LISTING_MAXIMUM_MASTERS)
 			listed_host_master_count = P2P_LISTING_MAXIMUM_MASTERS;

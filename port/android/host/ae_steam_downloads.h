@@ -12,6 +12,8 @@ host after use. Implemented in ae_steam_downloads_api.inc, which steam_downloads
 
 #include <stdint.h>
 
+#include "ae_steam_lists_rules.h"
+
 struct steam_ae_status
 {
 	int session;  /* 0 out, 1 connecting, 2 Steam Guard, 3 signing in, 4 in, 5 unavailable */
@@ -127,5 +129,14 @@ int steam_downloads_ae_collection_item(uint64_t id, struct steam_ae_collection_i
 /* the item's Workshop picture (a PREVIEW_SIDE square of 0xAARRGGBB pixels, copied when pixels is not NULL), or 0 while there is none;
 asking is how the client fetches it, one picture at a time */
 int steam_downloads_ae_collection_picture(uint64_t id, uint32_t *pixels);
+
+/* the community server's lists (SHOW: SERVER LISTS on the desktop): asked for (force: even when the ones held are not old; nothing
+is asked with the community services off, and never a request without their consent), and read: the state
+(AE_STEAM_LISTS_STATE_*), up to list_max lists with their items copied into items (up to item_max; a list whose items do not fit
+is left out), the number of lists, *item_count the items copied. Defined with AE_STEAM_LISTS_BRIDGE */
+#define AE_STEAM_LISTS_BRIDGE 1
+void steam_downloads_ae_lists_ask(int force);
+int steam_downloads_ae_lists_read(int *state, struct ae_steam_list *lists, int list_max, struct ae_steam_list_item *items,
+	int item_max, int *item_count);
 
 #endif

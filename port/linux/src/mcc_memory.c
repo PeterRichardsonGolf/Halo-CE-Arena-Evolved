@@ -158,6 +158,13 @@ static void mcc_window_dispose(void)
 }
 #endif
 
+#if defined(HALO_WINDOWS) && defined(HALO_64BIT)
+/* (windows_startup calls it in every Windows build: the 64-bit one holds no early window to report) */
+void mcc_memory_log_startup(void)
+{
+}
+#endif
+
 void *mcc_memory_reserve(uint32_t address, uint32_t size)
 {
 #ifdef MCC_MEMORY_ANDROID_HOST

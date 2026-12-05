@@ -136,11 +136,11 @@
 		<string text="Pull the HUD in from the screen's edges, for\nTVs that cut the picture."/>
 		<string text="With the multiplayer game timer on: words under\nthe clock, LEFT and PLAYED."/>
 		<string text="A timer for your own camo or overshield."/>
-		<string text="Medals you earn, shown in your view."/>
-		<string text="With MEDALS on. UNIVERSAL: by your reticle.\nMCC: larger, on the left."/>
-		<string text="Everyone's kills listed on your HUD, in place of\nthe game's kill messages."/>
+		<string text="Multiplayer medals you earn, shown in your\nview."/>
+		<string text="Multiplayer: with MEDALS on. UNIVERSAL: by your\nreticle. MCC: larger, on the left."/>
+		<string text="Multiplayer: everyone's kills listed on your HUD,\nin place of the game's kill messages."/>
 		<string text="Team games: a cross where a teammate fell, until\nthey respawn."/>
-		<string text="Players who left stay on the scoreboard, greyed."/>
+		<string text="Players who left stay on the scoreboard, greyed.\nHUD STYLE AE, or split screen."/>
 		<string text="The color of the scoreboard's backing panel."/>
 	</strings>
 </menus>

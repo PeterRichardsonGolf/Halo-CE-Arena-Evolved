@@ -1014,7 +1014,11 @@ static void check(struct ae_dev_cmd *cmd)
 				bad = n < 4 || !whole_number(cmd->word[2], 1, 4, &player);
 				at = 3;
 			}
-			bad = bad || n < at + 1 || !same_text(cmd->word[at], "find");
+			/* (menu settings [player <1-4>] row <key>: the group of that row opened with the row focused) */
+			if (!bad && n >= at + 1 && same_text(cmd->word[at], "row"))
+				bad = n != at + 2 || !cmd->word[at + 1][0];
+			else
+				bad = bad || n < at + 1 || !same_text(cmd->word[at], "find");
 			cmd->number = player - 1;
 			break;
 		}

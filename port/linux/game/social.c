@@ -101,7 +101,7 @@ int p2p_invite_link(char *link, int size);
 int p2p_hosting_internet(void);
 int p2p_hosting_listed(void);
 int p2p_hosting_password(void);
-int p2p_joined_invite(char *link, int size, char *host_key, int key_size, int *listed, int *locked);
+int p2p_joined_invite_details(char *link, int link_size, char *host_key, int key_size, int *listed, int *locked); /* (p2p.h) */
 
 /* ---------- constants */
 
@@ -1679,7 +1679,7 @@ static void social_presence_join(
 		int joined_listed = 0;
 		int joined_locked = 0;
 
-		if (p2p_joined_invite(invite, sizeof(invite), host_key, sizeof(host_key), &joined_listed, &joined_locked))
+		if (p2p_joined_invite_details(invite, sizeof(invite), host_key, sizeof(host_key), &joined_listed, &joined_locked))
 		{
 			listed = joined_listed != 0;
 			locked = joined_locked != 0;
@@ -1736,7 +1736,7 @@ static boolean social_joined_invite_make(
 	int joined_locked = 0;
 	boolean listed, locked;
 
-	if (!p2p_joined_invite(invite->link, sizeof(invite->link), host_key, sizeof(host_key), &joined_listed,
+	if (!p2p_joined_invite_details(invite->link, sizeof(invite->link), host_key, sizeof(host_key), &joined_listed,
 		&joined_locked))
 	{
 		invite->link[0] = 0;

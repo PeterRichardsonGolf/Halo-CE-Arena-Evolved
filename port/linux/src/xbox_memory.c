@@ -77,6 +77,12 @@ build reads HALO_WINDOW_BASE (below) */
 unsigned long platform_contiguous_base = 0x80000000UL;
 unsigned long platform_contiguous_size = PLATFORM_CONTIGUOUS_MINIMUM;
 #endif
+#if defined(HALO_ANDROID) && !defined(HALO_WINDOW_REBASE) && !defined(HALO_64BIT)
+/* the Android guest: its window is where it was linked (the host holds it there: port/android/include/halo_android_abi.h), and
+the guest's runtime stores what the host says (guest_start.c), which is that */
+unsigned long platform_contiguous_base = 0x80000000UL;
+unsigned long platform_contiguous_size = 0x08000000UL;
+#endif
 #ifdef HALO_64BIT
 
 unsigned int platform_host_page_size = PAGE_SIZE_BYTES;

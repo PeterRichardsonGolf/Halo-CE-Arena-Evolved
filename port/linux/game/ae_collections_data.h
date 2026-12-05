@@ -26,7 +26,14 @@ struct ae_coll_model
 	int empty;
 	/* free_bytes is a real reading: 0 is not known here (the downloader checks each map before it starts) */
 	int free_known;
+	/* where the rows come from (AE_COLL_SOURCE_*); for the server lists, what the view says (ae_collections_rules.h's
+	AE_SERVER_LISTS_*) */
+	int source;
+	int lists_state;
 };
+
+/* the rows are Workshop collections (Steam's), or a community server's lists */
+enum { AE_COLL_SOURCE_STEAM, AE_COLL_SOURCE_SERVER_LISTS };
 
 /* SORT's values on the list */
 enum { AE_COLL_SORT_PLAYLISTS, AE_COLL_SORT_NAME, AE_COLL_SORT_SIZE, AE_COLL_SORTS };
@@ -45,11 +52,23 @@ enum
 	AE_COLL_SCENE_CONFIRM_GET,
 	AE_COLL_SCENE_CONFIRM_REMOVE,
 	AE_COLL_SCENE_NO_ROOM,
+	/* SHOW: SERVER LISTS, in the order of the hub's AE_HUB_STATE_SERVER_LISTS*: the lists, the community services off, the
+	lists being asked for, none kept, the asking failed, one list opened with its get focused */
+	AE_COLL_SCENE_SERVER_LISTS,
+	AE_COLL_SCENE_SERVER_LISTS_OFF,
+	AE_COLL_SCENE_SERVER_LISTS_LOADING,
+	AE_COLL_SCENE_SERVER_LISTS_EMPTY,
+	AE_COLL_SCENE_SERVER_LISTS_FAILED,
+	AE_COLL_SCENE_SERVER_LIST,
 	AE_COLL_SCENES
 };
 /* the real model: read again at most once a second (or when asked with force); asks Steam for the collections and, when
 signed in, for the maps' sizes */
 void ae_coll_data_read(struct ae_coll_model *model, int sort, int force);
+/* the community server's lists as a model (SHOW: SERVER LISTS): read at most once a second; ask: 0 nothing is asked, 1 the
+lists are asked for when none are here yet, the asking failed or they are old, 2 asked now. Nothing is asked unless the
+community services are on */
+void ae_coll_data_read_server_lists(struct ae_coll_model *model, int sort, int ask);
 /* a made-up model for a scene */
 void ae_coll_data_stage(struct ae_coll_model *model, int scene, int sort);
 

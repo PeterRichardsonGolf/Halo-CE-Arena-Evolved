@@ -51,6 +51,9 @@ struct ae_coll
 {
 	char id[AE_COLL_ID];
 	char name[AE_COLL_NAME];
+	/* a community server's list (SHOW: SERVER LISTS): the server it names and its description ("" for a collection) */
+	char server[64];
+	char description[320];
 	/* one of the two the offline playlists play */
 	int playlist;
 	int count;
@@ -82,6 +85,23 @@ struct ae_coll_summary
 };
 
 void ae_coll_summarize(struct ae_coll const *coll, struct ae_coll_summary *summary);
+
+/* ---------- SHOW: SERVER LISTS */
+
+/* what the view says, in this order of precedence: the community services are off (consent), the lists are being asked
+for, the asking failed, the server keeps none, or there are lists */
+enum { AE_SERVER_LISTS_OFF, AE_SERVER_LISTS_LOADING, AE_SERVER_LISTS_FAILED, AE_SERVER_LISTS_EMPTY, AE_SERVER_LISTS_READY };
+int ae_server_lists_state(int consent, int loading, int failed, int count);
+/* how many of a server's lists the view keeps (the first AE_COLL_MOST, in the server's order) */
+int ae_coll_lists_kept(int list_count);
+/* whether a list has more maps than the view holds (it is listed, not opened) */
+int ae_coll_list_cut(int item_count);
+/* a list item's number as the digits of its id */
+void ae_coll_item_id_text(unsigned long long number, char *text, int size);
+/* a list item's title: Steam's when the client knows it, else the list's, else "Workshop item <id>" */
+void ae_coll_item_title(char const *steam_title, char const *list_title, char const *id, char *text, int size);
+/* a text of the server's cut to size, printable ASCII only */
+void ae_coll_text_copy(char const *from, char *to, int size);
 
 /* "96 MB", "1.8 GB"; "" for 0 */
 void ae_coll_size_text(unsigned long long bytes, char *text, int size);

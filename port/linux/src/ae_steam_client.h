@@ -68,6 +68,12 @@ int ae_steam_client_qr_dark(int x, int y);
 /* the community server's Workshop lists read (ae_steam_lists_rules.h's format): the lists and items into the tables given,
 the count of lists or a negative AE_STEAM_LISTS_* when the text is not lists; text is cut up */
 int ae_steam_client_lists_parse(char *text, void *lists, int list_maximum, void *items, int item_maximum, int *item_count);
+/* the same lists as the client holds them (SHOW: SERVER LISTS): asked for from the community server when the services are on
+(force: even when the ones held are not old; the client asks nothing with the services off), and read: the state
+(AE_STEAM_LISTS_STATE_*), up to list_maximum lists and item_maximum items copied (a list whose items do not fit is left out),
+the number of lists, or a negative number when there is nothing to read; *item_count the items copied */
+void ae_steam_client_lists_ask(int force);
+int ae_steam_client_lists_read(int *state, void *lists, int list_maximum, void *items, int item_maximum, int *item_count);
 void ae_steam_client_log_out(void);
 void ae_steam_client_download_shared(void);
 void ae_steam_client_cancel_shared(void);
@@ -142,6 +148,10 @@ static inline int ae_steam_client_qr_dark(int x, int y) { (void)x; (void)y; retu
 static inline int ae_steam_client_lists_parse(char *text, void *lists, int list_maximum, void *items, int item_maximum,
 	int *item_count)
 { (void)text; (void)lists; (void)list_maximum; (void)items; (void)item_maximum; *item_count = 0; return AE_STEAM_LISTS_NOT_LISTS; }
+static inline void ae_steam_client_lists_ask(int force) { (void)force; }
+static inline int ae_steam_client_lists_read(int *state, void *lists, int list_maximum, void *items, int item_maximum,
+	int *item_count)
+{ (void)lists; (void)list_maximum; (void)items; (void)item_maximum; *state = AE_STEAM_LISTS_STATE_OFF; *item_count = 0; return 0; }
 static inline void ae_steam_client_log_out(void) {}
 static inline void ae_steam_client_download_shared(void) {}
 static inline void ae_steam_client_cancel_shared(void) {}

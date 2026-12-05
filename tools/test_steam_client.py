@@ -426,3 +426,24 @@ def test_manifest_refused(client, tmp_path, bad):
 def test_manifest_malformed_metadata_refused(client, tmp_path):
     good = mapping(b"b.json", 10, chunk_record(0, 10))
     assert parse(client, tmp_path, manifest_bytes(good, metadata=varint(4 << 3 | 2) + varint(50))).startswith("fail ")
+
+
+def test_server_lists_ask_only_with_the_consent(client):
+    assert run(client, "lists-ask", 0).decode().strip() == "want 0"
+    assert run(client, "lists-ask", 1).decode().strip() == "want 1"
+
+
+def test_server_lists_read_is_bounded(client):
+    # (consent off: the lists are not shown, whatever the model holds)
+    off = run(client, "lists-read", 0, 4, 8).decode().split("\n")
+    assert off[0] == "state 0 lists 0 items 0 names -1 canary 1"
+    # (a list past the model's items and one with a negative count are refused; a list that does not fit is left out;
+    # the over-long name and titles are cut at their fields and the buffers' canaries stay)
+    ok = run(client, "lists-read", 1, 4, 8).decode().split("\n")
+    assert ok[0] == "state 3 lists 2 items 5 names 95 canary 1"
+    assert "item 100 title 95" in ok and "list a/one first 0 count 2" in ok and "list c/big first 2 count 3" in ok
+    assert not any(line.startswith("list b/past") or line.startswith("list d/neg") for line in ok)
+    small = run(client, "lists-read", 1, 4, 2).decode().split("\n")
+    assert small[0] == "state 3 lists 1 items 2 names 95 canary 1"
+    one = run(client, "lists-read", 1, 1, 8).decode().split("\n")
+    assert one[0].startswith("state 3 lists 1 ")

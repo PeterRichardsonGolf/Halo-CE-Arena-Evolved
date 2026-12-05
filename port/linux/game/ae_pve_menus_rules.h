@@ -102,16 +102,8 @@ long ae_pve_menus_day(int year, int month, int month_day);
 /* when a saved game was kept: "TODAY 21:14", "YESTERDAY", else "12 NOV 2026" (day numbers are days since any fixed day) */
 void ae_pve_menus_when_text(long day, long today, int hour, int minute, int month, int year, int month_day, char *text, size_t size);
 
-/* ---------- the end card's presses */
+/* ---------- the end card */
 
-/* what A does on the shown card: the next player's card, the next mission, or the finish */
-enum { AE_PVEM_CARD_NEXT_PLAYER, AE_PVEM_CARD_NEXT_MISSION, AE_PVEM_CARD_FINISH };
-struct ae_pve_menus_press { int primed, held; };
-/* one frame: down is whether A or B is held. 1 once on a new press (a button held when the card appeared is not one) */
-int ae_pve_menus_press_step(struct ae_pve_menus_press *press, int down);
-/* the action of A on the card index (0 first) of count, in the last mission or not */
-int ae_pve_menus_card_a(int index, int count, int last_mission);
-const char *ae_pve_menus_card_a_word(int action);
 /* the title's sub-line: "<MISSION> * <DIFFICULTY> * n SKULLS" with the separator dot */
 void ae_pve_menus_card_sub(const char *mission, const char *difficulty, int skulls, char *text, size_t size);
 

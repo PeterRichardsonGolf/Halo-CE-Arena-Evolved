@@ -11,6 +11,7 @@ The collections page's model. See ae_collections_data.h.
 #include "../src/ae_mcc.h"
 #include "../src/ae_mcc_workshop.h"
 #include "../src/ae_steam_client.h"
+#include "../src/ae_steam_lists_rules.h"
 #include "ae_collections_data.h"
 #include "ae_decimal.h"
 #include "ae_motion.h"
@@ -92,6 +93,56 @@ static int catalog_find(int count, char const *id)
 	return -1;
 }
 
+int community_net_enabled(void);
+
+/* one map of a collection or list as the page shows it: Steam's size and title when the client knows them, whether this PC
+has it (the catalog), and the queue; list_title is the community list's own name for it ("" for a collection). 1 when
+Steam has not told of it yet (its details are asked for) */
+static int item_fill(struct ae_coll_item *entry, char const *id, char const *list_title, int catalog_count,
+	unsigned long long *asked_id)
+{
+	struct ae_steam_collection_item client;
+	int place = catalog_find(catalog_count, id), unknown = 0;
+
+	memset(entry, 0, sizeof(*entry));
+	snprintf(entry->id, AE_COLL_ID, "%s", id);
+	*asked_id = ae_decimal_u64(entry->id);
+	(void)ae_steam_client_collection_item(*asked_id, &client);
+	if (client.known)
+	{
+		/* (a size Steam gives is bounded: 64 GiB a map at the most) */
+		entry->size = client.size < (64ull << 30) ? client.size : (64ull << 30);
+		snprintf(entry->title, sizeof(entry->title), "%s", client.title);
+	}
+	else
+	{
+		unknown = 1;
+		entry->failed = client.failed;
+	}
+	if (place >= 0)
+	{
+		entry->state = client.outdated ? AE_COLL_ITEM_UPDATE : AE_COLL_ITEM_PRESENT;
+		/* (only a package the game's own downloader recorded can be removed here: Steam's folder, or one put in the
+		game's folder by hand, stays) */
+		entry->steam_owned = client.recorded ? 0 : in_games_folder(catalog[place].path) ? 2 : 1;
+		entry->failed = 0;
+		snprintf(entry->picture_name, sizeof(entry->picture_name), "%s@ws%s", catalog[place].name, entry->id);
+		if (!entry->title[0])
+			snprintf(entry->title, sizeof(entry->title), "%s", catalog[place].item_title[0] ? catalog[place].item_title :
+				catalog[place].title);
+	}
+	if (client.getting)
+	{
+		entry->state = AE_COLL_ITEM_GETTING;
+		entry->percent = client.percent;
+	}
+	else if (client.queued)
+		entry->state = AE_COLL_ITEM_WAITING;
+	if (!entry->title[0])
+		ae_coll_item_title("", list_title, entry->id, entry->title, (int)sizeof(entry->title));
+	return unknown;
+}
+
 void ae_coll_data_read(struct ae_coll_model *model, int sort, int force)
 {
 	static unsigned long last;
@@ -139,46 +190,7 @@ void ae_coll_data_read(struct ae_coll_model *model, int sort, int force)
 		coll->playlist = is_playlist(coll->id);
 		for (item = 0; item < count; item++)
 		{
-			struct ae_coll_item *entry = &coll->items[coll->count];
-			struct ae_steam_collection_item client;
-			int place = catalog_find(catalog_count, ids[item]);
-
-			memset(entry, 0, sizeof(*entry));
-			snprintf(entry->id, AE_COLL_ID, "%s", ids[item]);
-			asked_ids[coll->count] = ae_decimal_u64(entry->id);
-			(void)ae_steam_client_collection_item(asked_ids[coll->count], &client);
-			if (client.known)
-			{
-				/* (a size Steam gives is bounded: 64 GiB a map at the most) */
-				entry->size = client.size < (64ull << 30) ? client.size : (64ull << 30);
-				snprintf(entry->title, sizeof(entry->title), "%s", client.title);
-			}
-			else
-			{
-				unknown++;
-				entry->failed = client.failed;
-			}
-			if (place >= 0)
-			{
-				entry->state = client.outdated ? AE_COLL_ITEM_UPDATE : AE_COLL_ITEM_PRESENT;
-				/* (only a package the game's own downloader recorded can be removed here: Steam's folder, or one put in the
-				game's folder by hand, stays) */
-				entry->steam_owned = client.recorded ? 0 : in_games_folder(catalog[place].path) ? 2 : 1;
-				entry->failed = 0;
-				snprintf(entry->picture_name, sizeof(entry->picture_name), "%s@ws%s", catalog[place].name, entry->id);
-				if (!entry->title[0])
-					snprintf(entry->title, sizeof(entry->title), "%s", catalog[place].item_title[0] ? catalog[place].item_title :
-						catalog[place].title);
-			}
-			if (client.getting)
-			{
-				entry->state = AE_COLL_ITEM_GETTING;
-				entry->percent = client.percent;
-			}
-			else if (client.queued)
-				entry->state = AE_COLL_ITEM_WAITING;
-			if (!entry->title[0])
-				snprintf(entry->title, sizeof(entry->title), "Workshop item %s", entry->id);
+			unknown += item_fill(&coll->items[coll->count], ids[item], "", catalog_count, &asked_ids[coll->count]);
 			coll->count++;
 		}
 		if (unknown && model->signed_in && !asked)
@@ -186,6 +198,90 @@ void ae_coll_data_read(struct ae_coll_model *model, int sort, int force)
 			ae_steam_client_collection_ask(asked_ids, coll->count);
 			asked = 1;
 		}
+		model->count++;
+	}
+	sort_model(model, sort);
+}
+
+/* the community server's lists: what the client holds of them, as collections (the first AE_COLL_MOST lists, each with up to
+AE_COLL_ITEMS maps; a longer one is listed and not opened). Every number, count and text is bounded by the client's tables and
+copied here to the sizes of the model */
+enum { LISTS_READ_ITEMS = AE_COLL_MOST * AE_COLL_ITEMS };
+
+void ae_coll_data_read_server_lists(struct ae_coll_model *model, int sort, int ask)
+{
+	static struct ae_steam_list *lists;
+	static struct ae_steam_list_item *list_items;
+	static unsigned long last;
+	static int valid;
+	struct ae_steam_status status;
+	unsigned long long asked_ids[AE_COLL_ITEMS];
+	unsigned long now = ae_motion_now();
+	int consent = community_net_enabled(), state = AE_STEAM_LISTS_STATE_OFF, count = 0, item_total = 0, index, catalog_count;
+
+	if (ask && consent)
+		ae_steam_client_lists_ask(ask == 2);
+	if (valid && !ask && now - last < 1000ul)
+		return;
+	valid = 1;
+	last = now;
+	if (!lists)
+		lists = malloc(sizeof(*lists) * AE_COLL_MOST);
+	if (!list_items)
+		list_items = malloc(sizeof(*list_items) * LISTS_READ_ITEMS);
+	memset(model, 0, sizeof(*model));
+	model->source = AE_COLL_SOURCE_SERVER_LISTS;
+	ae_steam_client_status(&status);
+	model->signed_in = status.session == AE_STEAM_SESSION_IN;
+	model->free_bytes = ae_mcc_workshop_free_bytes();
+	model->free_known = model->free_bytes != 0;
+	if (consent && lists && list_items)
+		count = ae_steam_client_lists_read(&state, lists, AE_COLL_MOST, list_items, LISTS_READ_ITEMS, &item_total);
+	if (count < 0 || item_total < 0)
+		count = item_total = 0;
+	count = ae_coll_lists_kept(count);
+	model->lists_state = ae_server_lists_state(consent, state == AE_STEAM_LISTS_STATE_LOADING,
+		state == AE_STEAM_LISTS_STATE_FAILED, count);
+	if (model->lists_state != AE_SERVER_LISTS_READY)
+		return;
+	if (!catalog)
+		catalog = malloc(sizeof(*catalog) * CATALOG_MOST);
+	catalog_count = catalog ? ae_mcc_workshop_catalog_copy(catalog, CATALOG_MOST) : 0;
+	for (index = 0; index < count; index++)
+	{
+		struct ae_steam_list const *list = &lists[index];
+		struct ae_coll *coll = &model->colls[model->count];
+		int item, first = list->first, items = list->count, unknown = 0;
+
+		if (first < 0 || items < 0 || first > item_total || items > item_total - first)
+			continue;
+		memset(coll, 0, sizeof(*coll));
+		ae_coll_text_copy(list->id, coll->id, AE_COLL_ID);
+		{
+			char name[96];
+
+			ae_coll_text_copy(list->name, name, (int)sizeof(name));
+			ae_coll_display_name(name, coll->name, AE_COLL_NAME);
+		}
+		ae_coll_text_copy(list->server, coll->server, (int)sizeof(coll->server));
+		ae_coll_text_copy(list->description, coll->description, (int)sizeof(coll->description));
+		if (!coll->id[0])
+			continue;
+		coll->cut = ae_coll_list_cut(items);
+		if (items > AE_COLL_ITEMS)
+			items = AE_COLL_ITEMS;
+		for (item = 0; item < items; item++)
+		{
+			struct ae_steam_list_item const *entry = &list_items[first + item];
+			char id[AE_COLL_ID], title[AE_COLL_TITLE];
+
+			ae_coll_item_id_text((unsigned long long)entry->id, id, (int)sizeof(id));
+			ae_coll_text_copy(entry->title, title, (int)sizeof(title));
+			unknown += item_fill(&coll->items[coll->count], id, title, catalog_count, &asked_ids[coll->count]);
+			coll->count++;
+		}
+		if (unknown && model->signed_in)
+			ae_steam_client_collection_ask(asked_ids, coll->count);
 		model->count++;
 	}
 	sort_model(model, sort);
@@ -299,9 +395,56 @@ static void stage_filler(struct ae_coll *coll, char const *id, char const *name,
 	}
 }
 
+/* made-up lists of a community server: two on one server, one on another (generic names, nothing is read or sent) */
+static void stage_server_lists(struct ae_coll_model *model, int scene, int sort)
+{
+	static char const *const small[] = { "Hektik", "Ascetic", "Cold Shoulder", "Narrows", "Rubble" };
+	static char const *const big[] = { "Gothra", "Warren", "Fissure Fall", "Intensity" };
+	int index;
+
+	model->source = AE_COLL_SOURCE_SERVER_LISTS;
+	model->signed_in = 1;
+	model->free_known = 1;
+	model->free_bytes = 41000ull * 1000000ull;
+	model->lists_state = scene == AE_COLL_SCENE_SERVER_LISTS_OFF ? AE_SERVER_LISTS_OFF :
+		scene == AE_COLL_SCENE_SERVER_LISTS_LOADING ? AE_SERVER_LISTS_LOADING :
+		scene == AE_COLL_SCENE_SERVER_LISTS_FAILED ? AE_SERVER_LISTS_FAILED :
+		scene == AE_COLL_SCENE_SERVER_LISTS_EMPTY ? AE_SERVER_LISTS_EMPTY : AE_SERVER_LISTS_READY;
+	if (model->lists_state != AE_SERVER_LISTS_READY)
+		return;
+	memset(&model->colls[0], 0, sizeof(model->colls[0]));
+	snprintf(model->colls[0].id, AE_COLL_ID, "test-small");
+	snprintf(model->colls[0].name, AE_COLL_NAME, "TEST LIST: SMALL MAPS");
+	snprintf(model->colls[0].server, sizeof(model->colls[0].server), "community.example");
+	snprintf(model->colls[0].description, sizeof(model->colls[0].description), "Small maps the players of this server picked.");
+	for (index = 0; index < 5; index++)
+		stage_item(&model->colls[0], small[index], 40ull + (unsigned long long)index * 7ull,
+			index < 2 ? AE_COLL_ITEM_PRESENT : AE_COLL_ITEM_ABSENT);
+	memset(&model->colls[1], 0, sizeof(model->colls[1]));
+	snprintf(model->colls[1].id, AE_COLL_ID, "test-big");
+	snprintf(model->colls[1].name, AE_COLL_NAME, "TEST LIST: BIG MAPS");
+	snprintf(model->colls[1].server, sizeof(model->colls[1].server), "community.example");
+	snprintf(model->colls[1].description, sizeof(model->colls[1].description), "Larger maps for bigger games.");
+	for (index = 0; index < 4; index++)
+		stage_item(&model->colls[1], big[index], 110ull + (unsigned long long)index * 13ull, AE_COLL_ITEM_ABSENT);
+	memset(&model->colls[2], 0, sizeof(model->colls[2]));
+	snprintf(model->colls[2].id, AE_COLL_ID, "test-night");
+	snprintf(model->colls[2].name, AE_COLL_NAME, "TEST LIST: NIGHT MAPS");
+	snprintf(model->colls[2].server, sizeof(model->colls[2].server), "second.example");
+	for (index = 0; index < 3; index++)
+		stage_item(&model->colls[2], small[index + 2], 60ull + (unsigned long long)index * 9ull, AE_COLL_ITEM_ABSENT);
+	model->count = 3;
+	(void)sort;
+}
+
 void ae_coll_data_stage(struct ae_coll_model *model, int scene, int sort)
 {
 	memset(model, 0, sizeof(*model));
+	if (scene >= AE_COLL_SCENE_SERVER_LISTS)
+	{
+		stage_server_lists(model, scene, sort);
+		return;
+	}
 	model->signed_in = scene != AE_COLL_SCENE_NONE;
 	model->free_known = 1;
 	model->free_bytes = scene == AE_COLL_SCENE_NO_ROOM ? 900ull * 1000000ull : 41000ull * 1000000ull;

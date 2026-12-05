@@ -420,6 +420,13 @@ static void rest_tests(void)
 	CHECK(ok("menu settings find inv", 1) && cmd.number == 0);
 	CHECK(ok("menu settings player 3 find", 1) && cmd.number == 2 && cmd.rest[0] == 0);
 	CHECK(!ok("menu settings player 5 find x", 1) && !ok("menu settings player find x", 1));
+	/* menu settings [player <1-4>] row <key> */
+	CHECK(ok("menu settings row display.arena_menus", 1) && cmd.id == AE_DEV_CMD_MENU && cmd.number == 0 &&
+		!strcmp(cmd.word[2], "display.arena_menus"));
+	CHECK(ok("menu settings player 2 row display.custom_hud", 1) && cmd.number == 1 && !strcmp(cmd.word[4], "display.custom_hud"));
+	CHECK(!ok("menu settings row", 1) && !ok("menu settings player 2 row", 1) && !ok("menu settings row a b", 1));
+	CHECK(ok("menu steam qr", 1) && ok("menu steam qr-failed", 1) && ok("menu steam qr-new", 1) && ok("menu steam qr-approved", 1));
+	CHECK(ok("menu maps workshop server-lists-off", 1) && ok("menu maps workshop server-list", 1));
 	CHECK(!ok("menu settings", 1) && !ok("menu", 1) && !ok("menu video find x", 1) && !ok("menu settings look x", 1));
 	/* (0.9.3) social: exp, reset, match, mode, roster, pending, maps; number = the local player (0-3), seed = the amount */
 	CHECK(ok("social exp team-slayer 37", 1) && cmd.id == AE_DEV_CMD_SOCIAL && cmd.number == 0 && cmd.seed == 37 &&

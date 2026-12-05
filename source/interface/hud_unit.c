@@ -946,7 +946,7 @@ void hud_render_unit_interface(
 
 			unit_count--;
 			hud_unit = unit_try_and_get(unit_indices[unit_count]);
-			ae_panels_hide_ce((unit_count == 0 || ae_seat_panel_takes_hud(unit_indices[unit_count], unit_indices[0])) && hud_unit != NULL && unit_hud_indices[unit_count] != NONE); /* AE hook */
+			ae_panels_hide_ce((unit_count == 0 || ae_seat_panel_takes_hud(unit_indices[unit_count], unit_indices[0])) && hud_unit != NULL && unit_hud_indices[unit_count] != NONE && !ae_custom_hud_group_shows(AE_CUSTOM_HUD_UNIT, unit_hud_indices[unit_count])); /* AE hook */
 
 			if (hud_unit && unit_hud_indices[unit_count] != NONE)
 			{

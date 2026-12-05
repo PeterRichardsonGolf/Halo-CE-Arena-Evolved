@@ -70,10 +70,19 @@ typedef char ae_steam_status_size_check[(sizeof(struct ae_steam_status) == 1544 
 /* the pages the screen shows */
 enum
 {
-	AE_STEAM_PAGE_OUT, AE_STEAM_PAGE_SIGNING_IN, AE_STEAM_PAGE_GUARD_CODE, AE_STEAM_PAGE_GUARD_APP, AE_STEAM_PAGE_IN
+	AE_STEAM_PAGE_OUT, AE_STEAM_PAGE_SIGNING_IN, AE_STEAM_PAGE_GUARD_CODE, AE_STEAM_PAGE_GUARD_APP, AE_STEAM_PAGE_IN,
+	/* the QR code sign-in's page (ae_steam_page_qr): never the client's own page */
+	AE_STEAM_PAGE_QR
 };
 /* the page the client's state is on; code_instead: the player asked to type a code where the app could approve it */
 int ae_steam_page(struct ae_steam_status const *status, int code_instead);
+/* the page with the QR code sign-in's state (ae_steam_client_qr_state's AE_STEAM_QR_*) taken in: the QR page while the
+code waits or was approved (until the session is in), and after a failure until the player moves on (dismissed); else
+the page given */
+int ae_steam_page_qr(int page, int qr_state, int dismissed);
+/* the whole pixels a QR code's module is drawn with: the code's side in modules and its four-module quiet zone each side
+in the largest whole number of pixels that fits panel_px, never under 3 */
+int ae_steam_qr_module_px(int side_modules, float panel_px);
 /* the signing-in page's line while nothing is under way with Steam: what is being waited for, or NULL (the page is
 about a sign-in with Steam) */
 char const *ae_steam_checking_text(struct ae_steam_status const *status);
@@ -153,7 +162,10 @@ enum
 {
 	AE_STEAM_STAGE_SIGNED_OUT, AE_STEAM_STAGE_TYPING, AE_STEAM_STAGE_GUARD_CODE, AE_STEAM_STAGE_GUARD_APP,
 	AE_STEAM_STAGE_MISSING, AE_STEAM_STAGE_DOWNLOADING, AE_STEAM_STAGE_READY, AE_STEAM_STAGE_WORKSHOP,
-	AE_STEAM_STAGE_WRONG_PASSWORD, AE_STEAM_STAGE_NOT_OWNED, AE_STEAM_STAGE_LOGOUT, AE_STEAM_STAGES
+	AE_STEAM_STAGE_WRONG_PASSWORD, AE_STEAM_STAGE_NOT_OWNED, AE_STEAM_STAGE_LOGOUT,
+	/* the QR sign-in page: a code waiting, a new code made, approved, failed (a made-up code, nothing sent) */
+	AE_STEAM_STAGE_QR, AE_STEAM_STAGE_QR_NEW, AE_STEAM_STAGE_QR_APPROVED, AE_STEAM_STAGE_QR_FAILED,
+	AE_STEAM_STAGES
 };
 enum { AE_STEAM_STAGE_ITEMS = 12 };
 /* the stage a word names (any case); 1 and *stage, or 0 */

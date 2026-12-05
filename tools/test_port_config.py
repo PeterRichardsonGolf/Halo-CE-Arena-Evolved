@@ -824,6 +824,18 @@ def test_control_binds_new_installs_only(program, directory, defaults, kind):
 			check(re.search(rf'^{key} = "{wanted}"$', case.text(), re.M), f"binds/{how}: {key} not a value in the file")
 
 
+def test_hud_keys_listed_once(program, directory, defaults, kind):
+	"""the menus' HUD keys are each in the table once, with their defaults ("off", and "" for the saved HUD STYLE)"""
+	source = (ROOT / "port/linux/src/port_config.c").read_text()
+	rows = re.findall(r'^\t\{ "([a-z_.0-9]+)", _config_\w+, "((?:[^"\\]|\\.)*)"', source, re.M)
+	names = [name for name, _ in rows]
+	for key in ("display.custom_hud", "display.hud_style_before_classic"):
+		check(names.count(key) == 1, key + " is not listed once")
+	table = dict(rows)
+	check(table.get("display.custom_hud") == '\\"off\\"', "display.custom_hud default")
+	check(table.get("display.hud_style_before_classic") == '\\"\\"', "display.hud_style_before_classic default")
+
+
 def main():
 	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
@@ -837,7 +849,8 @@ def main():
 				test_readded_by_older_version, test_before_config_version, test_renamed_setting,
 				test_target_framerate_carry_over,
 				test_new_defaults_of_a_077_file, test_mouse_style_new_installs_only,
-				test_control_binds_new_installs_only, test_stock_graphics_new_installs_only):
+				test_control_binds_new_installs_only, test_stock_graphics_new_installs_only,
+				test_hud_keys_listed_once):
 				try:
 					test(program, directory / kind / "cases", DEFAULTS[kind], kind)
 					print(f"ok   {kind}: {test.__name__}")

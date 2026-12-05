@@ -31,9 +31,12 @@ asked", "code asked", "sign-in cancelled", "log out asked", "download asked / ca
 #include "../src/ae_cover_rules.h"
 #include "../src/ae_mcc.h"
 #include "../src/ae_steam_client.h"
+#include "../src/ae_steam_qr_matrix.h"
+#include "../src/ae_steam_qr_rules.h"
 #include "ae_motion.h"
 #include "ae_screen_steam.h"
 #include "ae_screen_maps_hub.h"
+#include "ae_screen_settings.h"
 #include "ae_setup_flow.h"
 #include "ae_sound.h"
 #include "ae_steam_rules.h"
@@ -46,6 +49,8 @@ asked", "code asked", "sign-in cancelled", "log out asked", "download asked / ca
 
 void platform_log(char const *format, ...);
 void platform_open_url(const char *url);
+int community_net_enabled(void);
+int community_net_address(char *server, int size);
 
 enum
 {
@@ -61,9 +66,11 @@ enum { F_ACCOUNT, F_PASSWORD, F_CODE, F_SEARCH, FIELDS };
 enum
 {
 	IT_NONE, IT_ACCOUNT, IT_PASSWORD, IT_SIGN_IN, IT_FILES, IT_WORKSHOP, IT_LOG_OUT, IT_CODE, IT_CODE_SIGN_IN, IT_CANCEL,
-	IT_CODE_INSTEAD, IT_SEARCH, IT_SORT, IT_LIST, IT_SHOW, IT_COLL, IT_COUNT
+	IT_CODE_INSTEAD, IT_SEARCH, IT_SORT, IT_LIST, IT_SHOW, IT_COLL, IT_QR, IT_QR_RETRY, IT_QR_BACK, IT_COUNT
 };
 enum { ITEMS_MOST = 12, LIST_ROWS = 7, TYPES = 3 };
+/* the largest code's side in modules (ae_steam_qr_matrix.h: version 10) and how long "made a new code" shows */
+enum { AE_STEAM_QR_SIDE_MAX = 57, QR_NEW_CODE_MS = 4000 };
 
 struct field
 {
@@ -103,6 +110,16 @@ static struct
 	int pending_logout;              /* DEV: the LOG OUT dialog to open on the first frame */
 	int pending_typing;              /* DEV: typing into this field on the first frame (-1 none) */
 	struct ae_rect type_chips[TYPES];
+	/* the QR code sign-in: the client's state and reason, the code's modules as last shown (a code stays on the page, dimmed,
+	once it is approved), when a new code showed, and whether the player moved on from a failure */
+	struct
+	{
+		int state, size, side, dismissed, focus_back, panel_logged;
+		unsigned serial, drawn_serial;
+		unsigned long new_until;
+		char reason[AE_STEAM_QR_REASON_SIZE];
+		unsigned char modules[AE_STEAM_QR_SIDE_MAX * AE_STEAM_QR_SIDE_MAX];
+	} qr;
 } S;
 
 static struct ae_screen_class const steam_class;
@@ -111,6 +128,9 @@ static int coll_active(void);
 static int coll_level(void);
 static void coll_reset(void);
 static void coll_show_step(int direction);
+static char const *coll_show_text(void);
+static int coll_lists_view(void);
+static void coll_lists_refresh(void);
 static void coll_sort_step(void);
 static char const *coll_sort_text(void);
 static void coll_accept(void);
@@ -142,9 +162,9 @@ static int system_kind(void)
 
 static char const *page_name(int page)
 {
-	static char const *const names[] = { "signed out", "signing in", "steam guard code", "steam guard app", "signed in" };
+	static char const *const names[] = { "signed out", "signing in", "steam guard code", "steam guard app", "signed in", "qr" };
 
-	return page >= 0 && page < 5 ? names[page] : "?";
+	return page >= 0 && page < 6 ? names[page] : "?";
 }
 
 /* ---------- the status */
@@ -408,6 +428,122 @@ static void typing_stop_keep(void)
 	ae_field_edit_end(&S.fields[field].edit, 1);
 }
 
+/* ---------- the QR code sign-in */
+
+/* the code's modules taken into the cache, from the client's (the one showing now) or a staged code's */
+static void qr_cache_from_client(int side)
+{
+	int x, y;
+
+	if (side <= 0 || side > AE_STEAM_QR_SIDE_MAX)
+		return;
+	memset(S.qr.modules, 0, sizeof(S.qr.modules));
+	for (y = 0; y < side; y++)
+		for (x = 0; x < side; x++)
+			S.qr.modules[y * AE_STEAM_QR_SIDE_MAX + x] = ae_steam_client_qr_dark(x, y) ? 1 : 0;
+	S.qr.side = side;
+}
+
+static void qr_cache_staged(void)
+{
+	memset(S.qr.modules, 0, sizeof(S.qr.modules));
+#if defined(HALO_STEAM_CLIENT)
+	/* (the encoder is part of the build with the Steam client: the others never open this page) */
+	{
+		unsigned char code[AE_STEAM_QR_BUFFER];
+		int side = ae_steam_qr_encode("ARENA EVOLVED TEST CODE", code), x, y;
+
+		if (side <= 0 || side > AE_STEAM_QR_SIDE_MAX)
+			return;
+		for (y = 0; y < side; y++)
+			for (x = 0; x < side; x++)
+				S.qr.modules[y * AE_STEAM_QR_SIDE_MAX + x] = ae_steam_qr_module(code, x, y) ? 1 : 0;
+		S.qr.side = side;
+		S.qr.size = side;
+	}
+#endif
+}
+
+/* once a frame: the client's QR state, its code's modules when a code (a new one) is showing */
+static void qr_fetch(void)
+{
+	char reason[AE_STEAM_QR_REASON_SIZE];
+	unsigned serial = 0;
+	int state, was = S.qr.state, size;
+
+	if (S.stage >= 0)
+		return;
+	reason[0] = 0;
+	state = ae_steam_client_qr_state(reason, (int)sizeof(reason));
+	size = ae_steam_client_qr_size(&serial);
+	S.qr.state = state;
+	S.qr.size = state == AE_STEAM_QR_WAITING ? size : 0;
+	snprintf(S.qr.reason, sizeof(S.qr.reason), "%s", reason);
+	if (state == AE_STEAM_QR_WAITING && size > 0 && (serial != S.qr.serial || !S.qr.side))
+	{
+		if (S.qr.serial && serial != S.qr.serial)
+		{
+			S.qr.new_until = ae_motion_now() + QR_NEW_CODE_MS;
+			platform_log("ae steam: qr new code");
+		}
+		S.qr.serial = serial;
+		qr_cache_from_client(size);
+	}
+	if (state == AE_STEAM_QR_IDLE)
+	{
+		S.qr.side = 0;
+		S.qr.serial = 0;
+		S.qr.drawn_serial = 0;
+		S.qr.panel_logged = 0;
+	}
+	if (state != was && state == AE_STEAM_QR_APPROVED)
+		platform_log("ae steam: qr approved");
+	else if (state != was && state == AE_STEAM_QR_FAILED)
+		platform_log("ae steam: qr failed");
+}
+
+/* the page the client's state is on, with the QR page taken in */
+static int page_now_of(void)
+{
+	int page = ae_steam_page(&S.status, S.code_instead);
+
+	return S.workshop ? page : ae_steam_page_qr(page, S.qr.state, S.qr.dismissed);
+}
+
+/* A on SIGN IN WITH A QR CODE or TRY AGAIN: Steam is asked for a code (a staged page makes its own, asks nothing) */
+static void qr_ask(void)
+{
+	platform_log("ae steam: qr asked");
+	S.qr.dismissed = 0;
+	S.qr.reason[0] = 0;
+	S.qr.new_until = 0;
+	if (client_live())
+	{
+		S.qr.side = 0;
+		S.qr.serial = 0;
+		ae_steam_client_qr_begin();
+	}
+	else
+	{
+		S.qr.state = AE_STEAM_QR_WAITING;
+		qr_cache_staged();
+	}
+	ae_sound_request(AE_SOUND_FORWARD, 0);
+}
+
+/* CANCEL SIGN-IN, B, Esc, BACK TO SIGN-IN: the code is given up, and the failure (if any) is not shown */
+static void qr_leave(void)
+{
+	platform_log("ae steam: qr cancelled");
+	if (client_live())
+		ae_steam_client_qr_cancel();
+	else
+		S.qr.state = AE_STEAM_QR_IDLE;
+	S.qr.dismissed = 1;
+	S.qr.focus_back = 1;
+	ae_sound_request(AE_SOUND_BACK, 0);
+}
+
 /* ---------- which items the page has */
 
 static int items_now(short *ids)
@@ -437,8 +573,18 @@ static int items_now(short *ids)
 		ids[count++] = IT_ACCOUNT;
 		ids[count++] = IT_PASSWORD;
 		ids[count++] = IT_SIGN_IN;
+		ids[count++] = IT_QR;
 		ids[count++] = IT_FILES;
 		ids[count++] = IT_WORKSHOP;
+		break;
+	case AE_STEAM_PAGE_QR:
+		if (S.qr.state == AE_STEAM_QR_FAILED)
+		{
+			ids[count++] = IT_QR_RETRY;
+			ids[count++] = IT_QR_BACK;
+		}
+		else
+			ids[count++] = IT_CANCEL;
 		break;
 	case AE_STEAM_PAGE_SIGNING_IN:
 		ids[count++] = IT_CANCEL;
@@ -472,6 +618,8 @@ static short default_focus(void)
 		return S.fields[F_ACCOUNT].text.length ? IT_PASSWORD : IT_ACCOUNT;
 	case AE_STEAM_PAGE_SIGNING_IN:
 		return IT_CANCEL;
+	case AE_STEAM_PAGE_QR:
+		return S.qr.state == AE_STEAM_QR_FAILED ? IT_QR_RETRY : IT_CANCEL;
 	case AE_STEAM_PAGE_GUARD_CODE:
 		return IT_CODE;
 	case AE_STEAM_PAGE_GUARD_APP:
@@ -855,7 +1003,17 @@ static void activate(short item, int device)
 		code_submit();
 		break;
 	case IT_CANCEL:
-		sign_in_cancel();
+		if (S.page == AE_STEAM_PAGE_QR)
+			qr_leave();
+		else
+			sign_in_cancel();
+		break;
+	case IT_QR:
+	case IT_QR_RETRY:
+		qr_ask();
+		break;
+	case IT_QR_BACK:
+		qr_leave();
 		break;
 	case IT_CODE_INSTEAD:
 		S.code_instead = 1;
@@ -1199,6 +1357,18 @@ static void card_for_page(struct card *card)
 	card->head_color = AE_COLOR_TITLE;
 	switch (S.page)
 	{
+	case AE_STEAM_PAGE_QR:
+		card->title = "SIGN IN WITH A QR CODE";
+		card->sections[0].label = "HOW";
+		card->sections[0].body = "Open the Steam app, go to Steam Guard and scan the code. Approve 'Arena Evolved' when it asks.";
+		card->sections[1].label = "NO PASSWORD HERE";
+		card->sections[1].body = "Your password never comes to this PC. You stay signed in the same way as with a password.";
+		card->sections[2].label = "NOT YOU?";
+		card->sections[2].body = "If Steam asks about a sign-in you did not start, deny it.";
+		card->sections[3].label = "STAYING SIGNED IN";
+		card->sections[3].body = ae_steam_store_text(system_kind(), ae_steam_client_store());
+		card->section_count = 4;
+		return;
 	case AE_STEAM_PAGE_GUARD_CODE:
 		card->title = "STEAM GUARD";
 		snprintf(signed_as, sizeof(signed_as), "Steam asks for a second step before it signs you in.");
@@ -1280,6 +1450,129 @@ static void card_for_page(struct card *card)
 
 /* ---------- the pages */
 
+/* the waiting track (6 u): a run of the accent along it, or with REDUCE MOTION a pulse of the track; running 0: the track still */
+static void track_draw(float x, float track, float width, int running)
+{
+	float run = width * 0.30f, offset;
+	unsigned long period = 1400ul, phase = ae_motion_now() % period;
+
+	ae_draw_rect(x, track, width, u(6.0f), 0.0f, AE_COLOR_RULE);
+	if (!running)
+		return;
+	if (ae_motion_reduced())
+	{
+		/* (no run: the track pulses .6 to 1 in 1.2 s steps) */
+		float alpha = ((ae_motion_now() / 1200ul) & 1ul) ? 1.0f : 0.6f;
+
+		ae_draw_set_alpha(alpha);
+		ae_draw_rect(x, track, width, u(6.0f), 0.0f, AE_COLOR_RULE);
+		ae_draw_set_alpha(1.0f);
+	}
+	else
+	{
+		offset = (width + run) * (float)phase / (float)period - run;
+		ae_draw_clip_push(x, track, width, u(6.0f));
+		ae_draw_rect(x + offset, track, run, u(6.0f), 0.0f, AE_COLOR_ACCENT);
+		ae_draw_clip_pop();
+	}
+}
+
+/* the QR code in whole pixels: a white panel (the quiet zone is four modules each side), each row's dark runs one rectangle
+each, no filtering; full alpha (an approved code is dimmed); the muted box of the same slot when there is no code to show */
+static void qr_panel_draw(float x, float y, int dimmed, int have_code)
+{
+	float upp = ae_draw_units_per_pixel(), slot = u(420.0f), left, top, module, panel;
+	int side = S.qr.side, pixels, row, column, start;
+
+	if (!have_code || side <= 0)
+	{
+		ae_draw_rect(x, y, slot, slot, 0.0f, AE_COLOR_ROW);
+		ae_draw_outline(x, y, slot, slot, 0.0f, u(1.0f), AE_COLOR_RULE);
+		return;
+	}
+	pixels = ae_steam_qr_module_px(side, slot / upp);
+	module = (float)pixels * upp;
+	panel = (float)(side + 8) * module;
+	left = (float)(int)(x / upp + 0.5f) * upp;
+	top = (float)(int)(y / upp + 0.5f) * upp;
+	if (S.qr.drawn_serial != S.qr.serial || !S.qr.panel_logged)
+	{
+		platform_log("ae steam: qr panel %d modules, %d px a module", side, pixels);
+		S.qr.drawn_serial = S.qr.serial;
+		S.qr.panel_logged = 1;
+	}
+	ae_draw_set_alpha(dimmed ? 0.3f : 1.0f);
+	ae_draw_rect(left, top, panel, panel, 0.0f, 0xFFFFFFFFu);
+	for (row = 0; row < side; row++)
+	{
+		unsigned char const *line = S.qr.modules + row * AE_STEAM_QR_SIDE_MAX;
+
+		for (column = 0; column < side;)
+		{
+			if (!line[column])
+			{
+				column++;
+				continue;
+			}
+			start = column;
+			while (column < side && line[column])
+				column++;
+			ae_draw_rect(left + (float)(4 + start) * module, top + (float)(4 + row) * module, (float)(column - start) * module,
+				module, 0.0f, 0x0A0E14FFu);
+		}
+	}
+	ae_draw_set_alpha(1.0f);
+}
+
+/* the QR sign-in's page: the title and clock as the Steam Guard page's, the code, one line of what is going on, the track, the rows */
+static void draw_qr_page(float x, float y, float width)
+{
+	struct ae_density const *d = &S.flow.density;
+	float head = u(32.0f), sub = ae_size_text(d) * 0.88f, clock_size = ae_size_minor(d) * 0.9f, line = ae_size_text(d) * 0.9f;
+	unsigned long seconds = (ae_motion_now() - S.page_since) / 1000ul;
+	int waiting = S.qr.state == AE_STEAM_QR_WAITING, approved = S.qr.state == AE_STEAM_QR_APPROVED,
+		failed = S.qr.state == AE_STEAM_QR_FAILED;
+	int code = (waiting && S.qr.size > 0) || approved;
+	char clock[16];
+	char const *words = "Waiting for the Steam app...";
+	unsigned int color = AE_COLOR_TEXT;
+
+	snprintf(clock, sizeof(clock), "%lu:%02lu", seconds / 60ul, seconds % 60ul);
+	ae_draw_text(AE_FONT_ROW, head, x, ae_flow_cap_top(AE_FONT_ROW, head, y + u(12.0f) + u(16.0f)), AE_ALIGN_LEFT,
+		AE_COLOR_TITLE, "SCAN WITH THE STEAM APP");
+	ae_draw_text_tracked(AE_FONT_BODY, clock_size, 0.09f, x + width, y + u(16.0f), AE_ALIGN_RIGHT, AE_COLOR_MUTED, clock);
+	ae_draw_text(AE_FONT_BODY, sub, x, y + u(56.0f), AE_ALIGN_LEFT, AE_COLOR_TEXT,
+		"In the Steam app on your phone, open Steam Guard and scan this code.");
+	y += u(96.0f);
+	qr_panel_draw(x, y, approved, code);
+	y += u(420.0f) + u(16.0f);
+	if (approved)
+		words = "Approved. Signing in...";
+	else if (failed)
+	{
+		words = S.qr.reason[0] ? S.qr.reason : "Steam did not take this code. Try again.";
+		color = AE_COLOR_WARNING;
+	}
+	else if (!code)
+	{
+		words = "Steam is making a new code...";
+		color = AE_COLOR_MUTED;
+	}
+	else if (ae_motion_now() < S.qr.new_until)
+		words = "Steam made a new code: scan this one.";
+	ae_draw_text(AE_FONT_BODY, line, x, y, AE_ALIGN_LEFT, color, words);
+	y += u(28.0f);
+	track_draw(x, y, width, waiting && !failed);
+	y += u(24.0f);
+	if (failed)
+	{
+		y += row_draw(x, y, width, IT_QR_RETRY, "TRY AGAIN", NULL, 0, NULL) + u(6.0f);
+		row_draw(x, y, width, IT_QR_BACK, "BACK TO SIGN-IN", NULL, 0, NULL);
+	}
+	else
+		row_draw(x, y, width, IT_CANCEL, "CANCEL SIGN-IN", NULL, 0, NULL);
+}
+
 static void draw_account_left(float x, float y, float width)
 {
 	struct ae_density const *d = &S.flow.density;
@@ -1315,13 +1608,20 @@ static void draw_account_left(float x, float y, float width)
 			y += height + u(24.0f);
 		}
 		else
+		{
 			y += button_draw(x, y, width, IT_SIGN_IN, "SIGN IN", S.typing == F_PASSWORD) + u(24.0f);
+			y += section_label(x, y, "WITH YOUR PHONE");
+			y += row_draw(x, y, width, IT_QR, "SIGN IN WITH A QR CODE", "STEAM APP", AE_ROW_SUBSCREEN, NULL) + u(24.0f);
+		}
 		y += section_label(x, y, "MCC FILES");
 		/* (the rows exist, and tell why they do nothing) */
 		y += row_draw(x, y, width, IT_FILES, "SHARED MAP FILES", NULL, AE_ROW_DISABLED, "Sign in first") + gap;
 		row_draw(x, y, width, IT_WORKSHOP, "WORKSHOP MAPS", NULL, AE_ROW_DISABLED, "Sign in first");
 		break;
 	}
+	case AE_STEAM_PAGE_QR:
+		draw_qr_page(x, y, width);
+		break;
 	case AE_STEAM_PAGE_GUARD_CODE:
 	case AE_STEAM_PAGE_GUARD_APP:
 	{
@@ -1352,26 +1652,7 @@ static void draw_account_left(float x, float y, float width)
 		}
 		else
 		{
-			float track = y + u(85.0f), run = width * 0.30f, offset;
-			unsigned long period = 1400ul, phase = ae_motion_now() % period;
-
-			ae_draw_rect(x, track, width, u(6.0f), 0.0f, AE_COLOR_RULE);
-			if (ae_motion_reduced())
-			{
-				/* (no run: the track pulses .6 to 1 in 1.2 s steps) */
-				float alpha = ((ae_motion_now() / 1200ul) & 1ul) ? 1.0f : 0.6f;
-
-				ae_draw_set_alpha(alpha);
-				ae_draw_rect(x, track, width, u(6.0f), 0.0f, AE_COLOR_RULE);
-				ae_draw_set_alpha(1.0f);
-			}
-			else
-			{
-				offset = (width + run) * (float)phase / (float)period - run;
-				ae_draw_clip_push(x, track, width, u(6.0f));
-				ae_draw_rect(x + offset, track, run, u(6.0f), 0.0f, AE_COLOR_ACCENT);
-				ae_draw_clip_pop();
-			}
+			track_draw(x, y + u(85.0f), width, 1);
 			y += u(130.0f);
 			if (ae_steam_code_instead_possible(&S.status))
 				y += row_draw(x, y, width, IT_CODE_INSTEAD, "ENTER A CODE INSTEAD", NULL, 0, NULL) + gap;
@@ -1454,7 +1735,7 @@ static void draw_workshop_left(float x, float y, float width)
 	{
 		/* (LB / RB are the hub's tabs: the type is a SHOW row, left and right) */
 		y += field_draw(F_SEARCH, x, y, width, NULL) + u(18.0f);
-		y += row_draw(x, y, width, IT_SHOW, "SHOW", coll_active() ? "COLLECTIONS" : type_names[S.status.type % TYPES], 0, NULL) + u(6.0f);
+		y += row_draw(x, y, width, IT_SHOW, "SHOW", coll_active() ? coll_show_text() : type_names[S.status.type % TYPES], 0, NULL) + u(6.0f);
 		snprintf(value, sizeof(value), "%s", coll_active() ? coll_sort_text() : S.status.search[0] ? "RELEVANCE" : sort_names[S.status.sort & 3]);
 		y += row_draw(x, y, width, IT_SORT, "SORT", value, AE_ROW_LINK, NULL) + u(16.0f);
 	}
@@ -1763,7 +2044,12 @@ static void prompts_build(void)
 		break;
 	case IT_CANCEL:
 	case IT_CODE_INSTEAD:
+	case IT_QR_RETRY:
+	case IT_QR_BACK:
 		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_A, "Select", AE_ACTION_ACCEPT);
+		break;
+	case IT_QR:
+		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_A, "Open", AE_ACTION_ACCEPT);
 		break;
 	case IT_LOG_OUT:
 		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_A, "Log out", AE_ACTION_ACCEPT);
@@ -1870,8 +2156,15 @@ static void log_changes(void)
 		S.page_since = ae_motion_now();
 		if (S.status.session != AE_STEAM_SESSION_GUARD)
 			S.code_instead = 0;
-		S.focus = default_focus();
+		if (S.qr.focus_back && S.page == AE_STEAM_PAGE_OUT)
+			S.focus = IT_QR;
+		else
+			S.focus = default_focus();
+		S.qr.focus_back = 0;
 		S.armed = 0;
+		/* (leaving the QR page by any road but the player's own: the client is told the code is given up) */
+		if (client_live() && S.qr.state == AE_STEAM_QR_WAITING && S.page != AE_STEAM_PAGE_QR && S.status.session != AE_STEAM_SESSION_IN)
+			ae_steam_client_qr_cancel();
 		/* (a Workshop page does not outlive the sign-in, nor does its picture) */
 		if (S.page != AE_STEAM_PAGE_IN)
 		{
@@ -1911,7 +2204,8 @@ static void steam_update(struct ae_screen *instance)
 	if (S.typing >= 0 && S.fields[S.typing].edit.active && !ae_field_edit_keys(&S.fields[S.typing].edit))
 		ae_sound_request(AE_SOUND_FAILURE, 0);
 	status_fetch();
-	S.page = ae_steam_page(&S.status, S.code_instead);
+	qr_fetch();
+	S.page = page_now_of();
 	log_changes();
 	/* (a download of the Workshop page's list from the client) */
 	if (S.workshop && S.page != AE_STEAM_PAGE_IN)
@@ -1967,6 +2261,11 @@ static int back_pressed(void)
 	if (S.workshop)
 	{
 		workshop_leave();
+		return 1;
+	}
+	if (S.page == AE_STEAM_PAGE_QR)
+	{
+		qr_leave();
 		return 1;
 	}
 	if (S.page == AE_STEAM_PAGE_SIGNING_IN || S.page == AE_STEAM_PAGE_GUARD_CODE || S.page == AE_STEAM_PAGE_GUARD_APP)
@@ -2041,7 +2340,9 @@ static int steam_handle(struct ae_screen *instance, struct ae_event const *event
 			edit_begin(F_SEARCH, event->device);
 		return 1;
 	case AE_ACTION_Y:
-		if (S.workshop && coll_active())
+		if (S.workshop && coll_active() && coll_lists_view())
+			coll_lists_refresh();
+		else if (S.workshop && coll_active())
 			coll_page_open();
 		else if (S.workshop && S.status.item_valid)
 			item_page_open();
@@ -2174,6 +2475,9 @@ static void steam_leave(struct ae_screen *instance)
 	{
 		if (S.page == AE_STEAM_PAGE_SIGNING_IN || S.page == AE_STEAM_PAGE_GUARD_CODE || S.page == AE_STEAM_PAGE_GUARD_APP)
 			ae_steam_client_cancel_sign_in();
+		/* (the client cannot see this screen: a code on the page, or one still waiting, is given up) */
+		if (S.page == AE_STEAM_PAGE_QR || S.qr.state == AE_STEAM_QR_WAITING)
+			ae_steam_client_qr_cancel();
 		if (S.workshop)
 			ae_steam_client_workshop(0);
 	}
@@ -2224,7 +2528,22 @@ static int open_screen(int stage, int percent)
 		client_frame();
 		ae_steam_client_status(&S.status);
 	}
-	S.page = ae_steam_page(&S.status, 0);
+	if (stage >= AE_STEAM_STAGE_QR)
+	{
+		S.qr.state = stage == AE_STEAM_STAGE_QR_APPROVED ? AE_STEAM_QR_APPROVED : stage == AE_STEAM_STAGE_QR_FAILED ?
+			AE_STEAM_QR_FAILED : AE_STEAM_QR_WAITING;
+		if (stage != AE_STEAM_STAGE_QR_FAILED)
+			qr_cache_staged();
+		else
+		{
+#if defined(HALO_STEAM_CLIENT)
+			snprintf(S.qr.reason, sizeof(S.qr.reason), "%s", ae_steam_qr_reason_text(AE_STEAM_QR_REASON_TIMEOUT));
+#endif
+		}
+		if (stage == AE_STEAM_STAGE_QR_NEW)
+			S.qr.new_until = ae_motion_now() + QR_NEW_CODE_MS;
+	}
+	S.page = page_now_of();
 	S.focus = default_focus();
 	if (stage == AE_STEAM_STAGE_TYPING)
 	{
@@ -2251,6 +2570,8 @@ static int open_screen(int stage, int percent)
 	if (S.workshop)
 		S.focus = IT_LIST;
 	platform_log("ae steam: open%s", stage >= 0 ? " (staged)" : "");
+	if (stage >= AE_STEAM_STAGE_QR)
+		platform_log("ae steam: qr scene %s", ae_steam_stage_name(stage));
 	return 1;
 }
 
@@ -2314,6 +2635,20 @@ int ae_screen_steam_open_collections_staged(int scene)
 
 	if (!opened || scene <= AE_COLL_SCENE_NONE || scene >= AE_COLL_SCENES)
 		return opened;
+	if (scene >= AE_COLL_SCENE_SERVER_LISTS)
+	{
+		/* (SERVER LISTS: made-up lists; the one that is opened has its get focused; the off and failed scenes have their one row focused) */
+		C.on = 1;
+		C.source = AE_COLL_SOURCE_SERVER_LISTS;
+		C.scene = scene;
+		coll_enter();
+		S.focus = scene == AE_COLL_SCENE_SERVER_LISTS_OFF || scene == AE_COLL_SCENE_SERVER_LISTS_FAILED ||
+			scene == AE_COLL_SCENE_SERVER_LIST ? IT_COLL : IT_SHOW;
+		C.want_focus = S.focus;
+		if (scene == AE_COLL_SCENE_SERVER_LIST)
+			coll_open_row(0);
+		return opened;
+	}
 	C.on = 1;
 	C.scene = scene == AE_COLL_SCENE_CONFIRM_GET ? AE_COLL_SCENE_OPEN : scene == AE_COLL_SCENE_CONFIRM_REMOVE ?
 		AE_COLL_SCENE_INSTALLED : scene;

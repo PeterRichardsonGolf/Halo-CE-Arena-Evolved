@@ -309,7 +309,7 @@ int main(void)
 	/* (0.4.0: WEAPON COSMETICS, PISTOL COLOR and PISTOL TRIM; BACKPACK WEAPONS; 0.7.8: VIEWMODEL SWAY) */
 	CHECK(rows_of(AE_SETTINGS_VIEW, &pad) == 18); /* (0.7.8: RAGDOLLS: PLAYERS and AI; rc8: SPLIT SCREEN FOV) */
 	/* (0.4.0: ALLY RETICLE, DEAD ALLY MARKERS; MARK PROMPT; MEDALS; MEDAL STYLE; KILL FEED; 0.7.7: CROSSHAIR, EDIT CROSSHAIR, WEAPONS, RETICLE SIZE / SCALING / COLOR; FOV BASE, RETICLE MOTION; 0.7.8: ENEMY COLOR, ALLY COLOR) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47); /* (rc8: SPLIT SCREEN HUD) */
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD) */
 	/* a pad-only player: no MOUSE, no KEYBOARD, no DUALSENSE (no DualSense); ZOOM HOLD TIME only with BOTH */
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "MOUSE STYLE") && !has_label(AE_SETTINGS_CONTROLS, &pad, "KEY BINDINGS"));
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "ADAPTIVE TRIGGERS"));
@@ -346,7 +346,7 @@ int main(void)
 	CHECK(!has_label(AE_SETTINGS_VIEW, &pad, "GLOW INTENSITY") && !has_label(AE_SETTINGS_HUD, &pad, "CLOCK LABELS"));
 	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "PANEL COLOR") && !has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUT VOICE"));
 	/* (CALLOUTS on AUDIO since 0.3.9) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 45 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 46 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
 		has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUTS"));
 	/* MEDAL STYLE: under MEDALS, spinning MODERN and MCC, and shown only while MEDALS is on */
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE"));
@@ -354,15 +354,15 @@ int main(void)
 	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE") && has_label(AE_SETTINGS_HUD, &pad, "MEDALS"));
 	set("display.medals", "true");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE"));
-	/* BUTTON STYLE: HUD STYLE AE's pad buttons are Kenney's glyphs (ae_key_prompts.c), so the row hides on AE; CLASSIC keeps upstream's
-	button pictures, which it chooses, and shows it again */
+	/* BUTTON STYLE: the game's own HUD draws in the campaign, co-op and Firefight whatever HUD STYLE says, so the row shows
+	with either style */
 	set("display.hud_style", "classic");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE"));
 	set("display.hud_style", "ae");
-	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 44);
+	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 46);
 	set("display.hud_style", "classic");
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 45);
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 46);
 	clock = "down";
 	panel = "true";
 
@@ -979,6 +979,44 @@ int main(void)
 		for (index = 0; index < ae_settings_row_count(); index++)
 			with += ae_settings_row_keywords(ae_settings_row(index))[0] != 0;
 		CHECK(with >= 30);
+	}
+
+	/* CUSTOM HUD: right under HUD STYLE, three values, greyed with HUD STYLE CLASSIC and live with AE; FIND "map hud" finds it */
+	{
+		struct ae_settings_grey grey;
+		short style = ae_settings_row_of("display.hud_style"), custom = ae_settings_row_of("display.custom_hud");
+		struct ae_settings_row const *row = ae_settings_row(custom);
+
+		CHECK(style >= 0 && custom == style + 1);
+		CHECK(row && row->group == AE_SETTINGS_HUD && ae_settings_value_count(row) == 3);
+		CHECK(!strcmp(ae_settings_value_of(row, 0), "off") && !strcmp(ae_settings_value_of(row, 1), "custom") &&
+			!strcmp(ae_settings_value_of(row, 2), "always"));
+		CHECK(!strcmp(ae_settings_value_text(row, 1), "CUSTOM ONLY"));
+		set("display.hud_style", "classic");
+		CHECK(ae_settings_row_greyed(row, &pad, &grey) && !strcmp(grey.reason, "Needs HUD STYLE: AE") &&
+			!strcmp(grey.needs, "display.hud_style") && !ae_settings_row_accepts_input(row, &pad));
+		CHECK(has_label(AE_SETTINGS_HUD, &pad, "CUSTOM HUD"));
+		set("display.hud_style", "ae");
+		CHECK(!ae_settings_row_greyed(row, &pad, NULL) && ae_settings_row_accepts_input(row, &pad));
+		CHECK(strstr(ae_settings_row_keywords(row), "MAP HUD") != NULL);
+	}
+	/* the switch to the classic menus asks first: only MENUS' true -> false */
+	CHECK(ae_settings_menus_warning_wanted("display.arena_menus", "true", "false"));
+	CHECK(!ae_settings_menus_warning_wanted("display.arena_menus", "false", "true"));
+	CHECK(!ae_settings_menus_warning_wanted("display.arena_menus", "true", "true"));
+	CHECK(!ae_settings_menus_warning_wanted("display.hud_style", "true", "false"));
+	CHECK(!ae_settings_menus_warning_wanted(NULL, "true", "false"));
+	{
+		char saved[32] = "x";
+
+		CHECK(!strcmp(ae_settings_hud_style_on_switch("ae", saved, sizeof(saved)), "classic") && !strcmp(saved, "ae"));
+		CHECK(!strcmp(ae_settings_hud_style_on_switch("classic", saved, sizeof(saved)), "classic") && !saved[0]);
+		CHECK(ae_settings_hud_style_restore(1, "classic", "ae") && !strcmp(ae_settings_hud_style_restore(1, "classic", "ae"), "ae"));
+		CHECK(!ae_settings_hud_style_restore(1, "ae", "ae"));
+		CHECK(!ae_settings_hud_style_restore(0, "classic", "ae"));
+		CHECK(!ae_settings_hud_style_restore(1, "classic", ""));
+		/* MENUS' help no longer says online co-op is missing from AE's menus */
+		CHECK(strstr(ae_settings_row(ae_settings_row_of("display.arena_menus"))->help, "co-op") == NULL);
 	}
 
 	if (failures)

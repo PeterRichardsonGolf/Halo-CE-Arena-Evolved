@@ -252,6 +252,8 @@ int platform_import_file_pick(const char *inbox, char *picked, int size)
 int platform_import_file_pick_available(void) { return FALSE; }
 
 /* ---------- his renderer's extras (Switch's: the draws they would change are drawn as before) */
+/* (not in the Android Vulkan image, whose d3d8_vk.c has them: tools/android_build.py) */
+#ifndef AE_GUEST_VK_TEXTURES
 
 void halo_render_marker(char const *name) { (void)name; }
 int halo_render_defer_sun_glow(void) { return 0; }
@@ -278,10 +280,11 @@ void halo_draw_scissor(unsigned char on, float x0, float y0, float x1, float y1)
 unsigned char halo_screen_fast_warp(void) { return 0; }
 void halo_screen_warp_blend(unsigned char on) { (void)on; }
 unsigned char halo_screen_fast_blur(void) { return 0; }
+#endif
 
 /* ---------- the field textures plasma_occlusion.c writes (xbox_textures.c has them with HALO_GL_DYNAMIC_LIGHTING only) */
 
-#ifndef HALO_GL_DYNAMIC_LIGHTING
+#if !defined(HALO_GL_DYNAMIC_LIGHTING) && !defined(AE_GUEST_VK_TEXTURES) /* (the Android Vulkan image's, tools/android_build.py) */
 int halo_field_texture_write(const void *texture, const unsigned long *pixels, float reach)
 {
 	(void)texture;
@@ -291,6 +294,38 @@ int halo_field_texture_write(const void *texture, const unsigned long *pixels, f
 }
 
 void halo_field_texture_forget(const void *texture) { (void)texture; }
+#endif
+
+/* ---------- Video Setup's driver archives (his spinner extras, Android) */
+
+#if defined(HALO_ANDROID) && !defined(HALO_SWITCH)
+/* source/interface/ui_widget.c asks spinner_string_list_extra_kind (his kind-by-kind form of the spinners' extra items, which
+Arena Evolved's table form, spinner_extras, replaced) for the VULKAN DRIVER spinner of Video Setup: declared there, defined
+nowhere. This answers "no extra items" (0, _spinner_extra_none), so the driver archives are not listed as items of that spinner.
+(ui_widget.c's call, line 4326-4330, is the real fix.) */
+short spinner_string_list_extra_kind(long string_list_index)
+{
+	(void)string_list_index;
+	return 0;
+}
+#endif
+
+/* ---------- his map archive's file connection (map_share.c's, not carried: mcc_share.c asks them where it has the host's file share) */
+
+#if defined(HALO_ANDROID) || defined(HALO_PS5)
+void map_share_file_share_token(unsigned long session, byte const *token, unsigned long direct_address,
+	unsigned short direct_port)
+{
+	(void)session;
+	(void)token;
+	(void)direct_address;
+	(void)direct_port;
+}
+
+boolean map_share_file_connection_wanted(void)
+{
+	return FALSE;
+}
 #endif
 
 /* ---------- the 32-bit build and the 64-bit dedicated server: no Forge (port/forge is built into the 64-bit game only), no Steam stack: the calls his

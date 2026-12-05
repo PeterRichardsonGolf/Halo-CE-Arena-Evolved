@@ -22,7 +22,9 @@ game side (its director, commands, status, gametypes, log and events) in
 the player's own app, every build but the web's. The rest of the
 dedicated server (its web page, the master servers, standard input, the
 signals) stays HALO_SERVER_BUILD's, and does nothing here */
-#if defined(HALO_WEB)
+/* (Arena Evolved: not on Android either, as in its release builds: the server's game side calls the dedicated server's
+administration, keys, restarts and moderation, which HALO_SERVER_BUILD 0 builds to nothing) */
+#if defined(HALO_WEB) || defined(HALO_ANDROID)
 #define HALO_HOST_BUILD 0
 #else
 #define HALO_HOST_BUILD 1

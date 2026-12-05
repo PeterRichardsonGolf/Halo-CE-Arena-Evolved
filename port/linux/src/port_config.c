@@ -785,6 +785,14 @@ static const struct config_setting config_settings[] =
 		"HUD STYLE: \"ae\" draws the score strip and Arena Evolved's look for its\n"
 		"own HUD elements; \"classic\" draws the HUD exactly as before. A setting\n"
 		"of this machine's display only: nothing goes over the network." },
+	{ "display.custom_hud", _config_string, "\"off\"", "HALO_CUSTOM_HUD", _environment_value, /* AE hook */
+		_platform_all,
+		"With HUD STYLE AE, in multiplayer games: a map's own weapon, grenade and shield HUD in place of AE's: \"off\",\n"
+		"\"custom\" (only HUDs that are not the stock game's) or \"always\"." },
+	{ "display.hud_style_before_classic", _config_string, "\"\"", "HALO_HUD_STYLE_BEFORE_CLASSIC", _environment_value, /* AE hook */
+		_platform_all,
+		"The HUD STYLE a player had before the switch to the classic menus set it to \"classic\"; put back when\n"
+		"Arena Evolved's menus come back, unless HUD STYLE was changed. Written by the menus." },
 	{ "display.match_clock", _config_string, "\"both\"", "HALO_MATCH_CLOCK", _environment_value, _platform_all,
 		"A clock in the bottom right corner of a multiplayer game's view: \"down\"\n"
 		"the time left of the gametype's time limit (with none, the time played),\n"

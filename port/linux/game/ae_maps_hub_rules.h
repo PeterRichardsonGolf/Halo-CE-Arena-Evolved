@@ -56,6 +56,14 @@ enum
 	AE_HUB_STATE_COLL_GET_CONFIRM,
 	AE_HUB_STATE_COLL_REMOVE_CONFIRM,
 	AE_HUB_STATE_COLL_NO_ROOM,
+	/* (staged, WORKSHOP: SHOW: SERVER LISTS) in the order of ae_collections_data.h's AE_COLL_SCENE_SERVER_LISTS on: the lists, the
+	community services off, being asked for, none kept, the asking failed, one list opened */
+	AE_HUB_STATE_SERVER_LISTS,
+	AE_HUB_STATE_SERVER_LISTS_OFF,
+	AE_HUB_STATE_SERVER_LISTS_LOADING,
+	AE_HUB_STATE_SERVER_LISTS_EMPTY,
+	AE_HUB_STATE_SERVER_LISTS_FAILED,
+	AE_HUB_STATE_SERVER_LIST,
 	/* (staged, INSTALLED) the list with a Workshop map's card, or a stock map's, on show: each with a made-up picture */
 	AE_HUB_STATE_CARD_WORKSHOP,
 	AE_HUB_STATE_CARD_STOCK,

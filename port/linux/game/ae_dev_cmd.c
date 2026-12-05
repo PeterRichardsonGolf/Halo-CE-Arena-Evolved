@@ -5140,6 +5140,17 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 				answer(source, line, FALSE, "menu: from the menus only (leave this game first), or with SETTINGS open");
 				break;
 			}
+			/* (menu settings [player <n>] row <key>: that row's group, the row focused) */
+			if (!strcmp(cmd->word[1], "row") || (!strcmp(cmd->word[1], "player") && !strcmp(cmd->word[3], "row")))
+			{
+				char const *key = cmd->word[!strcmp(cmd->word[1], "row") ? 2 : 4];
+
+				menu_ok = (boolean)ae_screen_settings_open_row(key, (short)cmd->number);
+				answer(source, line, menu_ok, menu_ok ? "dev: menu settings row %s opened" : "menu settings: no row %s", key);
+				if (menu_ok)
+					platform_log("dev: menu settings row %s opened", key);
+				break;
+			}
 			menu_ok = (boolean)ae_screen_settings_dev_find((short)cmd->number, cmd->rest, menu_text,
 				(int)sizeof(menu_text));
 			answer(source, line, menu_ok, "%s", menu_text);

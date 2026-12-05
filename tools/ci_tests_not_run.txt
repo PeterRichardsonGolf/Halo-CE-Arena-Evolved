@@ -32,7 +32,6 @@ test_ae_master_listing.py needs a built binary and game data
 test_ae_matchmaking.py needs a built binary
 test_ae_mcc.py needs a built binary and game data
 test_ae_menus.py needs a built binary
-test_ae_menus_swap.py needs a built binary and game data
 test_ae_motd.py needs a built binary
 test_ae_party.py needs a built binary
 test_ae_party_online.py needs a built binary

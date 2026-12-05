@@ -1446,3 +1446,67 @@ static void *ae_lists_thread(void *unused)
 	}
 	return NULL;
 }
+
+/* the desktop's SERVER LISTS view (ae_steam_downloads.h): the lists asked for through the same gate as the Steam pages' (the community
+services' consent), and copied out under the state lock */
+void steam_downloads_ae_lists_ask(int force)
+{
+	pthread_mutex_lock(&steam.state_lock);
+	if (!steam.lists_loading &&
+		(force || !steam.lists_at || steam.lists_failed || steam_milliseconds() - steam.lists_at > LISTS_STALE_MS))
+	{
+		ae_lists_ask();
+		/* (ae_lists_ask asks nothing with the community services off: nothing to wake) */
+		if (steam.want_lists)
+			wake();
+	}
+	else
+		ae_lists_gate();
+	pthread_mutex_unlock(&steam.state_lock);
+}
+
+int steam_downloads_ae_lists_read(int *state, struct ae_steam_list *lists, int list_max, struct ae_steam_list_item *items,
+	int item_max, int *item_count)
+{
+	int count = 0, kept = 0, index, item;
+
+	*item_count = 0;
+	*state = AE_STEAM_LISTS_STATE_OFF;
+	if (list_max <= 0 || item_max < 0 || !lists || !items)
+		return 0;
+	pthread_mutex_lock(&steam.state_lock);
+	ae_lists_gate();
+	*state = !steam.lists_on ? AE_STEAM_LISTS_STATE_OFF : steam.lists_loading ? AE_STEAM_LISTS_STATE_LOADING :
+		steam.lists_failed ? AE_STEAM_LISTS_STATE_FAILED : AE_STEAM_LISTS_STATE_OK;
+	if (steam.lists_on && !steam.lists_loading && !steam.lists_failed)
+	{
+		/* (a list's items come after the ones before it: a list that does not fit the room left is left out, never cut) */
+		for (index = 0; index < steam.list_count && count < list_max && index < AE_STEAM_LISTS_MAX &&
+			steam.list_item_count <= AE_STEAM_LIST_ITEMS_MAX; index++)
+		{
+			struct ae_steam_list const *list = &server_lists[index];
+
+			if (list->first < 0 || list->count < 0 || list->first > steam.list_item_count ||
+				list->count > steam.list_item_count - list->first || list->count > item_max - kept)
+				continue;
+			lists[count] = *list;
+			/* (the strings are the reader's, NUL terminated at their sizes: ae_steam_lists_parse; cut again here, whatever the model holds) */
+			lists[count].id[sizeof(lists[count].id) - 1] = 0;
+			lists[count].server[sizeof(lists[count].server) - 1] = 0;
+			lists[count].name[sizeof(lists[count].name) - 1] = 0;
+			lists[count].description[sizeof(lists[count].description) - 1] = 0;
+			memcpy(&items[kept], &list_items[list->first], sizeof(items[0]) * (size_t)list->count);
+			for (item = 0; item < list->count; item++)
+			{
+				items[kept + item].title[sizeof(items[kept + item].title) - 1] = 0;
+				items[kept + item].preview_url[sizeof(items[kept + item].preview_url) - 1] = 0;
+			}
+			lists[count].first = kept;
+			kept += list->count;
+			count++;
+		}
+		*item_count = kept;
+	}
+	pthread_mutex_unlock(&steam.state_lock);
+	return count;
+}

@@ -41,6 +41,10 @@ from .ninja_syntax import Writer
 from .version import VERSION_SOURCES
 
 PORT_DIR = Path("port/android")
+# (Arena Evolved's Android guest has the OpenGL ES renderer's image only, as in its releases: the Vulkan image would need
+# the OpenGL renderer's hooks of the AE game units (halo_draw_picture, the dynamic resolution's passes and more) in
+# port/android/guest/d3d8_vk.c; the host starts the GL image when the app has no halo_guest_vk.elf)
+ANDROID_VULKAN_IMAGE = False
 GUEST_ARCH_SCRIPT = Path("tools/guest_arch.py")
 LINUX_DIR = Path("port/linux")
 BUILD = Path("build/android")
@@ -816,6 +820,13 @@ def generate_guest_image(n: Writer, sln: Any, config: Dict[str, Any], *, arch: G
         vk_image = build / "halo_guest_vk.elf"
         vk_objects = [obj for obj in objects if obj not in (gl_renderer_object, gl_textures_object, gl_post_object)]
         vk_objects.extend(dynamic_lighting_objects)
+        # (the stand-ins the glue units answer the texture cache's hooks with, the OpenGL renderer's: this image's
+        # xbox_textures_vk.c has the real halo_field_texture_* and halo_custom_edition_texels_channels, so these two
+        # units are made again for it without them)
+        for glue in ("ae_ce152_glue.c", "cev_glue.c"):
+            glue_source = Path(config["game_sources"]) / glue
+            vk_objects = [obj for obj in vk_objects if obj != obj_dir / glue_source.with_suffix(".o")]
+            vk_objects.append(guest_object(glue_source, f"{game_cflags} -DAE_GUEST_VK_TEXTURES=1", "vk"))
         vk_objects.append(guest_object(PORT_DIR / "guest" / "xbox_textures_vk.c", platform_cflags))
         vk_objects.append(guest_object(PORT_DIR / "guest" / "d3d8_vk.c", platform_cflags))
         # the generators for glslang (port/android/VULKAN.md, phase 4): the originals stay in both images
@@ -887,12 +898,12 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         guest_cc=guest_cc, gl_headers=sysroot_include, ar="$android_ndk_bin/llvm-ar", ld="$android_ndk_bin/ld.lld",
         objdump="$android_ndk_bin/llvm-objdump", builtins_cc="$android_host_cc", environment="android", platform_defines=ANDROID_DEFINES,
         # (the Vulkan renderer's imports, which the Switch's host does not have)
-        extra_imports=[PORT_DIR / "android_imports.list", PORT_DIR / "host_imports_vk.list"],
-        relocatable=True, vulkan=True, ffmpeg_ndk=ndk)
+        extra_imports=[PORT_DIR / "android_imports.list", *([PORT_DIR / "host_imports_vk.list"] if ANDROID_VULKAN_IMAGE else [])],
+        relocatable=True, vulkan=ANDROID_VULKAN_IMAGE, ffmpeg_ndk=ndk)
     image = guest["image"]
-    vk_image = guest["vk_image"]
+    vk_image = guest.get("vk_image")
     relocations = guest["relocations"]
-    vk_relocations = guest["vk_relocations"]
+    vk_relocations = guest.get("vk_relocations")
     host_table_c = guest["host_table_c"]
     sdl_build = BUILD / "sdl3-build"
     libsdl = sdl_build / "libSDL3.so"
@@ -1086,9 +1097,12 @@ def generate_android_build(n: Writer, sln: Any) -> None:
             implicit=[guest["checked"], abi_header, Path("tools/android_image_fits.py")])
     staged_relocations = assets_dir / "halo_guest.relocs"
     n.build(outputs=staged_relocations, rule="android_copy", inputs=relocations)
-    n.build(outputs=staged_vk_image, rule="android_copy", inputs=vk_image, implicit=[guest["vk_checked"]])
-    staged_vk_relocations = assets_dir / "halo_guest_vk.relocs"
-    n.build(outputs=staged_vk_relocations, rule="android_copy", inputs=vk_relocations)
+    staged_vk_images: List[Path] = []
+    if vk_image:
+        n.build(outputs=staged_vk_image, rule="android_copy", inputs=vk_image, implicit=[guest["vk_checked"]])
+        staged_vk_relocations = assets_dir / "halo_guest_vk.relocs"
+        n.build(outputs=staged_vk_relocations, rule="android_copy", inputs=vk_relocations)
+        staged_vk_images = [staged_vk_image, staged_vk_relocations]
     # internet play's MQTT brokers, in the APK: the app writes them beside
     # config.toml (port/android/host/host_main.c)
     staged_brokers = assets_dir / "brokers.txt"
@@ -1132,7 +1146,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
     # Include MCC's decoder notice in the APK as well as the release archive.
     staged_bcdec_license = assets_dir / "bcdec-LICENSE.txt"
     n.build(outputs=staged_bcdec_license, rule="android_copy", inputs=Path("port/third_party/bcdec/LICENSE"))
-    staged_all = [libmain, staged_sdl, staged_image, staged_relocations, staged_vk_image, staged_vk_relocations,
+    staged_all = [libmain, staged_sdl, staged_image, staged_relocations, *staged_vk_images,
                   staged_brokers, staged_bcdec_license, *staged_data, *probe_staged]
     n.build(outputs="android", rule="phony", inputs=staged_all)
 

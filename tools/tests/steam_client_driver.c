@@ -36,7 +36,8 @@ int update_https_request(const char *method, const char *url, const char *header
 }
 
 /* (the community services are off here, and no address is set: the lists thread asks nothing) */
-int community_net_enabled(void) { return 0; }
+static int driver_consent;
+int community_net_enabled(void) { return driver_consent; }
 int ae_community_services_on(void) { return 0; }
 int community_net_address(char *server, int size) { (void)size; server[0] = 0; return 0; }
 void update_https_deadline(unsigned long milliseconds) { (void)milliseconds; }
@@ -331,6 +332,66 @@ int main(int argc, char **argv)
 			printf("%s\n", path);
 		else
 			printf("(refused)\n");
+		return 0;
+	}
+	/* the SERVER LISTS bridge (steam_downloads_ae_lists_ask / _read): "lists-ask CONSENT" says whether a request would be
+	made ("want 0|1"); "lists-read CONSENT LIST_MAX ITEM_MAX" reads a fixture of the model (a list with a name filling its
+	field, a list whose items lie past the model's, a list that does not fit a small item room) into buffers with a
+	canary after them: "state S lists N items M names L canary 1" and the ids kept */
+	if (!strcmp(command, "lists-ask") && argc == 3)
+	{
+		driver_consent = atoi(argv[2]);
+		steam.lists_at = 0;
+		steam.want_lists = 0;
+		steam_downloads_ae_lists_ask(1);
+		printf("want %d\n", steam.want_lists);
+		return 0;
+	}
+	if (!strcmp(command, "lists-read") && argc == 5)
+	{
+		struct { struct ae_steam_list lists[4]; unsigned char canary_lists[16]; } out;
+		struct { struct ae_steam_list_item items[8]; unsigned char canary_items[16]; } room;
+		int state = -1, item_count = -1, count, index, list_max = atoi(argv[3]), item_max = atoi(argv[4]);
+
+		driver_consent = atoi(argv[2]);
+		memset(&out, 0, sizeof(out));
+		memset(&room, 0, sizeof(room));
+		memset(out.canary_lists, 0xA5, sizeof(out.canary_lists));
+		memset(room.canary_items, 0xA5, sizeof(room.canary_items));
+		memset(server_lists, 0, sizeof(server_lists));
+		memset(list_items, 0, sizeof(list_items));
+		/* (the name fills its field with no NUL: the bridge cuts it) */
+		memset(server_lists[0].name, 'N', sizeof(server_lists[0].name));
+		snprintf(server_lists[0].id, sizeof(server_lists[0].id), "a/one");
+		server_lists[0].first = 0;
+		server_lists[0].count = 2;
+		snprintf(server_lists[1].id, sizeof(server_lists[1].id), "b/past");
+		server_lists[1].first = 1000;
+		server_lists[1].count = 1;
+		snprintf(server_lists[2].id, sizeof(server_lists[2].id), "c/big");
+		server_lists[2].first = 2;
+		server_lists[2].count = 3;
+		snprintf(server_lists[3].id, sizeof(server_lists[3].id), "d/neg");
+		server_lists[3].first = 0;
+		server_lists[3].count = -1;
+		for (index = 0; index < 5; index++)
+		{
+			list_items[index].id = 100 + (uint64_t)index;
+			memset(list_items[index].title, 'T', sizeof(list_items[index].title));
+		}
+		steam.list_count = 4;
+		steam.list_item_count = 5;
+		steam.lists_loading = 0;
+		steam.lists_failed = 0;
+		count = steam_downloads_ae_lists_read(&state, out.lists, list_max, room.items, item_max, &item_count);
+		printf("state %d lists %d items %d names %d canary %d\n", state, count, item_count,
+			count > 0 ? (int)strlen(out.lists[0].name) : -1,
+			out.canary_lists[0] == 0xA5 && out.canary_lists[15] == 0xA5 && room.canary_items[0] == 0xA5 &&
+			room.canary_items[15] == 0xA5);
+		for (index = 0; index < item_count && index < 8; index++)
+			printf("item %d title %d\n", (int)room.items[index].id, (int)strlen(room.items[index].title));
+		for (index = 0; index < count; index++)
+			printf("list %s first %d count %d\n", out.lists[index].id, out.lists[index].first, out.lists[index].count);
 		return 0;
 	}
 	fprintf(stderr, "usage: crypto | envelope | save ROOT ACCOUNT TOKEN | load ROOT | forget ROOT | "

@@ -5,6 +5,7 @@ STEAM ACCOUNT's state logic (ae_steam_rules.h).
 */
 
 #include "ae_steam_rules.h"
+#include "../src/ae_steam_qr_rules.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -17,6 +18,24 @@ static void put(char *out, size_t size, char const *text)
 }
 
 /* ---------- the page */
+
+int ae_steam_page_qr(int page, int qr_state, int dismissed)
+{
+	if (page == AE_STEAM_PAGE_IN)
+		return page;
+	if (qr_state == AE_STEAM_QR_WAITING || qr_state == AE_STEAM_QR_APPROVED)
+		return AE_STEAM_PAGE_QR;
+	if (qr_state == AE_STEAM_QR_FAILED && !dismissed)
+		return AE_STEAM_PAGE_QR;
+	return page;
+}
+
+int ae_steam_qr_module_px(int side_modules, float panel_px)
+{
+	int span = side_modules + 8, pixels = span > 8 ? (int)(panel_px / (float)span) : 3;
+
+	return pixels < 3 ? 3 : pixels;
+}
 
 int ae_steam_code_instead_possible(struct ae_steam_status const *status)
 {
@@ -404,7 +423,7 @@ char const *ae_steam_first_store_text(int system, int store)
 static char const *const stage_names[AE_STEAM_STAGES] =
 {
 	"signed-out", "typing", "guard-code", "guard-app", "missing", "downloading", "ready", "workshop", "wrong-password",
-	"not-owned", "logout"
+	"not-owned", "logout", "qr", "qr-new", "qr-approved", "qr-failed"
 };
 
 static struct { char const *name, *state; unsigned long long size; unsigned long subscribers; char const *tags; }
@@ -474,6 +493,10 @@ void ae_steam_stage_status(int stage, int percent, struct ae_steam_status *statu
 		return;
 	case AE_STEAM_STAGE_SIGNED_OUT:
 	case AE_STEAM_STAGE_TYPING:
+	case AE_STEAM_STAGE_QR:
+	case AE_STEAM_STAGE_QR_NEW:
+	case AE_STEAM_STAGE_QR_APPROVED:
+	case AE_STEAM_STAGE_QR_FAILED:
 		return;
 	default:
 		break;

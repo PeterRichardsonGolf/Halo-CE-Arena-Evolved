@@ -44,6 +44,8 @@ void p2p_hosting_rotate_invite(void); /* AE hook */
 unsigned long p2p_peer_public_address(unsigned long game_address);
 unsigned long p2p_public_address_number(void);
 int p2p_joined_invite(char *text, int size);
+/* the same as a link with its host's key and the browser's listing of the game (p2p.c): social.c's invite */
+int p2p_joined_invite_details(char *link, int link_size, char *host_key, int key_size, int *listed, int *locked);
 void p2p_joining_host(const unsigned char *identifier);
 #endif
 #endif

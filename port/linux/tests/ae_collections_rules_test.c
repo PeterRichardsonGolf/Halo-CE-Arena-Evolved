@@ -185,6 +185,29 @@ int main(void)
 	ae_coll_summarize(&coll, &sum);
 	CHECK(sum.count == 0 && ae_coll_first_action(&sum) == AE_COLL_ACT_NONE);
 
+	/* SERVER LISTS: the state's order of precedence (consent first), and the lists a view keeps */
+	CHECK(ae_server_lists_state(0, 1, 1, 5) == AE_SERVER_LISTS_OFF && ae_server_lists_state(0, 0, 0, 0) == AE_SERVER_LISTS_OFF);
+	CHECK(ae_server_lists_state(1, 1, 1, 5) == AE_SERVER_LISTS_LOADING);
+	CHECK(ae_server_lists_state(1, 0, 1, 5) == AE_SERVER_LISTS_FAILED);
+	CHECK(ae_server_lists_state(1, 0, 0, 0) == AE_SERVER_LISTS_EMPTY && ae_server_lists_state(1, 0, 0, 3) == AE_SERVER_LISTS_READY);
+	CHECK(ae_coll_lists_kept(25) == 20 && ae_coll_lists_kept(3) == 3 && ae_coll_lists_kept(-1) == 0);
+	CHECK(ae_coll_list_cut(70) && !ae_coll_list_cut(64) && !ae_coll_list_cut(0));
+	{
+		char id[24], title[64], long_text[8];
+
+		ae_coll_item_id_text(2899609719ull, id, sizeof(id));
+		CHECK(!strcmp(id, "2899609719"));
+		ae_coll_item_title("Steam Title", "List Title", id, title, sizeof(title));
+		CHECK(!strcmp(title, "Steam Title"));
+		ae_coll_item_title("", "List Title", id, title, sizeof(title));
+		CHECK(!strcmp(title, "List Title"));
+		ae_coll_item_title("", "", id, title, sizeof(title));
+		CHECK(!strcmp(title, "Workshop item 2899609719"));
+		ae_coll_text_copy("a\tb\xC3\xA9 long text", long_text, sizeof(long_text));
+		CHECK(!strcmp(long_text, "a?b??") || strlen(long_text) <= 7);
+		CHECK(long_text[0] == 'a' && long_text[1] == '?');
+	}
+
 	if (failures)
 		return 1;
 	printf("ae_collections_rules_test: ok\n");

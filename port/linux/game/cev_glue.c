@@ -93,6 +93,7 @@ char const *custom_edition_maps_level_name(
 
 /* (the texture cache of this build draws every bitmap's texels in the Xbox's
 channel order: a bitmap whose channels are elsewhere is drawn as stored) */
+#ifndef AE_GUEST_VK_TEXTURES /* (the Android Vulkan image's xbox_textures_vk.c has the real one: tools/android_build.py) */
 void halo_custom_edition_texels_channels(
 	void const *texels,
 	unsigned char channel_order)
@@ -100,7 +101,9 @@ void halo_custom_edition_texels_channels(
 	(void)texels;
 	(void)channel_order;
 }
+#endif
 
+#ifndef AE_GUEST_VK_TEXTURES /* (the Android Vulkan image's xbox_textures_vk.c has it) */
 /* (a bitmap arriving: this build draws every bitmap's texels in the Xbox's channel order) */
 void halo_custom_edition_texels_register(
 	void const *texels,
@@ -110,6 +113,7 @@ void halo_custom_edition_texels_register(
 	(void)normalized;
 	halo_custom_edition_texels_channels(texels, channel_order);
 }
+#endif
 
 /* ---------- the MCC maps tags can be taken out of */
 

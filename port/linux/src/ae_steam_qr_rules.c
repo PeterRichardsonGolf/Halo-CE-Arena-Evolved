@@ -13,13 +13,13 @@ char const *ae_steam_qr_reason_text(int reason)
 	switch (reason)
 	{
 	case AE_STEAM_QR_REASON_CANCELLED: return "Signing in was cancelled.";
-	case AE_STEAM_QR_REASON_TIMEOUT: return "The code was not scanned in time: choose QR sign-in to try again.";
-	case AE_STEAM_QR_REASON_EXPIRED: return "The code ran out too many times: choose QR sign-in to try again.";
-	case AE_STEAM_QR_REASON_BAD_URL: return "Steam gave a code that cannot be shown: choose QR sign-in to try again.";
+	case AE_STEAM_QR_REASON_TIMEOUT: return "The code was not scanned in time: try again.";
+	case AE_STEAM_QR_REASON_EXPIRED: return "The code ran out too many times: try again.";
+	case AE_STEAM_QR_REASON_BAD_URL: return "Steam gave a code that cannot be shown: try again.";
 	case AE_STEAM_QR_REASON_NOT_BEGUN: return "Steam did not begin the sign-in: try again in a moment.";
 	case AE_STEAM_QR_REASON_BUSY: return "Steam is busy: try again in a few minutes.";
-	case AE_STEAM_QR_REASON_POLL_FAILED: return "Steam stopped answering the sign-in: choose QR sign-in to try again.";
-	case AE_STEAM_QR_REASON_LOST: return "The connection to Steam was lost: choose QR sign-in to try again.";
+	case AE_STEAM_QR_REASON_POLL_FAILED: return "Steam stopped answering the sign-in: try again.";
+	case AE_STEAM_QR_REASON_LOST: return "The connection to Steam was lost: try again.";
 	default: return "";
 	}
 }

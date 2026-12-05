@@ -43,6 +43,11 @@ static struct
 	int removing;
 	/* SEARCH's text: the collections whose name holds it (any case) are listed */
 	char filter[48];
+	/* SHOW: SERVER LISTS: the rows are a community server's lists (AE_COLL_SOURCE_*); what the lists are asked with next
+	frame (0 nothing, 1 when old or none, 2 now); the state last logged */
+	int source;
+	int ask;
+	int logged_state;
 } C;
 
 struct coll_action
@@ -92,6 +97,11 @@ static int coll_has_text(char const *text, char const *needle)
 
 /* ---------- the model */
 
+static int coll_server_lists(void)
+{
+	return C.source == AE_COLL_SOURCE_SERVER_LISTS;
+}
+
 static void coll_model_refresh(int force)
 {
 	if (S.stage >= 0)
@@ -101,6 +111,15 @@ static void coll_model_refresh(int force)
 			ae_coll_data_stage(&C.model, C.scene, C.sort);
 			C.model_valid = 1;
 		}
+		return;
+	}
+	if (coll_server_lists())
+	{
+		int ask = C.ask;
+
+		C.ask = 0;
+		ae_coll_data_read_server_lists(&C.model, C.sort, ask);
+		C.model_valid = 1;
 		return;
 	}
 	ae_coll_data_read(&C.model, C.sort, force || !C.model_valid);
@@ -135,6 +154,19 @@ static void coll_rows_build(void)
 	int index, pass;
 
 	C.row_count = 0;
+	if (coll_server_lists())
+	{
+		/* (every list is a row, in the server's order; with no lists, the one row that does something: OPEN ONLINE SETTINGS or TRY AGAIN) */
+		if (C.model.lists_state == AE_SERVER_LISTS_OFF || C.model.lists_state == AE_SERVER_LISTS_FAILED)
+		{
+			C.rows[C.row_count++] = 0;
+			return;
+		}
+		for (index = 0; index < C.model.count && C.row_count < COLL_ROWS_MOST; index++)
+			if (coll_has_text(C.model.colls[index].name, C.filter))
+				C.rows[C.row_count++] = index;
+		return;
+	}
 	for (pass = 0; pass < 2; pass++)
 		for (index = 0; index < C.model.count && C.row_count < COLL_ROWS_MOST; index++)
 		{
@@ -223,9 +255,14 @@ static void coll_enter(void)
 	C.focus = 0;
 	C.open_id[0] = 0;
 	C.model_valid = 0;
+	/* (the server lists are asked for when the view is entered: the first time, after a failure, or when they are old) */
+	C.ask = 1;
 	coll_model_refresh(1);
 	coll_rows_build();
-	platform_log("ae steam: collections view%s", S.stage >= 0 ? " (staged)" : "");
+	if (coll_server_lists())
+		platform_log("ae steam: server lists view%s", S.stage >= 0 ? " (staged)" : "");
+	else
+		platform_log("ae steam: collections view%s", S.stage >= 0 ? " (staged)" : "");
 }
 
 static unsigned long long coll_id_number(char const *id)
@@ -235,7 +272,7 @@ static unsigned long long coll_id_number(char const *id)
 
 static void coll_log_scene(void)
 {
-	if (S.stage >= 0 && C.scene != C.logged_scene)
+	if (S.stage >= 0 && C.scene != C.logged_scene && C.scene < AE_COLL_SCENE_SERVER_LISTS)
 	{
 		static char const *const words[AE_COLL_SCENES] = { "none", "show", "list", "open", "map", "getting", "installed",
 			"get question", "remove question", "no room" };
@@ -529,6 +566,8 @@ static void coll_open_row(int row)
 		return;
 	}
 	snprintf(C.open_id, sizeof(C.open_id), "%s", coll->id);
+	if (coll_server_lists())
+		platform_log("ae steam: server list opened: %s", coll->name);
 	C.level = 2;
 	ae_list_view_init(&C.maps, (short)coll->count, LIST_ROWS + 1);
 	coll_focus_first_action(coll);
@@ -579,6 +618,40 @@ static void coll_page_open(void)
 	ae_sound_request(AE_SOUND_FORWARD, 0);
 }
 
+/* SERVER LISTS with none to show: the one row there is, OPEN ONLINE SETTINGS (the services are off) or TRY AGAIN (the asking
+failed); 0 when the rows are lists */
+static int coll_special_row(void)
+{
+	if (!coll_server_lists() || C.level != 1)
+		return 0;
+	return C.model.lists_state == AE_SERVER_LISTS_OFF ? 1 : C.model.lists_state == AE_SERVER_LISTS_FAILED ? 2 : 0;
+}
+
+/* whether Y at the list level asks the community server again (SERVER LISTS, not an opened list) */
+static int coll_lists_view(void)
+{
+	return coll_server_lists() && C.level == 1;
+}
+
+/* the lists asked for again (TRY AGAIN, Y): nothing goes out with the community services off */
+static void coll_lists_refresh(void)
+{
+	platform_log("ae steam: server lists refresh%s", S.stage >= 0 ? " (staged)" : "");
+	if (S.stage >= 0)
+	{
+		staged_note();
+		return;
+	}
+	if (!community_net_enabled())
+	{
+		ae_sound_request(AE_SOUND_FAILURE, 0);
+		return;
+	}
+	C.ask = 2;
+	coll_model_refresh(1);
+	ae_sound_request(AE_SOUND_FORWARD, 0);
+}
+
 /* A on the focused row */
 static void coll_accept(void)
 {
@@ -587,6 +660,18 @@ static void coll_accept(void)
 	struct coll_action actions[COLL_ACTIONS_MOST];
 	int count;
 
+	if (coll_special_row() == 1)
+	{
+		/* (SETTINGS opens on ONLINE with COMMUNITY SERVICES focused; B comes back here, which reads the setting again) */
+		ae_sound_request(AE_SOUND_FORWARD, 0);
+		ae_screen_settings_open_row("network.community_services", 0);
+		return;
+	}
+	if (coll_special_row() == 2)
+	{
+		coll_lists_refresh();
+		return;
+	}
 	if (C.level == 1)
 	{
 		coll_open_row(C.focus);
@@ -739,13 +824,23 @@ static void coll_page(int delta)
 	ae_sound_request(AE_SOUND_CURSOR, 0);
 }
 
-/* the SHOW row's step (any of its four values): the client's TYPE follows the first three */
+/* the SHOW row's value */
+static char const *coll_show_text(void)
+{
+	return !C.on ? type_names[S.status.type % TYPES] : coll_server_lists() ? "SERVER LISTS" : "COLLECTIONS";
+}
+
+/* the SHOW row's step (any of its five values): the client's TYPE follows the first three */
 static void coll_show_step(int direction)
 {
-	int current = C.on ? 3 : S.status.type % TYPES, target = (current + (direction > 0 ? 1 : 3)) % 4, steps;
+	int current = C.on ? (coll_server_lists() ? 4 : 3) : S.status.type % TYPES, target = (current + (direction > 0 ? 1 : 4)) % 5,
+		steps;
 
-	if (target == 3)
+	if (target >= 3)
+	{
 		C.on = 1;
+		C.source = target == 4 ? AE_COLL_SOURCE_SERVER_LISTS : AE_COLL_SOURCE_STEAM;
+	}
 	else
 	{
 		steps = (target - S.status.type % TYPES + TYPES) % TYPES;
@@ -755,6 +850,7 @@ static void coll_show_step(int direction)
 		else
 			S.status.type = target;
 		C.on = 0;
+		C.source = AE_COLL_SOURCE_STEAM;
 		coll_pictures_release();
 	}
 	ae_list_set_focus(&S.list.list, 0);
@@ -812,9 +908,102 @@ static float coll_row(float x, float y, float width, int index, char const *labe
 	return ae_widget_row(&S.flow.density, x, y, width, &row, HIT_COLL, (short)index);
 }
 
+/* SERVER LISTS' level 1: the count line says what the lists are doing, the area says it too, and with lists they are grouped
+under the server each names */
+static void coll_draw_server_list(float x, float y, float width)
+{
+	struct ae_density const *d = &S.flow.density;
+	float minor = ae_size_minor(d) * 0.9f, text = ae_size_text(d) * 0.9f;
+	char count[48], upper[AE_COLL_NAME + 8], value[48];
+	char const *slot;
+	int state, row, ink, room_ok;
+	char last_server[64];
+
+	coll_model_refresh(0);
+	coll_rows_build();
+	state = C.model.lists_state;
+	if (C.focus >= C.row_count)
+		C.focus = C.row_count - 1;
+	if (C.focus < 0)
+		C.focus = 0;
+	snprintf(count, sizeof(count), "%d LIST%s", C.row_count, C.row_count == 1 ? "" : "S");
+	slot = state == AE_SERVER_LISTS_OFF ? "OFF" : state == AE_SERVER_LISTS_LOADING ? "ASKING THE COMMUNITY SERVER..." :
+		state == AE_SERVER_LISTS_FAILED ? "FAILED" : state == AE_SERVER_LISTS_EMPTY ? "NONE" : count;
+	ae_draw_text_tracked(AE_FONT_BODY, minor, 0.09f, x + u(10.0f), y, AE_ALIGN_LEFT, AE_COLOR_MUTED, "PAGE 1 OF 1");
+	ae_draw_text_tracked(AE_FONT_BODY, minor, 0.09f, x + width - u(10.0f), y, AE_ALIGN_RIGHT, AE_COLOR_MUTED, slot);
+	y += u(38.0f);
+	if (state != C.logged_state)
+	{
+		C.logged_state = state;
+		if (state == AE_SERVER_LISTS_OFF)
+			platform_log("ae steam: server lists off (community services)");
+		else if (state == AE_SERVER_LISTS_LOADING)
+			platform_log("ae steam: server lists loading");
+		else if (state == AE_SERVER_LISTS_FAILED)
+			platform_log("ae steam: server lists failed");
+		else
+			platform_log("ae steam: server lists %d", state == AE_SERVER_LISTS_EMPTY ? 0 : C.model.count);
+		if (S.stage >= 0 && C.scene >= AE_COLL_SCENE_SERVER_LISTS)
+		{
+			static char const *const scenes[] = { "server-lists", "server-lists-off", "server-lists-loading", "server-lists-empty",
+				"server-lists-failed", "server-list" };
+
+			platform_log("ae steam: server lists scene %s", scenes[C.scene - AE_COLL_SCENE_SERVER_LISTS]);
+		}
+	}
+	if (state == AE_SERVER_LISTS_OFF)
+	{
+		coll_group_label(x, y, width, "SERVER LISTS ARE OFF", NULL);
+		y += u(36.0f);
+		coll_row(x, y, width - u(20.0f), 0, "OPEN ONLINE SETTINGS", NULL, AE_COLL_INK_ACCENT, S.focus == IT_COLL && C.focus == 0, 1, 1);
+		return;
+	}
+	if (state == AE_SERVER_LISTS_FAILED)
+	{
+		coll_row(x, y, width - u(20.0f), 0, "TRY AGAIN", NULL, AE_COLL_INK_ACCENT, S.focus == IT_COLL && C.focus == 0, 1, 1);
+		return;
+	}
+	if (state == AE_SERVER_LISTS_LOADING || state == AE_SERVER_LISTS_EMPTY || C.row_count == 0)
+	{
+		ae_draw_text(AE_FONT_BODY, text, x + u(10.0f), y + u(8.0f), AE_ALIGN_LEFT, AE_COLOR_MUTED,
+			state == AE_SERVER_LISTS_LOADING ? "Asking the community server for its lists..." :
+			state == AE_SERVER_LISTS_EMPTY ? "This community server keeps no map lists yet." : "No list has that name.");
+		return;
+	}
+	last_server[0] = 0;
+	for (row = 0; row < C.row_count; row++)
+	{
+		struct ae_coll const *coll = &C.model.colls[C.rows[row]];
+		struct ae_coll_summary summary;
+
+		if (!row || strcmp(last_server, coll->server))
+		{
+			coll_group_label(x, y + (row ? u(6.0f) : 0.0f), width, coll_name_upper(coll->server[0] ? coll->server : "THIS SERVER",
+				upper, (int)sizeof(upper)), NULL);
+			y += row ? u(42.0f) : u(36.0f);
+			snprintf(last_server, sizeof(last_server), "%s", coll->server);
+		}
+		ae_coll_summarize(coll, &summary);
+		room_ok = ae_coll_room_for(&summary, C.model.free_bytes);
+		if (!C.model.signed_in && summary.present < summary.count)
+		{
+			snprintf(value, sizeof(value), "%d OF %d ON THIS PC", summary.present, summary.count);
+			ink = AE_COLL_INK_MUTED;
+		}
+		else
+			ae_coll_row_value(&summary, room_ok, value, (int)sizeof(value), &ink);
+		y += coll_row(x, y, width - u(20.0f), row, coll->name, value, ink, S.focus == IT_COLL && C.focus == row, 1, 1) + u(6.0f);
+	}
+}
+
 /* level 1: the collections under the count line */
 static void coll_draw_list(float x, float y, float width)
 {
+	if (coll_server_lists())
+	{
+		coll_draw_server_list(x, y, width);
+		return;
+	}
 	struct ae_density const *d = &S.flow.density;
 	float minor = ae_size_minor(d) * 0.9f;
 	char count[48], value[48], size[24];
@@ -1411,6 +1600,84 @@ static void coll_card_map(float x, float y, float width, float height, struct ae
 		AE_COLOR_TEXT);
 }
 
+/* a paragraph of the card, up to eight lines; returns its height */
+static float coll_card_paragraph(float x, float y, float width, float bottom, char const *text, unsigned int color)
+{
+	struct ae_density const *d = &S.flow.density;
+	float body = ae_size_text(d) * 0.88f, line = u(31.0f);
+	char lines[8][160];
+	int count = ae_wrap_text(AE_FONT_BODY, body, text, width - u(46.0f), lines, 8), each, drawn = 0;
+
+	for (each = 0; each < count && y + line * (float)each < bottom - u(20.0f); each++, drawn++)
+		ae_draw_text(AE_FONT_BODY, body, x + u(23.0f), y + line * (float)each, AE_ALIGN_LEFT, color, lines[each]);
+	return line * (float)drawn;
+}
+
+/* SERVER LISTS' card with no list on it: what server lists are, and what the state asks of the player */
+static void coll_card_server_state(float x, float y, float width, float height)
+{
+	struct ae_density const *d = &S.flow.density;
+	int state = C.model.lists_state;
+	char server[160], text[360];
+	float py;
+
+	coll_card_frame(x, y, width, height, AE_COLOR_ACCENT);
+	py = y + u(24.0f);
+	py += coll_title(x, py, width, "SERVER LISTS");
+	if (state == AE_SERVER_LISTS_LOADING)
+	{
+		server[0] = 0;
+		if (!community_net_address(server, (int)sizeof(server)))
+			snprintf(server, sizeof(server), "the community server");
+		snprintf(text, sizeof(text), "Asking %.120s for its map lists.", server);
+		coll_card_paragraph(x, py, width, y + height, text, AE_COLOR_TEXT);
+		return;
+	}
+	if (state == AE_SERVER_LISTS_FAILED)
+	{
+		coll_card_paragraph(x, py, width, y + height, "The lists could not be loaded. TRY AGAIN asks once more; (Y) does the same.",
+			AE_COLOR_TEXT);
+		return;
+	}
+	if (state == AE_SERVER_LISTS_EMPTY)
+	{
+		coll_card_paragraph(x, py, width, y + height, "This community server keeps no map lists yet.", AE_COLOR_TEXT);
+		return;
+	}
+	py += coll_card_paragraph(x, py, width, y + height, "Map lists a community server keeps: Workshop maps its players picked. They "
+		"come from the community server, so they need COMMUNITY SERVICES on. Nothing is asked for while it is off.", AE_COLOR_TEXT) + u(14.0f);
+	if (state != AE_SERVER_LISTS_OFF)
+		return;
+	ae_draw_text_tracked(AE_FONT_BODY, ae_size_minor(d) * 0.84f, 0.09f, x + u(23.0f), py, AE_ALIGN_LEFT, AE_COLOR_MUTED, "TURN THEM ON");
+	py += u(34.0f);
+	coll_card_paragraph(x, py, width, y + height, "SETTINGS > ONLINE > CONNECTION > COMMUNITY SERVICES. OPEN ONLINE SETTINGS goes there.",
+		AE_COLOR_TEXT);
+}
+
+/* a list's card: its name, its server, how many of its maps this PC has, what is left to get, and its description */
+static void coll_card_server_list(float x, float y, float width, float height, struct ae_coll const *coll)
+{
+	struct ae_coll_summary summary;
+	char value[64], bytes[24];
+	float py;
+
+	ae_coll_summarize(coll, &summary);
+	coll_card_frame(x, y, width, height, AE_COLOR_ACCENT);
+	py = y + u(24.0f);
+	py += coll_title(x, py, width, coll->name);
+	py += card_fact(x, py, width, "SERVER", coll->server[0] ? coll->server : "NOT NAMED");
+	snprintf(value, sizeof(value), "%d MAP%s", summary.count, summary.count == 1 ? "" : "S");
+	py += card_fact(x, py, width, "MAPS", value);
+	snprintf(value, sizeof(value), "%d OF %d", summary.present, summary.count);
+	py += card_fact(x, py, width, "ON THIS PC", value);
+	ae_coll_size_text(summary.absent_bytes, bytes, (int)sizeof(bytes));
+	snprintf(value, sizeof(value), "%d MAP%s%s%s", summary.absent, summary.absent == 1 ? "" : "S", bytes[0] ? " \xE2\x80\xA2 " : "", bytes);
+	py += card_fact(x, py, width, "TO GET", value);
+	py += u(8.0f);
+	if (coll->description[0])
+		coll_card_paragraph(x, py, width, y + height, coll->description, AE_COLOR_MUTED);
+}
+
 static void coll_draw_card(float x, float y, float width, float height)
 {
 	struct ae_coll_summary summary;
@@ -1418,6 +1685,17 @@ static void coll_draw_card(float x, float y, float width, float height)
 	struct ae_coll const *coll;
 	int count;
 
+	if (coll_server_lists() && C.level == 1 && (S.focus != IT_COLL || C.model.lists_state != AE_SERVER_LISTS_READY ||
+		C.row_count <= 0))
+	{
+		coll_card_server_state(x, y, width, height);
+		return;
+	}
+	if (coll_server_lists() && C.level == 1)
+	{
+		coll_card_server_list(x, y, width, height, &C.model.colls[C.rows[C.focus < C.row_count ? C.focus : 0]]);
+		return;
+	}
 	if (S.focus != IT_COLL)
 	{
 		coll_card_show(x, y, width, height);
@@ -1441,6 +1719,8 @@ static void coll_draw_card(float x, float y, float width, float height)
 	count = coll_actions(coll, &summary, actions);
 	if (C.focus >= count && C.focus - count < coll->count)
 		coll_card_map(x, y, width, height, coll, &coll->items[C.focus - count]);
+	else if (coll_server_lists())
+		coll_card_server_list(x, y, width, height, coll);
 	else
 		coll_card_collection(x, y, width, height, coll, actions[C.focus < count ? C.focus : 0].kind);
 }
@@ -1463,14 +1743,21 @@ static char const *coll_help(void)
 	case IT_SEARCH:
 		return "A name or word of a collection: the list keeps the collections whose name has it. An empty search clears it.";
 	case IT_SHOW:
+		if (coll_server_lists())
+			return "SHOW: SERVER LISTS lists the map lists a community server keeps. Left and right change what the page lists.";
 		return "SHOW: COLLECTIONS lists sets of Workshop maps you can get in one go. Left and right change what the page lists.";
 	case IT_SORT:
 		return "A changes the order: the offline playlists' two first, then by name or by size.";
 	default:
 		break;
 	}
+	if (coll_special_row() == 1)
+		return "A opens SETTINGS on COMMUNITY SERVICES. Nothing is asked of the community server while it is off.";
+	if (coll_special_row() == 2)
+		return "A asks the community server once more. Y does the same.";
 	if (C.level == 1)
-		return "A opens the collection: get all its maps at once, or look at them one by one.";
+		return coll_server_lists() ? "A opens the list: get all its maps at once, or look at them one by one." :
+			"A opens the collection: get all its maps at once, or look at them one by one.";
 	coll = coll_open();
 	if (!coll)
 		return "";
@@ -1512,6 +1799,10 @@ static void coll_prompts(void)
 		a = "Change";
 	else if (S.focus == IT_SORT)
 		a = "Change";
+	else if (coll_special_row() == 1)
+		a = "Open settings";
+	else if (coll_special_row() == 2)
+		a = "Try again";
 	else if (C.level == 2)
 	{
 		struct ae_coll const *coll = coll_open();
@@ -1549,7 +1840,9 @@ static void coll_prompts(void)
 	flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_A, a, AE_ACTION_ACCEPT);
 	if (C.level == 1)
 		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_X, "Search", AE_ACTION_X);
-	if (S.focus == IT_COLL)
+	if (coll_server_lists() && C.level == 1)
+		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_Y, "Refresh", AE_ACTION_Y);
+	else if (S.focus == IT_COLL)
 		flow->prompts[flow->prompt_count++] = ae_flow_prompt(AE_BUTTON_Y, "Steam page", AE_ACTION_Y);
 	if (S.focus == IT_COLL && C.level == 2)
 	{

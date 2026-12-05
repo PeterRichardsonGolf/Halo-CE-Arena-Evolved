@@ -156,3 +156,18 @@ def test_dev_verbs_the_staged_tests_need():
     glue = text(GAME / "ae_campaign_glue.c")
     assert "score: dev added" in glue and "campaign score: award" in glue
     assert "campaign_score_award_points(player, points)" in glue
+
+
+def test_custom_hud_is_read_in_ae_files_only():
+    """CUSTOM HUD (multiplayer, AE menus only): the setting is read by Arena Evolved's own files; his HUD files only ask
+    the glue, in the three existing hook lines, and the classic section has no row for it"""
+    for path in code_files("source", "port", "server"):
+        if path.name.startswith("ae_") or path.name == "port_config.c":
+            continue
+        assert "display.custom_hud" not in text(path), path
+    assert 'config_string("display.custom_hud")' in text(GAME / "ae_custom_hud.c")
+    weapon = text(ROOT / "source/interface/hud_weapon.c")
+    assert weapon.count("ae_custom_hud_group_shows(") == 2
+    assert "ae_custom_hud_group_shows(AE_CUSTOM_HUD_UNIT," in text(ROOT / "source/interface/hud_unit.c")
+    assert "display.custom_hud" not in text(ROOT / "tools/port_settings_ae.py")
+    assert "ae_hud_style_is_ae() ? 1 : 0" in text(GAME / "ae_custom_hud.c")
