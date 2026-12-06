@@ -1,0 +1,124 @@
+# Content Evolved merge, round B, the classic (PC) menus: their own screens opened by name (`menu classic <page>`, the menus the
+# game shows with display.arena_menus off), the classic pause box (`pause classic`) and, in a multiplayer game on HUD STYLE
+# CLASSIC, his HUD and his scoreboard. TEST RUN itself runs on AE's menus, so the list is launched as any other.
+list merge-ce152-classic
+revision 6
+title MERGE ROUND B: CLASSIC MENUS, PAUSE, HUD, SCOREBOARD
+
+group classic-menus
+menus
+
+test main-social
+title CLASSIC main menu: social column, docked chat, Y SOCIAL
+check The social column and the docked chat show
+check This build has no news: no X NEWS button
+check Y opens SOCIAL: the page fits, B comes back
+setup config game.skulls_unlock_mode play
+setup config network.community_services yes
+setup menu classic main_menu
+expect 1 log classic screen: main_menu open
+
+test multiplayer-color
+title CLASSIC MULTIPLAYER COLOR: his 3D Spartan
+check The Spartan is drawn in 3D beside the colour list
+check Left/right on a colour: the Spartan changes colour
+check The profile name reads under the panel
+setup config game.skulls_unlock_mode play
+setup menu classic multiplayer_color
+expect 1 log classic screen: multiplayer_color open
+
+test arena-section
+title CLASSIC ARENA EVOLVED section: the MENUS row
+check MENUS is the first page of the section
+check A on it: the choice of menus opens; change nothing
+check B back; the other pages (CONTROLS, HUD...) open
+setup config game.skulls_unlock_mode play
+setup menu classic ae_settings
+expect 1 log classic screen: ae_settings open
+
+test community-privacy
+title CLASSIC ONLINE: COMMUNITY AND PRIVACY
+check The page opens, its rows fit the frame
+check Each row's help line reads
+check B comes back to ONLINE
+setup config game.skulls_unlock_mode play
+setup menu classic ae_settings/online/privacy
+expect 1 log classic screen: ae_settings/online/privacy open
+
+test steam-mcc
+title CLASSIC steam page: MCC DOWNLOAD
+check The page opens
+check B comes back, no dead end
+setup config game.skulls_unlock_mode play
+setup menu classic mcc_download
+expect 1 log classic screen: mcc_download open
+
+test steam-workshop
+title CLASSIC steam page: STEAM WORKSHOP
+check SIGN IN WITH QR CODE and WITH ACCOUNT rows, they fit
+check The text beside them reads in full (END hides the card)
+check B comes back to the page
+setup config game.skulls_unlock_mode play
+setup menu classic steam_workshop
+expect 1 log classic screen: steam_workshop open
+
+test game-list
+title CLASSIC JOIN GAME: his server browser
+check The list screen opens with its columns and filters
+check The filters list has no Forge-only filter
+check X opens the filters (Y refreshes the list); B comes back
+setup config game.skulls_unlock_mode play
+setup menu classic join_game
+expect 1 log classic screen: join_game open
+
+test global-chat
+title CLASSIC main menu chat: the GLOBAL channel
+check T opens the chat; GLOBAL is a channel
+check A line typed in GLOBAL shows in the box
+setup config game.skulls_unlock_mode play
+setup config network.community_services yes
+setup menu classic main_menu
+expect 1 log classic screen: main_menu open
+
+test restart-confirm
+title CLASSIC MENUS: ARENA EVOLVED asks "Restart now?" first
+check His quit box: "Restart now?", LATER lit on the right
+check B or LATER: back to MENUS, ARENA focused, no restart
+check ARENA again, left, A on RESTART NOW: box closes (staged)
+setup config game.skulls_unlock_mode play
+setup menu classic menus_restart
+expect 1 log menus: restart asked (staged)
+
+group mp-classic
+map octagon_b
+gametype AE TEAM SLY
+set bots.count 3
+
+test pause-classic
+title MULTIPLAYER with the classic menus: PAUSE
+check His short pause box: its frame fits its buttons
+check No CHANGE TEAMS button in it
+check B closes it
+setup config display.hud_style classic
+setup god me
+setup pause classic
+expect 1 log pause: the classic pause menu is open
+
+test hud-classic
+title MULTIPLAYER with HUD STYLE CLASSIC: his HUD
+check His HUD: shield, health, ammo, sensor
+check The 'Hold ... for score' prompt shows his button art
+check No AE score strip
+setup config display.hud_style classic
+setup god me
+expect 1 log dev cmd test run: config display.hud_style classic -> ok
+
+test scoreboard-classic
+title MULTIPLAYER with HUD STYLE CLASSIC: his scoreboard
+check The game's scoreboard shows at the game's end
+check Names, scores and columns fit, his look
+check Nothing of AE's board is drawn
+setup config display.hud_style classic
+setup god me
+setup end game
+expect 1 log ev=game_end
