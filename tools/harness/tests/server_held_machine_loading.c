@@ -56,7 +56,8 @@ enum { game_engine_firefight = 9, _network_game_server_countdown_event_player_jo
 #define BOTS_INDEX(machine_index) (machine_index)
 static int bots_machine_is_bot(long machine_index) { (void)machine_index; return 0; }
 static long bots_bot_team_asked(long bot_index) { (void)bot_index; return NONE; }
-static boolean network_game_should_accept_remote_connections(void) { return TRUE; }
+static boolean accept_remote = TRUE;
+static boolean network_game_should_accept_remote_connections(void) { return accept_remote; }
 struct network_connection { int unused; };
 struct network_message { int unused; };
 struct countdown_timer { long remaining; };
@@ -114,8 +115,9 @@ static short network_game_server_add_requests_seen[MAXIMUM_NETWORK_MACHINE_COUNT
 static boolean network_game_server_playerless_kept_for_transfer(long machine_index) { (void)machine_index; return FALSE; }
 #define AE_NO_PLAYER_REJECTION_CODE 76
 static int ae_party_teams_balance_lobby(void *game, int *changed) { (void)game; (void)changed; return 0; }
-/* (AE's lobby owns no session here: his auto-countdown for a game on this machine alone runs) */
-static int ae_lobby_owns_session(void) { return 0; }
+/* (AE's lobby owns the session or not: his auto-countdown for a game on this machine alone runs only when not) */
+static int lobby_owns;
+static int ae_lobby_owns_session(void) { return lobby_owns; }
 static boolean ae_lan_bots_room_pregame(void *game) { (void)game; return FALSE; }
 /* (Arena Evolved: a machine whose download has stalled is dropped from the wait: none stalls here) */
 static boolean map_share_machine_download_stalled(long machine_index) { (void)machine_index; return FALSE; }
@@ -196,7 +198,8 @@ static void network_game_server_refuse_late_joiner(struct network_game_server *s
 {
 	(void)s; (void)machine; (void)code;
 }
-static boolean server_ok_to_countdown(struct network_game_server *s) { (void)s; return FALSE; }
+static boolean ok_to_countdown;
+static boolean server_ok_to_countdown(struct network_game_server *s) { (void)s; return ok_to_countdown; }
 static long countdown_timer_get_time_remaining(struct countdown_timer *timer) { return timer->remaining; }
 static boolean network_game_server_have_all_machines_have_precached(struct network_game_server *s) { (void)s; return FALSE; }
 static boolean network_game_server_start_network_game(struct network_game_server *s) { (void)s; return TRUE; }
@@ -218,7 +221,8 @@ static boolean network_game_server_send_message_to_all_machines(struct network_g
 static void network_game_server_release_map_fetchers(struct network_game_server *s);
 
 static short network_game_server_get_client_machine_count(struct network_game_server *server) { (void)server; return 2; }
-static void network_game_server_update_countdown(struct network_game_server *server, long event) { (void)server; (void)event; }
+static int countdown_events;
+static void network_game_server_update_countdown(struct network_game_server *server, long event) { (void)server; (void)event; countdown_events++; }
 #include "under_test.inc"
 
 /* the dedicated server's own machine 0, and the players' machines 1 and 2 */
@@ -285,6 +289,20 @@ static void host_loaded(void)
 static void wait_runs_out(void)
 {
 	now += NETWORK_GAME_SERVER_MAXIMUM_WAIT_TIME_FOR_LEVEL_LOADING;
+	network_game_server_idle_pregame_tasks(&server);
+}
+
+/* an offline lobby (no remote connections) in its pregame, its players in, no countdown yet: a pregame tick */
+static void offline_lobby_tick(int owned)
+{
+	memset(&server, 0, sizeof(server));
+	server.state = _network_game_server_state_pregame;
+	server.time_of_last_keep_alive = (long)now;
+	server.game.player_count = 2;
+	accept_remote = FALSE;
+	ok_to_countdown = TRUE;
+	lobby_owns = owned;
+	countdown_events = 0;
 	network_game_server_idle_pregame_tasks(&server);
 }
 
@@ -372,6 +390,18 @@ int main(int argc, char **argv)
 		server.time_of_first_client_loading_completion = (long)now;
 		wait_runs_out();
 		CHECK(dropped[HELD] == 0, "a machine still downloading was dropped");
+	}
+	else if (!strcmp(name, "classic-lobby-counts-down"))
+	{
+		/* Content Evolved's classic lobby has no START: his game on this machine alone counts down by itself */
+		offline_lobby_tick(0);
+		CHECK(countdown_events == 1, "the classic lobby's game did not count down by itself");
+	}
+	else if (!strcmp(name, "ae-lobby-waits-for-start"))
+	{
+		/* AE's lobby starts on START GAME only: no countdown by itself */
+		offline_lobby_tick(1);
+		CHECK(countdown_events == 0, "AE's lobby counted down by itself");
 	}
 	else
 	{

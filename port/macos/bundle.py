@@ -104,6 +104,8 @@ def main() -> None:
                         help="its libraries copied in, and signed (an application for other Macs)")
     parser.add_argument("--library-path", action="append", default=[],
                         help="where @rpath/ libraries are (before Homebrew's)")
+    parser.add_argument("--resource", action="append", default=[], type=Path,
+                        help="a data file the game reads, copied into Contents/Resources")  # AE hook
     args = parser.parse_args()
     LIBRARY_PATH[:] = args.library_path
 
@@ -117,6 +119,8 @@ def main() -> None:
     with open(contents / "Info.plist", "wb") as destination:
         plistlib.dump(info, destination)
     shutil.copy2(PORT_DIR / "AppIcon.icns", contents / "Resources" / "AppIcon.icns")
+    for resource in args.resource:  # AE hook
+        shutil.copy2(resource, contents / "Resources" / resource.name)  # AE hook
     executable = contents / "MacOS" / "halo"
     staged = executable.with_name("halo.new")
     shutil.copy2(args.executable, staged)

@@ -37,6 +37,7 @@ from . import check_host_imports
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
 from .linux_sysroot import download
 from .macos_toolchain import android_sdk, default_clang, java_home
+from .ae_shipped_lists import MOBILE_SHIPPED_FILES  # AE hook
 from .ninja_syntax import Writer
 from .version import VERSION_SOURCES
 
@@ -1110,13 +1111,11 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         staged_vk_relocations = assets_dir / "halo_guest_vk.relocs"
         n.build(outputs=staged_vk_relocations, rule="android_copy", inputs=vk_relocations)
         staged_vk_images = [staged_vk_image, staged_vk_relocations]
-    # internet play's MQTT brokers, in the APK: the app writes them beside
-    # config.toml (port/android/host/host_main.c)
-    staged_brokers = assets_dir / "brokers.txt"
-    n.build(outputs=staged_brokers, rule="android_copy", inputs=Path("port/assets/network/brokers.txt"))
-    # (and the game's data files, which it writes there too: GAME_DATA_FILES)
-    staged_data = [assets_dir / source.name for source in GAME_DATA_FILES]
-    for source, target in zip(GAME_DATA_FILES, staged_data):
+    # internet play's MQTT brokers, the master servers, the game's data files (GAME_DATA_FILES) and the AE
+    # menus' playlists, credits and release notes, in the APK: the app writes them beside config.toml
+    # (port/android/host/host_main.c)
+    staged_data = [assets_dir / source.name for source in MOBILE_SHIPPED_FILES]  # AE hook
+    for source, target in zip(MOBILE_SHIPPED_FILES, staged_data):  # AE hook
         n.build(outputs=target, rule="android_copy", inputs=source)
     # the Vulkan probe's shader compiler, its shaders and, only when asked
     # for, the validation layer (a debuggable app's loader finds a layer in
@@ -1154,7 +1153,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
     staged_bcdec_license = assets_dir / "bcdec-LICENSE.txt"
     n.build(outputs=staged_bcdec_license, rule="android_copy", inputs=Path("port/third_party/bcdec/LICENSE"))
     staged_all = [libmain, staged_sdl, staged_image, staged_relocations, *staged_vk_images,
-                  staged_brokers, staged_bcdec_license, *staged_data, *probe_staged]
+                  staged_bcdec_license, *staged_data, *probe_staged]
     n.build(outputs="android", rule="phony", inputs=staged_all)
 
     apk = PORT_DIR / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"

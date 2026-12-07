@@ -5696,3 +5696,5 @@ source/networking/network_server_manager.c	if (!server->countdown_state.paused &
 # (rc11.2) the desktop CPU game state 1 MB above OpenCE's: AE's pools plus OpenCE's console checkpoint state left too little
 # room for an MCC map's script threads; every MCC map (MCC's ui.map on a dedicated server included) was refused.
 port/linux/include/halo_port_capacity.h	#define HALO_PORT_GAME_STATE_CPU_SIZE 0x14C0000 /* (0x305000) */ /* AE hook */
+# the APK's playlists, credits and release notes written beside config.toml with the other shipped files
+port/android/host/host_main.c	"tag_props.bin", "map_categories.txt", "masters.txt", "matchmaking.txt", "social.txt", "credits.txt", "CHANGELOG.md" }; /* AE hook */

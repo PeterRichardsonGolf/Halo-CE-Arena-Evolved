@@ -30,6 +30,7 @@ from .lp64_build import (
     lp64_excluded,
     lp64_game_flags,
 )
+from .ae_shipped_lists import MOBILE_SHIPPED_FILES  # AE hook
 from .ninja_syntax import Writer
 from .voice_assets import announcers_build, voices_build
 from .version import version
@@ -197,11 +198,12 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
     n.rule(
         name="macos_bundle",
         command=(f"$python {PORT_DIR / 'bundle.py'} --executable $in --output {_quote(bundle)} --version {version()}"
-                 + (f" --self-contained --library-path {PORTABLE_SDL_BUILD}" if portable else "")),
+                 + (f" --self-contained --library-path {PORTABLE_SDL_BUILD}" if portable else "")
+                 + "".join(f" --resource {_quote(each)}" for each in MOBILE_SHIPPED_FILES)),  # AE hook
         description="MACOS BUNDLE $out",
     )
     n.build(outputs=bundle / "Contents" / "MacOS" / "halo", rule="macos_bundle", inputs=output,
-            implicit=[PORT_DIR / "bundle.py", PORT_DIR / "Info.plist", PORT_DIR / "AppIcon.icns"])
+            implicit=[PORT_DIR / "bundle.py", PORT_DIR / "Info.plist", PORT_DIR / "AppIcon.icns", *MOBILE_SHIPPED_FILES])  # AE hook
     # the built-in callout voices (voices/), beside the bundle: the data root
     # is the game's data folder, not the bundle (copy the folder there)
     n.rule(name="macos_copy", command="cp $in $out", description="MACOS COPY $out")

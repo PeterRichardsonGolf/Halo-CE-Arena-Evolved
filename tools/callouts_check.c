@@ -635,6 +635,9 @@ static void check_countdown(void)
 	/* (Firefight: its announcer talks; none of the callouts, clock or items) */
 	check_firefight = TRUE;
 	play_countdown("standard", 6, 0, 0);
+	/* (and item_timers.c skips the spawn walk only its item calls need) */
+	if (callouts_items_called())
+		fail("Firefight: callouts_items_called() is TRUE");
 	check_firefight = FALSE;
 	if (played_count)
 		fail("countdown in Firefight: %d calls, first %s at tick %ld", played_count, played[0].clip, played[0].tick);

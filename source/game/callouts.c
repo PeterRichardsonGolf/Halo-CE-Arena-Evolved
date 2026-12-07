@@ -1982,5 +1982,5 @@ not on Halo 1: NHE's maps (their scripts talk) */
 boolean callouts_items_called(
 	void)
 {
-	return callout_globals.mode != _callouts_off && !hs_scenario_is_nhe();
+	return callout_globals.mode != _callouts_off && !hs_scenario_is_nhe() && !firefight_active();
 }

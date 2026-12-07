@@ -81,8 +81,11 @@ short main_get_solo_level_from_name(char const *name);
 
 static struct
 {
-	/* AE's glue made the session there is now (hosted or joined it) */
+	/* AE's glue made the session there is now (hosted or joined it): the server and client it made, so a session
+	another path makes after them (even in the same frame) is not taken for AE's */
 	boolean owns;
+	struct network_game_server *owned_server;
+	struct network_game_client *owned_client;
 	struct ae_screen_class const *pregame_screen;
 	void *pregame_data;
 	/* a join: its state, since when, its failure; the hosts heard advertising (their network versions, through
@@ -178,9 +181,17 @@ static struct ae_result failed_version(const char *call, int theirs, int ours)
 
 int ae_lobby_owns_session(void)
 {
-	/* (its server or client gone, by whatever means: not AE's any more) */
-	if (lobby.owns && !global_network_game_server_get() && !global_network_game_client_get())
-		lobby.owns = FALSE;
+	/* (the server and client it made both gone or replaced, by whatever means: not AE's any more. A replacement
+	given the same address by the allocator still counts as AE's: only AE's own paths dispose and re-create in one
+	call, and each sets or clears the flag itself) */
+	if (lobby.owns)
+	{
+		struct network_game_server *server = global_network_game_server_get();
+		struct network_game_client *client = global_network_game_client_get();
+
+		if (!(server && server == lobby.owned_server) && !(client && client == lobby.owned_client))
+			lobby.owns = FALSE;
+	}
 	return lobby.owns;
 }
 
@@ -222,6 +233,8 @@ struct ae_result ae_lobby_host(int kind)
 	game_engine_playlist_begin();
 	game_connection_set(_game_connection_network_server);
 	lobby.owns = TRUE;
+	lobby.owned_server = global_network_game_server_get();
+	lobby.owned_client = global_network_game_client_get();
 	lobby.join = JOIN_NONE;
 	platform_log(kind == AE_LOBBY_ONLINE ? "ae lobby: hosting (%s, invite only)" : "ae lobby: hosting (%s)",
 		kind_name(kind));
@@ -691,6 +704,8 @@ static boolean join_client(int kind)
 	}
 	game_connection_set(_game_connection_network_client);
 	lobby.owns = TRUE;
+	lobby.owned_server = global_network_game_server_get();
+	lobby.owned_client = global_network_game_client_get();
 	lobby.join = kind;
 	/* (its clock its own: a join may start before the first update) */
 	lobby.join_since = system_milliseconds();

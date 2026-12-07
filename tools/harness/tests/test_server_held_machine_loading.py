@@ -1,6 +1,7 @@
 """A machine left out of the start for a map download (network_server_manager.c): once its need ends it is neither
 waited for nor timed out while the others load, and joins in progress once the game has begun; a machine told to load
-is still waited for, and dropped when the wait runs out."""
+is still waited for, and dropped when the wait runs out. An offline lobby counts down by itself only when AE's
+lobby does not own the session."""
 import sys
 from pathlib import Path
 
@@ -10,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run  # noqa: E402
 
 CASES = ['need-ended-not-loading', 'need-ended-check-complete', 'need-ended-not-timed-out', 'need-ended-joins-late',
-         'told-machine-waited-for', 'told-machine-timed-out', 'still-downloading']
+         'told-machine-waited-for', 'told-machine-timed-out', 'still-downloading', 'classic-lobby-counts-down',
+         'ae-lobby-waits-for-start']
 FUNCTIONS = ('network_game_server_client_machine_is_joined_to_game', 'network_game_server_discard_held_players',
              'network_game_server_queue_held_players', 'network_game_server_release_map_fetchers',
              'network_game_server_client_machine_game_loading_complete',
@@ -29,6 +31,8 @@ NEGATIVE_CONTROLS = {
                            'network_game_server_client_machine_game_loading_complete', 'told-machine-waited-for'),
     'nothing-timed-out': (('\t\t\t\t\t!network_game_server_map_pending[i])', '\t\t\t\t\t0)'),
                           'network_game_server_idle_pregame_tasks', 'told-machine-timed-out'),
+    'ae-lobby-ungated': ((' && !ae_lobby_owns_session()) /* AE hook */', ') /* AE hook */'),
+                         'network_game_server_idle_pregame_tasks', 'ae-lobby-waits-for-start'),
     'released-in-pregame': (('\t\tif (server->state != _network_game_server_state_ingame)\n\t\t\tcontinue;\n', ''),
                             'network_game_server_release_map_fetchers', 'need-ended-joins-late'),
 }
