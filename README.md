@@ -53,10 +53,11 @@ The live list (who's on, map, mode) is on [arenaevolved.com](https://arenaevolve
 your own MCC files. Want to run your own? See [Host a game or server](docs/host-a-server.md); the server packages for
 Linux and Windows are on the [release page](https://github.com/PeterRichardsonGolf/Halo-CE-Arena-Evolved/releases/latest).
 
-> **Status: in active development.** The current release is **1.0.0-rc11**, a release candidate on the way to 1.0: release
+> **Status: in active development.** The current release is **1.0.0-rc11.1**, a release candidate on the way to 1.0: release
 > candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with every
 > release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship untested: they may
-> not work. 1.0.0-rc11 and 1.0.0-rc10 or older refuse each other in a game: update to play with rc11 players and servers.
+> not work. 1.0.0-rc11.1 and 1.0.0-rc10 or older refuse each other in a game, and 1.0.0-rc11 lacks the Arena Evolved
+> weapons: update to 1.0.0-rc11.1 to play with its players and servers.
 
 <p align="center">
   <img src="docs/screenshots/danger-canyon-evo-rifle.jpg" alt="Danger Canyon played from MCC's files: the EVO RIFLE with its holo sight, a Warthog ahead" width="100%">
@@ -194,7 +195,7 @@ Nothing Arena Evolved adds is forced on you:
   ADDRESS, KEY BINDINGS, RESTART GAME and RESTART ROUND, and the gametype editor's full GAME OPTIONS. With the classic
   menus on, those are gone (the gametypes' rules still play). Switch MENUS back to use them.
 - **Stock maps stay stock:** the STOCK folders hold the game's own maps as they shipped, from your disc image or MCC.
-- **Play with other builds:** Arena Evolved 1.0.0-rc11 (network version 44) plays online with OpenCE builds on network
+- **Play with other builds:** Arena Evolved 1.0.0-rc11.1 (network version 44) plays online with OpenCE builds on network
   version 44 (build-435, the build it is on). Arena Evolved 1.0.0-rc10 and older cannot join it. To meet a player on another build, host one of Halo CE's own
   gametypes: AE's extras (weapon packs and the rest) are for AE players.
 
