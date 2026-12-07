@@ -37,7 +37,7 @@ community projects, credited below. Halo CE is still played because its communit
 
 ## Play on the official servers
 
-Five Arena Evolved test servers run on the US West Coast, all on 1.0.0-rc7, with bots keeping the games going until
+Five Arena Evolved test servers run on the US West Coast, with bots keeping the games going until
 players join. Arena Evolved lists them in **MULTIPLAYER > SERVER BROWSER**: pick one and join, and a map you lack
 downloads as you join. **JOIN BY ADDRESS** takes these addresses too:
 
@@ -53,10 +53,10 @@ The live list (who's on, map, mode) is on [arenaevolved.com](https://arenaevolve
 your own MCC files. Want to run your own? See [Host a game or server](docs/host-a-server.md); the server packages for
 Linux and Windows are on the [release page](https://github.com/PeterRichardsonGolf/Halo-CE-Arena-Evolved/releases/latest).
 
-> **Status: in active development.** The current release is **1.0.0-rc7**, a release candidate on the way to 1.0: release
+> **Status: in active development.** The current release is **1.0.0-rc11**, a release candidate on the way to 1.0: release
 > candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with every
 > release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship untested: they may
-> not work.
+> not work. 1.0.0-rc11 and 1.0.0-rc10 or older refuse each other in a game: update to play with rc11 players and servers.
 
 <p align="center">
   <img src="docs/screenshots/danger-canyon-evo-rifle.jpg" alt="Danger Canyon played from MCC's files: the EVO RIFLE with its holo sight, a Warthog ahead" width="100%">
@@ -113,9 +113,8 @@ is attached to it.
   from rank 1 to 50. A CAREER page, a SERVICE RECORD (and a BOT RECORD for each bot you meet) keep your numbers, with an
   export to move them to another PC. After a game the players stay together in a post-game lobby to vote on the next one
   or take a rematch.
-- **Campaign:** CAMPAIGN plays Halo CE's missions alone, in split screen for up to four, or online as co-op for up to 16,
-  and plays the Workshop's custom campaigns. A squad of allied Spartans, played by the game, can join each mission you
-  start alone (CAMPAIGN > AI SQUAD, a test feature).
+- **Campaign, co-op, Firefight and Forge:** from Content Evolved, with Arena Evolved's menus in front of them: see
+  [below](#campaign-co-op-firefight-and-forge-from-content-evolved).
 - **Second-generation game settings:** GAME OPTIONS gains rounds and round time, respawn time modifiers, damage resistance
   and extra damage, weapon respawn, flag and bomb carrier rules and hill rules (Halo CE plays as before unless you set
   them), the TERRITORIES mode (beta), more than 250 built-in gametypes in a nested CHANGE GAMETYPE picker, a shield-break pop
@@ -155,6 +154,31 @@ is attached to it.
   Public game lists and stats stay off until you accept COMMUNITY SERVICES; crash reports are never sent.
 - **For map makers and testers:** layout logs, SHOW COORDINATES, a dev camera, a TEST RUN list runner.
 
+## Campaign, co-op, Firefight and Forge, from Content Evolved
+
+Arena Evolved's player-versus-enemy side is [Halo Content Evolved](https://github.com/Watanoge/halo-content-evolved), by
+**Watanoge and the Content Evolved team**, merged whole from its releases (1.0.0-rc11 carries its build-154, "Hotfix
+0.9.1b"). Huge thanks to them: the campaign upgrades, Firefight, Forge, the Tag Injector and Theater below are their
+work. Arena Evolved puts its own menus in front of it and keeps Content Evolved's classic menus and HUD as they ship.
+
+- **Campaign upgrades:** an enemy and weapon randomizer with saved presets, 40 skulls, Halo 3-style scoring and medals,
+  an XP and rank card at the end of each level, nameplates and emblems.
+- **Daily challenge:** one level a day at a set difficulty, with the randomizer's setup, skulls and seed the same for
+  every player, a list of the past days, and a RANDOM RUN. With ONLINE and COMMUNITY SERVICES on, the day's board and
+  the levels' boards are Content Evolved's online leaderboards, shared with its players; off (the default), the
+  challenge is made on your PC and its board is your PC's profiles'.
+- **Co-op:** a campaign alone, in split screen for up to four, or online for up to 16, and the Workshop's custom
+  campaigns. A squad of allied Spartans, played by the game, can join a mission you start alone and take your orders
+  (CAMPAIGN > AI SQUAD, a test feature of Arena Evolved's).
+- **Firefight:** wave survival and generator defense on multiplayer maps, with its base variants and your own, and its
+  objectives on the AE FIREFIGHT screen.
+- **Tag Injector and item sets:** weapons, enemies and equipment from Custom Edition maps, kept in tag profiles, brought
+  into the campaign, co-op and multiplayer. ITEM SETS (MAPS & MODS, the campaign lobby) picks a profile to play.
+- **Forge (testing, Linux 64-bit only, one player):** fly as the Monitor and build on a map: weapons, vehicles, scenery
+  and campaign AI from tag profiles, kill volumes, gravity, fog, Firefight markers and resupply racks; placed weapons
+  and powerups stay and respawn. Save it under MY MAPS and play it.
+- **Theater (testing):** match films on Content Evolved's replay engine.
+
 ## Play it stock if you want
 
 Nothing Arena Evolved adds is forced on you:
@@ -170,8 +194,8 @@ Nothing Arena Evolved adds is forced on you:
   ADDRESS, KEY BINDINGS, RESTART GAME and RESTART ROUND, and the gametype editor's full GAME OPTIONS. With the classic
   menus on, those are gone (the gametypes' rules still play). Switch MENUS back to use them.
 - **Stock maps stay stock:** the STOCK folders hold the game's own maps as they shipped, from your disc image or MCC.
-- **Play with other builds:** Arena Evolved 1.0.0-rc7 (network version 44) plays online with OpenCE build-355 to
-  build-387. Arena Evolved builds older than 0.9.0 cannot join. To meet a player on another build, host one of Halo CE's own
+- **Play with other builds:** Arena Evolved 1.0.0-rc11 (network version 44) plays online with OpenCE builds on network
+  version 44 (build-435, the build it is on). Arena Evolved 1.0.0-rc10 and older cannot join it. To meet a player on another build, host one of Halo CE's own
   gametypes: AE's extras (weapon packs and the rest) are for AE players.
 
 ## Download
@@ -282,6 +306,13 @@ Bug reports and ideas are welcome in [Issues](../../issues). Check the [FAQ](doc
 
 **The map makers and modders** of the last twenty-plus years: your maps, mods and Workshop items are why there is still
 so much to play. Arena Evolved shows them with their own names, pictures and credits.
+
+**Watanoge and the Content Evolved team**, for [Halo Content Evolved](https://github.com/Watanoge/halo-content-evolved):
+the campaign upgrades, the daily challenge and its online leaderboards, co-op, Firefight, Forge, the Tag Injector,
+Theater, and the classic menus and HUD. Arena Evolved's campaign side is theirs. Content Evolved credits
+[MotaLev](https://github.com/SutlabSol), whose Forge and Firefight code
+([Content Extended Additions](https://github.com/SutlabSol/Content-Extended-Additions)) it uses and changes, and
+[TheLinkin3000's Switch-focused fork](https://github.com/thelinkin3000/halo-ce-universal), which it began from.
 
 **Upstream.** Arena Evolved is built on their work, and everything below came with it:
 
