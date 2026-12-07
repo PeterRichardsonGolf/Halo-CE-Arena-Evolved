@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The port's Social screen, in the PC version's style (tools/port_settings.py) -->
+<menus>
+	<widget name="main_menu/social/social_screen" width="640" height="480" flags="pass_unhandled_to_focused_child pause_game" bitmap="bitmaps/gradient">
+		<on event="b" run="port social back"/>
+		<on event="back" run="port social back"/>
+		<child widget="main_menu/new_select/sel_list_desc_bkd"/>
+		<child widget="main_menu/social/social_list"/>
+		<child widget="main_menu/social/header_social"/>
+		<child widget="main_menu/social/social_card"/>
+	</widget>
+	<widget name="main_menu/social/header_social" controller="1" left="35" top="11" width="363" height="59" bitmap="main_menu/social/header_social">
+	</widget>
+	<widget name="main_menu/social/social_card" type="text" controller="1" left="20" top="73" width="600" height="335" font="ui\small_ui" color="#FFFFFFFF" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/social/social_list" type="column_list" width="640" height="480" flags="pass_unhandled_to_focused_child up_down_tabs_children" description="main_menu/social/social_details">
+		<data input="port social update"/>
+		<on event="created" run="port social init"/>
+		<on event="deleted" run="port social close"/>
+		<child widget="main_menu/social/op_soc_1" x="20" y="73"/>
+		<child widget="main_menu/social/op_soc_2" x="20" y="103"/>
+		<child widget="main_menu/social/op_soc_3" x="20" y="133"/>
+		<child widget="main_menu/social/op_soc_4" x="20" y="163"/>
+		<child widget="main_menu/social/op_soc_5" x="20" y="193"/>
+		<child widget="main_menu/social/op_soc_6" x="20" y="223"/>
+		<child widget="main_menu/social/op_soc_7" x="20" y="253"/>
+		<child widget="main_menu/social/op_soc_8" x="20" y="283"/>
+		<child widget="main_menu/social/op_soc_9" x="20" y="313"/>
+		<child widget="main_menu/social/op_soc_10" x="20" y="343"/>
+		<child widget="main_menu/social/op_soc_11" x="20" y="373"/>
+		<child widget="main_menu/social/button_bar" y="414"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_1" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd_top" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_2" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_3" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_4" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_5" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_6" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_7" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_8" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_9" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_10" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/op_soc_11" width="390" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/sel_list_item_bkd" color="#FF2896FF">
+		<on event="a" run="port social choose"/>
+		<on event="start" run="port social choose"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/social/social_name" x="12"/>
+		<child widget="main_menu/social/social_state" x="250"/>
+	</widget>
+	<widget name="main_menu/social/social_name" type="text" controller="1" width="238" height="22" font="ui\large_ui" color="#FF2896FF" text_y="4">
+	</widget>
+	<widget name="main_menu/social/social_state" type="text" controller="1" width="134" height="22" font="ui\small_ui" color="#FF2896FF" align="center" text_y="6" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/social/social_details" width="640" height="480">
+		<child widget="main_menu/social/social_details_name"/>
+		<child widget="main_menu/social/social_details_text"/>
+	</widget>
+	<widget name="main_menu/social/social_details_name" type="text" controller="1" left="422" top="84" width="194" height="44" font="ui\large_ui" color="#FFFFFFFF">
+	</widget>
+	<widget name="main_menu/social/social_details_text" type="text" controller="1" left="422" top="130" width="194" height="272" font="ui\small_ui" color="#FF2896FF">
+	</widget>
+	<widget name="main_menu/social/button_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
+		<child widget="main_menu/social/button_join" x="230" y="1"/>
+		<child widget="main_menu/social/button_options" x="370" y="1"/>
+		<child widget="main_menu/social/button_back" x="510" y="1"/>
+	</widget>
+	<widget name="main_menu/social/button_join" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" text="JOIN" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
+		<on event="a" run="port social join"/>
+		<on event="start" run="port social join"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/button_options" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" text="OPTIONS" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
+		<on event="a" run="port social options"/>
+		<on event="start" run="port social options"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/button_back" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" text="BACK" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
+		<on event="a" run="port social back"/>
+		<on event="start" run="port social back"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_screen" width="640" height="480" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/gradient">
+		<on event="b" back="true"/>
+		<on event="back" back="true"/>
+		<child widget="main_menu/social/download_title"/>
+		<child widget="main_menu/social/download_text"/>
+		<child widget="main_menu/social/download_menu"/>
+	</widget>
+	<widget name="main_menu/social/download_title" type="text" controller="1" left="40" top="40" width="560" height="36" text="DOWNLOAD TAG PROFILE" font="ui\large_ui" color="#FF2896FF">
+	</widget>
+	<widget name="main_menu/social/download_text" type="text" controller="1" left="40" top="84" width="560" height="196" font="ui\small_ui" color="#FFFFFFFF">
+	</widget>
+	<widget name="main_menu/social/download_menu" type="column_list" width="640" height="480" flags="pass_unhandled_to_focused_child up_down_tabs_children">
+		<data input="port rebuild ask update"/>
+		<child widget="main_menu/social/download_keep" x="64" y="290"/>
+		<child widget="main_menu/social/download_delete" x="64" y="322"/>
+		<child widget="main_menu/social/download_start" x="64" y="290"/>
+		<child widget="main_menu/social/download_steam" x="64" y="290"/>
+		<child widget="main_menu/social/download_files" x="64" y="354"/>
+		<child widget="main_menu/social/download_files_next" x="64" y="322"/>
+		<child widget="common_button_cancel" x="510" y="415"/>
+	</widget>
+	<widget name="main_menu/social/download_keep" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild keep"/>
+		<on event="start" run="port rebuild keep"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_delete" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild delete"/>
+		<on event="start" run="port rebuild delete"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_start" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild start"/>
+		<on event="start" run="port rebuild start"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_steam" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" text="SIGN IN TO STEAM" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild steam"/>
+		<on event="start" run="port rebuild steam"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_files" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild files"/>
+		<on event="start" run="port rebuild files"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/download_files_next" type="text" width="512" height="28" bitmap="bitmaps/option_bkds" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+		<on event="a" run="port rebuild files"/>
+		<on event="start" run="port rebuild files"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/social/social_home" type="text" controller="1" left="316" top="160" width="304" height="110" font="ui\small_ui" color="#FFFFFFFF" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/social/social_home_chat" type="text" controller="1" left="316" top="276" width="304" height="170" font="ui\small_ui" color="#FFFFFFFF" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/social/y_butn_social" width="16" height="20">
+	</widget>
+	<widget name="main_menu/social/social_hint" type="text" controller="1" width="150" height="20" text="%y-button SOCIAL" font="ui\small_ui" color="#FFCCCCCC" text_flags="no_focus_test">
+	</widget>
+</menus>

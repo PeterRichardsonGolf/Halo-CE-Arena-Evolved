@@ -1,0 +1,30 @@
+# ISSUE #17: in split screen the scoreboard did not show for a player without COMPACT HUD. The cause is not found in the
+# code yet: this build writes a log line each time a view's BACK is first held ("scoreboard: view N BACK held: drawn by
+# AE|the game, hud style ae|classic, players, view WxH, fade"). Two players needed (two pads, or a pad and the keyboard).
+list scoreboard-17
+revision 1
+title SPLIT SCREEN SCOREBOARD (#17)
+
+test sb-one-player-hud
+title Left view with the one-player HUD (COMPACT HUD off)
+setup config display.split_hud one_player
+setup config display.compact_hud false
+check Hold BACK in the LEFT view: the scoreboard shows there
+check Hold BACK in the RIGHT view: the scoreboard shows there
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.split_two_players side_by_side
+players 2
+
+test sb-classic-left
+title Left view with HUD STYLE CLASSIC
+setup config display.hud_style classic
+setup config display.compact_hud false
+check Hold BACK in the LEFT view: the scoreboard shows there
+check Hold BACK in the RIGHT view: the scoreboard shows there
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.split_two_players side_by_side
+players 2
