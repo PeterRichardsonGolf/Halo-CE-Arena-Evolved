@@ -530,8 +530,6 @@ static char const *const port_function_names[] =
 	/* (a custom campaign's main menu's BACK TO HALO: custom_campaign_patch) */
 	"port custom campaign back",
 	"port team red", "port team blue",
-	/* (the news window's sections: ae_news_menu.inc) */
-	"ae news section", "ae news section ce", "ae news section ae", /* AE hook */
 };
 
 /* the PC version's game data functions that the Xbox's have not, from

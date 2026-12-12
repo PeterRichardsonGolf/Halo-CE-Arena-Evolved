@@ -5859,5 +5859,4 @@ port/linux/game/menu_functions.c	ae_news_build_line(text, sizeof(text)); /* AE h
 port/linux/game/menu_functions.c	ae_news_update_widgets(screen); /* AE hook */
 port/linux/game/menu_functions.c	#include "ae_news_menu.inc" /* AE hook */
 port/linux/game/menu_functions.c	else if (!strncmp(name, "ae news section", 15)) return ae_news_section_event(name + 15); /* AE hook */
-port/linux/game/menu_tags.c	"ae news section", "ae news section ce", "ae news section ae", /* AE hook */
 port/linux/game/community.c	news_poll(main_menu); /* AE hook */

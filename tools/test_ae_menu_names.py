@@ -29,8 +29,8 @@ def test_the_rows_stand_in_their_places():
     inputs = table("port_game_data_input_names")
     here = functions.index("ae mcc use")
     assert functions[here - 1] == "port profile settings save"
-    assert functions[here + 102] == "new campaign decision"
-    assert [n for n in functions if n.startswith("ae ")] == functions[here:here + 102]
+    assert functions[here + 105] == "new campaign decision"
+    assert [n for n in functions if n.startswith("ae ")] == functions[here:here + 105]
     there = inputs.index("ae mcc status")
     assert inputs[there - 1] == "port gamepad layout preview"
     assert inputs[there:there + 4] == ["ae mcc status", "ae profile picture", "ae split join update", "ae community update"]
