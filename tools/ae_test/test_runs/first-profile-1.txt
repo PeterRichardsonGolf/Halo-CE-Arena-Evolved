@@ -1,0 +1,32 @@
+# 1.0.0-rc10 first start: the NEW PROFILE step (a name for player 1, required), the MCC FOUND card (MCC turned up after a
+# start without it) and STEAM ACCOUNT's DOWNLOADED word. Each test opens on its exact scene with DEV MODE's staged commands:
+# nothing is made, written or sent, and this PC's profiles and settings stay as they are.
+# Check each on the pad first, then on mouse + keyboard (type, Enter).
+list first-profile-1
+revision 1
+title 1.0.0-rc10 first start: profile name, MCC found
+
+test name-page
+title NEW PROFILE: the first start's page
+menus
+setup menu profiles first-start
+check NEW PROFILE / BEFORE YOU PLAY, NAME ringed blue, card right
+check B: the field turns blue, "Pick a name to go on."
+check A, type Player, OK: refused; a real name closes the page
+expect 1 log ae first start: profile asked (no profile) (staged)
+
+test mcc-found
+title MCC FOUND: the notice
+menus
+setup menu mcc found-notice
+check The card names three things MCC turns on
+check A or B closes it: CONTINUE is the only button
+expect 1 log mcc offer: MCC FOUND notice shown (staged)
+
+test downloaded
+title STEAM ACCOUNT: DOWNLOADED
+menus
+setup menu steam ready
+check Each of the three MCC files reads DOWNLOADED, not clipped
+check The line under them says "All three are downloaded."
+expect 1 cmd menu ok
