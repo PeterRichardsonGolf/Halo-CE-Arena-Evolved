@@ -1,0 +1,197 @@
+# AE's map layouts shipped inside the game: used for a map whose file has no layout file of its own beside it. A section
+# starts at its "layout 1 <map file name> <map hash>" line and runs to the next such line; each is read as a layout file
+# (port/linux/game/ae_layout_rules.h) and applies only to the very map file its hash names. A layout file in the map's
+# folder takes the place of its section. The generated port/linux/game/ae_layouts_data.c is made from this file by
+# tools/ae_layouts_data.py (run it after editing).
+layout 1 h2d_foundation f3f9d694
+# One weapon stands in each area and none within 4 units of another (tools/ae_layout_stacking.py checks every section).
+# Every spot is one of the map's own item positions (its item numbers), so each weapon stands on a floor the map already
+# uses. The map's own pistols and shotguns beside a new weapon are removed; its frag grenades stay. The spots are the
+# map's own, mirrored across its middle (10.9 -6.2).
+# middle pit, lower level: the energy sword (the pit's shotgun and the two beside it go)
+remove item 0
+remove item 1
+remove item 2
+item energy_sword like 0 at 10.89 -5.97 -1.48 respawn 120
+# the rifles at the two ends of the long axis (the four pistols on the steps beside them go)
+remove item 3
+remove item 4
+remove item 5
+remove item 6
+remove item 7
+remove item 8
+item battle_rifle like 7 at 10.53 -12.95 0.14 respawn 60
+item battle_rifle like 8 at 10.42 0.66 0.14 respawn 60
+# the four corners: a submachine gun each
+remove item 25
+remove item 26
+remove item 27
+remove item 28
+item smg like 25 at 22.83 -15.32 0.11 respawn 30
+item smg like 26 at 1.04 4.54 0.11 respawn 30
+item smg like 27 at 20.84 4.44 0.11 respawn 30
+item smg like 28 at -0.50 -15.38 0.11 respawn 30
+# the two side floors by the bases: a brute shot each, the one spot mirrored across the middle (the map's own shotguns on
+# the two raised blocks go: the block tops are out of bounds)
+remove item 29
+remove item 30
+item brute_shot like 29 at 17.00 -8.50 0.11 respawn 120
+item brute_shot like 30 at 4.80 -3.90 0.11 respawn 120
+# the two lower-level spots opposite each other: a carbine each (the pistols and the shotguns around each go)
+remove item 31
+remove item 32
+remove item 33
+remove item 34
+remove item 35
+remove item 36
+item carbine like 31 at 6.34 -9.51 -1.49 respawn 60
+item carbine like 34 at 15.86 -3.36 -1.50 respawn 60
+
+# H2 Ascension (Steam Workshop item 3421353354): the map already carries Halo 2's weapon spots, and a Workshop map gets no
+# AE PICKUPS, so the AE weapons are named here: the two battle rifles are the pack's, the two sniper rifles the bolt
+# sniper. Its magnum is out (it stood 3 units under the shotgun) and so is its submachine gun (3.7 units from the battle
+# rifle beside it) and the floating scarab gun. The needler has no layout word and stays the map's, with the shotgun, the
+# plasma pistol, the rocket launcher, the overshield and the grenades.
+layout 1 h2-ascension@ws3421353354 29741628
+remove item 2
+remove item 25
+remove item 4
+remove item 5
+remove item 6
+remove item 9
+remove item 28
+item battle_rifle like 2 at 4.51 -16.85 -0.13 respawn 60
+item battle_rifle like 25 at 11.00 -3.52 0.24 respawn 60
+item sniper_bolt like 4 at 8.96 11.95 -0.42
+item sniper_bolt like 5 at -6.19 3.50 -3.16
+remove item 7
+item ae_needler like 7 at -1.31 3.68 -2.90
+
+layout 1 arrival 17a7bac3
+# Forge-for-agents placement from a nav dump: spawns on reachable ground, each team around its own flag, hidden from the other base; hills = six markers around an open flat spot
+spawn at -3.52 5.09 0.020 facing -92 team red games all
+spawn at 2.98 4.59 0.020 facing -118 team red games all
+spawn at 7.48 8.09 3.310 facing -131 team red games all
+spawn at -1.02 -0.41 0.124 facing -103 team red games all
+spawn at 4.98 10.59 2.908 facing -122 team red games all
+spawn at -9.52 3.59 0.111 facing -64 team red games all
+spawn at 5.48 -0.41 1.315 facing -140 team red games all
+spawn at -0.52 -6.41 0.446 facing -107 team red games all
+spawn at -0.52 3.09 0.020 facing -105 team red games all
+spawn at 7.48 3.59 3.201 facing -138 team red games all
+spawn at -14.02 -0.91 0.484 facing -58 team red games all
+spawn at -5.02 1.09 0.227 facing -86 team red games all
+spawn at -16.02 5.09 -0.048 facing -54 team red games all
+spawn at 38.48 -74.91 0.028 facing 65 team blue games all
+spawn at 44.48 -77.41 0.287 facing 90 team blue games all
+spawn at 29.98 -81.41 3.349 facing 54 team blue games all
+spawn at 39.98 -84.41 0.020 facing 81 team blue games all
+spawn at 34.98 -78.41 0.020 facing 55 team blue games all
+spawn at 32.98 -83.91 3.004 facing 72 team blue games all
+spawn at 38.98 -78.91 0.020 facing 71 team blue games all
+spawn at 49.98 -74.91 -0.203 facing 109 team blue games all
+spawn at 30.48 -74.41 3.148 facing 41 team blue games all
+spawn at 37.48 -68.91 0.174 facing 62 team blue games all
+spawn at 41.98 -74.91 0.041 facing 79 team blue games all
+spawn at 41.48 -64.41 0.151 facing 77 team blue games all
+spawn at 34.48 -72.41 0.305 facing 52 team blue games all
+spawn at 47.48 -80.41 0.206 facing 109 team blue games all
+# hill 0
+flag hill at 28.14 -36.16 -2.315 team 0
+flag hill at 25.98 -34.91 -1.932 team 0
+flag hill at 23.81 -36.16 -1.985 team 0
+flag hill at 23.81 -38.66 -2.009 team 0
+flag hill at 25.98 -39.91 -2.194 team 0
+flag hill at 28.14 -38.66 -2.351 team 0
+# hill 1
+flag hill at 0.64 -31.16 -1.743 team 1
+flag hill at -1.52 -29.91 -1.716 team 1
+flag hill at -3.69 -31.16 -1.543 team 1
+flag hill at -3.69 -33.66 -1.424 team 1
+flag hill at -1.52 -34.91 -1.627 team 1
+flag hill at 0.64 -33.66 -1.781 team 1
+# hill 2
+flag hill at 49.14 -56.16 0.199 team 2
+flag hill at 46.98 -54.91 0.154 team 2
+flag hill at 44.81 -56.16 0.108 team 2
+flag hill at 44.81 -58.66 0.160 team 2
+flag hill at 46.98 -59.91 0.271 team 2
+flag hill at 49.14 -58.66 0.274 team 2
+# hill 3
+flag hill at -8.36 -8.66 -0.366 team 3
+flag hill at -10.52 -7.41 -0.299 team 3
+flag hill at -12.69 -8.66 -0.254 team 3
+flag hill at -12.69 -11.16 -0.193 team 3
+flag hill at -10.52 -12.41 -0.345 team 3
+flag hill at -8.36 -11.16 -0.431 team 3
+
+layout 1 orion a4f3717b
+# Forge-for-agents placement from a nav dump: spawns on reachable ground, each team around its own flag, hidden from the other base; hills = six markers around an open flat spot
+spawn at -2.46 -32.00 -2.825 facing 119 team red games all
+spawn at -8.96 -33.50 -2.825 facing 87 team red games all
+spawn at -2.46 -35.50 -2.567 facing 115 team red games all
+spawn at -5.96 -33.00 -2.903 facing 102 team red games all
+spawn at -8.46 -36.50 -2.824 facing 90 team red games all
+spawn at -9.46 -19.00 0.936 facing 86 team red games all
+spawn at -14.96 -24.50 1.082 facing 61 team red games all
+spawn at -2.96 -22.00 1.024 facing 114 team red games all
+spawn at -7.96 -13.00 1.910 facing 83 team red games all
+spawn at -6.96 -21.50 0.745 facing 97 team red games all
+spawn at -13.96 -15.00 1.642 facing 65 team red games all
+spawn at -10.96 -22.50 0.768 facing 79 team red games all
+spawn at -5.46 -16.50 1.234 facing 103 team red games all
+spawn at -13.96 -19.00 1.019 facing 67 team red games all
+spawn at -10.46 -16.00 1.409 facing 81 team red games all
+spawn at 20.54 12.00 2.145 facing -159 team blue games all
+spawn at 22.54 5.00 2.536 facing 158 team blue games all
+spawn at 24.54 12.00 2.325 facing -175 team blue games all
+spawn at 21.04 8.00 2.143 facing 166 team blue games all
+spawn at 7.04 9.50 5.756 facing -169 team blue games all
+spawn at 10.04 5.00 5.961 facing 156 team blue games all
+spawn at 10.04 13.50 6.085 facing -165 team blue games all
+spawn at 1.54 11.50 5.512 facing -129 team blue games all
+spawn at 10.04 8.50 5.729 facing 173 team blue games all
+spawn at -3.96 -1.00 7.285 facing -99 team blue games all
+spawn at 4.04 8.50 5.827 facing -157 team blue games all
+spawn at 4.54 11.50 5.782 facing -148 team blue games all
+spawn at -2.46 12.50 4.503 facing -107 team blue games all
+spawn at -3.96 8.50 3.969 facing -103 team blue games all
+spawn at -4.96 14.50 4.114 facing -97 team blue games all
+
+layout 1 ancient_sanctuary 857198fd
+# Forge-for-agents placement from a nav dump: spawns on reachable ground, each team around its own flag, hidden from the other base; hills = six markers around an open flat spot
+# hill 0
+flag hill at 0.08 -0.75 -8.352 team 0
+flag hill at -2.08 0.50 -7.994 team 0
+flag hill at -4.25 -0.75 -7.830 team 0
+flag hill at -4.25 -3.25 -8.248 team 0
+flag hill at -2.08 -4.50 -7.884 team 0
+flag hill at 0.08 -3.25 -7.868 team 0
+# hill 1
+flag hill at 10.08 21.75 -7.947 team 1
+flag hill at 7.92 23.00 -7.842 team 1
+flag hill at 5.75 21.75 -7.494 team 1
+flag hill at 5.75 19.25 -7.545 team 1
+flag hill at 7.92 18.00 -8.229 team 1
+flag hill at 10.08 19.25 -8.162 team 1
+# hill 2
+flag hill at 24.58 2.75 -7.955 team 2
+flag hill at 22.42 4.00 -8.143 team 2
+flag hill at 20.25 2.75 -8.234 team 2
+flag hill at 20.25 0.25 -7.726 team 2
+flag hill at 22.42 -1.00 -7.439 team 2
+flag hill at 24.58 0.25 -7.822 team 2
+# hill 3
+flag hill at -27.42 13.25 -1.635 team 3
+flag hill at -29.58 14.50 -1.127 team 3
+flag hill at -31.75 13.25 -0.954 team 3
+flag hill at -31.75 10.75 -1.591 team 3
+flag hill at -29.58 9.50 -2.090 team 3
+flag hill at -27.42 10.75 -2.087 team 3
+# hill 4
+flag hill at 4.08 -30.25 -1.931 team 4
+flag hill at 1.92 -29.00 -2.536 team 4
+flag hill at -0.25 -30.25 -2.485 team 4
+flag hill at -0.25 -32.75 -2.081 team 4
+flag hill at 1.92 -34.00 -1.488 team 4
+flag hill at 4.08 -32.75 -1.399 team 4

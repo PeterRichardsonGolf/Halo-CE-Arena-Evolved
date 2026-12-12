@@ -1,0 +1,142 @@
+# rc12 SETTINGS: MARK PING SOUND, VEHICLE CAMERA RECENTER, FORCE HIGHEST MODEL DETAIL, LOW LATENCY, the human vehicles' horn.
+# Row tests open SETTINGS on the row (`menu settings row <key>`), nothing is saved. A tone test calls a mark's tone with `call tone
+# enemy` (the tone a mark of that kind plays; its log line says sounds or muted). The camera, latency and horn tests park you in a
+# vehicle with `spawn` and `seat driver`: LOOK AND FEEL is yours to judge (the camera and pacer have no number a headless run can
+# read; the pacer's own log line comes once a minute and in a headless run it says it is off). The two camera tests, and the three
+# latency tests, are one scene each: same map, same seat, only the setting differs.
+list rc12-settings
+revision 1
+title RC12 SETTINGS: MARK PING, CAMERA, DETAIL, LATENCY, HORN
+
+test mark-ping-row
+title AUDIO: the MARK PING SOUND row
+menus
+card bottom
+setup menu settings row audio.mark_ping
+check AUDIO, CALLOUTS: MARK PING SOUND, ON or OFF
+check The help: the tone when a mark or call is placed or shown
+check A flips it; B leaves
+expect 1 log dev: menu settings row audio.mark_ping opened
+
+test mark-ping-on
+title A mark's tone, MARK PING SOUND on
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set audio.mark_ping true
+setup call tone enemy
+check You hear the falling enemy tone once as the scene opens
+check The tone is not loud over the game's sound
+expect 1 log marks: tone kind 0 sounds
+
+test mark-ping-off
+title A mark's tone, MARK PING SOUND off
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set audio.mark_ping false
+setup call tone enemy
+check Nothing sounds as the scene opens
+expect 1 log marks: tone kind 0 muted
+
+test recenter-off
+title VEHICLE CAMERA RECENTER off, parked Warthog
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+setup config display.vehicle_camera_recenter false
+setup spawn warthog ahead
+setup seat driver
+check Look round with the right stick, let go: the camera stays
+check Get out and in: the camera is where you left it
+check Say which of this and the next test you like (note it)
+expect 1 log display.vehicle_camera_recenter = false
+
+test recenter-on
+title VEHICLE CAMERA RECENTER on, parked Warthog
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+setup config display.vehicle_camera_recenter true
+setup spawn warthog ahead
+setup seat driver
+check Look round with the right stick, let go: it comes back
+check Get out and in: the camera starts behind the Warthog
+check Say which of this and the last test you like (note it)
+expect 1 log display.vehicle_camera_recenter = true
+
+test detail-row
+title VIDEO: the FORCE HIGHEST MODEL DETAIL row
+menus
+card bottom
+setup menu settings row display.full_model_detail
+check VIDEO, GRAPHICS: FORCE HIGHEST MODEL DETAIL, ON or OFF
+check The help names its cost: more to draw each frame
+check A flips it; B leaves
+expect 1 log dev: menu settings row display.full_model_detail opened
+
+test latency-off
+title LOW LATENCY off: the same scene
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.vsync true
+set display.interpolation true
+setup spawn warthog ahead
+setup seat driver
+setup config display.low_latency off
+check Drive round the map: note how the controls feel
+expect 1 log display.low_latency = off
+check This is the baseline for the next two tests
+
+test latency-on
+title LOW LATENCY on: the same scene
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.vsync true
+set display.interpolation true
+setup spawn warthog ahead
+setup seat driver
+setup config display.low_latency on
+check Drive round the map: does it feel quicker than off
+expect 1 log display.low_latency = on
+check Note any stutter or a lower frame rate
+
+test latency-boost
+title LOW LATENCY boost: the same scene
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.vsync true
+set display.interpolation true
+setup spawn warthog ahead
+setup seat driver
+setup config display.low_latency boost
+check Drive round the map: quicker than on, or worse
+expect 1 log display.low_latency = boost
+check Note any stutter or a lower frame rate
+
+test horn-warthog
+title HORN: a Warthog honks
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+setup spawn warthog ahead
+setup seat driver
+setup call horn
+check You hear the horn once as the scene opens
+check Press melee (B on a pad): the horn again
+expect 1 log honked by team
+
+test horn-ghost
+title HORN: a Ghost does not
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+setup spawn ghost ahead
+setup seat driver
+setup call horn
+check Nothing honks as the scene opens
+check Press melee (B on a pad): still nothing
+expect 1 no log honked by team

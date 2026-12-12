@@ -1,0 +1,44 @@
+# rc12 CAMPAIGN HUD: AE's HUD in the campaign as an option (Settings > HUD > CAMPAIGN HUD), default CLASSIC (the game's own HUD). With AE the campaign and co-op
+# draw AE's HUD without the score panel, the medal popups and the score strip (scoring itself keeps running). Each test opens on its
+# scene from its setup lines; the log line says which HUD the game chose.
+list rc12-campaign-aehud
+revision 1
+title RC12 CAMPAIGN HUD: AE'S HUD IN THE CAMPAIGN
+
+group b30
+map b30
+gametype coop
+set game.campaign_score true
+
+test campaign-ae
+title CAMPAIGN HUD AE: AE's HUD, no score panel
+fresh
+setup config display.hud_style ae
+setup config display.campaign_hud ae
+setup god me
+setup campaign_score add 250
+check AE's HUD: shield, health, ammo and sensor in AE's look
+check No score panel, no medal popup, no score strip bottom right
+expect 1 log hud style: ae chosen, a campaign game: AE's HUD, no scoring HUD
+
+test campaign-game
+title CAMPAIGN HUD CLASSIC: the game's HUD, his score panel
+fresh
+setup config display.hud_style ae
+setup config display.campaign_hud game
+setup god me
+setup campaign_score add 250
+check The game's own HUD, no AE panels
+check His score panel is bottom right and says 250 points
+expect 1 log hud style: ae chosen, a PVE game: the game's HUD
+
+test coop-squad-ae
+title CAMPAIGN HUD AE with the AI squad (co-op)
+fresh
+setup config display.hud_style ae
+setup config display.campaign_hud ae
+setup god me
+setup companion 3
+check AE's HUD with three squad marines beside you
+check No score panel; the squad's names and waypoints still draw
+expect 1 log hud style: ae chosen, a campaign game: AE's HUD, no scoring HUD
