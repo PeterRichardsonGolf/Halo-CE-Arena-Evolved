@@ -53,7 +53,7 @@ The live list (who's on, map, mode) is on [arenaevolved.com](https://arenaevolve
 your own MCC files. Want to run your own? See [Host a game or server](docs/host-a-server.md); the server packages for
 Linux and Windows are on the [release page](https://github.com/PeterRichardsonGolf/Halo-CE-Arena-Evolved/releases/latest).
 
-> **Status: in active development.** The current release is **1.0.0-rc11.1**, a release candidate on the way to 1.0: release
+> **Status: in active development.** The current release is **1.0.0-rc12**, a release candidate on the way to 1.0: release
 > candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with every
 > release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship untested: they may
 > not work. 1.0.0-rc11.1 and 1.0.0-rc10 or older refuse each other in a game, and 1.0.0-rc11 lacks the Arena Evolved
