@@ -1,0 +1,32 @@
+# ISSUE #17 (GitHub): in split screen the scoreboard drew nothing in a view that had SPLIT SCREEN HUD at SAME AS ONE PLAYER with HUD STYLE
+# CLASSIC (the game's rows used that view's one-player font: drawn, not visible). Each test opens on its scene: two players side by side,
+# the scoreboard held open in both views (debug.scoreboard_shown). The LEFT view is the one under test (player 1's own settings).
+list rc12-scoreboard-split
+revision 1
+title SPLIT SCREEN SCOREBOARD (#17)
+
+test sb-classic-one-player
+title Classic HUD, SAME AS ONE PLAYER: scoreboard rows in the left view
+check The LEFT view shows the board's title and rows
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.split_two_players side_by_side
+set debug.scoreboard_shown true
+players 2
+setup config display.hud_style classic
+setup config display.split_hud one_player
+expect 1 log split screen HUD: player 1 one player's
+
+test sb-classic-compact
+title Classic HUD, compact split HUD: scoreboard rows in the left view
+check The LEFT view shows the board's title and rows
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 0
+set display.split_two_players side_by_side
+set debug.scoreboard_shown true
+players 2
+setup config display.hud_style classic
+setup config display.split_hud compact
+expect 1 log split screen HUD: player 1 compact

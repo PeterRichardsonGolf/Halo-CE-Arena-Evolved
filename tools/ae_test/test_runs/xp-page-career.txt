@@ -1,0 +1,148 @@
+# The post-game XP page (SERVICE XP after Firefight, CAREER XP after a multiplayer game) and PVE CAREER (Content Evolved's records), and
+# LB / RB as the sections of CAREER. Every test opens on its exact scene from its setup lines; the page's count runs 400 ms a line, so the
+# end state and the beat are staged (menu xp_page settled / beat). Plain look: no MCC pictures.
+list xp-page-career
+revision 3
+title POST-GAME XP PAGE AND PVE CAREER
+
+test warmup
+title Warm-up: data generation finishes before the scenes
+check Nothing to judge
+menus
+setup menu pve_career firefight
+expect 1 log ae pve career: open
+
+test service-counting
+title SERVICE XP: the count, a rank up coming
+check The line counting has the accent edge; later lines wait
+check Rows to come read ... and are dim
+check A reads Skip
+menus
+setup menu pve_xp rankup
+expect 1 log ae xp page: open
+
+test service-beat
+title SERVICE XP: the RANK UP beat
+check The panel top rule is a RANK UP band; title unchanged
+check New insignia fades in; UP N RANKS under the name
+menus
+setup menu xp_page beat
+setup menu pve_xp rankup
+expect 1 log ae xp page: open
+
+test service-settled
+title SERVICE XP: after the beat
+check RANK UP is a chip by the rank; Y reads PvE career
+check The total is under the rows and clear of the footer
+check Lifetime line at the panel foot
+menus
+setup menu xp_page settled
+setup menu pve_xp rankup
+expect 1 log ae xp page: open
+
+test service-same-rank
+title SERVICE XP: no rank up
+check Bar: muted before this game, accent this game, legend
+check No RANK UP chip or text
+menus
+setup menu xp_page settled
+setup menu pve_xp same
+expect 1 log ae xp page: open
+
+test career-plain
+title CAREER XP: a multiplayer game, no MCC
+check Rows add up to XP EARNED; the challenge row says so
+check CAREER RANK panel has no picture slot; name leads
+menus
+setup menu xp_page settled
+setup social career art off
+setup social career xp 10350
+setup social career last 502 challenge
+setup menu xp_page career
+expect 1 log ae xp page: open (career
+
+test career-rankup
+title CAREER XP: a multiplayer game with a rank up
+check RANK UP chip and "from <rank>" under the rank name
+menus
+setup menu xp_page settled
+setup social career art off
+setup social career xp 9980
+setup social career last 136 rankup challenge
+setup menu xp_page career
+expect 1 log ae xp page: open (career
+
+test pve-firefight
+title PVE CAREER: FIREFIGHT
+check Player card: nameplate, emblem, name, insignia and shield
+check Ten maps; a dash where not played; best game detail
+menus
+setup menu pve_career firefight
+expect 1 log ae pve career: open
+
+test pve-campaign
+title PVE CAREER: CAMPAIGN
+check Best difficulty per mission; detail with score, time
+menus
+setup menu pve_career campaign
+expect 1 log ae pve career: open
+
+test pve-achievements
+title PVE CAREER: ACHIEVEMENTS
+check Folders with counts; DONE chip and points on earned
+check The detail names points and earned or not yet
+menus
+setup menu pve_career achievements
+expect 1 log ae pve career: open
+
+test pve-challenges
+title PVE CAREER: CHALLENGES
+check TODAY and THIS WEEK folders; DONE chip; reward at right
+check Detail: bar, counter, to go, the day's and week's count
+menus
+setup menu pve_career challenges
+expect 1 log ae pve career: open
+
+test pve-empty
+title PVE CAREER: a profile with no record
+check Every value is a dash
+menus
+setup menu pve_career empty
+expect 1 log ae pve career: open
+
+test career-sections
+title CAREER: LB opens CHALLENGES, RT opens PVE CAREER
+check LB / RB read Section; RT reads PvE career
+menus
+setup social career art off
+setup social career xp 10350
+setup menu career
+press 1 lb
+expect 1 log ae challenges: open
+
+test mp-service-line
+title CAREER XP: the multiplayer game also paid SERVICE XP
+check Also +N SERVICE XP line under the total, ladder named apart
+check CAREER RANK panel unchanged; line clear of the foot
+menus
+setup menu xp_page settled
+setup menu xp_page sample
+expect 1 log ae xp page: open (career
+
+test split-two-seats
+title CAREER XP: two split-screen seats, each its own pane
+check Each pane: XP total, rank bar, rank name, no line list
+check The lower seat shows RANK UP; own A Continue at its foot
+menus
+setup menu xp_page settled
+setup menu xp_page split
+expect 1 log ae xp page: open (career, seat 2 of 2
+
+test split-four-seats
+title CAREER XP: four split-screen seats, quarter panes
+check No text under 15 px; labels 15 or more, values larger
+check Seats 2 and 4 show RANK UP; each pane has its own prompts
+menus
+setup menu xp_page settled
+setup menu xp_page quad
+expect 1 log ae xp page: open (career, seat 4 of 4

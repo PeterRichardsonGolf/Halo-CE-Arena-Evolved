@@ -1,0 +1,70 @@
+# rc12 BOTS: owner-watch scenes. Each test opens on its map, gametype and bots with the bot events on, you standing where it
+# happens (DEV god keeps you alive, unseen keeps the bots off you, so you watch bots fight bots). What the bots do over a
+# minute is yours to judge; the log line each test names is the bots' own account of it and is measured where a setup can
+# bring it up at once.
+list rc12-bots
+revision 1
+title RC12 BOTS: CTF, KILL ZONE, FOCUS FIRE, DEFENCE, DRIVER
+
+group ctf
+map bloodgulch
+gametype AE BTB CTF
+set bots.count 15
+set bots.teams even
+set bots.skill heroic
+set debug.bot_events true
+
+test defence-reacts
+title DEFENCE: a death at the stand sends defenders to look
+setup goto flag_ours
+setup kill me by bot after 4
+check You stand at your flag; in 4 s an enemy kills you here
+check Up to two defenders go to where you fell, then carry on
+expect 1 log ev=defence_alert
+
+test focus-fire
+title FOCUS FIRE: bots shoot the enemy a mate just hurt
+setup god me
+setup unseen me
+setup goto flag_theirs
+check Bots at the enemy base: two or more shoot the same enemy
+check A bot hurt itself goes for cover, not for your mate's target
+expect 1 no log EXCEPTION assert
+
+test ctf-seats
+title CTF: a taker at the flag does not take the wheel
+setup god me
+setup unseen me
+setup goto flag_theirs
+setup spawn warthog ahead
+check A Warthog parked at the enemy flag; bots fight round it
+check A bot fighting at the flag does not drive off and get out
+expect 1 no log EXCEPTION assert
+
+test lone-driver
+title DRIVERS: a lone driver stops for a gunner
+setup god me
+setup unseen me
+setup goto flag_ours
+setup spawn warthog ahead
+setup seat driver mate
+check A teammate bot sits alone at the Warthog's wheel
+check It stops and honks a few seconds; a mate climbs on
+expect 1 log reason=fetch_gunner
+
+group peak
+map fractured_peak@smp
+gametype AE KING
+set bots.count 7
+set bots.teams even
+set bots.skill normal
+set debug.bot_events true
+
+test fractured-peak
+title FRACTURED PEAK: bots keep out of the cracks
+setup god me
+setup unseen me
+setup goto 0 15.5 3.2 facing 270
+check You stand on the top deck by the middle hill, bots round
+check No bot walks, slides or jumps into the cracks and dies there
+expect 1 log is the map's kill zone: deadly

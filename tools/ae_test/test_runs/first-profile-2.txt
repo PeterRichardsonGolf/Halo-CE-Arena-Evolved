@@ -1,0 +1,15 @@
+# 1.0.0-rc10 first start: the NEW PROFILE page's refusals (a name is required; the default name is refused). The test
+# opens on the staged page with DEV MODE's command: nothing is made, written or sent, and this PC's profiles stay as
+# they are. Check on the pad first, then on mouse + keyboard (type, Enter).
+list first-profile-2
+revision 1
+title 1.0.0-rc10 first start: profile name refusals
+
+test name-refused
+title NEW PROFILE: no name, the default name
+menus
+setup menu profiles first-start
+check B with no name: field turns blue, "Pick a name to go on."
+check A, type Player, OK: refused, the page stays
+check A, type a real name, OK: the page closes
+expect 1 log ae first start: profile asked (no profile) (staged)
