@@ -1,0 +1,5159 @@
+/*
+CACHE_FILE_FORMATS.C
+
+Halo Custom Edition caches and Custom Edition resource maps
+(cache_file_formats.h; docs/custom_edition_caches.md).
+
+Sources for the layouts, cited per structure below:
+- OpenSauce (GPL-3.0, Kornner Studios; the snapshot examined is the
+  OpenSauce-master archive of the upstream Mercurial repository, whose newest
+  version file names OpenSauce 4.0.0): the cache header, tag index, tag
+  instance, resource map ("data file") header and item, the structure BSP
+  header and reference, and the bitmap, sound and HUD message tag layouts,
+  all with static size assertions.
+- BlamLib, in the same archive: the font and unicode string list layouts.
+- Reclaimer (GPL-3.0, Gravemind2401; the Reclaimer-master archive): how
+  bitmap tags and pixel data are found in bitmaps.map.
+No code from either project is used: they are documentation here. Facts
+that neither source states were established by reading the sample Custom
+Edition maps; the comments below say so where they are used ("observed",
+"every map examined"), and docs/custom_edition_caches.md lists each with its
+evidence.
+*/
+
+/* ---------- headers */
+
+#include "cache_file_formats.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* ---------- constants */
+
+/* four-character codes, as the files store them (little-endian) */
+#define CACHE_HEADER_SIGNATURE 'head'
+#define CACHE_FOOTER_SIGNATURE 'foot'
+#define TAG_INDEX_SIGNATURE 'tags'
+#define STRUCTURE_BSP_SIGNATURE 'sbsp'
+/* OpenSauce's own header, at CACHE_HEADER_OPENSAUCE_OFFSET, where a Custom
+Edition cache has padding: its signature and its flags (OpenSauce
+cache_files_structures_yelo.hpp, s_cache_header_yelo). A cache that sets
+none of the flags (memory upgrades, mod data files and the like) needs
+nothing of OpenSauce's, and is run as stock Custom Edition runs it, the
+header and the OpenSauce tags it holds (project_yellow, project_yellow
+globals) never read; one that sets any is refused. */
+#define OPENSAUCE_HEADER_SIGNATURE 'yelo'
+#define OPENSAUCE_HEADER_FLAGS_OFFSET 0x06
+
+#define BITMAP_GROUP_TAG 'bitm'
+#define SOUND_GROUP_TAG 'snd!'
+#define FONT_GROUP_TAG 'font'
+#define UNICODE_STRING_LIST_GROUP_TAG 'ustr'
+#define HUD_MESSAGE_TEXT_GROUP_TAG 'hmt '
+#define SCENARIO_GROUP_TAG 'scnr'
+#define STRUCTURE_BSP_GROUP_TAG 'sbsp'
+#define GBXMODEL_GROUP_TAG 'mod2'
+
+#define NO_TAG_INDEX (-1)
+#define ABSOLUTE_INDEX_MASK 0xFFFFUL
+
+/* the cache header (OpenSauce cache_files_structures.hpp, s_cache_header) */
+#define CACHE_HEADER_VERSION_OFFSET 0x04
+#define CACHE_HEADER_FILE_LENGTH_OFFSET 0x08
+#define CACHE_HEADER_COMPRESSED_LENGTH_OFFSET 0x0C
+#define CACHE_HEADER_TAG_DATA_OFFSET_OFFSET 0x10
+#define CACHE_HEADER_TAG_DATA_SIZE_OFFSET 0x14
+#define CACHE_HEADER_NAME_OFFSET 0x20
+#define CACHE_HEADER_BUILD_OFFSET 0x40
+#define CACHE_HEADER_SCENARIO_TYPE_OFFSET 0x60
+#define CACHE_HEADER_CHECKSUM_OFFSET 0x64
+#define CACHE_HEADER_OPENSAUCE_OFFSET 0x70
+#define CACHE_HEADER_FOOTER_OFFSET 0x7FC
+
+/* the tag index at the start of the tag data (OpenSauce
+cache_files_structures.hpp, s_cache_tag_header and s_cache_tag_instance) */
+#define TAG_INDEX_BYTES 0x28
+#define TAG_INDEX_INSTANCES_OFFSET 0x00
+#define TAG_INDEX_SCENARIO_OFFSET 0x04
+#define TAG_INDEX_CHECKSUM_OFFSET 0x08
+#define TAG_INDEX_COUNT_OFFSET 0x0C
+#define TAG_INDEX_VERTEX_DATA_OFFSET_OFFSET 0x14
+#define TAG_INDEX_INDEX_DATA_OFFSET_OFFSET 0x1C
+#define TAG_INDEX_MODEL_DATA_SIZE_OFFSET 0x20
+#define TAG_INDEX_SIGNATURE_OFFSET 0x24
+#define TAG_INSTANCE_BYTES 0x20
+#define TAG_INSTANCE_GROUP_OFFSET 0x00
+#define TAG_INSTANCE_PARENT_GROUP_OFFSET 0x04
+#define NO_GROUP_TAG 0xFFFFFFFFUL
+#define TAG_INSTANCE_HANDLE_OFFSET 0x0C
+#define TAG_INSTANCE_NAME_OFFSET 0x10
+#define TAG_INSTANCE_ADDRESS_OFFSET 0x14
+#define TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET 0x18
+/* the second of the instance's unused words, left zero: its first byte is
+an empty name for tags whose own is unusable */
+#define TAG_INSTANCE_EMPTY_NAME_OFFSET 0x1C
+/* the longest tag path a name may hold, terminator excluded */
+#define TAG_NAME_MAXIMUM_LENGTH 255
+
+/* tag blocks and tag data, as in this build (tag_files/tag_groups.h) */
+#define TAG_BLOCK_BYTES 12
+#define TAG_BLOCK_COUNT_OFFSET 0
+#define TAG_BLOCK_ADDRESS_OFFSET 4
+#define TAG_BLOCK_DEFINITION_OFFSET 8
+#define TAG_DATA_BYTES 20
+#define TAG_DATA_SIZE_OFFSET 0
+#define TAG_DATA_FLAGS_OFFSET 4
+#define TAG_DATA_FILE_OFFSET_OFFSET 8
+#define TAG_DATA_ADDRESS_OFFSET 12
+#define TAG_DATA_DEFINITION_OFFSET 16
+
+/* the scenario's structure BSP block (OpenSauce scenario_definitions.hpp;
+the offset holds in every map examined) */
+#define SCENARIO_STRUCTURE_BSPS_OFFSET 0x5A4
+/* its scripts' syntax data (a data array of script nodes) and string
+constants (OpenSauce scenario_definitions.hpp) */
+#define SCENARIO_HS_SYNTAX_DATA_OFFSET 0x474
+#define SCENARIO_HS_STRING_CONSTANTS_OFFSET 0x488
+#define SCENARIO_BYTES 0x5B0
+
+#define STRUCTURE_BSP_REFERENCE_BYTES 0x20
+#define STRUCTURE_BSP_REFERENCE_FILE_OFFSET_OFFSET 0x00
+#define STRUCTURE_BSP_REFERENCE_SIZE_OFFSET 0x04
+#define STRUCTURE_BSP_REFERENCE_ADDRESS_OFFSET 0x08
+#define STRUCTURE_BSP_REFERENCE_TAG_INDEX_OFFSET 0x1C
+/* OpenSauce's "max count: 32" for scenario_structure_bsp_reference */
+#define MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO 32
+/* structure_bsp_header (OpenSauce structure_bsp_definitions.hpp): the bsp
+pointer, two vertex buffer arrays (Xbox only) and the signature */
+#define STRUCTURE_BSP_HEADER_BYTES 0x18
+#define STRUCTURE_BSP_HEADER_BSP_OFFSET 0x00
+#define STRUCTURE_BSP_HEADER_VERTEX_BUFFERS_OFFSET 0x04
+#define STRUCTURE_BSP_HEADER_LIGHTMAP_VERTEX_BUFFERS_OFFSET 0x0C
+#define STRUCTURE_BSP_HEADER_SIGNATURE_OFFSET 0x14
+/* the structure BSP's lightmaps and their materials (OpenSauce
+structure_bsp_definitions.hpp: structure_bsp 0x288, structure_bsp_lightmap
+0x20, structure_bsp_material 0x100; this build's structure_bsp_definitions.h
+has the same offsets). A material's vertices are uncompressed in Custom
+Edition caches (environment vertices of 56 bytes, then lightmap vertices of
+20), and it has lightmap vertices exactly when its lightmap has a bitmap
+(every map examined). */
+#define STRUCTURE_BSP_BYTES 0x288
+#define STRUCTURE_BSP_LIGHTMAPS_OFFSET 0x104
+#define STRUCTURE_BSP_LIGHTMAP_BYTES 0x20
+#define STRUCTURE_BSP_LIGHTMAP_BITMAP_INDEX_OFFSET 0x00
+#define STRUCTURE_BSP_LIGHTMAP_MATERIALS_OFFSET 0x14
+#define STRUCTURE_BSP_MATERIAL_BYTES 0x100
+#define STRUCTURE_BSP_MATERIAL_VERTEX_TYPE_OFFSET 0xB0
+#define STRUCTURE_BSP_MATERIAL_VERTEX_COUNT_OFFSET 0xB4
+#define STRUCTURE_BSP_MATERIAL_LIGHTMAP_VERTEX_COUNT_OFFSET 0xC8
+#define STRUCTURE_BSP_MATERIAL_UNCOMPRESSED_VERTICES_OFFSET 0xD8
+#define STRUCTURE_BSP_ENVIRONMENT_VERTEX_BYTES 56
+#define STRUCTURE_BSP_LIGHTMAP_VERTEX_BYTES 20
+/* the unit vectors of an environment vertex (normal, binormal and tangent,
+after its position) and of a lightmap vertex (its incident radiosity) */
+#define STRUCTURE_BSP_ENVIRONMENT_VERTEX_VECTORS_OFFSET 12
+#define STRUCTURE_BSP_ENVIRONMENT_VERTEX_VECTOR_COUNT 3
+#define STRUCTURE_BSP_LIGHTMAP_VERTEX_VECTORS_OFFSET 0
+#define STRUCTURE_BSP_LIGHTMAP_VERTEX_VECTOR_COUNT 1
+/* This build compresses those vectors, and its compressor asserts that each
+component is within [-1, 1] give or take its rounding: this far past 1 is
+safely within that. Every vector of the maps examined is within 1.0001. */
+#define MAXIMUM_UNIT_VECTOR_COMPONENT 1.005f
+/* the vertex and triangle buffer types of this build's
+rasterizer_geometry.h */
+#define VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED 0
+#define VERTEX_TYPE_MODEL_UNCOMPRESSED 4
+#define TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP 1
+/* strips index vertices with 16 bits */
+#define MAXIMUM_VERTICES_PER_BUFFER 0xFFFF
+/* the most vertices a structure BSP material has (the game's
+MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL, structures.h): the validator cuts
+a count past it, which would move where the lightmap vertices that follow
+are read from. The most of the maps examined is 9956 */
+#define MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL 64000
+
+/* gbxmodel (OpenSauce model_definitions.hpp: gbxmodel_definition 0xE8, its
+markers 0x40 and their instances 0x20, nodes 0x9C, regions 0x4C,
+permutations 0x58 and their markers 0x50, geometries 0x30, parts 0x84 and
+shader references 0x20). A part's triangle and vertex buffer fields say
+where its strip and its vertices lie in the model data (Reclaimer
+Halo1/GbxmodelTag.cs, ReadPCMeshes): the strip, count + 2 16-bit indices, at
+its offset from the index data, the vertices, uncompressed and 68 bytes each,
+at theirs from the vertex data. */
+#define GBXMODEL_BYTES 0xE8
+#define GBXMODEL_GEOMETRY_BYTES 0x30
+#define GBXMODEL_PART_BYTES 0x84
+#define GBXMODEL_PART_TRIANGLE_BUFFER_TYPE_OFFSET 0x44
+#define GBXMODEL_PART_STRIP_TRIANGLE_COUNT_OFFSET 0x48
+#define GBXMODEL_PART_STRIP_OFFSET_OFFSET 0x4C
+#define GBXMODEL_PART_VERTEX_BUFFER_TYPE_OFFSET 0x54
+#define GBXMODEL_PART_VERTEX_COUNT_OFFSET 0x58
+#define GBXMODEL_PART_VERTEX_OFFSET_OFFSET 0x64
+#define GBXMODEL_PART_LOCAL_NODE_COUNT_OFFSET 0x6B
+#define GBXMODEL_MAXIMUM_LOCAL_NODES 22
+#define GBXMODEL_VERTEX_BYTES 0x44
+#define STRIP_INDEX_BYTES 2
+
+/* shaders (OpenSauce shader_definitions.hpp): every shader starts with the
+0x28-byte base, whose type is at 0x24. A transparent chicago extended shader
+('scex', 0x78 bytes) is a transparent chicago shader ('schi', 0x6C) up to its
+maps, which it has twice, for four and for two texture stages, before its
+extra flags. */
+#define SHADER_BYTES 0x28
+#define SHADER_TYPE_OFFSET 0x24
+#define TRANSPARENT_CHICAGO_GROUP_TAG 'schi'
+#define TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG 'scex'
+#define TRANSPARENT_CHICAGO_BYTES 0x6C
+#define TRANSPARENT_CHICAGO_EXTENDED_BYTES 0x78
+/* a model shader's flags follow the base, detail after reflection first */
+#define SHADER_MODEL_GROUP_TAG 'soso'
+#define SHADER_MODEL_FLAGS_OFFSET 0x28
+#define SHADER_MODEL_DETAIL_AFTER_REFLECTION_BIT 0
+#define TRANSPARENT_CHICAGO_EXTRA_LAYERS_OFFSET 0x48
+#define TRANSPARENT_CHICAGO_MAPS_OFFSET 0x54
+#define TRANSPARENT_CHICAGO_EXTRA_FLAGS_OFFSET 0x60
+#define TRANSPARENT_CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET 0x60
+#define TRANSPARENT_CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET 0x6C
+#define TRANSPARENT_CHICAGO_MAP_BYTES 0xDC
+
+/* animation graphs (OpenSauce model_animation_definitions.hpp; this
+build's model_animation_definitions.h has the same offsets): the object
+overlays, whose first field names an animation of the graph or none */
+#define ANIMATION_GRAPH_GROUP_TAG 'antr'
+#define ANIMATION_GRAPH_BYTES 0x80
+#define ANIMATION_GRAPH_OBJECT_OVERLAYS_OFFSET 0x00
+#define ANIMATION_GRAPH_ANIMATIONS_OFFSET 0x74
+#define ANIMATION_GRAPH_NODES_OFFSET 0x68
+#define ANIMATION_GRAPH_NODE_BYTES 0x40
+/* an animation: its node count, then its frame info, default data and
+frame data, which the game reads where they are. The game poses an
+animation's nodes in arrays of 64 (model_animation_definitions.h,
+MAXIMUM_NODES_PER_ANIMATION), so a graph or animation of more is refused. */
+#define ANIMATION_BYTES 0xB4
+#define ANIMATION_NODE_COUNT_OFFSET 0x2C
+#define MAXIMUM_NODES_PER_ANIMATION 64
+#define GBXMODEL_BYTES 0xE8
+#define GBXMODEL_NODES_OFFSET 0xB8
+#define GBXMODEL_NODE_BYTES 0x9C
+/* a node's next sibling, first child and parent (shorts), in models and
+animation graphs alike */
+#define NODE_LINKS_OFFSET 0x20
+#define MAXIMUM_REPAIRED_NODES 64
+#define ANIMATION_GRAPH_OBJECT_OVERLAY_BYTES 0x14
+#define ANIMATION_GRAPH_OBJECT_OVERLAY_ANIMATION_INDEX_OFFSET 0x00
+#define NO_BLOCK_INDEX (-1)
+
+/* HUD placements (this build's unit_hud_interface_definition.h and
+hud_weapon.c; OpenSauce hud_definitions.hpp, s_hud_element, and
+weapon_hud_interface_definition.hpp agree): an element's offset, scale and
+scaling flags, of which Halo PC added the high resolution scale. Where they
+lie in the unit, weapon and grenade HUD interfaces, in the elements of
+their blocks and in the HUD globals' messages. */
+#define HUD_PLACEMENT_WIDTH_SCALE_OFFSET 0x04
+#define HUD_PLACEMENT_HEIGHT_SCALE_OFFSET 0x08
+#define HUD_PLACEMENT_SCALING_FLAGS_OFFSET 0x0C
+#define HUD_SCALING_USE_HIGH_RESOLUTION_SCALE_BIT 2
+/* a static or meter element: its placement, then the bitmap it draws (none:
+an element without one, a number or the motion sensor's blips) */
+#define HUD_ELEMENT_BITMAP_OFFSET 0x24
+#define NO_HUD_BITMAP (-1)
+/* Halo PC's bitmap flags that halve the scale of a HUD element drawing the
+bitmap, as the element's own high resolution scale does (Invader's
+bitmap.json: "half hud scale", "force hud use highres scale") */
+#define BITMAP_GROUP_FLAGS_OFFSET 0x06
+#define BITMAP_HALF_HUD_SCALE_BIT 4
+#define BITMAP_FORCE_HUD_HIGH_RESOLUTION_SCALE_BIT 7
+#define UNIT_HUD_INTERFACE_GROUP_TAG 'unhi'
+#define UNIT_HUD_INTERFACE_BYTES 0x56C
+#define UNIT_HUD_INTERFACE_AUXILIARY_OVERLAYS_OFFSET 0x3A4
+#define UNIT_HUD_INTERFACE_AUXILIARY_OVERLAY_BYTES 0x84
+#define UNIT_HUD_INTERFACE_AUXILIARY_METERS_OFFSET 0x3CC
+#define UNIT_HUD_INTERFACE_AUXILIARY_METER_BYTES 0x144
+#define UNIT_HUD_INTERFACE_AUXILIARY_METER_BACKGROUND_OFFSET 0x14
+#define UNIT_HUD_INTERFACE_AUXILIARY_METER_METER_OFFSET 0x7C
+#define WEAPON_HUD_INTERFACE_GROUP_TAG 'wphi'
+#define WEAPON_HUD_INTERFACE_BYTES 0x17C
+#define WEAPON_HUD_INTERFACE_STATICS_OFFSET 0x60
+#define WEAPON_HUD_INTERFACE_METERS_OFFSET 0x6C
+#define WEAPON_HUD_INTERFACE_CROSSHAIRS_OFFSET 0x84
+#define WEAPON_HUD_INTERFACE_OVERLAYS_OFFSET 0x90
+#define WEAPON_HUD_STATIC_OR_METER_BYTES 0xB4
+/* statics, meters and numbers start with a 0x24-byte header */
+#define WEAPON_HUD_ELEMENT_PLACEMENT_OFFSET 0x24
+/* crosshairs and overlays: a bitmap and a block of items, each item
+starting with its placement */
+#define WEAPON_HUD_CROSSHAIRS_OR_OVERLAYS_BYTES 0x68
+#define WEAPON_HUD_CROSSHAIRS_OR_OVERLAYS_BITMAP_OFFSET 0x24
+#define WEAPON_HUD_ITEMS_OFFSET 0x34
+#define WEAPON_HUD_CROSSHAIR_ITEM_BYTES 0x6C
+#define WEAPON_HUD_OVERLAY_ITEM_BYTES 0x88
+#define GRENADE_HUD_INTERFACE_GROUP_TAG 'grhi'
+#define GRENADE_HUD_INTERFACE_BYTES 0x1F8
+#define GRENADE_HUD_INTERFACE_OVERLAY_BITMAP_OFFSET 0x14C
+#define GRENADE_HUD_INTERFACE_OVERLAY_ITEMS_OFFSET 0x15C
+#define UNIT_HUD_INTERFACE_BLIPS_OFFSET 0x35C
+/* Where a meter element of the Xbox's has its multitexture overlays (a
+block, which the Xbox's tags leave empty), Halo PC's meters have a minimum
+alpha and padding (Invader's unit_hud_interface.json and
+weapon_hud_interface.json): read as a block, its count is the alpha's bits.
+The unit HUD's shield and health meters, an auxiliary meter's meter, and a
+weapon HUD meter's after its 0x24-byte header. */
+#define HUD_METER_OVERLAYS_OFFSET 0x58
+#define UNIT_HUD_INTERFACE_SHIELD_METER_OFFSET 0xF4
+#define UNIT_HUD_INTERFACE_HEALTH_METER_OFFSET 0x1E4
+#define HUD_GLOBALS_GROUP_TAG 'hudg'
+#define HUD_GLOBALS_BYTES 0x450
+#define HUD_GLOBALS_MESSAGING_PLACEMENT_OFFSET 0x24
+/* the HUD digits, named by the first of the globals' interface bitmaps
+(Chimera's jason_jones_hacks.cpp): their bitmap, then their metrics in
+bytes (character width, screen width, x and y offset, decimal point and
+colon width) */
+#define GLOBALS_GROUP_TAG 'matg'
+#define GLOBALS_INTERFACE_BITMAPS_OFFSET 0x140
+#define INTERFACE_BITMAPS_HUD_DIGITS_OFFSET 0xB0
+#define HUD_NUMBER_GROUP_TAG 'hud#'
+#define HUD_NUMBER_BYTES 0x64
+#define HUD_NUMBER_METRICS_OFFSET 0x10
+#define HUD_NUMBER_METRIC_COUNT 6
+
+/* the multiplayer messages: string 100 is the hint that the BACK button
+shows the score, which this build copies verbatim
+(game_engine.c, _game_engine_message_press_back_for_score) and Halo PC
+formats with the name of its score key: 'Hold "%s" for score' */
+#define MULTIPLAYER_GAME_TEXT_NAME "ui\\multiplayer_game_text"
+#define MULTIPLAYER_GAME_TEXT_SCORE_HINT_INDEX 100
+
+/* widget definitions (ui_widget.c's struct ui_widget_definition): their
+event handlers and child widgets. Halo PC's widgets run functions past the
+Xbox's 102 (ui_widget_event_handler_functions.c), which this build has not */
+#define UI_WIDGET_DEFINITION_GROUP_TAG 'DeLa'
+#define UI_WIDGET_DEFINITION_BYTES 0x3EC
+#define UI_WIDGET_EVENT_HANDLERS_OFFSET 0x54
+#define UI_WIDGET_EVENT_HANDLER_BYTES 0x48
+#define UI_WIDGET_EVENT_HANDLER_FLAGS_OFFSET 0x00
+#define UI_WIDGET_EVENT_HANDLER_FUNCTION_OFFSET 0x06
+#define UI_WIDGET_EVENT_HANDLER_RUN_FUNCTION_FLAG 0x80
+#define UI_WIDGET_CHILD_WIDGETS_OFFSET 0x3E0
+#define UI_WIDGET_CHILD_BYTES 0x50
+#define UI_WIDGET_CHILD_VERTICAL_OFFSET 0x36
+#define XBOX_WIDGET_FUNCTION_COUNT 102
+/* its game data inputs (struct ui_widget_game_data_input_reference: the
+function first), of which the Xbox has 41 */
+#define UI_WIDGET_GAME_DATA_INPUTS_OFFSET 0x48
+#define UI_WIDGET_GAME_DATA_INPUT_BYTES 0x24
+#define XBOX_GAME_DATA_INPUT_COUNT 41
+#define UNICODE_STRING_LIST_BYTES 0x0C
+#define UNICODE_STRING_LIST_STRINGS_OFFSET 0x00
+#define SCORE_KEY_PLACEHOLDER_CHARACTERS 4
+
+/* resource maps (OpenSauce data_file_structures.hpp, s_data_file_header and
+s_data_file_item) */
+#define RESOURCE_MAP_HEADER_BYTES 0x10
+#define RESOURCE_MAP_NAMES_OFFSET_OFFSET 0x04
+#define RESOURCE_MAP_INDEX_OFFSET_OFFSET 0x08
+#define RESOURCE_MAP_COUNT_OFFSET 0x0C
+#define RESOURCE_MAP_ITEM_BYTES 0x0C
+#define RESOURCE_MAP_ITEM_NAME_OFFSET 0x00
+#define RESOURCE_MAP_ITEM_SIZE_OFFSET 0x04
+#define RESOURCE_MAP_ITEM_DATA_OFFSET 0x08
+
+/* bitmap group (OpenSauce bitmap_group.hpp: s_bitmap_group 0x6C,
+s_bitmap_group_sequence 0x40, s_bitmap_group_sprite 0x20, s_bitmap_data 0x30) */
+#define BITMAP_GROUP_BYTES 0x6C
+#define BITMAP_GROUP_BITMAPS_OFFSET 0x60
+/* the group's processed pixel data: a tag data field, whose file offset this
+build adds to each bitmap's (texture_cache_bitmap_new), where Halo PC's
+bitmaps' offsets are their own (timberland's waterfall has one) */
+#define BITMAP_GROUP_PIXEL_DATA_OFFSET 0x30
+#define BITMAP_DATA_BYTES 0x30
+#define BITMAP_DATA_WIDTH_OFFSET 0x04
+#define BITMAP_DATA_HEIGHT_OFFSET 0x06
+#define BITMAP_DATA_TYPE_OFFSET 0x0A
+#define BITMAP_DATA_FORMAT_OFFSET 0x0C
+#define BITMAP_DATA_FLAGS_OFFSET 0x0E
+#define BITMAP_TYPE_2D 0
+/* the first of the formats a linear bitmap cannot have: DXT1, 3 and 5, and P8 */
+#define BITMAP_FORMAT_DXT1 14
+#define BITMAP_DATA_POWER_OF_TWO_DIMENSIONS_BIT 0
+#define BITMAP_DATA_LINEAR_BIT 4
+#define BITMAP_DATA_PIXELS_OFFSET_OFFSET 0x18
+#define BITMAP_DATA_PIXELS_SIZE_OFFSET 0x1C
+/* the fields the game fills while it draws a bitmap (bitmap_group.h): the
+tag the bitmap belongs to, its texture cache block, and its hardware
+texture and pixels once they are loaded */
+#define BITMAP_DATA_TAG_INDEX_OFFSET 0x20
+#define BITMAP_DATA_CACHE_BLOCK_INDEX_OFFSET 0x24
+#define BITMAP_DATA_HARDWARE_FORMAT_OFFSET 0x28
+#define BITMAP_DATA_BASE_ADDRESS_OFFSET 0x2C
+/* s_bitmap_data::_flags::in_data_file: the pixels are in bitmaps.map */
+#define BITMAP_DATA_IN_RESOURCE_MAP_BIT 8
+
+/* sound (OpenSauce sound_definitions.hpp: sound_definition 0xA4,
+s_sound_pitch_range 0x48, s_sound_permutation 0x7C) */
+#define SOUND_DEFINITION_BYTES 0xA4
+#define SOUND_PITCH_RANGES_OFFSET 0x98
+#define SOUND_PITCH_RANGE_BYTES 0x48
+#define SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET 0x3C
+#define SOUND_PERMUTATION_BYTES 0x7C
+#define SOUND_PERMUTATION_SAMPLES_OFFSET 0x40
+/* s_sound_permutation::_samples_in_data_file_bit */
+#define SOUND_SAMPLES_IN_RESOURCE_MAP_BIT 0
+/* The fields of a sound held by sounds.map that the map's copy of its
+header leaves zero (every such sound of the maps examined), and that the
+entry's copy holds as the Xbox maps of build 2276 do for the same sounds
+(this build's sound_definitions.h names them) */
+#define SOUND_SAMPLE_RATE_OFFSET 0x06
+#define SOUND_ENCODING_OFFSET 0x6C
+#define SOUND_COMPRESSION_OFFSET 0x6E
+#define SOUND_LONGEST_PERMUTATION_LENGTH_OFFSET 0x84
+/* a permutation's compression, and the fields the game fills while it plays
+it (xbox_sound_cache.c: its cache block and base address, and the tag it
+names in reads and messages) */
+#define SOUND_PERMUTATION_COMPRESSION_OFFSET 0x28
+#define SOUND_PERMUTATION_CACHE_BLOCK_INDEX_OFFSET 0x2C
+#define SOUND_PERMUTATION_CACHE_BASE_ADDRESS_OFFSET 0x30
+#define SOUND_PERMUTATION_CACHE_TAG_INDEX_OFFSET 0x34
+#define SOUND_PERMUTATION_RUNTIME_TAG_INDEX_OFFSET 0x3C
+/* the compressions this build plays or refuses cleanly (sound_manager.c:
+none and Xbox ADPCM; Custom Edition also has Ogg Vorbis, 3) */
+#define SOUND_COMPRESSION_NONE 0
+#define SOUND_COMPRESSION_XBOX_ADPCM 1
+
+/* font (BlamLib Misc.cs, font_group: 156 bytes, 36 bytes of padding after
+the heights; the block offsets below hold for every font in loc.map) */
+#define FONT_BYTES 0x9C
+#define FONT_STYLE_REFERENCES_OFFSET 0x3C
+#define FONT_STYLE_REFERENCE_COUNT 4
+#define TAG_REFERENCE_BYTES 16
+#define TAG_REFERENCE_INDEX_OFFSET 12
+
+#define UNICODE_STRING_LIST_BYTES 0x0C
+#define HUD_MESSAGE_TEXT_BYTES 0x80
+
+/* CRC-32 (reflected polynomial 0x04C11DB7), updated from 0xFFFFFFFF with no
+final inversion, as OpenSauce's Memory::CRC and CalculateChecksum do */
+#define CRC32_POLYNOMIAL 0xEDB88320UL
+#define CRC32_INITIAL 0xFFFFFFFFUL
+#define CHECKSUM_READ_CHUNK_BYTES 0x10000
+
+/* ---------- structures */
+
+struct element_layout;
+
+/* a tag block field and the layout of its elements */
+struct block_layout
+{
+	uint32_t offset;
+	uint32_t element_bytes;
+	struct element_layout const *element;
+};
+
+struct load_state;
+
+struct shader_group_type
+{
+	uint32_t group_tag;
+	int16_t custom_edition_type;
+	int16_t type;
+};
+
+typedef enum cache_file_status (*element_check_proc)(
+	struct load_state *state,
+	uint32_t element_offset);
+
+/* the pointers an element holds: tag blocks and tag data fields */
+struct element_layout
+{
+	uint32_t bytes;
+	struct block_layout const *blocks;
+	int block_count;
+	uint32_t const *data_offsets;
+	int data_count;
+	element_check_proc check;
+};
+
+struct load_state
+{
+	struct cache_file_source *map;
+	struct resource_map *const *resource_maps;
+	struct custom_edition_load_report *report;
+	uint8_t *tag_cache;
+	/* the bytes of tag_cache in use, and the most that may be used: the
+	lowest structure BSP address, relative to the tag cache (and the end of
+	the highest structure BSP for 122 MB extended tag cache spillover) */
+	uint32_t used_bytes;
+	uint32_t usable_bytes;
+	uint32_t highest_structure_bsp_end;
+	/* the map's own tag data (the first used bytes), and where its tag
+	instances end within it: a tag the map keeps a header of (a resource
+	map's sound) must keep it in the tag data after the instances, so that
+	filling it in writes over neither the instances nor a tag placed from a
+	resource map */
+	uint32_t tag_data_bytes;
+	uint32_t instances_end;
+	uint32_t file_length;
+	/* the model data in the file: vertices, then from `index_data_offset`
+	the strips */
+	uint32_t model_data_offset;
+	uint32_t model_index_data_offset;
+	uint32_t model_data_size;
+	int32_t tag_index;
+};
+
+/* ---------- prototypes */
+
+static enum cache_file_status bitmap_data_check(
+	struct load_state *state,
+	uint32_t element_offset);
+static enum cache_file_status sound_permutation_check(
+	struct load_state *state,
+	uint32_t element_offset);
+static enum cache_file_status gbxmodel_part_check(
+	struct load_state *state,
+	uint32_t element_offset);
+static enum cache_file_status animation_graph_check(
+	struct load_state *state,
+	uint32_t element_offset);
+static enum cache_file_status animation_check(
+	struct load_state *state,
+	uint32_t element_offset);
+
+/* ---------- globals */
+
+static struct element_layout const plain_element_layout = { 0, NULL, 0, NULL, 0, NULL };
+
+/* the placements the unit and grenade HUD interfaces hold themselves */
+/* the unit and grenade HUD interfaces' elements that draw a bitmap (their
+blips and numbers do not: UNIT_HUD_INTERFACE_BLIPS_OFFSET, and the
+grenade count's numbers at 0xF4) */
+static uint32_t const unit_hud_interface_elements[] =
+{
+	/* background, shield background and meter, health background and
+	meter, motion sensor background and foreground */
+	0x24, 0x8C, 0xF4, 0x17C, 0x1E4, 0x26C, 0x2D4,
+};
+static uint32_t const grenade_hud_interface_elements[] =
+{
+	/* background, grenade count background */
+	0x24, 0x8C,
+};
+
+/* the score key's name in Halo PC's hint, "%s" in quotes, and the Xbox
+button that takes its place, in UTF-16 */
+static uint16_t const score_key_placeholder[SCORE_KEY_PLACEHOLDER_CHARACTERS] = { '"', '%', 's', '"' };
+static uint16_t const score_button_name[SCORE_KEY_PLACEHOLDER_CHARACTERS] = { 'B', 'A', 'C', 'K' };
+
+static struct block_layout const bitmap_sequence_blocks[] =
+{
+	/* sprites */
+	{ 0x34, 0x20, &plain_element_layout },
+};
+static struct element_layout const bitmap_sequence_layout =
+{
+	0x40, bitmap_sequence_blocks, 1, NULL, 0, NULL
+};
+static struct element_layout const bitmap_data_layout =
+{
+	0x30, NULL, 0, NULL, 0, bitmap_data_check
+};
+static struct block_layout const bitmap_group_blocks[] =
+{
+	/* sequences, bitmaps */
+	{ 0x54, 0x40, &bitmap_sequence_layout },
+	{ BITMAP_GROUP_BITMAPS_OFFSET, BITMAP_DATA_BYTES, &bitmap_data_layout },
+};
+static uint32_t const bitmap_group_data[] =
+{
+	/* compressed color plate data, processed pixel data */
+	0x1C,
+	0x30,
+};
+static struct element_layout const bitmap_group_layout =
+{
+	BITMAP_GROUP_BYTES, bitmap_group_blocks, 2, bitmap_group_data, 2, NULL
+};
+
+static uint32_t const sound_permutation_data[] =
+{
+	/* mouth data, subtitle data; the samples are streamed from a file */
+	0x54,
+	0x68,
+};
+static struct element_layout const sound_permutation_layout =
+{
+	SOUND_PERMUTATION_BYTES, NULL, 0, sound_permutation_data, 2, sound_permutation_check
+};
+static struct block_layout const sound_pitch_range_blocks[] =
+{
+	/* permutations */
+	{ SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET, SOUND_PERMUTATION_BYTES, &sound_permutation_layout },
+};
+static struct element_layout const sound_pitch_range_layout =
+{
+	SOUND_PITCH_RANGE_BYTES, sound_pitch_range_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const sound_definition_blocks[] =
+{
+	{ SOUND_PITCH_RANGES_OFFSET, SOUND_PITCH_RANGE_BYTES, &sound_pitch_range_layout },
+};
+static struct element_layout const sound_definition_layout =
+{
+	SOUND_DEFINITION_BYTES, sound_definition_blocks, 1, NULL, 0, NULL
+};
+
+static struct block_layout const font_character_table_blocks[] =
+{
+	/* character indices */
+	{ 0x00, 2, &plain_element_layout },
+};
+static struct element_layout const font_character_table_layout =
+{
+	TAG_BLOCK_BYTES, font_character_table_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const font_blocks[] =
+{
+	/* character tables, characters */
+	{ 0x30, TAG_BLOCK_BYTES, &font_character_table_layout },
+	{ 0x7C, 20, &plain_element_layout },
+};
+static uint32_t const font_data[] =
+{
+	/* pixels */
+	0x88,
+};
+static struct element_layout const font_layout =
+{
+	FONT_BYTES, font_blocks, 2, font_data, 1, NULL
+};
+
+static uint32_t const unicode_string_reference_data[] =
+{
+	0x00,
+};
+static struct element_layout const unicode_string_reference_layout =
+{
+	TAG_DATA_BYTES, NULL, 0, unicode_string_reference_data, 1, NULL
+};
+static struct block_layout const unicode_string_list_blocks[] =
+{
+	{ 0x00, TAG_DATA_BYTES, &unicode_string_reference_layout },
+};
+static struct element_layout const unicode_string_list_layout =
+{
+	UNICODE_STRING_LIST_BYTES, unicode_string_list_blocks, 1, NULL, 0, NULL
+};
+
+static struct block_layout const hud_message_text_blocks[] =
+{
+	/* message elements, messages */
+	{ 0x14, 2, &plain_element_layout },
+	{ 0x20, 0x40, &plain_element_layout },
+};
+static uint32_t const hud_message_text_data[] =
+{
+	/* text */
+	0x00,
+};
+static struct element_layout const hud_message_text_layout =
+{
+	HUD_MESSAGE_TEXT_BYTES, hud_message_text_blocks, 2, hud_message_text_data, 1, NULL
+};
+
+static struct block_layout const model_marker_blocks[] =
+{
+	/* instances */
+	{ 0x34, 0x20, &plain_element_layout },
+};
+static struct element_layout const model_marker_layout =
+{
+	0x40, model_marker_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const model_permutation_blocks[] =
+{
+	/* markers */
+	{ 0x4C, 0x50, &plain_element_layout },
+};
+static struct element_layout const model_permutation_layout =
+{
+	0x58, model_permutation_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const model_region_blocks[] =
+{
+	/* permutations */
+	{ 0x40, 0x58, &model_permutation_layout },
+};
+static struct element_layout const model_region_layout =
+{
+	0x4C, model_region_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const gbxmodel_part_blocks[] =
+{
+	/* uncompressed vertices, compressed vertices, triangles: empty in every
+	map examined, the geometry being in the model data */
+	{ 0x20, GBXMODEL_VERTEX_BYTES, &plain_element_layout },
+	{ 0x2C, 0x20, &plain_element_layout },
+	{ 0x38, 3 * STRIP_INDEX_BYTES, &plain_element_layout },
+};
+static struct element_layout const gbxmodel_part_layout =
+{
+	GBXMODEL_PART_BYTES, gbxmodel_part_blocks, 3, NULL, 0, gbxmodel_part_check
+};
+static struct block_layout const gbxmodel_geometry_blocks[] =
+{
+	/* parts */
+	{ 0x24, GBXMODEL_PART_BYTES, &gbxmodel_part_layout },
+};
+static struct element_layout const gbxmodel_geometry_layout =
+{
+	GBXMODEL_GEOMETRY_BYTES, gbxmodel_geometry_blocks, 1, NULL, 0, NULL
+};
+static struct block_layout const gbxmodel_blocks[] =
+{
+	/* markers, nodes, regions, geometries, shaders */
+	{ 0xAC, 0x40, &model_marker_layout },
+	{ 0xB8, 0x9C, &plain_element_layout },
+	{ 0xC4, 0x4C, &model_region_layout },
+	{ 0xD0, GBXMODEL_GEOMETRY_BYTES, &gbxmodel_geometry_layout },
+	{ 0xDC, 0x20, &plain_element_layout },
+};
+static struct element_layout const gbxmodel_layout =
+{
+	GBXMODEL_BYTES, gbxmodel_blocks, 5, NULL, 0, NULL
+};
+
+static uint32_t const animation_data[] =
+{
+	/* frame info, default data, frame data */
+	0x48, 0x8C, 0xA0,
+};
+static struct element_layout const animation_layout =
+{
+	ANIMATION_BYTES, NULL, 0, animation_data, 3, animation_check
+};
+static struct block_layout const animation_graph_blocks[] =
+{
+	/* nodes, animations */
+	{ ANIMATION_GRAPH_NODES_OFFSET, ANIMATION_GRAPH_NODE_BYTES, &plain_element_layout },
+	{ ANIMATION_GRAPH_ANIMATIONS_OFFSET, ANIMATION_BYTES, &animation_layout },
+};
+static struct element_layout const animation_graph_layout =
+{
+	ANIMATION_GRAPH_BYTES, animation_graph_blocks, 2, NULL, 0, animation_graph_check
+};
+
+static struct block_layout const transparent_chicago_blocks[] =
+{
+	/* extra layers (shader references), maps */
+	{ TRANSPARENT_CHICAGO_EXTRA_LAYERS_OFFSET, TAG_REFERENCE_BYTES, &plain_element_layout },
+	{ TRANSPARENT_CHICAGO_MAPS_OFFSET, TRANSPARENT_CHICAGO_MAP_BYTES, &plain_element_layout },
+};
+static struct element_layout const transparent_chicago_layout =
+{
+	TRANSPARENT_CHICAGO_BYTES, transparent_chicago_blocks, 2, NULL, 0, NULL
+};
+static struct block_layout const transparent_chicago_extended_blocks[] =
+{
+	/* extra layers, four-stage maps, two-stage maps */
+	{ TRANSPARENT_CHICAGO_EXTRA_LAYERS_OFFSET, TAG_REFERENCE_BYTES, &plain_element_layout },
+	{ TRANSPARENT_CHICAGO_MAPS_OFFSET, TRANSPARENT_CHICAGO_MAP_BYTES, &plain_element_layout },
+	{ TRANSPARENT_CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET, TRANSPARENT_CHICAGO_MAP_BYTES, &plain_element_layout },
+};
+static struct element_layout const transparent_chicago_extended_layout =
+{
+	TRANSPARENT_CHICAGO_EXTENDED_BYTES, transparent_chicago_extended_blocks, 3, NULL, 0, NULL
+};
+static custom_edition_structure_bsp_proc structure_bsp_proc = NULL;
+
+void custom_edition_structure_bsp_proc_set(
+	custom_edition_structure_bsp_proc proc)
+{
+	structure_bsp_proc = proc;
+
+	return;
+}
+/* The value of the type field each shader group has in Custom Edition, which
+inserted transparent chicago extended at 7 (OpenSauce
+shader_definitions.hpp, e_shader_type), and in this build (shaders.c); a
+chicago extended shader becomes a chicago shader. The Xbox maps of build 2276
+have this build's values for the groups they hold. */
+static struct shader_group_type const shader_group_types[] =
+{
+	{ 'senv', 3, 3 },
+	{ 'soso', 4, 4 },
+	{ 'sotr', 5, 5 },
+	{ TRANSPARENT_CHICAGO_GROUP_TAG, 6, 6 },
+	{ TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG, 7, 6 },
+	{ 'swat', 8, 7 },
+	{ 'sgla', 9, 8 },
+	{ 'smet', 10, 9 },
+	{ 'spla', 11, 10 },
+};
+
+static char const *const cache_file_status_descriptions[NUMBER_OF_CACHE_FILE_STATUSES] =
+{
+	"ok",
+	"the file could not be read",
+	"out of memory",
+	"the file is too small to hold a header",
+	"the file is larger than any map can be",
+	"the header or footer signature is wrong",
+	"the cache version is not one this build knows",
+	"a name or build string in the header is not terminated",
+	"the file length in the header does not fit the file or the size limit",
+	"the cache is compressed, which Custom Edition caches never are",
+	"the tag data range in the header does not fit the file or the tag cache",
+	"an OpenSauce map that needs OpenSauce (its header asks for memory upgrades, mod data files or the like), which this build does not run",
+	"the tag index signature is not 'tags'",
+	"the tag instances do not fit in the tag data",
+	"a tag handle does not match its position in the index",
+	"a tag name lies outside the tag data or is not terminated",
+	"a tag's address lies outside the tag data",
+	"the scenario tag is missing, misplaced or not a scenario",
+	"the model vertex and index data do not fit in the file",
+	"a tag of a group that resource maps never hold is marked as held by one",
+	"a tag block or tag data field lies outside the loaded tags",
+	"the scenario's structure BSP block is not valid",
+	"a structure BSP does not fit in the file or in the tag cache",
+	"a structure BSP header is not valid",
+	"a structure BSP's lightmaps or their materials do not have the documented layout",
+	"a model part's strip or vertices lie outside the model data or are not of the kind Custom Edition writes",
+	"an animation graph or one of its animations has more nodes than this build can pose",
+	"a shader's type is not the one Custom Edition gives its group",
+	"a resource map header is not valid",
+	"a resource map is not of the type needed",
+	"a resource map entry lies outside the file or its name is not terminated",
+	"a map needs a resource map that was not supplied",
+	"a tag's entry is missing from its resource map",
+	"a tag held by a resource map does not have the documented layout",
+	"bitmap pixels or sound samples lie outside their file",
+	"the tag data and the tags held by resource maps do not fit below the structure BSP",
+};
+
+static char const *const cache_file_format_descriptions[NUMBER_OF_CACHE_FILE_FORMATS] =
+{
+	"not a Halo map file",
+	"Xbox cache",
+	"cache of an unknown version",
+	"Custom Edition cache",
+	"Custom Edition resource map",
+};
+
+static char const *const resource_map_type_descriptions[NUMBER_OF_RESOURCE_MAP_TYPES] =
+{
+	"none",
+	"bitmaps",
+	"sounds",
+	"loc",
+};
+
+static uint32_t crc32_table[256];
+static int crc32_table_initialized = 0;
+
+/* ---------- private code */
+
+static uint16_t read_u16(
+	uint8_t const *bytes)
+{
+	return (uint16_t)(bytes[0] | (bytes[1] << 8));
+}
+
+static uint32_t read_u32(
+	uint8_t const *bytes)
+{
+	return (uint32_t)bytes[0] |
+		((uint32_t)bytes[1] << 8) |
+		((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
+}
+
+static int32_t read_s32(
+	uint8_t const *bytes)
+{
+	uint32_t value = read_u32(bytes);
+
+	/* two's complement without relying on an out-of-range conversion */
+	return value <= INT32_MAX ? (int32_t)value : -(int32_t)(~value) - 1;
+}
+
+static int16_t read_s16(
+	uint8_t const *bytes)
+{
+	uint16_t value = read_u16(bytes);
+
+	return value <= INT16_MAX ? (int16_t)value : (int16_t)(-(int32_t)(uint16_t)~value - 1);
+}
+
+static float read_f32(
+	uint8_t const *bytes)
+{
+	uint32_t bits = read_u32(bytes);
+	float value;
+
+	memcpy(&value, &bits, sizeof(value));
+
+	return value;
+}
+
+static void write_u16(
+	uint8_t *bytes,
+	uint16_t value)
+{
+	bytes[0] = (uint8_t)value;
+	bytes[1] = (uint8_t)(value >> 8);
+
+	return;
+}
+
+static void write_u32(
+	uint8_t *bytes,
+	uint32_t value)
+{
+	bytes[0] = (uint8_t)value;
+	bytes[1] = (uint8_t)(value >> 8);
+	bytes[2] = (uint8_t)(value >> 16);
+	bytes[3] = (uint8_t)(value >> 24);
+
+	return;
+}
+
+static void write_f32(
+	uint8_t *bytes,
+	float value)
+{
+	uint32_t bits;
+
+	memcpy(&bits, &value, sizeof(bits));
+	write_u32(bytes, bits);
+
+	return;
+}
+
+static int flag_is_set(
+	uint32_t flags,
+	int bit)
+{
+	return (flags >> bit) & 1;
+}
+
+/* nonzero when [offset, offset + size) lies within [0, limit) */
+static int range_fits(
+	uint32_t offset,
+	uint32_t size,
+	uint32_t limit)
+{
+	return offset <= limit && size <= limit - offset;
+}
+
+/* copies a fixed 32-byte string field, returning nonzero when it holds a
+terminator (a name of at most 31 characters) */
+static int copy_string_field(
+	char *destination,
+	uint8_t const *source)
+{
+	int terminated = memchr(source, 0, CACHE_FILE_STRING_BYTES) != NULL;
+
+	memcpy(destination, source, CACHE_FILE_STRING_BYTES);
+	destination[CACHE_FILE_STRING_BYTES - 1] = 0;
+
+	return terminated;
+}
+
+static void crc32_table_initialize(
+	void)
+{
+	uint32_t byte_value;
+
+	for (byte_value = 0; byte_value < 256; byte_value++)
+	{
+		uint32_t crc = byte_value;
+		int bit;
+
+		for (bit = 0; bit < 8; bit++)
+		{
+			crc = (crc & 1) ? (crc >> 1) ^ CRC32_POLYNOMIAL : crc >> 1;
+		}
+		crc32_table[byte_value] = crc;
+	}
+	crc32_table_initialized = 1;
+
+	return;
+}
+
+static uint32_t crc32_update(
+	uint32_t crc,
+	uint8_t const *bytes,
+	uint32_t size)
+{
+	uint32_t index;
+
+	if (!crc32_table_initialized)
+	{
+		crc32_table_initialize();
+	}
+	for (index = 0; index < size; index++)
+	{
+		crc = (crc >> 8) ^ crc32_table[(crc ^ bytes[index]) & 0xFF];
+	}
+
+	return crc;
+}
+
+static enum cache_file_status crc32_update_from_file(
+	struct cache_file_source *source,
+	uint32_t *crc,
+	uint32_t offset,
+	uint32_t size)
+{
+	uint8_t *buffer;
+	enum cache_file_status status = _cache_file_status_ok;
+
+	if (!range_fits(offset, size, source->size))
+	{
+		return _cache_file_status_read_failed;
+	}
+	buffer = malloc(CHECKSUM_READ_CHUNK_BYTES);
+	if (!buffer)
+	{
+		return _cache_file_status_out_of_memory;
+	}
+	while (size > 0)
+	{
+		uint32_t chunk_bytes = size < CHECKSUM_READ_CHUNK_BYTES ? size : CHECKSUM_READ_CHUNK_BYTES;
+
+		if (!source->read(source->context, offset, chunk_bytes, buffer))
+		{
+			status = _cache_file_status_read_failed;
+			break;
+		}
+		*crc = crc32_update(*crc, buffer, chunk_bytes);
+		offset += chunk_bytes;
+		size -= chunk_bytes;
+	}
+	free(buffer);
+
+	return status;
+}
+
+static enum cache_file_status custom_edition_header_verify(
+	uint8_t const *bytes,
+	struct cache_file_identity *identity)
+{
+	if (read_u32(bytes + CACHE_HEADER_OPENSAUCE_OFFSET) == OPENSAUCE_HEADER_SIGNATURE &&
+		read_u16(bytes + CACHE_HEADER_OPENSAUCE_OFFSET + OPENSAUCE_HEADER_FLAGS_OFFSET))
+	{
+		return _cache_file_status_opensauce_cache;
+	}
+	if (identity->compressed_file_length)
+	{
+		return _cache_file_status_compressed_cache;
+	}
+	/* Invader leaves the file length 0 (blood_covenantv3), which Halo PC
+	never reads: the cache is the whole file */
+	if (!identity->file_length)
+	{
+		identity->file_length = identity->file_size;
+	}
+	if (identity->file_length < CACHE_FILE_HEADER_BYTES ||
+		identity->file_length > CUSTOM_EDITION_CACHE_FILE_MAXIMUM_BYTES ||
+		identity->file_length > identity->file_size)
+	{
+		return _cache_file_status_bad_file_length;
+	}
+	if (identity->tag_data_offset < CACHE_FILE_HEADER_BYTES ||
+		identity->tag_data_size < TAG_INDEX_BYTES ||
+		identity->tag_data_size > CUSTOM_EDITION_TAG_CACHE_BYTES ||
+		!range_fits(identity->tag_data_offset, identity->tag_data_size, identity->file_length))
+	{
+		return _cache_file_status_bad_tag_data_range;
+	}
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status cache_header_identify(
+	uint8_t const *bytes,
+	uint32_t byte_count,
+	struct cache_file_identity *identity)
+{
+	if (byte_count < CACHE_FILE_HEADER_BYTES)
+	{
+		return _cache_file_status_file_too_small;
+	}
+	if (read_u32(bytes + CACHE_HEADER_FOOTER_OFFSET) != CACHE_FOOTER_SIGNATURE)
+	{
+		return _cache_file_status_bad_signatures;
+	}
+	identity->version = read_s32(bytes + CACHE_HEADER_VERSION_OFFSET);
+	identity->file_length = read_u32(bytes + CACHE_HEADER_FILE_LENGTH_OFFSET);
+	identity->compressed_file_length = read_u32(bytes + CACHE_HEADER_COMPRESSED_LENGTH_OFFSET);
+	identity->tag_data_offset = read_u32(bytes + CACHE_HEADER_TAG_DATA_OFFSET_OFFSET);
+	identity->tag_data_size = read_u32(bytes + CACHE_HEADER_TAG_DATA_SIZE_OFFSET);
+	identity->scenario_type = read_s16(bytes + CACHE_HEADER_SCENARIO_TYPE_OFFSET);
+	identity->checksum = read_u32(bytes + CACHE_HEADER_CHECKSUM_OFFSET);
+	switch (identity->version)
+	{
+	case CACHE_FILE_VERSION_XBOX:
+		identity->format = _cache_file_format_xbox_cache;
+		break;
+	case CACHE_FILE_VERSION_CUSTOM_EDITION:
+	case CACHE_FILE_VERSION_HALO_PC:
+		identity->format = _cache_file_format_custom_edition_cache;
+		break;
+	default:
+		identity->format = _cache_file_format_other_cache;
+		break;
+	}
+	if (!copy_string_field(identity->name, bytes + CACHE_HEADER_NAME_OFFSET) ||
+		!copy_string_field(identity->build, bytes + CACHE_HEADER_BUILD_OFFSET))
+	{
+		return _cache_file_status_unterminated_string;
+	}
+	switch (identity->format)
+	{
+	case _cache_file_format_xbox_cache:
+		/* the Xbox header is this build's own; cache_file_header_verify
+		judges it */
+		return _cache_file_status_ok;
+	case _cache_file_format_custom_edition_cache:
+		return custom_edition_header_verify(bytes, identity);
+	default:
+		return _cache_file_status_unsupported_version;
+	}
+}
+
+static enum cache_file_status resource_map_header_identify(
+	uint8_t const *bytes,
+	struct cache_file_identity *identity)
+{
+	uint32_t type = read_u32(bytes);
+	uint32_t names_offset = read_u32(bytes + RESOURCE_MAP_NAMES_OFFSET_OFFSET);
+	uint32_t index_offset = read_u32(bytes + RESOURCE_MAP_INDEX_OFFSET_OFFSET);
+	int32_t item_count = read_s32(bytes + RESOURCE_MAP_COUNT_OFFSET);
+
+	if (type <= _resource_map_none || type >= NUMBER_OF_RESOURCE_MAP_TYPES)
+	{
+		identity->format = _cache_file_format_unrecognized;
+		return _cache_file_status_ok;
+	}
+	identity->format = _cache_file_format_resource_map;
+	identity->resource_map_type = (enum resource_map_type)type;
+	identity->resource_item_count = item_count;
+	/* the item data, then the names, then the index table */
+	if (names_offset < RESOURCE_MAP_HEADER_BYTES ||
+		index_offset < names_offset ||
+		item_count < 0 ||
+		index_offset > identity->file_size ||
+		(uint32_t)item_count > (identity->file_size - index_offset) / RESOURCE_MAP_ITEM_BYTES)
+	{
+		return _cache_file_status_bad_resource_map_header;
+	}
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status load_fail(
+	struct load_state *state,
+	enum cache_file_status status,
+	uint32_t location)
+{
+	state->report->status = status;
+	state->report->problem_tag_index = state->tag_index;
+	state->report->problem_location = location;
+
+	return status;
+}
+
+/* the offset in the tag cache of the runtime address `address`, when
+`size` bytes there lie within the bytes in use */
+#if defined(HALO_ANDROID) || defined(HALO_MOVABLE_WINDOW)
+/* how far the tag cache is from CUSTOM_EDITION_TAG_CACHE_ADDRESS
+(port/linux/include/halo_port_window.h: port/linux/src/xbox_memory.c) */
+extern unsigned long platform_custom_edition_shift;
+#endif
+
+/* an address in the tag cache as its map was written for: the game moves
+the tag directory's (cache_files.c) and the structure BSPs' to where the tag
+cache is, once the map has loaded, and the walks below take either */
+static uint32_t tag_cache_written_address(
+	uint32_t address)
+{
+#if defined(HALO_ANDROID) || defined(HALO_MOVABLE_WINDOW)
+	uint32_t shift = (uint32_t)platform_custom_edition_shift;
+
+	if (shift && address - (CUSTOM_EDITION_TAG_CACHE_ADDRESS + shift) < CUSTOM_EDITION_TAG_CACHE_BYTES)
+	{
+		return address - shift;
+	}
+#endif
+
+	return address;
+}
+
+static int tag_cache_offset(
+	struct load_state const *state,
+	uint32_t address,
+	uint32_t size,
+	uint32_t *offset)
+{
+	address = tag_cache_written_address(address);
+	if (address < CUSTOM_EDITION_TAG_CACHE_ADDRESS ||
+		!range_fits(address - CUSTOM_EDITION_TAG_CACHE_ADDRESS, size, state->used_bytes))
+	{
+		return 0;
+	}
+	*offset = address - CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+
+	return 1;
+}
+
+/* the name of a tag instance, terminated within the tag data (checked at
+every use, since loading writes into the tag data) */
+static char const *tag_name_get(
+	struct load_state const *state,
+	uint8_t const *instance)
+{
+	uint32_t name_address = read_u32(instance + TAG_INSTANCE_NAME_OFFSET);
+	uint32_t name_offset;
+	uint32_t search_bytes;
+
+	if (!tag_cache_offset(state, name_address, 1, &name_offset) ||
+		name_offset >= state->report->tag_data_bytes)
+	{
+		return NULL;
+	}
+	search_bytes = state->report->tag_data_bytes - name_offset;
+	if (search_bytes > TAG_NAME_MAXIMUM_LENGTH + 1)
+	{
+		search_bytes = TAG_NAME_MAXIMUM_LENGTH + 1;
+	}
+
+	return memchr(state->tag_cache + name_offset, 0, search_bytes) ?
+		(char const *)state->tag_cache + name_offset :
+		NULL;
+}
+
+static enum cache_file_status bitmap_data_check(
+	struct load_state *state,
+	uint32_t element_offset)
+{
+	uint8_t const *bitmap = state->tag_cache + element_offset;
+	uint32_t pixels_offset = read_u32(bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET);
+	uint32_t pixels_size = read_u32(bitmap + BITMAP_DATA_PIXELS_SIZE_OFFSET);
+	uint32_t limit;
+
+	/* Reclaimer (Halo1/BitmapTag.cs): the pixels are in bitmaps.map when
+	the bitmap says so, else in the map itself */
+	if (flag_is_set(read_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET), BITMAP_DATA_IN_RESOURCE_MAP_BIT))
+	{
+		struct resource_map const *bitmaps = state->resource_maps[_resource_map_bitmaps];
+
+		if (!bitmaps)
+		{
+			return load_fail(state, _cache_file_status_missing_resource_map, element_offset);
+		}
+		limit = bitmaps->source->size;
+	}
+	else
+	{
+		limit = state->file_length;
+	}
+	if (!range_fits(pixels_offset, pixels_size, limit))
+	{
+		return load_fail(state, _cache_file_status_bad_resource_data_range, pixels_offset);
+	}
+	state->report->bitmap_data_ranges_checked++;
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status sound_permutation_check(
+	struct load_state *state,
+	uint32_t element_offset)
+{
+	uint8_t const *samples = state->tag_cache + element_offset + SOUND_PERMUTATION_SAMPLES_OFFSET;
+	int32_t size = read_s32(samples + TAG_DATA_SIZE_OFFSET);
+	uint32_t file_offset = read_u32(samples + TAG_DATA_FILE_OFFSET_OFFSET);
+	uint32_t limit;
+
+	if (size < 0)
+	{
+		return load_fail(state, _cache_file_status_bad_resource_data_range, element_offset);
+	}
+	if (flag_is_set(read_u32(samples + TAG_DATA_FLAGS_OFFSET), SOUND_SAMPLES_IN_RESOURCE_MAP_BIT))
+	{
+		struct resource_map const *sounds = state->resource_maps[_resource_map_sounds];
+
+		if (!sounds)
+		{
+			return load_fail(state, _cache_file_status_missing_resource_map, element_offset);
+		}
+		limit = sounds->source->size;
+	}
+	else
+	{
+		limit = state->file_length;
+	}
+	if (!range_fits(file_offset, (uint32_t)size, limit))
+	{
+		return load_fail(state, _cache_file_status_bad_resource_data_range, file_offset);
+	}
+	state->report->sound_sample_ranges_checked++;
+
+	return _cache_file_status_ok;
+}
+
+/* A gbxmodel part's strip and vertices: of the kinds Custom Edition writes,
+within the index and vertex parts of the model data, aligned for reading as
+16-bit indices and floats, and few enough vertices for 16-bit indices. What
+the strip and the vertices hold is checked when they are converted
+(custom_edition_cache.h). */
+static enum cache_file_status gbxmodel_part_check(
+	struct load_state *state,
+	uint32_t element_offset)
+{
+	uint8_t const *part = state->tag_cache + element_offset;
+	int32_t strip_triangle_count = read_s32(part + GBXMODEL_PART_STRIP_TRIANGLE_COUNT_OFFSET);
+	uint32_t strip_offset = read_u32(part + GBXMODEL_PART_STRIP_OFFSET_OFFSET);
+	int32_t vertex_count = read_s32(part + GBXMODEL_PART_VERTEX_COUNT_OFFSET);
+	uint32_t vertex_offset = read_u32(part + GBXMODEL_PART_VERTEX_OFFSET_OFFSET);
+	uint32_t index_data_bytes = state->model_data_size - state->model_index_data_offset;
+
+	if (read_s16(part + GBXMODEL_PART_TRIANGLE_BUFFER_TYPE_OFFSET) != TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP ||
+		read_s16(part + GBXMODEL_PART_VERTEX_BUFFER_TYPE_OFFSET) != VERTEX_TYPE_MODEL_UNCOMPRESSED ||
+		part[GBXMODEL_PART_LOCAL_NODE_COUNT_OFFSET] > GBXMODEL_MAXIMUM_LOCAL_NODES ||
+		strip_triangle_count < 1 ||
+		(uint32_t)strip_triangle_count + 2 > index_data_bytes / STRIP_INDEX_BYTES ||
+		!range_fits(strip_offset, ((uint32_t)strip_triangle_count + 2) * STRIP_INDEX_BYTES, index_data_bytes) ||
+		((state->model_index_data_offset + strip_offset) & (STRIP_INDEX_BYTES - 1)) ||
+		vertex_count < 1 ||
+		vertex_count > MAXIMUM_VERTICES_PER_BUFFER ||
+		!range_fits(vertex_offset, (uint32_t)vertex_count * GBXMODEL_VERTEX_BYTES, state->model_index_data_offset) ||
+		(vertex_offset & 3))
+	{
+		return load_fail(state, _cache_file_status_bad_model_part, element_offset);
+	}
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status animation_graph_check(
+	struct load_state *state,
+	uint32_t element_offset)
+{
+	uint8_t const *nodes = state->tag_cache + element_offset + ANIMATION_GRAPH_NODES_OFFSET;
+
+	if (read_s32(nodes + TAG_BLOCK_COUNT_OFFSET) > MAXIMUM_NODES_PER_ANIMATION)
+	{
+		return load_fail(state, _cache_file_status_bad_animation_nodes, element_offset);
+	}
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status animation_check(
+	struct load_state *state,
+	uint32_t element_offset)
+{
+	int16_t node_count = read_s16(state->tag_cache + element_offset + ANIMATION_NODE_COUNT_OFFSET);
+
+	if (node_count < 0 || node_count > MAXIMUM_NODES_PER_ANIMATION)
+	{
+		return load_fail(state, _cache_file_status_bad_animation_nodes, element_offset);
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* Walks the element at `element_offset` of the tag cache and everything its
+blocks hold, requiring every block and every present tag data field to lie
+within the bytes in use. Tag data with a size but no address is data the
+cache build left out (bitmaps' compressed color plates), which the game
+never reads. */
+static enum cache_file_status element_verify(
+	struct load_state *state,
+	uint32_t element_offset,
+	struct element_layout const *layout,
+	int depth)
+{
+	enum cache_file_status status = _cache_file_status_ok;
+	int field_index;
+
+	/* the layouts nest at most three deep; this also stops runaway input */
+	if (depth > 4)
+	{
+		return load_fail(state, _cache_file_status_bad_tag_layout, element_offset);
+	}
+	for (field_index = 0; field_index < layout->data_count; field_index++)
+	{
+		uint8_t const *data = state->tag_cache + element_offset + layout->data_offsets[field_index];
+		int32_t size = read_s32(data + TAG_DATA_SIZE_OFFSET);
+		uint32_t address = read_u32(data + TAG_DATA_ADDRESS_OFFSET);
+		uint32_t offset;
+
+		if (size < 0 || (address && !tag_cache_offset(state, address, (uint32_t)size, &offset)))
+		{
+			return load_fail(state, _cache_file_status_bad_tag_layout, element_offset);
+		}
+	}
+	for (field_index = 0; field_index < layout->block_count && status == _cache_file_status_ok; field_index++)
+	{
+		struct block_layout const *block = &layout->blocks[field_index];
+		uint8_t const *field = state->tag_cache + element_offset + block->offset;
+		int32_t count = read_s32(field + TAG_BLOCK_COUNT_OFFSET);
+		uint32_t address = read_u32(field + TAG_BLOCK_ADDRESS_OFFSET);
+		uint32_t offset;
+		int32_t element_index;
+
+		if (count == 0)
+		{
+			continue;
+		}
+		if (count < 0 ||
+			(uint32_t)count > UINT32_MAX / block->element_bytes ||
+			!tag_cache_offset(state, address, (uint32_t)count * block->element_bytes, &offset))
+		{
+			return load_fail(state, _cache_file_status_bad_tag_layout, element_offset);
+		}
+		for (element_index = 0; element_index < count && status == _cache_file_status_ok; element_index++)
+		{
+			status = element_verify(
+				state,
+				offset + (uint32_t)element_index * block->element_bytes,
+				block->element,
+				depth + 1);
+		}
+	}
+	if (status == _cache_file_status_ok && layout->check)
+	{
+		status = layout->check(state, element_offset);
+	}
+
+	return status;
+}
+
+/* Turns the addresses in an element read from a resource map, which count
+from `item_base` within the `item_bytes` of the item, into runtime addresses
+of the item placed at `item_address`. The editing kit's definition pointers
+are cleared: they refer to nothing in this process. */
+static enum cache_file_status element_relocate(
+	struct load_state *state,
+	uint8_t *item,
+	uint32_t item_bytes,
+	uint32_t element_offset,
+	struct element_layout const *layout,
+	uint32_t item_address,
+	int depth)
+{
+	enum cache_file_status status = _cache_file_status_ok;
+	int field_index;
+
+	if (depth > 4 || !range_fits(element_offset, layout->bytes, item_bytes))
+	{
+		return load_fail(state, _cache_file_status_bad_resource_layout, element_offset);
+	}
+	for (field_index = 0; field_index < layout->data_count; field_index++)
+	{
+		uint8_t *data = item + element_offset + layout->data_offsets[field_index];
+		int32_t size = read_s32(data + TAG_DATA_SIZE_OFFSET);
+		uint32_t address = read_u32(data + TAG_DATA_ADDRESS_OFFSET);
+
+		if (size < 0 || (address && !range_fits(address, (uint32_t)size, item_bytes)))
+		{
+			return load_fail(state, _cache_file_status_bad_resource_layout, element_offset);
+		}
+		if (address)
+		{
+			write_u32(data + TAG_DATA_ADDRESS_OFFSET, item_address + address);
+			state->report->relocated_pointer_count++;
+		}
+		write_u32(data + TAG_DATA_DEFINITION_OFFSET, 0);
+	}
+	for (field_index = 0; field_index < layout->block_count && status == _cache_file_status_ok; field_index++)
+	{
+		struct block_layout const *block = &layout->blocks[field_index];
+		uint8_t *field = item + element_offset + block->offset;
+		int32_t count = read_s32(field + TAG_BLOCK_COUNT_OFFSET);
+		uint32_t address = read_u32(field + TAG_BLOCK_ADDRESS_OFFSET);
+		int32_t element_index;
+
+		write_u32(field + TAG_BLOCK_DEFINITION_OFFSET, 0);
+		if (count == 0)
+		{
+			continue;
+		}
+		if (count < 0 ||
+			(uint32_t)count > UINT32_MAX / block->element_bytes ||
+			!range_fits(address, (uint32_t)count * block->element_bytes, item_bytes))
+		{
+			return load_fail(state, _cache_file_status_bad_resource_layout, element_offset);
+		}
+		write_u32(field + TAG_BLOCK_ADDRESS_OFFSET, item_address + address);
+		state->report->relocated_pointer_count++;
+		for (element_index = 0; element_index < count && status == _cache_file_status_ok; element_index++)
+		{
+			status = element_relocate(
+				state,
+				item,
+				item_bytes,
+				address + (uint32_t)element_index * block->element_bytes,
+				block->element,
+				item_address,
+				depth + 1);
+		}
+	}
+
+	return status;
+}
+
+/* room for `size` more bytes of resource-held tags after what is in use */
+static enum cache_file_status tag_cache_allocate(
+	struct load_state *state,
+	uint32_t size,
+	uint32_t *offset)
+{
+	uint32_t aligned = (state->used_bytes + 3) & ~(uint32_t)3;
+
+	if (aligned < state->used_bytes || !range_fits(aligned, size, state->usable_bytes))
+	{
+		if (state->highest_structure_bsp_end > state->usable_bytes &&
+			state->highest_structure_bsp_end < state->report->tag_cache_bytes)
+		{
+			aligned = (state->highest_structure_bsp_end + 3) & ~(uint32_t)3;
+			state->usable_bytes = state->report->tag_cache_bytes;
+		}
+		if (aligned < state->used_bytes || !range_fits(aligned, size, state->usable_bytes))
+		{
+			return load_fail(state, _cache_file_status_tag_cache_overflow, state->used_bytes);
+		}
+	}
+	*offset = aligned;
+	state->report->resource_tag_bytes += size + (aligned - state->used_bytes);
+	state->used_bytes = aligned + size;
+
+	return _cache_file_status_ok;
+}
+
+static struct resource_map_item const *resource_map_find(
+	struct resource_map const *map,
+	char const *name)
+{
+	int32_t item_index;
+
+	for (item_index = 0; item_index < map->item_count; item_index++)
+	{
+		if (!strcmp(map->items[item_index].name, name))
+		{
+			return &map->items[item_index];
+		}
+	}
+
+	return NULL;
+}
+
+/* Bitmaps, fonts, unicode string lists and HUD message text held by a
+resource map: the tag's address field is the index of its entry, whose name
+is the tag's path (observed for every such tag of the stock maps; Reclaimer
+reads bitmaps the same way). The entry is the whole tag, its addresses
+counting from the start of the entry. */
+static enum cache_file_status resource_tag_load(
+	struct load_state *state,
+	uint8_t *instance,
+	char const *name,
+	enum resource_map_type type,
+	struct element_layout const *layout)
+{
+	struct resource_map const *map = state->resource_maps[type];
+	uint32_t item_index = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+	struct resource_map_item const *item;
+	enum cache_file_status status;
+	uint32_t offset;
+
+	if (!map)
+	{
+		return load_fail(state, _cache_file_status_missing_resource_map, item_index);
+	}
+	if (item_index >= (uint32_t)map->item_count || strcmp(map->items[item_index].name, name))
+	{
+		return load_fail(state, _cache_file_status_missing_resource_item, item_index);
+	}
+	item = &map->items[item_index];
+	status = tag_cache_allocate(state, item->size, &offset);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+	if (!map->source->read(map->source->context, item->data_offset, item->size, state->tag_cache + offset))
+	{
+		return load_fail(state, _cache_file_status_read_failed, item->data_offset);
+	}
+	status = element_relocate(
+		state,
+		state->tag_cache + offset,
+		item->size,
+		0,
+		layout,
+		CUSTOM_EDITION_TAG_CACHE_ADDRESS + offset,
+		0);
+	if (status == _cache_file_status_ok && layout == &font_layout)
+	{
+		int reference_index;
+
+		/* a style reference would name a tag index of whatever map the
+		resource map was built with; every stock font has none */
+		for (reference_index = 0; reference_index < FONT_STYLE_REFERENCE_COUNT; reference_index++)
+		{
+			uint8_t const *reference = state->tag_cache + offset + FONT_STYLE_REFERENCES_OFFSET +
+				reference_index * TAG_REFERENCE_BYTES;
+
+			if (read_s32(reference + TAG_REFERENCE_INDEX_OFFSET) != NO_TAG_INDEX)
+			{
+				return load_fail(state, _cache_file_status_bad_resource_layout, item->data_offset);
+			}
+		}
+	}
+	if (status == _cache_file_status_ok)
+	{
+		write_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET, CUSTOM_EDITION_TAG_CACHE_ADDRESS + offset);
+		state->report->resource_tag_counts[type]++;
+	}
+
+	return status;
+}
+
+/* Sounds held by sounds.map: the map keeps the tag's 0xA4-byte header, its
+pitch range block with a count and no address, and the tag's address field
+points at that header. The entry named by the tag's path repeats the header
+and then holds the pitch ranges and their permutations, whose addresses
+count from the first pitch range. (Observed in every stock map: OpenSauce
+leaves this path of cache_file_data_load unimplemented and hooks the game's
+own data_file_read instead.) The entry's copy of the header is used for the
+fields the map's copy leaves zero, its sample rate, encoding, compression
+and longest permutation length, which it holds as the Xbox maps of build
+2276 do. Its pointers and tag references belong to the editing kit and to
+the map that sounds.map was built with (docs/custom_edition_caches.md). */
+static enum cache_file_status resource_sound_load(
+	struct load_state *state,
+	uint8_t *instance,
+	char const *name)
+{
+	struct resource_map const *map = state->resource_maps[_resource_map_sounds];
+	uint32_t header_address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+	struct resource_map_item const *item;
+	uint8_t entry_header[SOUND_DEFINITION_BYTES];
+	uint8_t *header;
+	uint8_t *pitch_ranges_field;
+	uint32_t header_offset;
+	uint32_t data_bytes;
+	uint32_t offset;
+	int32_t pitch_range_count;
+	int32_t pitch_range_index;
+	enum cache_file_status status;
+
+	if (!map)
+	{
+		return load_fail(state, _cache_file_status_missing_resource_map, header_address);
+	}
+	/* (in the map's own tag data, after its tag instances: the header is
+	written into below) */
+	if (!tag_cache_offset(state, header_address, SOUND_DEFINITION_BYTES, &header_offset) ||
+		header_offset < state->instances_end ||
+		!range_fits(header_offset, SOUND_DEFINITION_BYTES, state->tag_data_bytes))
+	{
+		return load_fail(state, _cache_file_status_bad_tag_address, header_address);
+	}
+	item = resource_map_find(map, name);
+	if (!item)
+	{
+		return load_fail(state, _cache_file_status_missing_resource_item, header_address);
+	}
+	pitch_ranges_field = state->tag_cache + header_offset + SOUND_PITCH_RANGES_OFFSET;
+	pitch_range_count = read_s32(pitch_ranges_field + TAG_BLOCK_COUNT_OFFSET);
+	if (item->size < SOUND_DEFINITION_BYTES ||
+		pitch_range_count < 0 ||
+		(uint32_t)pitch_range_count > (item->size - SOUND_DEFINITION_BYTES) / SOUND_PITCH_RANGE_BYTES)
+	{
+		return load_fail(state, _cache_file_status_bad_resource_layout, item->data_offset);
+	}
+	data_bytes = item->size - SOUND_DEFINITION_BYTES;
+	status = tag_cache_allocate(state, data_bytes, &offset);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+	if (!map->source->read(map->source->context, item->data_offset, SOUND_DEFINITION_BYTES, entry_header) ||
+		!map->source->read(
+			map->source->context,
+			item->data_offset + SOUND_DEFINITION_BYTES,
+			data_bytes,
+			state->tag_cache + offset))
+	{
+		return load_fail(state, _cache_file_status_read_failed, item->data_offset);
+	}
+	header = state->tag_cache + header_offset;
+	memcpy(header + SOUND_SAMPLE_RATE_OFFSET, entry_header + SOUND_SAMPLE_RATE_OFFSET, 2);
+	memcpy(header + SOUND_ENCODING_OFFSET, entry_header + SOUND_ENCODING_OFFSET, 2);
+	memcpy(header + SOUND_COMPRESSION_OFFSET, entry_header + SOUND_COMPRESSION_OFFSET, 2);
+	memcpy(header + SOUND_LONGEST_PERMUTATION_LENGTH_OFFSET, entry_header + SOUND_LONGEST_PERMUTATION_LENGTH_OFFSET, 4);
+	for (pitch_range_index = 0; pitch_range_index < pitch_range_count; pitch_range_index++)
+	{
+		status = element_relocate(
+			state,
+			state->tag_cache + offset,
+			data_bytes,
+			(uint32_t)pitch_range_index * SOUND_PITCH_RANGE_BYTES,
+			&sound_pitch_range_layout,
+			CUSTOM_EDITION_TAG_CACHE_ADDRESS + offset,
+			1);
+		if (status != _cache_file_status_ok)
+		{
+			return status;
+		}
+	}
+	if (pitch_range_count)
+	{
+		write_u32(pitch_ranges_field + TAG_BLOCK_ADDRESS_OFFSET, CUSTOM_EDITION_TAG_CACHE_ADDRESS + offset);
+		state->report->relocated_pointer_count++;
+	}
+	state->report->resource_tag_counts[_resource_map_sounds]++;
+
+	return _cache_file_status_ok;
+}
+
+/* ---------- Halo PC maps (version 7)
+
+A Halo PC map (retail's, and every HaloMD map) is laid out as a Custom
+Edition cache is, but no tag of it is held by a resource map: its bitmaps
+and sounds are whole in the map, and those of them that are stock keep
+their pixels or samples in Halo PC's own bitmaps.map and sounds.map, at
+those files' offsets, which Custom Edition's (laid out otherwise) do not
+share. Each such bitmap and sound permutation is pointed at the same data
+in Custom Edition's files instead: a bitmap by its tag's name there (a name
+with a '+' after it, as HaloMD copies of stock tags have, without it), else
+by its Halo PC offset (halo_pc_bitmap_offsets.h: a renamed stock tag), taken
+whole when its size and format agree, else at the other's size or format
+(a repacked or high resolution bitmaps.map), and, where Custom Edition has
+nothing of it (a campaign texture), stood in for by another of its bitmaps
+of the same kind, flagged BITMAP_GROUP_PORT_STOOD_IN_BIT; a sound by its
+tag's name, when its encoding, pitch ranges, permutations and their sizes
+are those of the one there, else silenced. ChupathingyCE's ce_resources.c
+does the same (docs/custom_edition_caches.md "Halo PC maps"). */
+
+#include "halo_pc_bitmap_offsets.h"
+
+#define BITMAP_GROUP_BITMAP_COUNT_LIMIT 0x10000
+#define BITMAP_DATA_MIPMAP_COUNT_OFFSET 0x14
+/* the shape and format: width, height, depth, type and format */
+#define BITMAP_DATA_SHAPE_OFFSET 0x04
+#define BITMAP_DATA_SHAPE_BYTES 0x0A
+/* the flags that say how the pixels are laid out (power of two dimensions,
+compressed, palettized, swizzled, linear, v16u16) */
+#define BITMAP_DATA_FORMAT_FLAGS_MASK 0x3F
+#define SOUND_PITCH_RANGES_ADDRESS_OFFSET (SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_ADDRESS_OFFSET)
+#define SOUND_PITCH_RANGE_PERMUTATION_COUNT_LIMIT 0x10000
+/* the largest sounds.map entry read whole (the stock ones are a few KB) */
+#define HALO_PC_SOUND_ENTRY_MAXIMUM_BYTES 0x100000
+#define TAG_PATH_BUFFER_BYTES (TAG_NAME_MAXIMUM_LENGTH + 1)
+
+/* a stock bitmap tag of Custom Edition's bitmaps.map: its entry, its path's
+hash, and its bitmaps in halo_pc_bitmaps.elements */
+struct halo_pc_bitmap_tag
+{
+	struct resource_map_item const *item;
+	uint32_t path_hash;
+	int32_t first_element;
+	int32_t element_count;
+};
+
+struct halo_pc_bitmaps
+{
+	struct halo_pc_bitmap_tag *tags;
+	int32_t tag_count;
+	/* every tag's bitmaps (BITMAP_DATA_BYTES each), their pixels' offsets
+	those of bitmaps.map */
+	uint8_t *elements;
+	int32_t element_count;
+};
+
+/* FNV-1a, 32 bits, of a path in lower case (halo_pc_bitmap_offsets.h) */
+static uint32_t halo_pc_path_hash(
+	char const *path)
+{
+	uint32_t hash = 0x811C9DC5UL;
+
+	for (; *path; path++)
+	{
+		uint8_t c = (uint8_t)*path;
+
+		if (c >= 'A' && c <= 'Z')
+		{
+			c = (uint8_t)(c + 32);
+		}
+		hash = (hash ^ c) * 0x01000193UL;
+	}
+
+	return hash;
+}
+
+static int name_ends_with(
+	char const *name,
+	char const *ending)
+{
+	size_t length = strlen(name);
+	size_t ending_length = strlen(ending);
+
+	return length >= ending_length && !strcmp(name + length - ending_length, ending);
+}
+
+static void halo_pc_bitmaps_free(
+	struct halo_pc_bitmaps *bitmaps)
+{
+	free(bitmaps->tags);
+	free(bitmaps->elements);
+	memset(bitmaps, 0, sizeof(*bitmaps));
+
+	return;
+}
+
+/* Custom Edition's stock bitmap tags and their bitmaps, read once: each
+entry not of pixels (`<path>__pixels`) is a bitmap tag whose block
+addresses count from the start of the entry */
+static enum cache_file_status halo_pc_bitmaps_read(
+	struct load_state *state,
+	struct resource_map const *map,
+	struct halo_pc_bitmaps *bitmaps)
+{
+	int32_t item_index;
+	int32_t element_capacity = 0;
+
+	memset(bitmaps, 0, sizeof(*bitmaps));
+	bitmaps->tags = malloc((size_t)map->item_count * sizeof(*bitmaps->tags) + 1);
+	if (!bitmaps->tags)
+	{
+		return load_fail(state, _cache_file_status_out_of_memory, 0);
+	}
+	for (item_index = 0; item_index < map->item_count; item_index++)
+	{
+		struct resource_map_item const *item = &map->items[item_index];
+		uint8_t group[BITMAP_GROUP_BYTES];
+		int32_t count;
+		uint32_t address;
+		struct halo_pc_bitmap_tag *tag;
+
+		if (name_ends_with(item->name, "__pixels") || item->size < BITMAP_GROUP_BYTES ||
+			!map->source->read(map->source->context, item->data_offset, BITMAP_GROUP_BYTES, group))
+		{
+			continue;
+		}
+		count = read_s32(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+		address = read_u32(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
+		if (count <= 0 || count > BITMAP_GROUP_BITMAP_COUNT_LIMIT ||
+			!range_fits(address, (uint32_t)count * BITMAP_DATA_BYTES, item->size))
+		{
+			continue;
+		}
+		if (bitmaps->element_count + count > element_capacity)
+		{
+			int32_t capacity = element_capacity ? element_capacity * 2 : 4096;
+			uint8_t *grown;
+
+			while (capacity < bitmaps->element_count + count)
+			{
+				capacity *= 2;
+			}
+			grown = realloc(bitmaps->elements, (size_t)capacity * BITMAP_DATA_BYTES);
+			if (!grown)
+			{
+				halo_pc_bitmaps_free(bitmaps);
+				return load_fail(state, _cache_file_status_out_of_memory, 0);
+			}
+			bitmaps->elements = grown;
+			element_capacity = capacity;
+		}
+		if (!map->source->read(map->source->context, item->data_offset + address, (uint32_t)count * BITMAP_DATA_BYTES,
+			bitmaps->elements + (size_t)bitmaps->element_count * BITMAP_DATA_BYTES))
+		{
+			continue;
+		}
+		tag = &bitmaps->tags[bitmaps->tag_count++];
+		tag->item = item;
+		tag->path_hash = halo_pc_path_hash(item->name);
+		tag->first_element = bitmaps->element_count;
+		tag->element_count = count;
+		bitmaps->element_count += count;
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* the tag of Custom Edition's whose entry has this name, or with any '+'
+at its end left off; NULL if none */
+static struct halo_pc_bitmap_tag const *halo_pc_bitmap_tag_by_name(
+	struct halo_pc_bitmaps const *bitmaps,
+	char const *name)
+{
+	char trimmed[TAG_PATH_BUFFER_BYTES];
+	size_t length = strlen(name);
+	int pass;
+
+	if (length >= sizeof(trimmed))
+	{
+		return NULL;
+	}
+	memcpy(trimmed, name, length + 1);
+	for (pass = 0; pass < 2; pass++)
+	{
+		int32_t index;
+
+		for (index = 0; index < bitmaps->tag_count; index++)
+		{
+			if (!strcmp(bitmaps->tags[index].item->name, trimmed))
+			{
+				return &bitmaps->tags[index];
+			}
+		}
+		while (length && trimmed[length - 1] == '+')
+		{
+			trimmed[--length] = 0;
+		}
+		if (!length || !strcmp(trimmed, name))
+		{
+			break;
+		}
+	}
+
+	return NULL;
+}
+
+/* the bitmap of Custom Edition's that Halo PC's bitmaps.map holds at this
+offset (halo_pc_bitmap_offsets.h), or NULL */
+static uint8_t const *halo_pc_bitmap_by_offset(
+	struct halo_pc_bitmaps const *bitmaps,
+	uint32_t offset)
+{
+	int32_t low = 0;
+	int32_t high = HALO_PC_BITMAP_OFFSET_COUNT - 1;
+
+	while (low <= high)
+	{
+		int32_t middle = low + (high - low) / 2;
+
+		if (halo_pc_bitmap_offsets[middle] < offset)
+		{
+			low = middle + 1;
+		}
+		else if (halo_pc_bitmap_offsets[middle] > offset)
+		{
+			high = middle - 1;
+		}
+		else
+		{
+			int32_t bitmap_index = halo_pc_bitmap_indices[middle];
+			int32_t index;
+
+			for (index = 0; index < bitmaps->tag_count; index++)
+			{
+				struct halo_pc_bitmap_tag const *tag = &bitmaps->tags[index];
+
+				if (tag->path_hash == halo_pc_bitmap_path_hashes[middle] && bitmap_index < tag->element_count)
+				{
+					return bitmaps->elements + (size_t)(tag->first_element + bitmap_index) * BITMAP_DATA_BYTES;
+				}
+			}
+			return NULL;
+		}
+	}
+
+	return NULL;
+}
+
+/* whether two bitmaps are the same picture: shape, format, mipmaps and size */
+static int halo_pc_bitmap_same(
+	uint8_t const *bitmap,
+	uint8_t const *other)
+{
+	return !memcmp(bitmap + BITMAP_DATA_SHAPE_OFFSET, other + BITMAP_DATA_SHAPE_OFFSET, BITMAP_DATA_SHAPE_BYTES) &&
+		read_u16(bitmap + BITMAP_DATA_MIPMAP_COUNT_OFFSET) == read_u16(other + BITMAP_DATA_MIPMAP_COUNT_OFFSET) &&
+		read_u32(bitmap + BITMAP_DATA_PIXELS_SIZE_OFFSET) == read_u32(other + BITMAP_DATA_PIXELS_SIZE_OFFSET);
+}
+
+/* the map's bitmap given another's pixels, as they are: shape, format,
+mipmaps, offset and size (its registration point and other flags kept) */
+static void halo_pc_bitmap_take(
+	uint8_t *bitmap,
+	uint8_t const *other)
+{
+	uint16_t flags = read_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET);
+
+	memcpy(bitmap + BITMAP_DATA_SHAPE_OFFSET, other + BITMAP_DATA_SHAPE_OFFSET, BITMAP_DATA_SHAPE_BYTES);
+	flags = (uint16_t)((flags & ~BITMAP_DATA_FORMAT_FLAGS_MASK) |
+		(read_u16(other + BITMAP_DATA_FLAGS_OFFSET) & BITMAP_DATA_FORMAT_FLAGS_MASK) |
+		(1u << BITMAP_DATA_IN_RESOURCE_MAP_BIT));
+	write_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET, flags);
+	write_u16(bitmap + BITMAP_DATA_MIPMAP_COUNT_OFFSET, read_u16(other + BITMAP_DATA_MIPMAP_COUNT_OFFSET));
+	write_u32(bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET, read_u32(other + BITMAP_DATA_PIXELS_OFFSET_OFFSET));
+	write_u32(bitmap + BITMAP_DATA_PIXELS_SIZE_OFFSET, read_u32(other + BITMAP_DATA_PIXELS_SIZE_OFFSET));
+
+	return;
+}
+
+/* a bitmap of Custom Edition's to stand in for one it lacks: the first of
+the same picture's shape and size, else of its type and format, else of its
+type; NULL if none */
+static uint8_t const *halo_pc_bitmap_stand_in(
+	struct halo_pc_bitmaps const *bitmaps,
+	uint8_t const *bitmap)
+{
+	int pass;
+
+	for (pass = 0; pass < 3; pass++)
+	{
+		int32_t index;
+
+		for (index = 0; index < bitmaps->element_count; index++)
+		{
+			uint8_t const *other = bitmaps->elements + (size_t)index * BITMAP_DATA_BYTES;
+			int fits = pass == 0 ? halo_pc_bitmap_same(bitmap, other) :
+				pass == 1 ? read_u16(bitmap + BITMAP_DATA_TYPE_OFFSET) == read_u16(other + BITMAP_DATA_TYPE_OFFSET) &&
+					read_u16(bitmap + BITMAP_DATA_FORMAT_OFFSET) == read_u16(other + BITMAP_DATA_FORMAT_OFFSET) :
+				read_u16(bitmap + BITMAP_DATA_TYPE_OFFSET) == read_u16(other + BITMAP_DATA_TYPE_OFFSET);
+
+			if (fits)
+			{
+				return other;
+			}
+		}
+	}
+
+	return NULL;
+}
+
+/* a Halo PC bitmap tag's stock bitmaps pointed at Custom Edition's */
+static enum cache_file_status halo_pc_bitmap_tag_place(
+	struct load_state *state,
+	struct halo_pc_bitmaps const *bitmaps,
+	uint32_t group_offset,
+	char const *name)
+{
+	uint8_t *group = state->tag_cache + group_offset;
+	int32_t count = read_s32(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+	uint32_t address = read_u32(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
+	struct halo_pc_bitmap_tag const *tag = NULL;
+	uint32_t elements_offset;
+	int32_t index;
+
+	if (count <= 0)
+	{
+		return _cache_file_status_ok;
+	}
+	if (count > BITMAP_GROUP_BITMAP_COUNT_LIMIT ||
+		!tag_cache_offset(state, address, (uint32_t)count * BITMAP_DATA_BYTES, &elements_offset))
+	{
+		return load_fail(state, _cache_file_status_bad_tag_address, address);
+	}
+	if (name)
+	{
+		tag = halo_pc_bitmap_tag_by_name(bitmaps, name);
+	}
+	for (index = 0; index < count; index++)
+	{
+		uint8_t *bitmap = state->tag_cache + elements_offset + (uint32_t)index * BITMAP_DATA_BYTES;
+		uint8_t const *by_name;
+		uint8_t const *by_offset;
+		uint8_t const *other;
+
+		if (!flag_is_set(read_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET), BITMAP_DATA_IN_RESOURCE_MAP_BIT))
+		{
+			continue;
+		}
+		by_name = tag && index < tag->element_count ?
+			bitmaps->elements + (size_t)(tag->first_element + index) * BITMAP_DATA_BYTES :
+			NULL;
+		by_offset = halo_pc_bitmap_by_offset(bitmaps, read_u32(bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET));
+		if (by_name && halo_pc_bitmap_same(bitmap, by_name))
+		{
+			halo_pc_bitmap_take(bitmap, by_name);
+			state->report->halo_pc_bitmaps_by_name++;
+		}
+		else if (by_offset && halo_pc_bitmap_same(bitmap, by_offset))
+		{
+			halo_pc_bitmap_take(bitmap, by_offset);
+			state->report->halo_pc_bitmaps_by_offset++;
+		}
+		else if ((other = by_offset ? by_offset : by_name) != NULL &&
+			read_u16(bitmap + BITMAP_DATA_TYPE_OFFSET) == read_u16(other + BITMAP_DATA_TYPE_OFFSET))
+		{
+			halo_pc_bitmap_take(bitmap, other);
+			state->report->halo_pc_bitmaps_resized++;
+		}
+		else if ((other = halo_pc_bitmap_stand_in(bitmaps, bitmap)) != NULL)
+		{
+			halo_pc_bitmap_take(bitmap, other);
+			write_u16(group + BITMAP_GROUP_FLAGS_OFFSET,
+				(uint16_t)(read_u16(group + BITMAP_GROUP_FLAGS_OFFSET) | (1u << BITMAP_GROUP_PORT_STOOD_IN_BIT)));
+			state->report->halo_pc_bitmaps_stood_in++;
+		}
+		else
+		{
+			return load_fail(state, _cache_file_status_bad_resource_data_range,
+				read_u32(bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET));
+		}
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* a Halo PC sound's stock samples pointed at Custom Edition's sounds.map
+entry of the same name (its pitch ranges, then their permutations, whose
+addresses count from the first pitch range: resource_sound_load), when the
+two agree in everything but where the samples are; else it is silenced */
+static enum cache_file_status halo_pc_sound_place(
+	struct load_state *state,
+	struct resource_map const *map,
+	uint32_t sound_offset,
+	char const *name)
+{
+	uint8_t *sound = state->tag_cache + sound_offset;
+	int32_t range_count = read_s32(sound + SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+	uint32_t ranges_address = read_u32(sound + SOUND_PITCH_RANGES_ADDRESS_OFFSET);
+	struct resource_map_item const *item = NULL;
+	char trimmed[TAG_PATH_BUFFER_BYTES];
+	uint32_t ranges_offset;
+	uint8_t *entry = NULL;
+	int32_t range_index;
+	int external = 0;
+	int agrees;
+
+	if (range_count <= 0)
+	{
+		return _cache_file_status_ok;
+	}
+	if (!tag_cache_offset(state, ranges_address, (uint32_t)range_count * SOUND_PITCH_RANGE_BYTES, &ranges_offset))
+	{
+		return load_fail(state, _cache_file_status_bad_tag_address, ranges_address);
+	}
+	/* (each range's permutations within the tags; whether any is stock) */
+	for (range_index = 0; range_index < range_count; range_index++)
+	{
+		uint8_t const *range = state->tag_cache + ranges_offset + (uint32_t)range_index * SOUND_PITCH_RANGE_BYTES;
+		int32_t permutation_count = read_s32(range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+		uint32_t address = read_u32(range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
+		uint32_t permutations_offset;
+		int32_t permutation_index;
+
+		if (permutation_count <= 0)
+		{
+			continue;
+		}
+		if (permutation_count > SOUND_PITCH_RANGE_PERMUTATION_COUNT_LIMIT ||
+			!tag_cache_offset(state, address, (uint32_t)permutation_count * SOUND_PERMUTATION_BYTES,
+				&permutations_offset))
+		{
+			return load_fail(state, _cache_file_status_bad_tag_address, address);
+		}
+		for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+		{
+			uint8_t const *samples = state->tag_cache + permutations_offset +
+				(uint32_t)permutation_index * SOUND_PERMUTATION_BYTES + SOUND_PERMUTATION_SAMPLES_OFFSET;
+
+			external |= flag_is_set(read_u32(samples + TAG_DATA_FLAGS_OFFSET), SOUND_SAMPLES_IN_RESOURCE_MAP_BIT);
+		}
+	}
+	if (!external)
+	{
+		return _cache_file_status_ok;
+	}
+	if (map && name && strlen(name) < sizeof(trimmed))
+	{
+		size_t length = strlen(name);
+
+		item = resource_map_find(map, name);
+		memcpy(trimmed, name, length + 1);
+		while (length && trimmed[length - 1] == '+')
+		{
+			trimmed[--length] = 0;
+		}
+		if (!item && length && strcmp(trimmed, name))
+		{
+			item = resource_map_find(map, trimmed);
+		}
+	}
+	agrees = item && item->size >= SOUND_DEFINITION_BYTES && item->size <= HALO_PC_SOUND_ENTRY_MAXIMUM_BYTES;
+	if (agrees)
+	{
+		entry = malloc(item->size);
+		if (!entry)
+		{
+			return load_fail(state, _cache_file_status_out_of_memory, item->size);
+		}
+		agrees = map->source->read(map->source->context, item->data_offset, item->size, entry) &&
+			!memcmp(sound + SOUND_ENCODING_OFFSET, entry + SOUND_ENCODING_OFFSET, 4) &&
+			read_s32(entry + SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_COUNT_OFFSET) == range_count &&
+			range_fits(SOUND_DEFINITION_BYTES, (uint32_t)range_count * SOUND_PITCH_RANGE_BYTES, item->size);
+	}
+	/* (first a pass that compares, then one that points) */
+	for (range_index = 0; agrees && range_index < range_count * 2; range_index++)
+	{
+		int pointing = range_index >= range_count;
+		int32_t range_at = range_index % range_count;
+		uint8_t const *range = state->tag_cache + ranges_offset + (uint32_t)range_at * SOUND_PITCH_RANGE_BYTES;
+		uint8_t const *entry_range = entry + SOUND_DEFINITION_BYTES + (uint32_t)range_at * SOUND_PITCH_RANGE_BYTES;
+		int32_t permutation_count = read_s32(range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+		uint32_t entry_address = read_u32(entry_range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
+		uint32_t permutations_offset = 0;
+		int32_t permutation_index;
+
+		if (read_s32(entry_range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_COUNT_OFFSET) != permutation_count)
+		{
+			agrees = 0;
+			break;
+		}
+		if (permutation_count <= 0)
+		{
+			continue;
+		}
+		if (!range_fits(entry_address, (uint32_t)permutation_count * SOUND_PERMUTATION_BYTES,
+				item->size - SOUND_DEFINITION_BYTES) ||
+			!tag_cache_offset(
+				state,
+				read_u32(range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET),
+				(uint32_t)permutation_count * SOUND_PERMUTATION_BYTES,
+				&permutations_offset))
+		{
+			agrees = 0;
+			break;
+		}
+		for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+		{
+			uint8_t *samples = state->tag_cache + permutations_offset +
+				(uint32_t)permutation_index * SOUND_PERMUTATION_BYTES + SOUND_PERMUTATION_SAMPLES_OFFSET;
+			uint8_t const *entry_samples = entry + SOUND_DEFINITION_BYTES + entry_address +
+				(uint32_t)permutation_index * SOUND_PERMUTATION_BYTES + SOUND_PERMUTATION_SAMPLES_OFFSET;
+
+			if (!pointing)
+			{
+				if (read_s32(samples + TAG_DATA_SIZE_OFFSET) != read_s32(entry_samples + TAG_DATA_SIZE_OFFSET))
+				{
+					agrees = 0;
+					break;
+				}
+			}
+			else if (flag_is_set(read_u32(samples + TAG_DATA_FLAGS_OFFSET), SOUND_SAMPLES_IN_RESOURCE_MAP_BIT))
+			{
+				write_u32(samples + TAG_DATA_FILE_OFFSET_OFFSET, read_u32(entry_samples + TAG_DATA_FILE_OFFSET_OFFSET));
+			}
+		}
+	}
+	free(entry);
+	if (agrees)
+	{
+		state->report->halo_pc_sounds_found++;
+	}
+	else
+	{
+		/* (no pitch ranges: the game plays nothing of it) */
+		write_u32(sound + SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_COUNT_OFFSET, 0);
+		write_u32(sound + SOUND_PITCH_RANGES_ADDRESS_OFFSET, 0);
+		state->report->halo_pc_sounds_silenced++;
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* a Halo PC map's unicode string list whose strings lie outside its tags
+(a menu's that a multiplayer map holds and Halo PC never read: outback_3's
+var_kill_penalty, whose own block overlaps another tag's bytes too): the
+list is junk, and emptied whole (no strings) */
+/* the map's tags' addresses, in order (halo_pc_strings_check) */
+struct halo_pc_tag_starts
+{
+	uint32_t *addresses;
+	int32_t count;
+};
+
+static int compare_addresses(
+	void const *a,
+	void const *b)
+{
+	uint32_t x = *(uint32_t const *)a;
+	uint32_t y = *(uint32_t const *)b;
+
+	return x < y ? -1 : x > y;
+}
+
+/* whether a tag begins in [start, end) */
+static int halo_pc_tag_starts_within(
+	struct halo_pc_tag_starts const *starts,
+	uint32_t start,
+	uint32_t end)
+{
+	int32_t low = 0;
+	int32_t high = starts->count;
+
+	/* (the first tag at start or after it) */
+	while (low < high)
+	{
+		int32_t middle = low + (high - low) / 2;
+
+		if (starts->addresses[middle] < start)
+		{
+			low = middle + 1;
+		}
+		else
+		{
+			high = middle;
+		}
+	}
+
+	return low < starts->count && starts->addresses[low] < end;
+}
+
+static enum cache_file_status halo_pc_strings_check(
+	struct load_state *state,
+	struct halo_pc_tag_starts const *starts,
+	uint32_t list_offset)
+{
+	uint8_t *list = state->tag_cache + list_offset;
+	int32_t count = read_s32(list + UNICODE_STRING_LIST_STRINGS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+	uint32_t address = read_u32(list + UNICODE_STRING_LIST_STRINGS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
+	uint32_t strings_offset;
+	int32_t index;
+	int junk = 0;
+
+	if (count <= 0)
+	{
+		return _cache_file_status_ok;
+	}
+	/* (or whose strings run into another tag: imminent_1's var_kill_penalty) */
+	if (count > BITMAP_GROUP_BITMAP_COUNT_LIMIT ||
+		!tag_cache_offset(state, address, (uint32_t)count * TAG_DATA_BYTES, &strings_offset) ||
+		halo_pc_tag_starts_within(starts, address, address + (uint32_t)count * TAG_DATA_BYTES))
+	{
+		junk = 1;
+	}
+	for (index = 0; !junk && index < count; index++)
+	{
+		uint8_t const *string = state->tag_cache + strings_offset + (uint32_t)index * TAG_DATA_BYTES;
+		int32_t size = read_s32(string + TAG_DATA_SIZE_OFFSET);
+		uint32_t string_address = read_u32(string + TAG_DATA_ADDRESS_OFFSET);
+		uint32_t offset;
+
+		junk = size < 0 ||
+			(size > 0 && (!tag_cache_offset(state, string_address, (uint32_t)size, &offset) ||
+				halo_pc_tag_starts_within(starts, string_address, string_address + (uint32_t)size)));
+	}
+	if (junk)
+	{
+		write_u32(list + UNICODE_STRING_LIST_STRINGS_OFFSET + TAG_BLOCK_COUNT_OFFSET, 0);
+		write_u32(list + UNICODE_STRING_LIST_STRINGS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET, 0);
+		state->report->halo_pc_strings_emptied += count;
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* every bitmap and sound of a Halo PC map pointed at Custom Edition's
+resource maps (above), and its unreadable strings emptied */
+static enum cache_file_status halo_pc_resources_place(
+	struct load_state *state,
+	uint8_t const *tag_instances,
+	int32_t tag_count)
+{
+	struct resource_map const *bitmaps_map = state->resource_maps[_resource_map_bitmaps];
+	struct resource_map const *sounds_map = state->resource_maps[_resource_map_sounds];
+	struct halo_pc_bitmaps bitmaps;
+	struct halo_pc_tag_starts starts;
+	enum cache_file_status status = _cache_file_status_ok;
+	int32_t tag_index_value;
+
+	memset(&bitmaps, 0, sizeof(bitmaps));
+	/* (where each tag begins, in order) */
+	starts.count = 0;
+	starts.addresses = malloc((size_t)tag_count * sizeof(*starts.addresses) + 1);
+	if (!starts.addresses)
+	{
+		return load_fail(state, _cache_file_status_out_of_memory, 0);
+	}
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint32_t address = read_u32(tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES +
+			TAG_INSTANCE_ADDRESS_OFFSET);
+
+		if (address)
+		{
+			starts.addresses[starts.count++] = address;
+		}
+	}
+	qsort(starts.addresses, (size_t)starts.count, sizeof(*starts.addresses), compare_addresses);
+	if (bitmaps_map)
+	{
+		status = halo_pc_bitmaps_read(state, bitmaps_map, &bitmaps);
+		if (status != _cache_file_status_ok)
+		{
+			free(starts.addresses);
+			return status;
+		}
+	}
+	for (tag_index_value = 0; status == _cache_file_status_ok && tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t const *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+		uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		uint32_t address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+		uint32_t offset;
+
+		if ((group_tag != BITMAP_GROUP_TAG && group_tag != SOUND_GROUP_TAG &&
+			group_tag != UNICODE_STRING_LIST_GROUP_TAG) || !address)
+		{
+			continue;
+		}
+		state->tag_index = tag_index_value;
+		if (group_tag == UNICODE_STRING_LIST_GROUP_TAG)
+		{
+			status = tag_cache_offset(state, address, UNICODE_STRING_LIST_BYTES, &offset) ?
+				halo_pc_strings_check(state, &starts, offset) :
+				load_fail(state, _cache_file_status_bad_tag_address, address);
+		}
+		else if (group_tag == BITMAP_GROUP_TAG)
+		{
+			if (!tag_cache_offset(state, address, BITMAP_GROUP_BYTES, &offset))
+			{
+				status = load_fail(state, _cache_file_status_bad_tag_address, address);
+			}
+			else
+			{
+				status = halo_pc_bitmap_tag_place(state, &bitmaps, offset, tag_name_get(state, instance));
+			}
+		}
+		else if (!tag_cache_offset(state, address, SOUND_DEFINITION_BYTES, &offset))
+		{
+			status = load_fail(state, _cache_file_status_bad_tag_address, address);
+		}
+		else
+		{
+			status = halo_pc_sound_place(state, sounds_map, offset, tag_name_get(state, instance));
+		}
+	}
+	state->tag_index = NO_TAG_INDEX;
+	halo_pc_bitmaps_free(&bitmaps);
+	free(starts.addresses);
+
+	return status;
+}
+
+/* A map whose scenario's script syntax data holds other data: the tool
+that built HaloMD's maps (flatgulch_1, outback_3) sized it for every node
+it may hold (19001) and packed into the slots no node uses the script
+strings and other blocks of the scenario (its structure BSPs' list too),
+at an address not even aligned. Halo PC never minded. The game keeps the
+syntax data in place, compiles the console's expressions into its free
+slots, over that data then, and wants it aligned; and the tag validator
+refuses two fields over the same bytes (tag_validate.c). So it is copied
+after the tags, its header and the nodes it ever used (its count) as they
+are, the rest zeroed, and the scenario points at the copy; what was packed
+into it stays where it is. */
+#define DATA_ARRAY_HEADER_BYTES 0x38
+#define DATA_ARRAY_MAXIMUM_COUNT_OFFSET 0x20
+#define DATA_ARRAY_ELEMENT_SIZE_OFFSET 0x22
+#define DATA_ARRAY_COUNT_OFFSET 0x2E
+
+static enum cache_file_status script_syntax_separate(
+	struct load_state *state,
+	uint32_t scenario_offset)
+{
+	uint8_t *syntax = state->tag_cache + scenario_offset + SCENARIO_HS_SYNTAX_DATA_OFFSET;
+	int32_t size = read_s32(syntax + TAG_DATA_SIZE_OFFSET);
+	uint32_t offset, copy_offset, used;
+	int32_t element_size, count;
+	uint32_t index;
+	enum cache_file_status status;
+
+	if (size < DATA_ARRAY_HEADER_BYTES ||
+		!tag_cache_offset(state, read_u32(syntax + TAG_DATA_ADDRESS_OFFSET), (uint32_t)size, &offset))
+	{
+		return _cache_file_status_ok;
+	}
+	element_size = read_s16(state->tag_cache + offset + DATA_ARRAY_ELEMENT_SIZE_OFFSET);
+	count = read_s16(state->tag_cache + offset + DATA_ARRAY_COUNT_OFFSET);
+	if (element_size <= 0 || count < 0 || count > read_s16(state->tag_cache + offset + DATA_ARRAY_MAXIMUM_COUNT_OFFSET))
+	{
+		count = 0;
+	}
+	used = DATA_ARRAY_HEADER_BYTES + (uint32_t)count * (uint32_t)(element_size > 0 ? element_size : 0);
+	if (used > (uint32_t)size)
+	{
+		used = (uint32_t)size;
+	}
+	/* (free slots that are free: nothing to move) */
+	for (index = used; index < (uint32_t)size && !state->tag_cache[offset + index]; index++)
+	{
+	}
+	if (index == (uint32_t)size && !(offset & 3))
+	{
+		return _cache_file_status_ok;
+	}
+	status = tag_cache_allocate(state, (uint32_t)size, &copy_offset);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+	memmove(state->tag_cache + copy_offset, state->tag_cache + offset, used);
+	memset(state->tag_cache + copy_offset + used, 0, (size_t)size - used);
+	write_u32(syntax + TAG_DATA_ADDRESS_OFFSET, CUSTOM_EDITION_TAG_CACHE_ADDRESS + copy_offset);
+	state->report->relocated_pointer_count++;
+	state->report->script_syntax_moved = 1;
+
+	return _cache_file_status_ok;
+}
+
+/* the layout of a group whose tags resource maps may hold, or NULL: only
+these groups ever are (OpenSauce cache_files.cpp, cache_file_data_load) */
+static struct element_layout const *resource_group_layout(
+	uint32_t group_tag)
+{
+	switch (group_tag)
+	{
+	case BITMAP_GROUP_TAG:
+		return &bitmap_group_layout;
+	case SOUND_GROUP_TAG:
+		return &sound_definition_layout;
+	case FONT_GROUP_TAG:
+		return &font_layout;
+	case UNICODE_STRING_LIST_GROUP_TAG:
+		return &unicode_string_list_layout;
+	case HUD_MESSAGE_TEXT_GROUP_TAG:
+		return &hud_message_text_layout;
+	default:
+		return NULL;
+	}
+}
+
+/* the layout of a group whose tags are checked after loading, or NULL: the
+groups resource maps hold, and those converted for this build */
+static struct element_layout const *checked_group_layout(
+	uint32_t group_tag)
+{
+	switch (group_tag)
+	{
+	case GBXMODEL_GROUP_TAG:
+		return &gbxmodel_layout;
+	case ANIMATION_GRAPH_GROUP_TAG:
+		return &animation_graph_layout;
+	case TRANSPARENT_CHICAGO_GROUP_TAG:
+		return &transparent_chicago_layout;
+	case TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG:
+		return &transparent_chicago_extended_layout;
+	default:
+		return resource_group_layout(group_tag);
+	}
+}
+
+/* The `count` elements of `element_bytes` a tag block points to, in memory
+of `size` bytes loaded at `address` (a structure BSP, or the tag cache):
+nonzero when they lie within it, aligned for the game to read as
+structures, with `*offset` their offset in it. */
+static int loaded_block_get(
+	uint8_t const *block,
+	uint32_t address,
+	uint32_t size,
+	uint32_t element_bytes,
+	int32_t *count,
+	uint32_t *offset)
+{
+	/* (either as the map was written for or moved: tag_cache_written_address) */
+	uint32_t block_address = tag_cache_written_address(read_u32(block + TAG_BLOCK_ADDRESS_OFFSET));
+
+	address = tag_cache_written_address(address);
+	*count = read_s32(block + TAG_BLOCK_COUNT_OFFSET);
+	*offset = block_address - address;
+
+	/* (at any address: HaloMD's maps, sunset_7 and outback_3 among them, have
+	every tag and block 3 bytes past a multiple of 4, which the game reads as
+	it is, and which, skipped here, left their HUDs unhalved, their Ogg
+	Vorbis sounds silenced and their bitmaps unprepared) */
+	return *count == 0 ||
+		(*count > 0 &&
+		(uint32_t)*count <= size / element_bytes &&
+		block_address >= address &&
+		range_fits(*offset, (uint32_t)*count * element_bytes, size));
+}
+
+/* nonzero when the `vector_count` vectors at `vectors_offset` of each of
+the `vertex_count` vertices of `vertex_bytes` at `vertices` are unit-range */
+static int unit_vectors_valid(
+	uint8_t const *vertices,
+	int32_t vertex_count,
+	uint32_t vertex_bytes,
+	uint32_t vectors_offset,
+	int vector_count)
+{
+	int32_t vertex_index;
+
+	for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
+	{
+		uint8_t const *vectors = vertices + (uint32_t)vertex_index * vertex_bytes + vectors_offset;
+		int component_index;
+
+		for (component_index = 0; component_index < 3 * vector_count; component_index++)
+		{
+			float component = read_f32(vectors + component_index * 4);
+
+			/* a NaN fails both comparisons */
+			if (!(component >= -MAXIMUM_UNIT_VECTOR_COMPONENT && component <= MAXIMUM_UNIT_VECTOR_COMPONENT))
+			{
+				return 0;
+			}
+		}
+	}
+
+	return 1;
+}
+
+/* The lightmaps of a structure BSP (`size` bytes read from the file into
+`bsp`, which load at `address`) and their materials, whose vertices are
+converted for this build when the BSP is loaded (custom_edition_cache.h):
+each material's uncompressed vertices within the BSP, of the size its vertex
+counts give, and lightmap vertices exactly when its lightmap has a bitmap. */
+static enum cache_file_status structure_bsp_geometry_verify(
+	struct load_state *state,
+	uint8_t const *bsp,
+	uint32_t size,
+	uint32_t address)
+{
+	uint32_t structure_offset = read_u32(bsp + STRUCTURE_BSP_HEADER_BSP_OFFSET) - address;
+	uint32_t lightmaps_offset;
+	int32_t lightmap_count;
+	int32_t lightmap_index;
+
+	if (!range_fits(structure_offset, STRUCTURE_BSP_BYTES, size) ||
+		!loaded_block_get(
+			bsp + structure_offset + STRUCTURE_BSP_LIGHTMAPS_OFFSET,
+			address,
+			size,
+			STRUCTURE_BSP_LIGHTMAP_BYTES,
+			&lightmap_count,
+			&lightmaps_offset))
+	{
+		return load_fail(state, _cache_file_status_bad_structure_bsp_geometry, address);
+	}
+	for (lightmap_index = 0; lightmap_index < lightmap_count; lightmap_index++)
+	{
+		uint8_t const *lightmap = bsp + lightmaps_offset + (uint32_t)lightmap_index * STRUCTURE_BSP_LIGHTMAP_BYTES;
+		int has_bitmap = read_s16(lightmap + STRUCTURE_BSP_LIGHTMAP_BITMAP_INDEX_OFFSET) != -1;
+		uint32_t materials_offset;
+		int32_t material_count;
+		int32_t material_index;
+
+		if (!loaded_block_get(
+			lightmap + STRUCTURE_BSP_LIGHTMAP_MATERIALS_OFFSET,
+			address,
+			size,
+			STRUCTURE_BSP_MATERIAL_BYTES,
+			&material_count,
+			&materials_offset))
+		{
+			return load_fail(state, _cache_file_status_bad_structure_bsp_geometry, address + lightmaps_offset);
+		}
+		for (material_index = 0; material_index < material_count; material_index++)
+		{
+			uint32_t material_offset = materials_offset + (uint32_t)material_index * STRUCTURE_BSP_MATERIAL_BYTES;
+			uint8_t const *material = bsp + material_offset;
+			uint8_t const *vertices = material + STRUCTURE_BSP_MATERIAL_UNCOMPRESSED_VERTICES_OFFSET;
+			int32_t vertex_count = read_s32(material + STRUCTURE_BSP_MATERIAL_VERTEX_COUNT_OFFSET);
+			int32_t lightmap_vertex_count = read_s32(material + STRUCTURE_BSP_MATERIAL_LIGHTMAP_VERTEX_COUNT_OFFSET);
+			int32_t vertices_size = read_s32(vertices + TAG_DATA_SIZE_OFFSET);
+			uint32_t vertices_address = read_u32(vertices + TAG_DATA_ADDRESS_OFFSET);
+
+			/* the counts bound the size, which bounds the counts */
+			if (read_s16(material + STRUCTURE_BSP_MATERIAL_VERTEX_TYPE_OFFSET) != VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED ||
+				vertex_count < 0 ||
+				vertex_count > MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL ||
+				lightmap_vertex_count != (has_bitmap ? vertex_count : 0) ||
+				vertices_size != vertex_count * STRUCTURE_BSP_ENVIRONMENT_VERTEX_BYTES +
+					lightmap_vertex_count * STRUCTURE_BSP_LIGHTMAP_VERTEX_BYTES ||
+				(vertices_size &&
+				(vertices_address < address ||
+				!range_fits(vertices_address - address, (uint32_t)vertices_size, size) ||
+				(vertices_address & 3))))
+			{
+				return load_fail(state, _cache_file_status_bad_structure_bsp_geometry, address + material_offset);
+			}
+			if (vertices_size &&
+				(!unit_vectors_valid(
+					bsp + (vertices_address - address),
+					vertex_count,
+					STRUCTURE_BSP_ENVIRONMENT_VERTEX_BYTES,
+					STRUCTURE_BSP_ENVIRONMENT_VERTEX_VECTORS_OFFSET,
+					STRUCTURE_BSP_ENVIRONMENT_VERTEX_VECTOR_COUNT) ||
+				!unit_vectors_valid(
+					bsp + (vertices_address - address) + (uint32_t)vertex_count * STRUCTURE_BSP_ENVIRONMENT_VERTEX_BYTES,
+					lightmap_vertex_count,
+					STRUCTURE_BSP_LIGHTMAP_VERTEX_BYTES,
+					STRUCTURE_BSP_LIGHTMAP_VERTEX_VECTORS_OFFSET,
+					STRUCTURE_BSP_LIGHTMAP_VERTEX_VECTOR_COUNT)))
+			{
+				return load_fail(state, _cache_file_status_bad_structure_bsp_geometry, vertices_address);
+			}
+			state->report->structure_bsp_materials_checked++;
+		}
+	}
+
+	return _cache_file_status_ok;
+}
+
+static enum cache_file_status structure_bsps_verify(
+	struct load_state *state,
+	uint8_t *tag_instances,
+	int32_t tag_count,
+	uint32_t scenario_offset,
+	uint32_t *checksum)
+{
+	uint8_t const *block = state->tag_cache + scenario_offset + SCENARIO_STRUCTURE_BSPS_OFFSET;
+	int32_t count = read_s32(block + TAG_BLOCK_COUNT_OFFSET);
+	uint32_t address = read_u32(block + TAG_BLOCK_ADDRESS_OFFSET);
+	uint32_t tag_cache_bytes = state->report->tag_cache_bytes;
+	uint32_t checksum_offset = CACHE_FILE_HEADER_BYTES;
+	uint32_t block_offset;
+	int32_t bsp_index;
+
+	state->usable_bytes = tag_cache_bytes;
+	if (count < 0 ||
+		count > MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO ||
+		(count && !tag_cache_offset(state, address, (uint32_t)count * STRUCTURE_BSP_REFERENCE_BYTES, &block_offset)))
+	{
+		return load_fail(state, _cache_file_status_bad_structure_bsp_block, address);
+	}
+	state->report->structure_bsp_count = count;
+	for (bsp_index = 0; bsp_index < count; bsp_index++)
+	{
+		uint8_t const *reference = state->tag_cache + block_offset + (uint32_t)bsp_index * STRUCTURE_BSP_REFERENCE_BYTES;
+		int32_t file_offset = read_s32(reference + STRUCTURE_BSP_REFERENCE_FILE_OFFSET_OFFSET);
+		int32_t size = read_s32(reference + STRUCTURE_BSP_REFERENCE_SIZE_OFFSET);
+		uint32_t bsp_address = read_u32(reference + STRUCTURE_BSP_REFERENCE_ADDRESS_OFFSET);
+		uint32_t tag_handle = read_u32(reference + STRUCTURE_BSP_REFERENCE_TAG_INDEX_OFFSET);
+		uint32_t tag_index = tag_handle & ABSOLUTE_INDEX_MASK;
+		uint8_t *bsp;
+		uint32_t bsp_pointer;
+		enum cache_file_status status;
+
+		/* port: map protection can rename a structure BSP's group, as it does the
+		scenario's; a tag the scenario names as one, with no address yet (a BSP has
+		none until it loads) and not held by a resource map, is one */
+		if (tag_index < (uint32_t)tag_count)
+		{
+			uint8_t *bsp_instance = tag_instances + tag_index * TAG_INSTANCE_BYTES;
+
+			if (read_u32(bsp_instance + TAG_INSTANCE_HANDLE_OFFSET) == tag_handle &&
+				read_u32(bsp_instance + TAG_INSTANCE_GROUP_OFFSET) != STRUCTURE_BSP_GROUP_TAG &&
+				!read_u32(bsp_instance + TAG_INSTANCE_ADDRESS_OFFSET) &&
+				!read_u32(bsp_instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET))
+			{
+				write_u32(bsp_instance + TAG_INSTANCE_GROUP_OFFSET, STRUCTURE_BSP_GROUP_TAG);
+				write_u32(bsp_instance + TAG_INSTANCE_PARENT_GROUP_OFFSET, NO_GROUP_TAG);
+				write_u32(bsp_instance + TAG_INSTANCE_PARENT_GROUP_OFFSET + 4, NO_GROUP_TAG);
+			}
+		}
+		/* the tag the reference names: a structure BSP, not yet loaded */
+		if (tag_index >= (uint32_t)tag_count ||
+			read_u32(tag_instances + tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_HANDLE_OFFSET) != tag_handle ||
+			read_u32(tag_instances + tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_GROUP_OFFSET) != STRUCTURE_BSP_GROUP_TAG ||
+			read_u32(tag_instances + tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_ADDRESS_OFFSET))
+		{
+			return load_fail(state, _cache_file_status_bad_structure_bsp_block, tag_handle);
+		}
+		/* in the file, and at the top of the tag cache above the tag data,
+		where it is loaded when the game switches to it */
+		if (file_offset < CACHE_FILE_HEADER_BYTES ||
+			size < STRUCTURE_BSP_HEADER_BYTES ||
+			!range_fits((uint32_t)file_offset, (uint32_t)size, state->file_length) ||
+			bsp_address < CUSTOM_EDITION_TAG_CACHE_ADDRESS + state->used_bytes ||
+			!range_fits(bsp_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS, (uint32_t)size, tag_cache_bytes))
+		{
+			return load_fail(state, _cache_file_status_bad_structure_bsp_range, (uint32_t)file_offset);
+		}
+		bsp = malloc((size_t)size);
+		if (!bsp)
+		{
+			return load_fail(state, _cache_file_status_out_of_memory, (uint32_t)size);
+		}
+		if (!state->map->read(state->map->context, (uint32_t)file_offset, (uint32_t)size, bsp))
+		{
+			free(bsp);
+			return load_fail(state, _cache_file_status_read_failed, (uint32_t)file_offset);
+		}
+		bsp_pointer = read_u32(bsp + STRUCTURE_BSP_HEADER_BSP_OFFSET);
+		/* PC caches have no Xbox vertex buffer arrays */
+		if (read_u32(bsp + STRUCTURE_BSP_HEADER_SIGNATURE_OFFSET) != STRUCTURE_BSP_SIGNATURE ||
+			read_u32(bsp + STRUCTURE_BSP_HEADER_VERTEX_BUFFERS_OFFSET) ||
+			read_u32(bsp + STRUCTURE_BSP_HEADER_LIGHTMAP_VERTEX_BUFFERS_OFFSET) ||
+			bsp_pointer < bsp_address + STRUCTURE_BSP_HEADER_BYTES ||
+			bsp_pointer - bsp_address >= (uint32_t)size)
+		{
+			free(bsp);
+			return load_fail(state, _cache_file_status_bad_structure_bsp_header, (uint32_t)file_offset);
+		}
+		/* port: the references a protected map's bsp holds name the groups of
+		tags whose own are scrambled (tag_validate.c) */
+		if (structure_bsp_proc)
+		{
+			structure_bsp_proc(
+				state->tag_cache,
+				state->used_bytes,
+				bsp_index,
+				bsp,
+				(uint32_t)size,
+				bsp_address,
+				state->report->identity.name);
+		}
+		status = structure_bsp_geometry_verify(state, bsp, (uint32_t)size, bsp_address);
+		free(bsp);
+		if (status != _cache_file_status_ok)
+		{
+			return status;
+		}
+		if ((uint32_t)size > state->report->largest_structure_bsp_bytes)
+		{
+			state->report->largest_structure_bsp_bytes = (uint32_t)size;
+		}
+		if (bsp_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS < state->usable_bytes)
+		{
+			state->usable_bytes = bsp_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+			state->report->lowest_structure_bsp_address = bsp_address;
+		}
+		if ((bsp_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS) + (uint32_t)size > state->highest_structure_bsp_end)
+		{
+			state->highest_structure_bsp_end = (bsp_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS) + (uint32_t)size;
+		}
+		/* OpenSauce's CalculateChecksum takes the structure BSPs as packed
+		one after another from the end of the header */
+		if (!range_fits(checksum_offset, (uint32_t)size, state->map->size))
+		{
+			return load_fail(state, _cache_file_status_bad_structure_bsp_range, checksum_offset);
+		}
+		status = crc32_update_from_file(state->map, checksum, checksum_offset, (uint32_t)size);
+		if (status != _cache_file_status_ok)
+		{
+			return load_fail(state, status, checksum_offset);
+		}
+		checksum_offset += (uint32_t)size;
+	}
+
+	return _cache_file_status_ok;
+}
+
+/* ---------- public code */
+
+char const *cache_file_status_describe(
+	enum cache_file_status status)
+{
+	return status >= 0 && status < NUMBER_OF_CACHE_FILE_STATUSES ?
+		cache_file_status_descriptions[status] :
+		"unknown status";
+}
+
+char const *cache_file_format_describe(
+	enum cache_file_format format)
+{
+	return format >= 0 && format < NUMBER_OF_CACHE_FILE_FORMATS ?
+		cache_file_format_descriptions[format] :
+		"unknown format";
+}
+
+char const *resource_map_type_describe(
+	enum resource_map_type type)
+{
+	return type >= 0 && type < NUMBER_OF_RESOURCE_MAP_TYPES ?
+		resource_map_type_descriptions[type] :
+		"unknown";
+}
+
+enum cache_file_status cache_file_identify(
+	struct cache_file_source *source,
+	struct cache_file_identity *identity)
+{
+	uint8_t header[CACHE_FILE_HEADER_BYTES];
+	uint32_t header_bytes = source->size < CACHE_FILE_HEADER_BYTES ? source->size : CACHE_FILE_HEADER_BYTES;
+
+	memset(identity, 0, sizeof(*identity));
+	identity->file_size = source->size;
+	if (header_bytes < RESOURCE_MAP_HEADER_BYTES)
+	{
+		return _cache_file_status_file_too_small;
+	}
+	if (!source->read(source->context, 0, header_bytes, header))
+	{
+		return _cache_file_status_read_failed;
+	}
+	if (read_u32(header) == CACHE_HEADER_SIGNATURE)
+	{
+		return cache_header_identify(header, header_bytes, identity);
+	}
+
+	return resource_map_header_identify(header, identity);
+}
+
+enum cache_file_format cache_file_header_format(
+	void const *header)
+{
+	uint8_t const *bytes = header;
+	enum cache_file_format format;
+
+	if (read_u32(bytes) != CACHE_HEADER_SIGNATURE ||
+		read_u32(bytes + CACHE_HEADER_FOOTER_OFFSET) != CACHE_FOOTER_SIGNATURE)
+	{
+		return _cache_file_format_unrecognized;
+	}
+	switch (read_s32(bytes + CACHE_HEADER_VERSION_OFFSET))
+	{
+	case CACHE_FILE_VERSION_XBOX:
+		format = _cache_file_format_xbox_cache;
+		break;
+	case CACHE_FILE_VERSION_CUSTOM_EDITION:
+	case CACHE_FILE_VERSION_HALO_PC:
+		format = _cache_file_format_custom_edition_cache;
+		break;
+	default:
+		format = _cache_file_format_other_cache;
+		break;
+	}
+
+	return format;
+}
+
+enum cache_file_status resource_map_open(
+	struct cache_file_source *source,
+	enum resource_map_type expected_type,
+	struct resource_map *map)
+{
+	struct cache_file_identity identity;
+	uint8_t header[RESOURCE_MAP_HEADER_BYTES];
+	uint8_t *index;
+	uint32_t names_offset;
+	uint32_t names_bytes;
+	uint32_t index_offset;
+	int32_t item_index;
+	enum cache_file_status status;
+
+	memset(map, 0, sizeof(*map));
+	map->source = source;
+	status = cache_file_identify(source, &identity);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+	if (identity.format != _cache_file_format_resource_map)
+	{
+		return _cache_file_status_bad_resource_map_header;
+	}
+	if (identity.resource_map_type != expected_type)
+	{
+		return _cache_file_status_wrong_resource_map_type;
+	}
+	if (!source->read(source->context, 0, sizeof(header), header))
+	{
+		return _cache_file_status_read_failed;
+	}
+	names_offset = read_u32(header + RESOURCE_MAP_NAMES_OFFSET_OFFSET);
+	index_offset = read_u32(header + RESOURCE_MAP_INDEX_OFFSET_OFFSET);
+	names_bytes = index_offset - names_offset;
+	map->type = expected_type;
+	map->item_count = identity.resource_item_count;
+	map->items = calloc((size_t)map->item_count + 1, sizeof(*map->items));
+	map->names = malloc((size_t)names_bytes + 1);
+	index = malloc((size_t)map->item_count * RESOURCE_MAP_ITEM_BYTES + 1);
+	if (!map->items || !map->names || !index)
+	{
+		free(index);
+		resource_map_close(map);
+		return _cache_file_status_out_of_memory;
+	}
+	if (!source->read(source->context, names_offset, names_bytes, map->names) ||
+		!source->read(source->context, index_offset, (uint32_t)map->item_count * RESOURCE_MAP_ITEM_BYTES, index))
+	{
+		free(index);
+		resource_map_close(map);
+		return _cache_file_status_read_failed;
+	}
+	map->names[names_bytes] = 0;
+	for (item_index = 0; item_index < map->item_count; item_index++)
+	{
+		uint8_t const *entry = index + (uint32_t)item_index * RESOURCE_MAP_ITEM_BYTES;
+		uint32_t name_offset = read_u32(entry + RESOURCE_MAP_ITEM_NAME_OFFSET);
+		uint32_t size = read_u32(entry + RESOURCE_MAP_ITEM_SIZE_OFFSET);
+		uint32_t data_offset = read_u32(entry + RESOURCE_MAP_ITEM_DATA_OFFSET);
+
+		/* the item's data lies between the header and the names, and its
+		name is terminated within the names */
+		if (name_offset >= names_bytes ||
+			!memchr(map->names + name_offset, 0, names_bytes - name_offset) ||
+			data_offset < RESOURCE_MAP_HEADER_BYTES ||
+			!range_fits(data_offset, size, names_offset))
+		{
+			free(index);
+			resource_map_close(map);
+			return _cache_file_status_bad_resource_item;
+		}
+		map->items[item_index].data_offset = data_offset;
+		map->items[item_index].size = size;
+		map->items[item_index].name = map->names + name_offset;
+	}
+	free(index);
+
+	return _cache_file_status_ok;
+}
+
+enum cache_file_status cache_file_resource_maps_needed(
+	struct cache_file_source *source,
+	uint32_t *types)
+{
+	struct cache_file_identity identity;
+	uint8_t tag_index[TAG_INDEX_BYTES];
+	uint8_t *instances;
+	uint32_t instances_address;
+	uint32_t instances_offset;
+	int32_t tag_count;
+	int32_t tag_index_value;
+	enum cache_file_status status = cache_file_identify(source, &identity);
+
+	*types = 0;
+	if (status == _cache_file_status_ok && identity.format != _cache_file_format_custom_edition_cache)
+	{
+		status = _cache_file_status_unsupported_version;
+	}
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+	/* (a Halo PC map holds no tag in them, but its stock bitmaps' pixels and
+	sounds' samples are in Custom Edition's bitmaps.map and sounds.map:
+	halo_pc_resources_place) */
+	if (identity.version == CACHE_FILE_VERSION_HALO_PC)
+	{
+		*types = (1u << _resource_map_bitmaps) | (1u << _resource_map_sounds);
+		return _cache_file_status_ok;
+	}
+	if (identity.tag_data_size < TAG_INDEX_BYTES ||
+		!source->read(source->context, identity.tag_data_offset, TAG_INDEX_BYTES, tag_index))
+	{
+		return _cache_file_status_read_failed;
+	}
+	if (read_u32(tag_index + TAG_INDEX_SIGNATURE_OFFSET) != TAG_INDEX_SIGNATURE)
+	{
+		return _cache_file_status_bad_tag_index_signature;
+	}
+	/* (the instances lie in the tag data, at the address the tag cache
+	gives them) */
+	tag_count = read_s32(tag_index + TAG_INDEX_COUNT_OFFSET);
+	instances_address = read_u32(tag_index + TAG_INDEX_INSTANCES_OFFSET);
+	if (tag_count <= 0 || (uint32_t)tag_count > ABSOLUTE_INDEX_MASK + 1 ||
+		instances_address < CUSTOM_EDITION_TAG_CACHE_ADDRESS ||
+		!range_fits(instances_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS, (uint32_t)tag_count * TAG_INSTANCE_BYTES,
+			identity.tag_data_size))
+	{
+		return _cache_file_status_bad_tag_instances_range;
+	}
+	instances_offset = instances_address - CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+	instances = malloc((size_t)tag_count * TAG_INSTANCE_BYTES);
+	if (!instances)
+	{
+		return _cache_file_status_out_of_memory;
+	}
+	if (!source->read(source->context, identity.tag_data_offset + instances_offset,
+		(uint32_t)tag_count * TAG_INSTANCE_BYTES, instances))
+	{
+		free(instances);
+		return _cache_file_status_read_failed;
+	}
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t const *instance = instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+
+		if (!read_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET))
+		{
+			continue;
+		}
+		switch (read_u32(instance + TAG_INSTANCE_GROUP_OFFSET))
+		{
+		case BITMAP_GROUP_TAG:
+			*types |= 1u << _resource_map_bitmaps;
+			break;
+		case SOUND_GROUP_TAG:
+			*types |= 1u << _resource_map_sounds;
+			break;
+		case FONT_GROUP_TAG:
+		case UNICODE_STRING_LIST_GROUP_TAG:
+		case HUD_MESSAGE_TEXT_GROUP_TAG:
+			*types |= 1u << _resource_map_locale;
+			break;
+		}
+	}
+	free(instances);
+
+	return _cache_file_status_ok;
+}
+
+void resource_map_close(
+	struct resource_map *map)
+{
+	free(map->items);
+	free(map->names);
+	map->items = NULL;
+	map->names = NULL;
+	map->item_count = 0;
+
+	return;
+}
+
+/* a groupless tag's handle and its index, and the group the references to
+it say (0: none yet, NO_GROUP_TAG: more than one) */
+struct groupless_tag
+{
+	uint32_t handle;
+	int32_t index;
+	uint32_t group_tag;
+};
+
+static int groupless_tag_compare(
+	void const *left,
+	void const *right)
+{
+	uint32_t a = ((struct groupless_tag const *)left)->handle;
+	uint32_t b = ((struct groupless_tag const *)right)->handle;
+
+	return a < b ? -1 : a > b;
+}
+
+/* whether a word is a group's code a reference says a tag is of: four
+printable characters, not one of the groups others inherit from (which a
+tag is none of alone) */
+static int reference_group_concrete(
+	uint32_t group_tag)
+{
+	static uint32_t const abstract_groups[] =
+	{
+		0x6F626A65UL, /* obje */
+		0x756E6974UL, /* unit */
+		0x6974656DUL, /* item */
+		0x64657669UL, /* devi */
+		0x73686472UL, /* shdr */
+	};
+	size_t index;
+
+	for (index = 0; index < 4; index++)
+	{
+		uint32_t character = (group_tag >> (8 * index)) & 0xFF;
+
+		if (character < 0x20 || character > 0x7E)
+		{
+			return 0;
+		}
+	}
+	for (index = 0; index < sizeof(abstract_groups) / sizeof(abstract_groups[0]); index++)
+	{
+		if (group_tag == abstract_groups[index])
+		{
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* Map protection can also leave tags without a group (firefight-portent's
+animations, bitmaps and weapon HUDs: FFFFFFFF, their parent groups too).
+Halo PC never asked the table a tag's group, but the references that name
+it still say it: each groupless tag is given the one group they say (a
+reference is 16 bytes, its group's code first and the tag's handle last:
+every 4-byte place of the tag data where the handle is is looked at), when
+they say one alone, before anything reads the tags by their groups. A tag
+they say none of, or several, keeps NO_GROUP_TAG, as the validator takes it
+then. Its parent groups are the validator's to give. */
+static void groupless_tags_regroup(
+	struct load_state *state,
+	uint8_t *tag_instances,
+	int32_t tag_count)
+{
+	struct groupless_tag *tags;
+	int32_t count = 0;
+	int32_t tag_index_value;
+	uint32_t offset;
+
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		count += read_u32(tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES + TAG_INSTANCE_GROUP_OFFSET) ==
+			NO_GROUP_TAG;
+	}
+	state->report->groupless_tags = count;
+	if (!count)
+	{
+		return;
+	}
+	tags = malloc((size_t)count * sizeof(*tags));
+	if (!tags)
+	{
+		return;
+	}
+	count = 0;
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t const *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+
+		if (read_u32(instance + TAG_INSTANCE_GROUP_OFFSET) != NO_GROUP_TAG)
+		{
+			continue;
+		}
+		tags[count].handle = read_u32(instance + TAG_INSTANCE_HANDLE_OFFSET);
+		tags[count].index = tag_index_value;
+		tags[count].group_tag = 0;
+		count++;
+	}
+	qsort(tags, (size_t)count, sizeof(*tags), groupless_tag_compare);
+	for (offset = 0; offset + 16 <= state->tag_data_bytes; offset += 4)
+	{
+		struct groupless_tag key;
+		struct groupless_tag *found;
+		uint32_t group_tag;
+
+		key.handle = read_u32(state->tag_cache + offset + 12);
+		found = bsearch(&key, tags, (size_t)count, sizeof(*tags), groupless_tag_compare);
+		if (!found)
+		{
+			continue;
+		}
+		group_tag = read_u32(state->tag_cache + offset);
+		if (!reference_group_concrete(group_tag) || found->group_tag == group_tag)
+		{
+			continue;
+		}
+		found->group_tag = found->group_tag ? NO_GROUP_TAG : group_tag;
+	}
+	for (tag_index_value = 0; tag_index_value < count; tag_index_value++)
+	{
+		if (!tags[tag_index_value].group_tag || tags[tag_index_value].group_tag == NO_GROUP_TAG)
+		{
+			continue;
+		}
+		write_u32(tag_instances + (uint32_t)tags[tag_index_value].index * TAG_INSTANCE_BYTES + TAG_INSTANCE_GROUP_OFFSET,
+			tags[tag_index_value].group_tag);
+		state->report->tags_regrouped++;
+	}
+	free(tags);
+}
+
+enum cache_file_status custom_edition_cache_load(
+	struct cache_file_source *map,
+	struct resource_map *const resource_maps[NUMBER_OF_RESOURCE_MAP_TYPES],
+	uint8_t *tag_cache,
+	uint32_t tag_cache_bytes,
+	struct custom_edition_load_report *report)
+{
+	struct cache_file_identity *identity = &report->identity;
+	struct load_state state;
+	uint8_t *tag_index;
+	uint8_t *tag_instances;
+	uint32_t instances_offset;
+	uint32_t scenario_offset;
+	uint32_t scenario_handle;
+	uint32_t checksum = CRC32_INITIAL;
+	uint32_t data_end;
+	int32_t tag_count;
+	int32_t tag_index_value;
+	enum cache_file_status status;
+
+	memset(report, 0, sizeof(*report));
+	memset(&state, 0, sizeof(state));
+	state.map = map;
+	state.resource_maps = resource_maps;
+	state.report = report;
+	state.tag_cache = tag_cache;
+	state.tag_index = NO_TAG_INDEX;
+	report->problem_tag_index = NO_TAG_INDEX;
+
+	status = cache_file_identify(map, identity);
+	if (status == _cache_file_status_ok && identity->format != _cache_file_format_custom_edition_cache)
+	{
+		status = _cache_file_status_unsupported_version;
+	}
+	if (status != _cache_file_status_ok)
+	{
+		return load_fail(&state, status, 0);
+	}
+	report->tag_cache_bytes = CUSTOM_EDITION_TAG_CACHE_BYTES;
+	if (tag_cache_bytes < report->tag_cache_bytes)
+	{
+		return load_fail(&state, _cache_file_status_out_of_memory, tag_cache_bytes);
+	}
+	state.file_length = identity->file_length;
+
+	/* the tag data, at the start of the tag cache */
+	if (!map->read(map->context, identity->tag_data_offset, identity->tag_data_size, tag_cache))
+	{
+		return load_fail(&state, _cache_file_status_read_failed, identity->tag_data_offset);
+	}
+	state.used_bytes = identity->tag_data_size;
+	state.tag_data_bytes = identity->tag_data_size;
+	report->tag_data_bytes = identity->tag_data_size;
+
+	/* the tag index */
+	tag_index = tag_cache;
+	if (read_u32(tag_index + TAG_INDEX_SIGNATURE_OFFSET) != TAG_INDEX_SIGNATURE)
+	{
+		return load_fail(&state, _cache_file_status_bad_tag_index_signature, identity->tag_data_offset);
+	}
+	tag_count = read_s32(tag_index + TAG_INDEX_COUNT_OFFSET);
+	report->tag_count = tag_count;
+	/* the game reads the instances as structures, which must not overlap
+	the index or sit at an unaligned address */
+	if (tag_count <= 0 ||
+		(uint32_t)tag_count > ABSOLUTE_INDEX_MASK + 1 ||
+		!tag_cache_offset(
+			&state,
+			read_u32(tag_index + TAG_INDEX_INSTANCES_OFFSET),
+			(uint32_t)tag_count * TAG_INSTANCE_BYTES,
+			&instances_offset) ||
+		instances_offset < TAG_INDEX_BYTES ||
+		(instances_offset & 3))
+	{
+		return load_fail(&state, _cache_file_status_bad_tag_instances_range, read_u32(tag_index + TAG_INDEX_INSTANCES_OFFSET));
+	}
+	tag_instances = tag_cache + instances_offset;
+	state.instances_end = instances_offset + (uint32_t)tag_count * TAG_INSTANCE_BYTES;
+
+	/* the model vertex and index data (in the file; the index data offset
+	counts from the vertex data) */
+	state.model_data_offset = read_u32(tag_index + TAG_INDEX_VERTEX_DATA_OFFSET_OFFSET);
+	state.model_index_data_offset = read_u32(tag_index + TAG_INDEX_INDEX_DATA_OFFSET_OFFSET);
+	state.model_data_size = read_u32(tag_index + TAG_INDEX_MODEL_DATA_SIZE_OFFSET);
+	if (state.model_data_offset < CACHE_FILE_HEADER_BYTES ||
+		!range_fits(state.model_data_offset, state.model_data_size, identity->file_length) ||
+		state.model_index_data_offset > state.model_data_size)
+	{
+		return load_fail(&state, _cache_file_status_bad_model_data_range, state.model_data_offset);
+	}
+	report->model_data_offset = state.model_data_offset;
+	report->model_index_data_offset = state.model_index_data_offset;
+	report->model_data_bytes = state.model_data_size;
+
+	/* every tag instance, and the tags held by resource maps */
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+		uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		uint32_t handle = read_u32(instance + TAG_INSTANCE_HANDLE_OFFSET);
+		uint32_t address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+		uint32_t offset;
+
+		state.tag_index = tag_index_value;
+		if ((handle & ABSOLUTE_INDEX_MASK) != (uint32_t)tag_index_value)
+		{
+			return load_fail(&state, _cache_file_status_bad_tag_handle, handle);
+		}
+		/* port: an empty slot (group NONE, address NONE, named "MISSINGNO."):
+		Invader writes these where a tag index it builds against has a tag the
+		map leaves out (floodgulch_forge_square). Halo PC never reads them, as
+		nothing references them; give them no data, which the validator skips
+		and refuses any reference to. */
+		if (group_tag == 0xFFFFFFFFUL)
+		{
+			write_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET, 0);
+			write_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET, 0);
+			continue;
+		}
+		/* port: a protected map's tag names may lie anywhere; only a tag held by a
+		resource map needs its name (to find its entry), and is checked again
+		below. The others are given an empty name after the checksum. */
+		if (read_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET) &&
+			!tag_name_get(&state, instance))
+		{
+			return load_fail(&state, _cache_file_status_bad_tag_name, read_u32(instance + TAG_INSTANCE_NAME_OFFSET));
+		}
+		if (read_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET))
+		{
+			if (!resource_group_layout(group_tag))
+			{
+				return load_fail(&state, _cache_file_status_unexpected_external_tag, group_tag);
+			}
+			if (group_tag == SOUND_GROUP_TAG &&
+				!tag_cache_offset(&state, address, SOUND_DEFINITION_BYTES, &offset))
+			{
+				return load_fail(&state, _cache_file_status_bad_tag_address, address);
+			}
+		}
+		else if (group_tag == STRUCTURE_BSP_GROUP_TAG)
+		{
+			/* structure BSPs alone have no address until they are loaded;
+			Invader writes the one each loads at (cursed-damnation), which
+			is past the tags */
+			write_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET, 0);
+		}
+		/* port: a protected map may leave a tag without data (address 0), which
+		Halo PC tolerates while nothing reads it; the validator makes any
+		reference to such a tag none (tag_validate.c). A tag whose data lies
+		past the map's tag data is given none too: HaloMD's vast_1 ends its
+		tag data where its last tag (a sound environment) would begin. */
+		else if (address && !tag_cache_offset(&state, address, 1, &offset))
+		{
+			write_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET, 0);
+			report->tags_without_data++;
+		}
+	}
+	state.tag_index = NO_TAG_INDEX;
+
+	/* the scenario and its structure BSPs */
+	scenario_handle = read_u32(tag_index + TAG_INDEX_SCENARIO_OFFSET);
+	report->scenario_tag_index = (int32_t)(scenario_handle & ABSOLUTE_INDEX_MASK);
+	/* Map protection can rename the scenario's group (to 'prot', say). Halo
+	PC used whatever tag the header named, so give it the scenario's group. */
+	if ((scenario_handle & ABSOLUTE_INDEX_MASK) < (uint32_t)tag_count)
+	{
+		uint8_t *scenario_instance = tag_instances + (scenario_handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES;
+
+		if (read_u32(scenario_instance + TAG_INSTANCE_HANDLE_OFFSET) == scenario_handle &&
+			read_u32(scenario_instance + TAG_INSTANCE_GROUP_OFFSET) != SCENARIO_GROUP_TAG)
+		{
+			write_u32(scenario_instance + TAG_INSTANCE_GROUP_OFFSET, SCENARIO_GROUP_TAG);
+			write_u32(scenario_instance + TAG_INSTANCE_PARENT_GROUP_OFFSET, NO_GROUP_TAG);
+			write_u32(scenario_instance + TAG_INSTANCE_PARENT_GROUP_OFFSET + 4, NO_GROUP_TAG);
+			report->scenario_regrouped = 1;
+		}
+	}
+	if ((scenario_handle & ABSOLUTE_INDEX_MASK) >= (uint32_t)tag_count ||
+		read_u32(tag_instances + (scenario_handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES + TAG_INSTANCE_HANDLE_OFFSET) != scenario_handle ||
+		read_u32(tag_instances + (scenario_handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES + TAG_INSTANCE_GROUP_OFFSET) != SCENARIO_GROUP_TAG ||
+		read_u32(tag_instances + (scenario_handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET) ||
+		!tag_cache_offset(
+			&state,
+			read_u32(tag_instances + (scenario_handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES + TAG_INSTANCE_ADDRESS_OFFSET),
+			SCENARIO_BYTES,
+			&scenario_offset))
+	{
+		return load_fail(&state, _cache_file_status_bad_scenario_tag, scenario_handle);
+	}
+	status = structure_bsps_verify(&state, tag_instances, tag_count, scenario_offset, &checksum);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+
+	/* the header checksum covers the structure BSPs, the model data and the
+	tag data as the map holds it, before anything below changes it */
+	status = crc32_update_from_file(map, &checksum, state.model_data_offset, state.model_data_size);
+	if (status != _cache_file_status_ok)
+	{
+		return load_fail(&state, status, state.model_data_offset);
+	}
+	checksum = crc32_update(checksum, tag_cache, identity->tag_data_size);
+	report->computed_checksum = checksum;
+	if (checksum != identity->checksum)
+	{
+		report->warnings |= 1UL << _custom_edition_warning_checksum_mismatch_bit;
+	}
+	/* (after the checksum, which counts the table as the map holds it) */
+	groupless_tags_regroup(&state, tag_instances, tag_count);
+
+	/* port: a name that lies outside the tag data or is not terminated (map
+	protection scrambles them; Halo PC never needed them) becomes an empty
+	one: a zero byte in the tag's own instance. tag_validate.c then makes
+	it its own empty name. */
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+
+		state.tag_index = tag_index_value;
+		if (!read_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET) && !tag_name_get(&state, instance))
+		{
+			write_u32(instance + TAG_INSTANCE_EMPTY_NAME_OFFSET, 0);
+			write_u32(
+				instance + TAG_INSTANCE_NAME_OFFSET,
+				CUSTOM_EDITION_TAG_CACHE_ADDRESS + instances_offset +
+					(uint32_t)tag_index_value * TAG_INSTANCE_BYTES + TAG_INSTANCE_EMPTY_NAME_OFFSET);
+		}
+	}
+	state.tag_index = NO_TAG_INDEX;
+
+	/* the tags held by resource maps, placed after the tag data */
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+		uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		char const *name;
+
+		if (!read_u32(instance + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET))
+		{
+			continue;
+		}
+		state.tag_index = tag_index_value;
+		name = tag_name_get(&state, instance);
+		if (!name)
+		{
+			return load_fail(&state, _cache_file_status_bad_tag_name, read_u32(instance + TAG_INSTANCE_NAME_OFFSET));
+		}
+		switch (group_tag)
+		{
+		case BITMAP_GROUP_TAG:
+			status = resource_tag_load(&state, instance, name, _resource_map_bitmaps, &bitmap_group_layout);
+			break;
+		case SOUND_GROUP_TAG:
+			status = resource_sound_load(&state, instance, name);
+			break;
+		case FONT_GROUP_TAG:
+			status = resource_tag_load(&state, instance, name, _resource_map_locale, &font_layout);
+			break;
+		case UNICODE_STRING_LIST_GROUP_TAG:
+			status = resource_tag_load(&state, instance, name, _resource_map_locale, &unicode_string_list_layout);
+			break;
+		default:
+			status = resource_tag_load(&state, instance, name, _resource_map_locale, &hud_message_text_layout);
+			break;
+		}
+		if (status != _cache_file_status_ok)
+		{
+			return status;
+		}
+	}
+
+	/* a Halo PC map's stock bitmaps and sounds, found in Custom Edition's
+	resource maps */
+	if (identity->version == CACHE_FILE_VERSION_HALO_PC)
+	{
+		status = halo_pc_resources_place(&state, tag_instances, tag_count);
+		if (status != _cache_file_status_ok)
+		{
+			return status;
+		}
+	}
+	/* script syntax data that other data was packed into, copied after the tags */
+	status = script_syntax_separate(&state, scenario_offset);
+	if (status != _cache_file_status_ok)
+	{
+		return status;
+	}
+
+	/* every tag whose layout this module knows, wherever it came from: each
+	address must now lie within the loaded tags, each bitmap's pixels and
+	sound's samples within their file, and each model part's geometry
+	within the model data */
+	for (tag_index_value = 0; tag_index_value < tag_count; tag_index_value++)
+	{
+		uint8_t const *instance = tag_instances + (uint32_t)tag_index_value * TAG_INSTANCE_BYTES;
+		struct element_layout const *layout = checked_group_layout(read_u32(instance + TAG_INSTANCE_GROUP_OFFSET));
+		uint32_t offset;
+
+		if (!layout)
+		{
+			continue;
+		}
+		state.tag_index = tag_index_value;
+		if (!read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET))
+		{
+			continue;
+		}
+		if (!tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), layout->bytes, &offset))
+		{
+			return load_fail(&state, _cache_file_status_bad_tag_address, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET));
+		}
+		status = element_verify(&state, offset, layout, 0);
+		if (status != _cache_file_status_ok)
+		{
+			return status;
+		}
+	}
+	state.tag_index = NO_TAG_INDEX;
+
+	/* anything after the cache data */
+	data_end = identity->file_length;
+	if (identity->file_size > data_end)
+	{
+		report->trailing_bytes = identity->file_size - data_end;
+		report->warnings |= 1UL << _custom_edition_warning_trailing_data_bit;
+	}
+	report->status = _cache_file_status_ok;
+
+	return _cache_file_status_ok;
+}
+
+/* The tag instances of a tag cache custom_edition_cache_load filled (the
+state's tag_cache and used_bytes), and their count, or NULL. The walks of the
+public functions below take that image as checked, but still check every
+block they follow. */
+static uint8_t *loaded_tag_instances(
+	struct load_state const *state,
+	int32_t *tag_count)
+{
+	uint32_t instances_offset;
+
+	if (state->used_bytes < TAG_INDEX_BYTES)
+	{
+		return NULL;
+	}
+	*tag_count = read_s32(state->tag_cache + TAG_INDEX_COUNT_OFFSET);
+	if (*tag_count <= 0 ||
+		(uint32_t)*tag_count > ABSOLUTE_INDEX_MASK + 1 ||
+		!tag_cache_offset(
+			state,
+			read_u32(state->tag_cache + TAG_INDEX_INSTANCES_OFFSET),
+			(uint32_t)*tag_count * TAG_INSTANCE_BYTES,
+			&instances_offset))
+	{
+		return NULL;
+	}
+
+	return state->tag_cache + instances_offset;
+}
+
+static void loaded_state_initialize(
+	struct load_state *state,
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes)
+{
+	memset(state, 0, sizeof(*state));
+	state->tag_cache = tag_cache;
+	state->used_bytes = loaded_bytes;
+	state->tag_index = NO_TAG_INDEX;
+
+	return;
+}
+
+void *custom_edition_cache_tag_next(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	uint32_t group_tag,
+	uint32_t definition_bytes,
+	int32_t *tag_index)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	int32_t tag_count;
+	int32_t index;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances || *tag_index >= tag_count)
+	{
+		return NULL;
+	}
+	for (index = *tag_index < 0 ? 0 : *tag_index + 1; index < tag_count; index++)
+	{
+		uint8_t const *instance = instances + (uint32_t)index * TAG_INSTANCE_BYTES;
+		uint32_t offset;
+
+		if (read_u32(instance + TAG_INSTANCE_GROUP_OFFSET) == group_tag &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), definition_bytes, &offset))
+		{
+			*tag_index = index;
+			return tag_cache + offset;
+		}
+	}
+	*tag_index = tag_count;
+
+	return NULL;
+}
+
+void *custom_edition_cache_tag_get(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	uint32_t handle,
+	uint32_t group_tag,
+	uint32_t definition_bytes)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	uint8_t const *instance;
+	uint32_t offset;
+	int32_t tag_count;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances || (handle & ABSOLUTE_INDEX_MASK) >= (uint32_t)tag_count)
+	{
+		return NULL;
+	}
+	instance = instances + (handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES;
+
+	return read_u32(instance + TAG_INSTANCE_HANDLE_OFFSET) == handle &&
+		read_u32(instance + TAG_INSTANCE_GROUP_OFFSET) == group_tag &&
+		tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), definition_bytes, &offset) ?
+		tag_cache + offset :
+		NULL;
+}
+
+void *custom_edition_cache_block_element(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	void const *block,
+	int32_t element_index,
+	uint32_t element_bytes)
+{
+	struct load_state state;
+	int32_t element_count;
+	uint32_t elements_offset;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	if ((uint8_t const *)block < tag_cache ||
+		!range_fits((uint32_t)((uint8_t const *)block - tag_cache), TAG_BLOCK_BYTES, loaded_bytes) ||
+		element_bytes == 0 ||
+		!loaded_block_get(block, CUSTOM_EDITION_TAG_CACHE_ADDRESS, loaded_bytes, element_bytes, &element_count, &elements_offset) ||
+		element_index < 0 ||
+		element_index >= element_count)
+	{
+		return NULL;
+	}
+
+	return tag_cache + elements_offset + (uint32_t)element_index * element_bytes;
+}
+
+void *custom_edition_cache_data_get(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	void const *data,
+	uint32_t *size)
+{
+	struct load_state state;
+	uint8_t const *field = data;
+	int32_t data_size;
+	uint32_t data_offset;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	if (field < tag_cache ||
+		!range_fits((uint32_t)(field - tag_cache), TAG_DATA_BYTES, loaded_bytes))
+	{
+		return NULL;
+	}
+	data_size = read_s32(field + TAG_DATA_SIZE_OFFSET);
+	if (data_size <= 0 ||
+		!tag_cache_offset(&state, read_u32(field + TAG_DATA_ADDRESS_OFFSET), (uint32_t)data_size, &data_offset))
+	{
+		return NULL;
+	}
+	*size = (uint32_t)data_size;
+
+	return tag_cache + data_offset;
+}
+
+/* a tag name walk's most bytes of names read (the tags' names lie together
+after their instances in a cache as tool.exe writes it) */
+#define TAG_NAMES_WALK_MAXIMUM_BYTES (8UL << 20)
+
+int custom_edition_cache_tag_names_walk(
+	struct cache_file_source *source,
+	custom_edition_tag_name_proc visit,
+	void *context)
+{
+	struct cache_file_identity identity;
+	uint8_t index[TAG_INDEX_BYTES];
+	uint8_t *instances = NULL;
+	uint8_t *names = NULL;
+	uint32_t instances_offset;
+	uint32_t names_first = 0xFFFFFFFFUL;
+	uint32_t names_end = 0;
+	int32_t tag_count;
+	int32_t tag_index;
+	int walked = 0;
+
+	if (!source || !visit || cache_file_identify(source, &identity) != _cache_file_status_ok ||
+		identity.format != _cache_file_format_custom_edition_cache || identity.tag_data_size < TAG_INDEX_BYTES ||
+		!source->read(source->context, identity.tag_data_offset, TAG_INDEX_BYTES, index))
+	{
+		return 0;
+	}
+	tag_count = read_s32(index + TAG_INDEX_COUNT_OFFSET);
+	instances_offset = read_u32(index + TAG_INDEX_INSTANCES_OFFSET) - (uint32_t)CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+	if (tag_count <= 0 || (uint32_t)tag_count > ABSOLUTE_INDEX_MASK + 1 ||
+		!range_fits(instances_offset, (uint32_t)tag_count * TAG_INSTANCE_BYTES, identity.tag_data_size) ||
+		!(instances = malloc((size_t)tag_count * TAG_INSTANCE_BYTES)) ||
+		!source->read(source->context, identity.tag_data_offset + instances_offset,
+			(uint32_t)tag_count * TAG_INSTANCE_BYTES, instances))
+	{
+		free(instances);
+		return 0;
+	}
+	/* (the names' span, cut at the tag data's end and the walk's most) */
+	for (tag_index = 0; tag_index < tag_count; tag_index++)
+	{
+		uint32_t name = read_u32(instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_NAME_OFFSET) -
+			(uint32_t)CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+
+		if (name >= identity.tag_data_size)
+			continue;
+		names_first = name < names_first ? name : names_first;
+		names_end = name + 256 > names_end ? name + 256 : names_end;
+	}
+	if (names_end > identity.tag_data_size)
+		names_end = identity.tag_data_size;
+	if (names_first < names_end && names_end - names_first <= TAG_NAMES_WALK_MAXIMUM_BYTES &&
+		(names = malloc(names_end - names_first + 1)) != NULL &&
+		source->read(source->context, identity.tag_data_offset + names_first, names_end - names_first, names))
+	{
+		names[names_end - names_first] = 0;
+		for (tag_index = 0; tag_index < tag_count; tag_index++)
+		{
+			uint8_t const *instance = instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES;
+			uint32_t name = read_u32(instance + TAG_INSTANCE_NAME_OFFSET) - (uint32_t)CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+
+			if (name < names_first || name >= names_end)
+				continue;
+			walked++;
+			if (!visit(context, read_u32(instance + TAG_INSTANCE_GROUP_OFFSET), (char const *)names + (name - names_first)))
+				break;
+		}
+	}
+	free(names);
+	free(instances);
+
+	return walked;
+}
+
+/* (custom_edition_cache_player_shields': bytes of the tag data at a tag
+cache address, from the file) */
+static int tag_data_read(
+	struct cache_file_source *source,
+	struct cache_file_identity const *identity,
+	uint32_t address,
+	uint32_t bytes,
+	void *out)
+{
+	uint32_t offset = address - (uint32_t)CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+
+	return address >= (uint32_t)CUSTOM_EDITION_TAG_CACHE_ADDRESS &&
+		range_fits(offset, bytes, identity->tag_data_size) &&
+		source->read(source->context, identity->tag_data_offset + offset, bytes, out);
+}
+
+/* (the tag a handle names: its instance's group and data address) */
+static int tag_instance_read(
+	struct cache_file_source *source,
+	struct cache_file_identity const *identity,
+	uint32_t instances_address,
+	int32_t tag_count,
+	uint32_t handle,
+	uint32_t *group,
+	uint32_t *address)
+{
+	uint8_t instance[TAG_INSTANCE_BYTES];
+	uint32_t absolute = handle & ABSOLUTE_INDEX_MASK;
+
+	if (handle == 0xFFFFFFFFUL || (int32_t)absolute >= tag_count ||
+		!tag_data_read(source, identity, instances_address + absolute * TAG_INSTANCE_BYTES, TAG_INSTANCE_BYTES, instance))
+	{
+		return 0;
+	}
+	*group = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+	*address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+	return 1;
+}
+
+int custom_edition_cache_player_shields(
+	struct cache_file_source *source,
+	float out[4])
+{
+	struct cache_file_identity identity;
+	uint8_t index[TAG_INDEX_BYTES];
+	uint8_t bytes[0x1C4];
+	uint32_t instances_address;
+	uint32_t group;
+	uint32_t address;
+	int32_t tag_count;
+	int32_t tag_index;
+	int found = 0;
+
+	if (!source || cache_file_identify(source, &identity) != _cache_file_status_ok ||
+		identity.format != _cache_file_format_custom_edition_cache || identity.tag_data_size < TAG_INDEX_BYTES ||
+		!source->read(source->context, identity.tag_data_offset, TAG_INDEX_BYTES, index))
+	{
+		return 0;
+	}
+	tag_count = read_s32(index + TAG_INDEX_COUNT_OFFSET);
+	instances_address = read_u32(index + TAG_INDEX_INSTANCES_OFFSET);
+	if (tag_count <= 0 || (uint32_t)tag_count > ABSOLUTE_INDEX_MASK + 1)
+		return 0;
+	/* (the globals: the first 'matg') */
+	for (tag_index = 0; tag_index < tag_count && !found; tag_index++)
+	{
+		if (tag_instance_read(source, &identity, instances_address, tag_count, (uint32_t)tag_index, &group, &address) &&
+			group == 0x6D617467UL)
+		{
+			found = 1;
+		}
+	}
+	/* (its multiplayer information's unit, that unit's collision model, and
+	the model's damage resistance: game_globals.h, object_definitions.h,
+	damage_resistances.h) */
+	if (!found || !tag_data_read(source, &identity, address + 0x164, 12, bytes) || read_s32(bytes) <= 0 ||
+		!tag_data_read(source, &identity, read_u32(bytes + 4), 0x20, bytes) ||
+		!tag_instance_read(source, &identity, instances_address, tag_count, read_u32(bytes + 0x1C), &group, &address) ||
+		!tag_data_read(source, &identity, address + 0x70, 16, bytes) ||
+		!tag_instance_read(source, &identity, instances_address, tag_count, read_u32(bytes + 12), &group, &address) ||
+		group != 0x636F6C6CUL ||
+		!tag_data_read(source, &identity, address, sizeof(bytes), bytes))
+	{
+		return 0;
+	}
+	memcpy(&out[0], bytes + 0x08, 4);
+	memcpy(&out[1], bytes + 0xCC, 4);
+	memcpy(&out[2], bytes + 0x10C, 4);
+	memcpy(&out[3], bytes + 0x110, 4);
+	return 1;
+}
+
+char const *custom_edition_cache_tag_name(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	int32_t tag_index)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	uint32_t name_offset;
+	int32_t tag_count;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances ||
+		tag_index < 0 ||
+		tag_index >= tag_count ||
+		!tag_cache_offset(
+			&state,
+			read_u32(instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_NAME_OFFSET),
+			1,
+			&name_offset) ||
+		!memchr(tag_cache + name_offset, 0, loaded_bytes - name_offset))
+	{
+		return "<no name>";
+	}
+
+	return (char const *)tag_cache + name_offset;
+}
+
+int custom_edition_cache_tag_in_resource_map(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	int32_t tag_index)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	int32_t tag_count;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	return instances && tag_index >= 0 && tag_index < tag_count &&
+		read_u32(instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES + TAG_INSTANCE_IN_RESOURCE_MAP_OFFSET) != 0;
+}
+
+int32_t custom_edition_cache_tags_regroup(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	uint32_t group_tag,
+	uint32_t new_group_tag)
+{
+	struct load_state state;
+	uint8_t *instances;
+	int32_t tag_count;
+	int32_t tag_index;
+	int32_t regrouped_count = 0;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances)
+	{
+		return 0;
+	}
+	for (tag_index = 0; tag_index < tag_count; tag_index++)
+	{
+		uint8_t *instance = instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES;
+
+		if (read_u32(instance + TAG_INSTANCE_GROUP_OFFSET) == group_tag)
+		{
+			write_u32(instance + TAG_INSTANCE_GROUP_OFFSET, new_group_tag);
+			regrouped_count++;
+		}
+	}
+
+	return regrouped_count;
+}
+
+static struct shader_group_type const *shader_group_type_get(
+	uint32_t group_tag)
+{
+	size_t index;
+
+	for (index = 0; index < sizeof(shader_group_types) / sizeof(shader_group_types[0]); index++)
+	{
+		if (shader_group_types[index].group_tag == group_tag)
+		{
+			return &shader_group_types[index];
+		}
+	}
+
+	return NULL;
+}
+
+/* Makes the chicago extended shader `shader` a chicago shader: it keeps its
+four-stage maps, or its two-stage maps when it has no four-stage ones (this
+build's renderer draws four stages), and its extra flags move to where a
+chicago shader has them. The two-stage maps are left unreferenced. */
+static void transparent_chicago_extended_convert(
+	uint8_t *shader)
+{
+	uint8_t two_stage_maps[TAG_BLOCK_BYTES];
+	uint32_t extra_flags = read_u32(shader + TRANSPARENT_CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET);
+
+	memcpy(two_stage_maps, shader + TRANSPARENT_CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET, TAG_BLOCK_BYTES);
+	if (!read_s32(shader + TRANSPARENT_CHICAGO_MAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET))
+	{
+		memcpy(shader + TRANSPARENT_CHICAGO_MAPS_OFFSET, two_stage_maps, TAG_BLOCK_BYTES);
+	}
+	write_u32(shader + TRANSPARENT_CHICAGO_EXTRA_FLAGS_OFFSET, extra_flags);
+	/* the rest of a chicago shader is padding */
+	memset(
+		shader + TRANSPARENT_CHICAGO_EXTRA_FLAGS_OFFSET + 4,
+		0,
+		TRANSPARENT_CHICAGO_BYTES - (TRANSPARENT_CHICAGO_EXTRA_FLAGS_OFFSET + 4));
+
+	return;
+}
+
+static int power_of_two(
+	uint16_t value)
+{
+	return value && !(value & (value - 1));
+}
+
+/* Halo PC draws a 2D bitmap of any size; this build swizzles all but linear
+ones, which takes power-of-two sides. An uncompressed one that has not got
+them is drawn as linear (its first level: linear bitmaps have no others),
+as Halo PC's texture is: birdcage's needler plasma, 3840 by 64. Compressed
+and palettized ones cannot be linear, and are left as they were. */
+static void bitmap_npot_make_linear(
+	uint8_t *bitmap,
+	struct custom_edition_conversion_report *report)
+{
+	uint16_t flags = read_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET);
+	uint16_t width = read_u16(bitmap + BITMAP_DATA_WIDTH_OFFSET);
+	uint16_t height = read_u16(bitmap + BITMAP_DATA_HEIGHT_OFFSET);
+
+	if (read_u16(bitmap + BITMAP_DATA_TYPE_OFFSET) != BITMAP_TYPE_2D ||
+		read_u16(bitmap + BITMAP_DATA_FORMAT_OFFSET) >= BITMAP_FORMAT_DXT1 || flag_is_set(flags, BITMAP_DATA_LINEAR_BIT) ||
+		!width || !height || (power_of_two(width) && power_of_two(height)))
+	{
+		return;
+	}
+	flags = (uint16_t)((flags | 1u << BITMAP_DATA_LINEAR_BIT) & ~(1u << BITMAP_DATA_POWER_OF_TWO_DIMENSIONS_BIT));
+	write_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET, flags);
+	report->bitmaps_made_linear++;
+
+	return;
+}
+
+/* Gives every bitmap of the bitmap tag at `group_offset` (tag `handle`) the
+state the game expects of a bitmap it has not drawn yet: its tag is its own
+(bitmaps.map holds the handles of whatever map it was built with), and it
+has no texture cache block, hardware texture or pixels. One of a size only
+Halo PC draws is made linear (bitmap_npot_make_linear). */
+static void bitmaps_prepare(
+	struct load_state const *state,
+	uint32_t group_offset,
+	uint32_t handle,
+	struct custom_edition_conversion_report *report)
+{
+	int32_t bitmap_count;
+	uint32_t bitmaps_offset;
+	int32_t bitmap_index;
+
+	write_u32(state->tag_cache + group_offset + BITMAP_GROUP_PIXEL_DATA_OFFSET + TAG_DATA_FILE_OFFSET_OFFSET, 0);
+	if (!loaded_block_get(
+		state->tag_cache + group_offset + BITMAP_GROUP_BITMAPS_OFFSET,
+		CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+		state->used_bytes,
+		BITMAP_DATA_BYTES,
+		&bitmap_count,
+		&bitmaps_offset))
+	{
+		return;
+	}
+	for (bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
+	{
+		uint8_t *bitmap = state->tag_cache + bitmaps_offset + (uint32_t)bitmap_index * BITMAP_DATA_BYTES;
+
+		write_u32(bitmap + BITMAP_DATA_TAG_INDEX_OFFSET, handle);
+		write_u32(bitmap + BITMAP_DATA_CACHE_BLOCK_INDEX_OFFSET, (uint32_t)NO_TAG_INDEX);
+		write_u32(bitmap + BITMAP_DATA_HARDWARE_FORMAT_OFFSET, 0);
+		write_u32(bitmap + BITMAP_DATA_BASE_ADDRESS_OFFSET, 0);
+		bitmap_npot_make_linear(bitmap, report);
+		report->bitmaps_prepared++;
+	}
+
+	return;
+}
+
+/* Gives every permutation of the sound at `sound_offset` (tag `handle`)
+the state the game expects of one it has not played: its tag is its own
+(sounds.map holds the handles of whatever map it was built with), with no
+cache block or samples. A sound whose compression this build cannot decode
+is made unplayable: this build plays Xbox ADPCM (and refuses uncompressed
+sounds), and Custom Edition also has Ogg Vorbis, which would be decoded as
+ADPCM noise. With no pitch ranges the game neither plays nor loads it
+(sound_manager.c, sound_definition_is_playable). */
+static void sound_prepare(
+	struct load_state const *state,
+	uint32_t sound_offset,
+	uint32_t handle,
+	struct custom_edition_conversion_report *report)
+{
+	uint8_t *sound = state->tag_cache + sound_offset;
+	int16_t compression = read_s16(sound + SOUND_COMPRESSION_OFFSET);
+	int decodable = compression == SOUND_COMPRESSION_NONE || compression == SOUND_COMPRESSION_XBOX_ADPCM;
+	int32_t pitch_range_count;
+	uint32_t pitch_ranges_offset;
+	int32_t pitch_range_index;
+
+	if (!loaded_block_get(
+		sound + SOUND_PITCH_RANGES_OFFSET,
+		CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+		state->used_bytes,
+		SOUND_PITCH_RANGE_BYTES,
+		&pitch_range_count,
+		&pitch_ranges_offset))
+	{
+		return;
+	}
+	for (pitch_range_index = 0; pitch_range_index < pitch_range_count; pitch_range_index++)
+	{
+		uint8_t const *pitch_range = state->tag_cache + pitch_ranges_offset + (uint32_t)pitch_range_index * SOUND_PITCH_RANGE_BYTES;
+		int32_t permutation_count;
+		uint32_t permutations_offset;
+		int32_t permutation_index;
+
+		if (!loaded_block_get(
+			pitch_range + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET,
+			CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes,
+			SOUND_PERMUTATION_BYTES,
+			&permutation_count,
+			&permutations_offset))
+		{
+			continue;
+		}
+		for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+		{
+			uint8_t *permutation = state->tag_cache + permutations_offset + (uint32_t)permutation_index * SOUND_PERMUTATION_BYTES;
+			int16_t permutation_compression = read_s16(permutation + SOUND_PERMUTATION_COMPRESSION_OFFSET);
+
+			write_u32(permutation + SOUND_PERMUTATION_CACHE_BLOCK_INDEX_OFFSET, (uint32_t)NO_TAG_INDEX);
+			write_u32(permutation + SOUND_PERMUTATION_CACHE_BASE_ADDRESS_OFFSET, 0);
+			write_u32(permutation + SOUND_PERMUTATION_CACHE_TAG_INDEX_OFFSET, handle);
+			write_u32(permutation + SOUND_PERMUTATION_RUNTIME_TAG_INDEX_OFFSET, handle);
+			if (permutation_compression != SOUND_COMPRESSION_NONE && permutation_compression != SOUND_COMPRESSION_XBOX_ADPCM)
+			{
+				decodable = 0;
+			}
+		}
+	}
+	if (!decodable)
+	{
+		write_u32(sound + SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_COUNT_OFFSET, 0);
+		report->sounds_undecodable++;
+	}
+
+	return;
+}
+
+/* A weapon's four exported functions: Halo PC has two inputs this build has
+not, primary and secondary firing on (17 and 18, Invader's weapon.json),
+after its primary and secondary firing, which they are made. */
+#define WEAPON_GROUP_TAG 'weap'
+#define WEAPON_BYTES 0x508
+#define WEAPON_FUNCTION_MODES_OFFSET 0x330
+#define WEAPON_FUNCTION_MODE_COUNT 4
+#define WEAPON_FUNCTION_PRIMARY_FIRING 15
+#define WEAPON_FUNCTION_PRIMARY_FIRING_ON 17
+#define WEAPON_FUNCTION_SECONDARY_FIRING_ON 18
+
+static void weapon_functions_convert(
+	uint8_t *weapon,
+	struct custom_edition_conversion_report *report)
+{
+	int index;
+
+	for (index = 0; index < WEAPON_FUNCTION_MODE_COUNT; index++)
+	{
+		uint8_t *mode = weapon + WEAPON_FUNCTION_MODES_OFFSET + index * 2;
+		int16_t value = read_s16(mode);
+
+		if (value == WEAPON_FUNCTION_PRIMARY_FIRING_ON || value == WEAPON_FUNCTION_SECONDARY_FIRING_ON)
+		{
+			write_u16(mode, (uint16_t)(value - WEAPON_FUNCTION_PRIMARY_FIRING_ON + WEAPON_FUNCTION_PRIMARY_FIRING));
+			report->weapon_functions_converted++;
+		}
+	}
+
+	return;
+}
+
+/* Object overlays of the animation graph at `graph_offset` that name an
+animation the graph does not have are made to name none, which the game
+skips (objects.c, object_compute_node_matrices). Maps built with the editing
+kit can have them; Custom Edition reads past the graph's animations there,
+and this build asserts. */
+static void animation_graph_overlays_repair(
+	struct load_state const *state,
+	uint32_t graph_offset,
+	struct custom_edition_conversion_report *report)
+{
+	uint8_t const *graph = state->tag_cache + graph_offset;
+	int32_t animation_count = read_s32(graph + ANIMATION_GRAPH_ANIMATIONS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+	int32_t overlay_count;
+	uint32_t overlays_offset;
+	int32_t overlay_index;
+
+	if (!loaded_block_get(
+		graph + ANIMATION_GRAPH_OBJECT_OVERLAYS_OFFSET,
+		CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+		state->used_bytes,
+		ANIMATION_GRAPH_OBJECT_OVERLAY_BYTES,
+		&overlay_count,
+		&overlays_offset))
+	{
+		return;
+	}
+	for (overlay_index = 0; overlay_index < overlay_count; overlay_index++)
+	{
+		uint8_t *overlay = state->tag_cache + overlays_offset + (uint32_t)overlay_index * ANIMATION_GRAPH_OBJECT_OVERLAY_BYTES;
+		int16_t animation_index = read_s16(overlay + ANIMATION_GRAPH_OBJECT_OVERLAY_ANIMATION_INDEX_OFFSET);
+
+		if (animation_index != NO_BLOCK_INDEX && (animation_index < 0 || animation_index >= animation_count))
+		{
+			write_u16(overlay + ANIMATION_GRAPH_OBJECT_OVERLAY_ANIMATION_INDEX_OFFSET, (uint16_t)NO_BLOCK_INDEX);
+			report->animation_overlays_disabled++;
+		}
+	}
+
+	return;
+}
+
+/* Repairs a model's or animation graph's node tree (the nodes block at
+`block`). The game walks the tree from node 0 by next sibling and first child,
+so a link that loops back never ends and one past the nodes reads past the
+array. Some Custom Edition maps have both (a sibling link back to the pelvis,
+parents off by 256). Links past the nodes and links to a node already reached
+are cut; a parent past the nodes becomes the parent found in the walk. */
+static void node_links_repair(
+	struct load_state const *state,
+	uint8_t const *block,
+	uint32_t node_bytes,
+	struct custom_edition_conversion_report *report)
+{
+	int32_t node_count;
+	uint32_t nodes_offset;
+	uint8_t reached[MAXIMUM_REPAIRED_NODES];
+	int16_t parents[MAXIMUM_REPAIRED_NODES];
+	int16_t queue[MAXIMUM_REPAIRED_NODES];
+	int32_t read_index = 0, write_index = 0, index;
+
+	if (!loaded_block_get(block, CUSTOM_EDITION_TAG_CACHE_ADDRESS, state->used_bytes, node_bytes,
+			&node_count, &nodes_offset) ||
+		node_count <= 0 || node_count > MAXIMUM_REPAIRED_NODES)
+	{
+		return;
+	}
+	for (index = 0; index < node_count; index++)
+	{
+		uint8_t *links = state->tag_cache + nodes_offset + (uint32_t)index * node_bytes + NODE_LINKS_OFFSET;
+		int link;
+
+		for (link = 0; link < 2; link++)
+		{
+			int16_t linked = read_s16(links + link * 2);
+
+			if (linked != NO_BLOCK_INDEX && (linked < 0 || linked >= node_count))
+			{
+				write_u16(links + link * 2, (uint16_t)NO_BLOCK_INDEX);
+				report->node_links_cut++;
+			}
+		}
+	}
+	memset(reached, 0, sizeof(reached));
+	reached[0] = 1;
+	parents[0] = NO_BLOCK_INDEX;
+	queue[write_index++] = 0;
+	while (read_index < write_index)
+	{
+		int16_t node_index = queue[read_index++];
+		uint8_t *links = state->tag_cache + nodes_offset + (uint32_t)node_index * node_bytes + NODE_LINKS_OFFSET;
+		int link;
+
+		/* link 0 is the next sibling (same parent), link 1 the first child */
+		for (link = 0; link < 2; link++)
+		{
+			int16_t linked = read_s16(links + link * 2);
+
+			if (linked == NO_BLOCK_INDEX)
+				continue;
+			if (reached[linked])
+			{
+				write_u16(links + link * 2, (uint16_t)NO_BLOCK_INDEX);
+				report->node_links_cut++;
+				continue;
+			}
+			reached[linked] = 1;
+			parents[linked] = link ? node_index : parents[node_index];
+			queue[write_index++] = linked;
+		}
+	}
+	for (index = 0; index < node_count; index++)
+	{
+		uint8_t *parent = state->tag_cache + nodes_offset + (uint32_t)index * node_bytes + NODE_LINKS_OFFSET + 4;
+		int16_t parent_index = read_s16(parent);
+
+		if (parent_index != NO_BLOCK_INDEX && (parent_index < 0 || parent_index >= node_count))
+		{
+			write_u16(parent, (uint16_t)(reached[index] ? parents[index] : NO_BLOCK_INDEX));
+			report->node_links_cut++;
+		}
+	}
+}
+
+/* the overlays block of the meter element at meter: Halo PC's minimum
+alpha, made an empty block */
+static void hud_meter_overlays_clear(
+	uint8_t *meter,
+	struct custom_edition_conversion_report *report)
+{
+	uint8_t *block = meter + HUD_METER_OVERLAYS_OFFSET;
+
+	if (read_s32(block + TAG_BLOCK_COUNT_OFFSET) || read_u32(block + TAG_BLOCK_ADDRESS_OFFSET) ||
+		read_u32(block + TAG_BLOCK_DEFINITION_OFFSET))
+	{
+		memset(block, 0, TAG_BLOCK_BYTES);
+		report->hud_meter_alphas_cleared++;
+	}
+
+	return;
+}
+
+/* every meter element of the HUD definition of group_tag at offset */
+static void hud_meters_convert(
+	struct load_state const *state,
+	uint32_t group_tag,
+	uint32_t offset,
+	struct custom_edition_conversion_report *report)
+{
+	uint8_t *definition = state->tag_cache + offset;
+	int32_t count;
+	uint32_t elements_offset;
+	int32_t index;
+
+	switch (group_tag)
+	{
+	case UNIT_HUD_INTERFACE_GROUP_TAG:
+		hud_meter_overlays_clear(definition + UNIT_HUD_INTERFACE_SHIELD_METER_OFFSET, report);
+		hud_meter_overlays_clear(definition + UNIT_HUD_INTERFACE_HEALTH_METER_OFFSET, report);
+		if (loaded_block_get(definition + UNIT_HUD_INTERFACE_AUXILIARY_METERS_OFFSET, CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes, UNIT_HUD_INTERFACE_AUXILIARY_METER_BYTES, &count, &elements_offset))
+		{
+			for (index = 0; index < count; index++)
+			{
+				hud_meter_overlays_clear(state->tag_cache + elements_offset +
+					(uint32_t)index * UNIT_HUD_INTERFACE_AUXILIARY_METER_BYTES + UNIT_HUD_INTERFACE_AUXILIARY_METER_METER_OFFSET,
+					report);
+			}
+		}
+		break;
+	case WEAPON_HUD_INTERFACE_GROUP_TAG:
+		if (loaded_block_get(definition + WEAPON_HUD_INTERFACE_METERS_OFFSET, CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes, WEAPON_HUD_STATIC_OR_METER_BYTES, &count, &elements_offset))
+		{
+			for (index = 0; index < count; index++)
+			{
+				hud_meter_overlays_clear(state->tag_cache + elements_offset +
+					(uint32_t)index * WEAPON_HUD_STATIC_OR_METER_BYTES + WEAPON_HUD_ELEMENT_PLACEMENT_OFFSET, report);
+			}
+		}
+		break;
+	default:
+		break;
+	}
+
+	return;
+}
+
+/* Halo PC draws a HUD element whose placement has the high resolution scale
+flag at half the size of its bitmap, and Custom Edition's HUD bitmaps are
+made for that: in Blood Gulch every flagged element draws a bitmap twice the
+size of the one its Xbox counterpart draws, and every other element one of
+the same size (docs/custom_edition_caches.md). A bitmap may ask the same of
+every element that draws it (hud_bitmap_halves_scale). This build has no
+such flags (hud_draw.c draws a bitmap at its size times the placement's
+scale), so the scale takes them in.
+
+Halo PC reads the placement's flag only on statics, meters and numbers, as
+Chimera found (adapted from Chimera, by SnowyMouse): crosshair and overlay
+items are halved by their bitmap's flags alone. A number keeps its flag,
+which hud_draw_numbers reads: its scale is not its digits'. */
+static void hud_placement_convert(
+	uint8_t *placement,
+	int bitmap_halves_scale,
+	struct custom_edition_conversion_report *report)
+{
+	uint16_t flags = read_u16(placement + HUD_PLACEMENT_SCALING_FLAGS_OFFSET);
+
+	if (flag_is_set(flags, HUD_SCALING_USE_HIGH_RESOLUTION_SCALE_BIT) || bitmap_halves_scale)
+	{
+		write_f32(placement + HUD_PLACEMENT_WIDTH_SCALE_OFFSET, read_f32(placement + HUD_PLACEMENT_WIDTH_SCALE_OFFSET) * 0.5f);
+		write_f32(placement + HUD_PLACEMENT_HEIGHT_SCALE_OFFSET, read_f32(placement + HUD_PLACEMENT_HEIGHT_SCALE_OFFSET) * 0.5f);
+		write_u16(
+			placement + HUD_PLACEMENT_SCALING_FLAGS_OFFSET,
+			(uint16_t)(flags & ~(1U << HUD_SCALING_USE_HIGH_RESOLUTION_SCALE_BIT)));
+		report->hud_placements_rescaled++;
+	}
+
+	return;
+}
+
+/* whether the bitmap a HUD element draws (its tag reference) has Halo PC's
+half HUD scale or force HUD high resolution scale flag */
+static int hud_bitmap_halves_scale(
+	struct load_state const *state,
+	uint8_t const *reference)
+{
+	int32_t tag_count;
+	uint8_t const *instances = loaded_tag_instances(state, &tag_count);
+	int32_t handle = read_s32(reference + TAG_REFERENCE_INDEX_OFFSET);
+	uint8_t const *instance;
+	uint32_t offset;
+	uint16_t flags;
+
+	if (!instances || handle == NO_TAG_INDEX || ((uint32_t)handle & ABSOLUTE_INDEX_MASK) >= (uint32_t)tag_count)
+	{
+		return 0;
+	}
+	instance = instances + ((uint32_t)handle & ABSOLUTE_INDEX_MASK) * TAG_INSTANCE_BYTES;
+	if (read_u32(instance + TAG_INSTANCE_GROUP_OFFSET) != BITMAP_GROUP_TAG ||
+		!tag_cache_offset(state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), BITMAP_GROUP_BYTES, &offset))
+	{
+		return 0;
+	}
+	flags = read_u16(state->tag_cache + offset + BITMAP_GROUP_FLAGS_OFFSET);
+
+	return flag_is_set(flags, BITMAP_HALF_HUD_SCALE_BIT) || flag_is_set(flags, BITMAP_FORCE_HUD_HIGH_RESOLUTION_SCALE_BIT);
+}
+
+/* the placement at `placement_offset` in each element of the block at
+`block`: each drawing the bitmap `bitmap_offset` bytes after its placement
+(NO_HUD_BITMAP: none of its own) */
+static void hud_walk_block(
+	struct custom_edition_hud_walk const *walk,
+	uint8_t const *block,
+	uint32_t element_bytes,
+	uint32_t placement_offset,
+	int32_t bitmap_offset)
+{
+	int32_t element_count;
+	uint8_t *elements = walk->block_elements(walk->context, block, element_bytes, &element_count);
+	int32_t element_index;
+
+	for (element_index = 0; elements && element_index < element_count; element_index++)
+	{
+		uint8_t *placement = elements + (uint32_t)element_index * element_bytes + placement_offset;
+
+		walk->placement(walk->context, placement, bitmap_offset != NO_HUD_BITMAP ? placement + bitmap_offset : NULL, 0);
+	}
+
+	return;
+}
+
+/* the items of the block at `block`, of `item_bytes` each starting with its
+placement, all drawing the bitmap `bitmap` names */
+static void hud_walk_items(
+	struct custom_edition_hud_walk const *walk,
+	uint8_t const *block,
+	uint32_t item_bytes,
+	uint8_t const *bitmap)
+{
+	int32_t item_count;
+	uint8_t *items = walk->block_elements(walk->context, block, item_bytes, &item_count);
+	int32_t item_index;
+
+	for (item_index = 0; items && item_index < item_count; item_index++)
+	{
+		walk->placement(walk->context, items + (uint32_t)item_index * item_bytes, bitmap, 1);
+	}
+
+	return;
+}
+
+/* the items of each weapon HUD crosshair or overlay in the block at `block` */
+static void hud_walk_weapon_items(
+	struct custom_edition_hud_walk const *walk,
+	uint8_t const *block,
+	uint32_t item_bytes)
+{
+	int32_t element_count;
+	uint8_t *elements = walk->block_elements(walk->context, block, WEAPON_HUD_CROSSHAIRS_OR_OVERLAYS_BYTES,
+		&element_count);
+	int32_t element_index;
+
+	for (element_index = 0; elements && element_index < element_count; element_index++)
+	{
+		uint8_t const *element = elements + (uint32_t)element_index * WEAPON_HUD_CROSSHAIRS_OR_OVERLAYS_BYTES;
+
+		hud_walk_items(walk, element + WEAPON_HUD_ITEMS_OFFSET, item_bytes,
+			element + WEAPON_HUD_CROSSHAIRS_OR_OVERLAYS_BITMAP_OFFSET);
+	}
+
+	return;
+}
+
+uint32_t custom_edition_hud_definition_bytes(
+	uint32_t group_tag)
+{
+	switch (group_tag)
+	{
+	case UNIT_HUD_INTERFACE_GROUP_TAG:
+		return UNIT_HUD_INTERFACE_BYTES;
+	case WEAPON_HUD_INTERFACE_GROUP_TAG:
+		return WEAPON_HUD_INTERFACE_BYTES;
+	case GRENADE_HUD_INTERFACE_GROUP_TAG:
+		return GRENADE_HUD_INTERFACE_BYTES;
+	case HUD_GLOBALS_GROUP_TAG:
+		return HUD_GLOBALS_BYTES;
+	default:
+		return 0;
+	}
+}
+
+void custom_edition_hud_placements_walk(
+	uint8_t *definition,
+	uint32_t group_tag,
+	struct custom_edition_hud_walk const *walk)
+{
+	size_t index;
+
+	switch (group_tag)
+	{
+	case UNIT_HUD_INTERFACE_GROUP_TAG:
+		for (index = 0; index < sizeof(unit_hud_interface_elements) / sizeof(unit_hud_interface_elements[0]); index++)
+		{
+			uint8_t *placement = definition + unit_hud_interface_elements[index];
+
+			walk->placement(walk->context, placement, placement + HUD_ELEMENT_BITMAP_OFFSET, 0);
+		}
+		walk->placement(walk->context, definition + UNIT_HUD_INTERFACE_BLIPS_OFFSET, NULL, 0);
+		hud_walk_block(walk, definition + UNIT_HUD_INTERFACE_AUXILIARY_OVERLAYS_OFFSET,
+			UNIT_HUD_INTERFACE_AUXILIARY_OVERLAY_BYTES, 0, HUD_ELEMENT_BITMAP_OFFSET);
+		hud_walk_block(walk, definition + UNIT_HUD_INTERFACE_AUXILIARY_METERS_OFFSET,
+			UNIT_HUD_INTERFACE_AUXILIARY_METER_BYTES, UNIT_HUD_INTERFACE_AUXILIARY_METER_BACKGROUND_OFFSET,
+			HUD_ELEMENT_BITMAP_OFFSET);
+		hud_walk_block(walk, definition + UNIT_HUD_INTERFACE_AUXILIARY_METERS_OFFSET,
+			UNIT_HUD_INTERFACE_AUXILIARY_METER_BYTES, UNIT_HUD_INTERFACE_AUXILIARY_METER_METER_OFFSET,
+			HUD_ELEMENT_BITMAP_OFFSET);
+		break;
+	case WEAPON_HUD_INTERFACE_GROUP_TAG:
+		hud_walk_block(walk, definition + WEAPON_HUD_INTERFACE_STATICS_OFFSET,
+			WEAPON_HUD_STATIC_OR_METER_BYTES, WEAPON_HUD_ELEMENT_PLACEMENT_OFFSET, HUD_ELEMENT_BITMAP_OFFSET);
+		hud_walk_block(walk, definition + WEAPON_HUD_INTERFACE_METERS_OFFSET,
+			WEAPON_HUD_STATIC_OR_METER_BYTES, WEAPON_HUD_ELEMENT_PLACEMENT_OFFSET, HUD_ELEMENT_BITMAP_OFFSET);
+		hud_walk_weapon_items(walk, definition + WEAPON_HUD_INTERFACE_CROSSHAIRS_OFFSET, WEAPON_HUD_CROSSHAIR_ITEM_BYTES);
+		hud_walk_weapon_items(walk, definition + WEAPON_HUD_INTERFACE_OVERLAYS_OFFSET, WEAPON_HUD_OVERLAY_ITEM_BYTES);
+		break;
+	case GRENADE_HUD_INTERFACE_GROUP_TAG:
+		for (index = 0; index < sizeof(grenade_hud_interface_elements) / sizeof(grenade_hud_interface_elements[0]); index++)
+		{
+			uint8_t *placement = definition + grenade_hud_interface_elements[index];
+
+			walk->placement(walk->context, placement, placement + HUD_ELEMENT_BITMAP_OFFSET, 0);
+		}
+		hud_walk_items(walk, definition + GRENADE_HUD_INTERFACE_OVERLAY_ITEMS_OFFSET, WEAPON_HUD_OVERLAY_ITEM_BYTES,
+			definition + GRENADE_HUD_INTERFACE_OVERLAY_BITMAP_OFFSET);
+		break;
+	case HUD_GLOBALS_GROUP_TAG:
+		walk->placement(walk->context, definition + HUD_GLOBALS_MESSAGING_PLACEMENT_OFFSET, NULL, 0);
+		break;
+	default:
+		break;
+	}
+
+	return;
+}
+
+/* what hud_placements_convert walks with */
+struct hud_conversion
+{
+	struct load_state const *state;
+	struct custom_edition_conversion_report *report;
+};
+
+static uint8_t *hud_conversion_block_elements(
+	void *context,
+	uint8_t const *block,
+	uint32_t element_bytes,
+	int32_t *count)
+{
+	struct hud_conversion const *conversion = context;
+	uint32_t elements_offset;
+
+	if (!loaded_block_get(block, CUSTOM_EDITION_TAG_CACHE_ADDRESS, conversion->state->used_bytes, element_bytes, count,
+		&elements_offset) || !*count)
+	{
+		return NULL;
+	}
+
+	return conversion->state->tag_cache + elements_offset;
+}
+
+/* an element's placement halved where Halo PC halves it; a crosshair's or
+overlay's item's by its bitmap's flags alone (hud_placement_convert) */
+static void hud_conversion_placement(
+	void *context,
+	uint8_t *placement,
+	uint8_t const *bitmap,
+	int items)
+{
+	struct hud_conversion const *conversion = context;
+	int bitmap_halves_scale = bitmap && hud_bitmap_halves_scale(conversion->state, bitmap);
+
+	if (items)
+	{
+		if (bitmap_halves_scale)
+			hud_placement_convert(placement, 1, conversion->report);
+	}
+	else
+	{
+		hud_placement_convert(placement, bitmap_halves_scale, conversion->report);
+	}
+
+	return;
+}
+
+/* every placement of the HUD definition of group `group_tag` at `offset` */
+static void hud_placements_convert(
+	struct load_state const *state,
+	uint32_t group_tag,
+	uint32_t offset,
+	struct custom_edition_conversion_report *report)
+{
+	struct hud_conversion conversion;
+	struct custom_edition_hud_walk walk;
+
+	conversion.state = state;
+	conversion.report = report;
+	walk.block_elements = hud_conversion_block_elements;
+	walk.placement = hud_conversion_placement;
+	walk.context = &conversion;
+	custom_edition_hud_placements_walk(state->tag_cache + offset, group_tag, &walk);
+
+	return;
+}
+
+/* Halo PC's hint that a key shows the score names the key where it reads
+"%s" in quotes. This build copies the hint as it is, so the Xbox button it
+reads for the score takes the place of the placeholder and its quotes: BACK,
+which the native builds read from F1 and the controller's Back button
+(port/linux/src/xinput_sdl.c). */
+static void multiplayer_score_hint_convert(
+	struct load_state const *state,
+	uint32_t string_list_offset,
+	struct custom_edition_conversion_report *report)
+{
+	int32_t string_count;
+	uint32_t strings_offset;
+	uint8_t const *string;
+	int32_t string_bytes;
+	uint32_t text_offset;
+	uint32_t character_index;
+
+	if (!loaded_block_get(
+			state->tag_cache + string_list_offset + UNICODE_STRING_LIST_STRINGS_OFFSET,
+			CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes,
+			TAG_DATA_BYTES,
+			&string_count,
+			&strings_offset) ||
+		string_count <= MULTIPLAYER_GAME_TEXT_SCORE_HINT_INDEX)
+	{
+		return;
+	}
+	string = state->tag_cache + strings_offset + MULTIPLAYER_GAME_TEXT_SCORE_HINT_INDEX * TAG_DATA_BYTES;
+	string_bytes = read_s32(string + TAG_DATA_SIZE_OFFSET);
+	if (string_bytes <= 0 ||
+		!tag_cache_offset(state, read_u32(string + TAG_DATA_ADDRESS_OFFSET), (uint32_t)string_bytes, &text_offset))
+	{
+		return;
+	}
+	for (character_index = 0;
+		character_index + SCORE_KEY_PLACEHOLDER_CHARACTERS <= (uint32_t)string_bytes / sizeof(uint16_t);
+		character_index++)
+	{
+		uint8_t *text = state->tag_cache + text_offset + character_index * sizeof(uint16_t);
+		int placeholder_index = 0;
+
+		while (placeholder_index < SCORE_KEY_PLACEHOLDER_CHARACTERS &&
+			read_u16(text + placeholder_index * sizeof(uint16_t)) == score_key_placeholder[placeholder_index])
+		{
+			placeholder_index++;
+		}
+		if (placeholder_index == SCORE_KEY_PLACEHOLDER_CHARACTERS)
+		{
+			for (placeholder_index = 0; placeholder_index < SCORE_KEY_PLACEHOLDER_CHARACTERS; placeholder_index++)
+			{
+				write_u16(text + placeholder_index * sizeof(uint16_t), score_button_name[placeholder_index]);
+			}
+			report->score_hint_converted = 1;
+			return;
+		}
+	}
+
+	return;
+}
+
+/* Halo PC's widgets run its own functions besides the Xbox's, numbered past
+them, which custom_edition_menu.c answers for the map's own widgets. The
+port gives some a number of its own instead (custom_edition_widget_renumber_set:
+a custom campaign's ui.map), as it does the game data inputs past the Xbox's
+41; the rest are left as the map has them. */
+static custom_edition_widget_renumber_proc widget_event_function_renumber;
+static custom_edition_widget_renumber_proc widget_game_data_input_renumber;
+
+void custom_edition_widget_renumber_set(
+	custom_edition_widget_renumber_proc event_function,
+	custom_edition_widget_renumber_proc game_data_input)
+{
+	widget_event_function_renumber = event_function;
+	widget_game_data_input_renumber = game_data_input;
+}
+
+static void widget_pc_functions_renumber(
+	struct load_state const *state,
+	uint32_t widget_offset,
+	char const *map_name,
+	struct custom_edition_conversion_report *report)
+{
+	int32_t handler_count;
+	uint32_t handlers_offset;
+	int32_t handler_index;
+	int32_t input_count;
+	uint32_t inputs_offset;
+	int32_t input_index;
+
+	if (widget_event_function_renumber &&
+		loaded_block_get(
+			state->tag_cache + widget_offset + UI_WIDGET_EVENT_HANDLERS_OFFSET,
+			CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes,
+			UI_WIDGET_EVENT_HANDLER_BYTES,
+			&handler_count,
+			&handlers_offset))
+	{
+		for (handler_index = 0; handler_index < handler_count; handler_index++)
+		{
+			uint8_t *handler = state->tag_cache + handlers_offset + (uint32_t)handler_index * UI_WIDGET_EVENT_HANDLER_BYTES;
+			uint32_t flags = read_u32(handler + UI_WIDGET_EVENT_HANDLER_FLAGS_OFFSET);
+			int16_t function = read_s16(handler + UI_WIDGET_EVENT_HANDLER_FUNCTION_OFFSET);
+			long renumbered;
+
+			if (!(flags & UI_WIDGET_EVENT_HANDLER_RUN_FUNCTION_FLAG) || function < XBOX_WIDGET_FUNCTION_COUNT)
+				continue;
+			renumbered = widget_event_function_renumber(map_name, function);
+			if (renumbered >= 0 && renumbered <= INT16_MAX)
+			{
+				write_u16(handler + UI_WIDGET_EVENT_HANDLER_FUNCTION_OFFSET, (uint16_t)renumbered);
+				report->widget_functions_renumbered++;
+			}
+		}
+	}
+	if (widget_game_data_input_renumber &&
+		loaded_block_get(
+			state->tag_cache + widget_offset + UI_WIDGET_GAME_DATA_INPUTS_OFFSET,
+			CUSTOM_EDITION_TAG_CACHE_ADDRESS,
+			state->used_bytes,
+			UI_WIDGET_GAME_DATA_INPUT_BYTES,
+			&input_count,
+			&inputs_offset))
+	{
+		for (input_index = 0; input_index < input_count; input_index++)
+		{
+			uint8_t *input = state->tag_cache + inputs_offset + (uint32_t)input_index * UI_WIDGET_GAME_DATA_INPUT_BYTES;
+			int16_t function = read_s16(input);
+			long renumbered;
+
+			if (function < XBOX_GAME_DATA_INPUT_COUNT)
+				continue;
+			renumbered = widget_game_data_input_renumber(map_name, function);
+			if (renumbered >= 0 && renumbered <= INT16_MAX)
+			{
+				write_u16(input, (uint16_t)renumbered);
+				report->widget_inputs_renumbered++;
+			}
+		}
+	}
+
+	return;
+}
+
+/* ---------- Halo PC behaviours */
+
+#define BEHAVIOUR(name) (1U << _custom_edition_behaviour_##name)
+
+static struct custom_edition_behaviour_map
+{
+	char const *map_name;
+	uint32_t tags_checksum;
+	uint32_t behaviours;
+} const custom_edition_behaviour_maps[] =
+{
+#include "custom_edition_behaviours.inc"
+	/* Locally verified HUD data; not part of Chimera's generated list. */
+	{ "bigass_open_v1.1", 0xD2BC19F7, BEHAVIOUR(hud_number_scale) | BEHAVIOUR(xbox_ammo_meter_channels) },
+};
+
+#undef BEHAVIOUR
+
+static char const *const custom_edition_behaviour_names[NUMBER_OF_CUSTOM_EDITION_BEHAVIOURS] =
+{
+	"gearbox_chicago_multiply",
+	"gearbox_meters",
+	"gearbox_multitexture_blend_modes",
+	"alternate_bump_attenuation",
+	"gearbox_bump_attenuation",
+	"invert_detail_after_reflection",
+	"embedded_lua",
+	"hud_number_scale",
+	"disable_bitmap_hud_scale_flags",
+	"old_widescreen_fix",
+	"gearbox_shader_environment_types",
+	"block_multitexture_overlays",
+	"xbox_ammo_meter_channels",
+};
+
+/* the behaviours the map named `map_name` relies on, found as Chimera finds
+them: by its name in lower case and its tag data checksum */
+static uint32_t custom_edition_behaviours_find(
+	char const *map_name,
+	uint32_t tags_checksum)
+{
+	char name[CACHE_FILE_STRING_BYTES];
+	size_t index;
+
+	for (index = 0; index + 1 < sizeof(name) && map_name[index]; index++)
+	{
+		char character = map_name[index];
+
+		name[index] = (char)(character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character);
+	}
+	name[index] = 0;
+	for (index = 0; index < sizeof(custom_edition_behaviour_maps) / sizeof(custom_edition_behaviour_maps[0]); index++)
+	{
+		struct custom_edition_behaviour_map const *map = &custom_edition_behaviour_maps[index];
+
+		if (map->tags_checksum == tags_checksum && !strcmp(map->map_name, name))
+			return map->behaviours;
+	}
+
+	return 0;
+}
+
+/* disable_bitmap_hud_scale_flags: every bitmap's Halo PC HUD scale flags
+cleared, before the HUD placements are converted by them */
+static void bitmap_hud_scale_flags_clear(
+	struct load_state const *state)
+{
+	uint32_t const scale_flags = 1U << BITMAP_HALF_HUD_SCALE_BIT | 1U << BITMAP_FORCE_HUD_HIGH_RESOLUTION_SCALE_BIT;
+	int32_t tag_index = NO_TAG_INDEX;
+	uint8_t *bitmap;
+
+	while ((bitmap = custom_edition_cache_tag_next(
+		state->tag_cache, state->used_bytes, BITMAP_GROUP_TAG, BITMAP_GROUP_BYTES, &tag_index)) != NULL)
+	{
+		write_u16(bitmap + BITMAP_GROUP_FLAGS_OFFSET,
+			(uint16_t)(read_u16(bitmap + BITMAP_GROUP_FLAGS_OFFSET) & ~scale_flags));
+	}
+
+	return;
+}
+
+/* hud_number_scale: the HUD digits' metrics halved, rounding up, and their
+bitmap given Halo PC's half HUD scale, so every number's digits are drawn
+at half size (adapted from Chimera, by SnowyMouse) */
+static void hud_digits_halve(
+	struct load_state const *state)
+{
+	int32_t tag_index = NO_TAG_INDEX;
+	uint8_t *globals = custom_edition_cache_tag_next(state->tag_cache, state->used_bytes, GLOBALS_GROUP_TAG,
+		GLOBALS_INTERFACE_BITMAPS_OFFSET + TAG_BLOCK_BYTES, &tag_index);
+	uint8_t *interface_bitmaps = globals ?
+		custom_edition_cache_block_element(state->tag_cache, state->used_bytes,
+			globals + GLOBALS_INTERFACE_BITMAPS_OFFSET, 0, INTERFACE_BITMAPS_HUD_DIGITS_OFFSET + TAG_REFERENCE_BYTES) :
+		NULL;
+	uint8_t *digits = interface_bitmaps ?
+		custom_edition_cache_tag_get(state->tag_cache, state->used_bytes,
+			read_u32(interface_bitmaps + INTERFACE_BITMAPS_HUD_DIGITS_OFFSET + TAG_REFERENCE_INDEX_OFFSET),
+			HUD_NUMBER_GROUP_TAG, HUD_NUMBER_BYTES) :
+		NULL;
+	uint8_t *bitmap;
+	int metric;
+
+	if (!digits)
+	{
+		return;
+	}
+	for (metric = 0; metric < HUD_NUMBER_METRIC_COUNT; metric++)
+	{
+		int value = (int8_t)digits[HUD_NUMBER_METRICS_OFFSET + metric];
+
+		digits[HUD_NUMBER_METRICS_OFFSET + metric] = (uint8_t)(value >= 0 ? (value + 1) / 2 : value / 2);
+	}
+	bitmap = custom_edition_cache_tag_get(state->tag_cache, state->used_bytes,
+		read_u32(digits + TAG_REFERENCE_INDEX_OFFSET), BITMAP_GROUP_TAG, BITMAP_GROUP_BYTES);
+	if (bitmap)
+	{
+		write_u16(bitmap + BITMAP_GROUP_FLAGS_OFFSET,
+			(uint16_t)(read_u16(bitmap + BITMAP_GROUP_FLAGS_OFFSET) | 1U << BITMAP_HALF_HUD_SCALE_BIT));
+	}
+
+	return;
+}
+
+char const *custom_edition_behaviour_name(
+	short behaviour)
+{
+	return behaviour >= 0 && behaviour < NUMBER_OF_CUSTOM_EDITION_BEHAVIOURS ?
+		custom_edition_behaviour_names[behaviour] :
+		"unknown";
+}
+
+enum cache_file_status custom_edition_cache_convert(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	char const *map_name,
+	struct custom_edition_conversion_report *report)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	int32_t tag_count;
+	int32_t tag_index;
+
+	memset(report, 0, sizeof(*report));
+	report->problem_tag_index = NO_TAG_INDEX;
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances)
+	{
+		return _cache_file_status_bad_tag_instances_range;
+	}
+	report->behaviours = custom_edition_behaviours_find(map_name, read_u32(tag_cache + TAG_INDEX_CHECKSUM_OFFSET));
+	if (flag_is_set(report->behaviours, _custom_edition_behaviour_disable_bitmap_hud_scale_flags))
+	{
+		bitmap_hud_scale_flags_clear(&state);
+	}
+	if (flag_is_set(report->behaviours, _custom_edition_behaviour_hud_number_scale))
+	{
+		hud_digits_halve(&state);
+	}
+	for (tag_index = 0; tag_index < tag_count; tag_index++)
+	{
+		uint8_t const *instance = instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES;
+		uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		struct shader_group_type const *shader_type = shader_group_type_get(group_tag);
+		uint32_t offset;
+
+		if (group_tag == SHADER_MODEL_GROUP_TAG &&
+			flag_is_set(report->behaviours, _custom_edition_behaviour_invert_detail_after_reflection) &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), SHADER_MODEL_FLAGS_OFFSET + 2, &offset))
+		{
+			write_u16(tag_cache + offset + SHADER_MODEL_FLAGS_OFFSET,
+				(uint16_t)(read_u16(tag_cache + offset + SHADER_MODEL_FLAGS_OFFSET) ^ 1U << SHADER_MODEL_DETAIL_AFTER_REFLECTION_BIT));
+		}
+
+		if (group_tag == BITMAP_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), BITMAP_GROUP_BYTES, &offset))
+		{
+			bitmaps_prepare(&state, offset, read_u32(instance + TAG_INSTANCE_HANDLE_OFFSET), report);
+		}
+		if (group_tag == WEAPON_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), WEAPON_BYTES, &offset))
+		{
+			weapon_functions_convert(tag_cache + offset, report);
+		}
+		if (group_tag == ANIMATION_GRAPH_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), ANIMATION_GRAPH_BYTES, &offset))
+		{
+			animation_graph_overlays_repair(&state, offset, report);
+			node_links_repair(&state, state.tag_cache + offset + ANIMATION_GRAPH_NODES_OFFSET, ANIMATION_GRAPH_NODE_BYTES,
+				report);
+		}
+		if (group_tag == GBXMODEL_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), GBXMODEL_BYTES, &offset))
+		{
+			node_links_repair(&state, state.tag_cache + offset + GBXMODEL_NODES_OFFSET, GBXMODEL_NODE_BYTES, report);
+		}
+		if (group_tag == SOUND_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), SOUND_DEFINITION_BYTES, &offset))
+		{
+			sound_prepare(&state, offset, read_u32(instance + TAG_INSTANCE_HANDLE_OFFSET), report);
+		}
+		if (custom_edition_hud_definition_bytes(group_tag) &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET),
+				custom_edition_hud_definition_bytes(group_tag), &offset))
+		{
+			hud_placements_convert(&state, group_tag, offset, report);
+			hud_meters_convert(&state, group_tag, offset, report);
+		}
+		if (group_tag == UNICODE_STRING_LIST_GROUP_TAG &&
+			!strcmp(custom_edition_cache_tag_name(tag_cache, loaded_bytes, tag_index), MULTIPLAYER_GAME_TEXT_NAME) &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), UNICODE_STRING_LIST_BYTES, &offset))
+		{
+			multiplayer_score_hint_convert(&state, offset, report);
+		}
+		if (group_tag == UI_WIDGET_DEFINITION_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), UI_WIDGET_DEFINITION_BYTES, &offset))
+		{
+			widget_pc_functions_renumber(&state, offset, map_name, report);
+		}
+		if (!shader_type)
+		{
+			continue;
+		}
+		if (!read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET))
+		{
+			continue;
+		}
+		if (!tag_cache_offset(
+				&state,
+				read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET),
+				group_tag == TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG ? TRANSPARENT_CHICAGO_EXTENDED_BYTES : SHADER_BYTES,
+				&offset))
+		{
+			report->problem_tag_index = tag_index;
+			return _cache_file_status_bad_shader_type;
+		}
+		/* (the group says what the shader is; a type field saying otherwise,
+		as map protection leaves them, is given the group's) */
+		if (read_s16(tag_cache + offset + SHADER_TYPE_OFFSET) != shader_type->custom_edition_type)
+		{
+			report->shaders_mistyped++;
+		}
+		write_u16(tag_cache + offset + SHADER_TYPE_OFFSET, (uint16_t)shader_type->type);
+		if (shader_type->type != shader_type->custom_edition_type)
+		{
+			report->shaders_retyped++;
+		}
+		if (group_tag == TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG)
+		{
+			transparent_chicago_extended_convert(tag_cache + offset);
+		}
+	}
+	report->chicago_extended_shaders = custom_edition_cache_tags_regroup(
+		tag_cache,
+		loaded_bytes,
+		TRANSPARENT_CHICAGO_EXTENDED_GROUP_TAG,
+		TRANSPARENT_CHICAGO_GROUP_TAG);
+
+	return _cache_file_status_ok;
+}
+
+void custom_edition_cache_combine_resource_offsets(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	uint32_t bitmaps_offset,
+	uint32_t sounds_offset)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	int32_t tag_count;
+	int32_t tag_index;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+	if (!instances)
+	{
+		return;
+	}
+	for (tag_index = 0; tag_index < tag_count; tag_index++)
+	{
+		uint8_t const *instance = instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES;
+		uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		uint32_t address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+		uint32_t tag_offset;
+
+		if (group_tag == BITMAP_GROUP_TAG && tag_cache_offset(&state, address, BITMAP_GROUP_BYTES, &tag_offset))
+		{
+			uint8_t const *bitmaps = tag_cache + tag_offset + BITMAP_GROUP_BITMAPS_OFFSET;
+			int32_t bitmap_count = read_s32(bitmaps + TAG_BLOCK_COUNT_OFFSET);
+			uint32_t bitmaps_block_offset;
+			int32_t bitmap_index;
+
+			if (bitmap_count <= 0 ||
+				(uint32_t)bitmap_count > UINT32_MAX / BITMAP_DATA_BYTES ||
+				!tag_cache_offset(
+					&state,
+					read_u32(bitmaps + TAG_BLOCK_ADDRESS_OFFSET),
+					(uint32_t)bitmap_count * BITMAP_DATA_BYTES,
+					&bitmaps_block_offset))
+			{
+				continue;
+			}
+			for (bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
+			{
+				uint8_t *bitmap = tag_cache + bitmaps_block_offset + (uint32_t)bitmap_index * BITMAP_DATA_BYTES;
+				uint16_t flags = read_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET);
+
+				if (flag_is_set(flags, BITMAP_DATA_IN_RESOURCE_MAP_BIT))
+				{
+					write_u32(
+						bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET,
+						read_u32(bitmap + BITMAP_DATA_PIXELS_OFFSET_OFFSET) + bitmaps_offset);
+					write_u16(bitmap + BITMAP_DATA_FLAGS_OFFSET, (uint16_t)(flags & ~(1U << BITMAP_DATA_IN_RESOURCE_MAP_BIT)));
+				}
+			}
+		}
+		else if (group_tag == SOUND_GROUP_TAG && tag_cache_offset(&state, address, SOUND_DEFINITION_BYTES, &tag_offset))
+		{
+			uint8_t const *pitch_ranges = tag_cache + tag_offset + SOUND_PITCH_RANGES_OFFSET;
+			int32_t pitch_range_count = read_s32(pitch_ranges + TAG_BLOCK_COUNT_OFFSET);
+			uint32_t pitch_ranges_offset;
+			int32_t pitch_range_index;
+
+			if (pitch_range_count <= 0 ||
+				(uint32_t)pitch_range_count > UINT32_MAX / SOUND_PITCH_RANGE_BYTES ||
+				!tag_cache_offset(
+					&state,
+					read_u32(pitch_ranges + TAG_BLOCK_ADDRESS_OFFSET),
+					(uint32_t)pitch_range_count * SOUND_PITCH_RANGE_BYTES,
+					&pitch_ranges_offset))
+			{
+				continue;
+			}
+			for (pitch_range_index = 0; pitch_range_index < pitch_range_count; pitch_range_index++)
+			{
+				uint8_t const *permutations = tag_cache + pitch_ranges_offset +
+					(uint32_t)pitch_range_index * SOUND_PITCH_RANGE_BYTES + SOUND_PITCH_RANGE_PERMUTATIONS_OFFSET;
+				int32_t permutation_count = read_s32(permutations + TAG_BLOCK_COUNT_OFFSET);
+				uint32_t permutations_offset;
+				int32_t permutation_index;
+
+				if (permutation_count <= 0 ||
+					(uint32_t)permutation_count > UINT32_MAX / SOUND_PERMUTATION_BYTES ||
+					!tag_cache_offset(
+						&state,
+						read_u32(permutations + TAG_BLOCK_ADDRESS_OFFSET),
+						(uint32_t)permutation_count * SOUND_PERMUTATION_BYTES,
+						&permutations_offset))
+				{
+					continue;
+				}
+				for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+				{
+					uint8_t *samples = tag_cache + permutations_offset +
+						(uint32_t)permutation_index * SOUND_PERMUTATION_BYTES + SOUND_PERMUTATION_SAMPLES_OFFSET;
+					uint32_t flags = read_u32(samples + TAG_DATA_FLAGS_OFFSET);
+
+					if (flag_is_set(flags, SOUND_SAMPLES_IN_RESOURCE_MAP_BIT))
+					{
+						write_u32(
+							samples + TAG_DATA_FILE_OFFSET_OFFSET,
+							read_u32(samples + TAG_DATA_FILE_OFFSET_OFFSET) + sounds_offset);
+						write_u32(samples + TAG_DATA_FLAGS_OFFSET, flags & ~(1UL << SOUND_SAMPLES_IN_RESOURCE_MAP_BIT));
+					}
+				}
+			}
+		}
+	}
+
+	return;
+}
