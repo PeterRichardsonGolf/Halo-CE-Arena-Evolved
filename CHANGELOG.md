@@ -16,6 +16,7 @@ release is 0.1.0-beta, a pre-release; the sections before it are dated.
 - TOURNAMENT: CONTINUE keeps player 2's profile. rc12 kept the controller and the vote, but the profile still came back as a
   guest's. WEAPON PACKS turned off is also put back after a TOURNAMENT game.
 - The in-game prompts on a keyboard name the key that is bound; they said "Unbound" for every action since 1.0.0-rc11.
+- A game started while "Generating data from your maps" still ran (a first launch) could crash as the map loaded.
 
 ### Known issues
 

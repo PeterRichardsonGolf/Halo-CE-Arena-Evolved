@@ -452,6 +452,12 @@ void debug_check_memory(
 	return;
 }
 
+/* port (Arena Evolved): the list of blocks is one for every thread, and threads beside the game's own allocate (tag_pack.c writes its packs
+while a map loads): each change of it is made under this lock. Bounded, as errors.c's: an assert raised under it may allocate */
+static volatile int debug_memory_locked;
+static void debug_memory_lock(void) { long spin; for (spin = 0; spin < 50000000 && __sync_lock_test_and_set(&debug_memory_locked, 1); spin++) ; }
+static void debug_memory_unlock(void) { __sync_lock_release(&debug_memory_locked); }
+
 void *debug_malloc(
 	unsigned int size,
 	boolean clear,
@@ -472,6 +478,7 @@ void *debug_malloc(
 	header = system_malloc(allocation_size);
 	if (header != NULL)
 	{
+		debug_memory_lock(); /* AE hook */
 		header->file = file;
 		header->signature = debug_memory_allocated_signature;
 		header->line = line;
@@ -480,6 +487,7 @@ void *debug_malloc(
 		*(unsigned long *)((byte *)(header + 1) + size) =
 			debug_memory_trailing_signature;
 		debug_memory_add_pointer(header);
+		debug_memory_unlock(); /* AE hook */
 
 		pointer = header + 1;
 		if (clear)
@@ -505,11 +513,13 @@ void *debug_malloc(
 #endif
 	if (pointer != NULL)
 	{
+		debug_memory_lock(); /* AE hook */
 		debug_memory_globals.current_heap_size += size;
 		if (debug_memory_globals.maximum_pointer_size < debug_memory_globals.current_heap_size)
 		{
 			debug_memory_globals.maximum_pointer_size = debug_memory_globals.current_heap_size;
 		}
+		debug_memory_unlock(); /* AE hook */
 	}
 
 	return pointer;
@@ -525,12 +535,14 @@ void debug_free(
 
 	if (!pointer) return; /* AE hook */
 	debug_check_memory_globals(file, line);
+	debug_memory_lock(); /* AE hook */
 	debug_check_pointer_header(header, file, line);
 	debug_check_pointer_overrun(pointer, file, line);
 
 	debug_memory_globals.current_heap_size -= header->size;
 	debug_memory_remove_pointer(header, file, line);
 	header->signature = debug_memory_disposed_signature;
+	debug_memory_unlock(); /* AE hook */
 	system_free(header);
 
 	return;
@@ -563,6 +575,7 @@ void *debug_realloc(
 	{
 		old_header = (struct debug_memory_header *)pointer - 1;
 
+		debug_memory_lock(); /* AE hook */
 		debug_check_pointer_header(old_header, file, line);
 		debug_check_pointer_overrun(pointer, file, line);
 		debug_memory_remove_pointer(old_header, file, line);
@@ -572,6 +585,7 @@ void *debug_realloc(
 		line = header->line;
 		file = header->file;
 		old_size = header->size;
+		debug_memory_unlock(); /* AE hook */
 	}
 
 	header = system_realloc(
@@ -579,6 +593,7 @@ void *debug_realloc(
 		size == 0 && pointer != NULL ? 0 : allocation_size);
 	if (header != NULL)
 	{
+		debug_memory_lock(); /* AE hook */
 		header->signature = debug_memory_allocated_signature;
 		header->line = line;
 		header->file = file;
@@ -587,6 +602,7 @@ void *debug_realloc(
 		*(unsigned long *)((byte *)(header + 1) + size) =
 			debug_memory_trailing_signature;
 		debug_memory_add_pointer(header);
+		debug_memory_unlock(); /* AE hook */
 
 		result = header + 1;
 		if (size > old_size)
@@ -604,17 +620,21 @@ void *debug_realloc(
 		disposed"), as Custom Edition's sound conversion did on the Switch
 		when the memory for a larger buffer ran out
 		(port/linux/game/custom_edition_sounds.c) */
+		debug_memory_lock(); /* AE hook */
 		old_header->signature = debug_memory_allocated_signature;
 		debug_memory_add_pointer(old_header);
+		debug_memory_unlock(); /* AE hook */
 	}
 
 	if (result != NULL || size == 0)
 	{
+		debug_memory_lock(); /* AE hook */
 		debug_memory_globals.current_heap_size += size - old_size;
 		if (debug_memory_globals.maximum_pointer_size < debug_memory_globals.current_heap_size)
 		{
 			debug_memory_globals.maximum_pointer_size = debug_memory_globals.current_heap_size;
 		}
+		debug_memory_unlock(); /* AE hook */
 	}
 
 	return result;

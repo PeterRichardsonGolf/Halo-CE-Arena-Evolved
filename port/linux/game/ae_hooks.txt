@@ -5864,3 +5864,6 @@ port/linux/game/community.c	news_poll(main_menu); /* AE hook */
 source/networking/network_client_manager.c	network_game_client_advertised_versions[game_index].flags = halo_port_advertised_flags_read(network_game_client_advertised_versions[game_index].version, network_game_client_advertised_versions[game_index].flags); /* AE hook */
 # a host never announces a version past its own, though it joins one (halo_port_limits.h)
 port/linux/src/p2p_lobby.c	if (chosen > 0 && chosen <= HALO_PORT_NETWORK_VERSION && HALO_PORT_NETWORK_VERSION_PLAYS(chosen, 0)) /* AE hook */
+# the allocator's list of blocks is changed under a lock: threads beside the game's own allocate while a map loads
+source/cseries/debug_memory.c	debug_memory_lock(); /* AE hook */
+source/cseries/debug_memory.c	debug_memory_unlock(); /* AE hook */
