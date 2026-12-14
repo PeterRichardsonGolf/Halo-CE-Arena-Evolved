@@ -71,7 +71,7 @@ static int wanted(int version, int flags, long age, int retained)
 int main(int argc, char **argv)
 {
 	char const *case_name = argc == 2 ? argv[1] : "";
-	const int current = HALO_PORT_NETWORK_VERSION;
+	const int current = HALO_PORT_NETWORK_VERSION_MAXIMUM;
 
 	CASE("filter")
 	{

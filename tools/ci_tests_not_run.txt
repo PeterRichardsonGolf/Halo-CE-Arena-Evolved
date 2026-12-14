@@ -144,3 +144,4 @@ test_tag_multiplayer.py fails: his tag-share advert flag, flat tag_injector.c, g
 test_tag_names.py skips: needs ninja and node (no node in the CI linux image)
 test_tag_pack.py fails: reads his flat tag_injector.c/.h (AE's is ae_tag_inject.c + cev/); needs an AE rewrite of the test
 test_ae_steam_qr_lists.py source checks of the Steam client's QR sign-in and server lists (no game, no network): run on demand, not by the workflow
+test_ae_tournament_continue.py plays a real headless game on the Xbox maps (no game files in CI): run on demand

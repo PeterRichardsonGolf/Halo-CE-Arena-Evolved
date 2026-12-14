@@ -5862,3 +5862,5 @@ port/linux/game/menu_functions.c	else if (!strncmp(name, "ae news section", 15))
 port/linux/game/community.c	news_poll(main_menu); /* AE hook */
 # a host of network version 45 sets 0x08 for the join request's bits, not for skulls (halo_port_limits.h)
 source/networking/network_client_manager.c	network_game_client_advertised_versions[game_index].flags = halo_port_advertised_flags_read(network_game_client_advertised_versions[game_index].version, network_game_client_advertised_versions[game_index].flags); /* AE hook */
+# a host never announces a version past its own, though it joins one (halo_port_limits.h)
+port/linux/src/p2p_lobby.c	if (chosen > 0 && chosen <= HALO_PORT_NETWORK_VERSION && HALO_PORT_NETWORK_VERSION_PLAYS(chosen, 0)) /* AE hook */

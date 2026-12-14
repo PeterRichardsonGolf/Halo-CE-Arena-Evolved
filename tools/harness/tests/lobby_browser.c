@@ -168,7 +168,7 @@ int main(int argc, char **argv)
 		CHECK(games[0].engine_type == 1 && games[count - 1].engine_type == 3, "by type");
 	} else CASE("other_version") {
 		add("Golf newer", "bloodgulch", 1, 15, 16, 1, 0);
-		games[count - 1].network_version = HALO_PORT_NETWORK_VERSION + 1;
+		games[count - 1].network_version = HALO_PORT_NETWORK_VERSION_MAXIMUM + 1;
 		shown = p2p_lobby_filter(games, count, &choices, NULL);
 		CHECK(shown == 6 && has(shown, "Golf newer"), "kept: shown greyed");
 		p2p_lobby_sort(games, shown, P2P_LOBBY_SORT_DEDICATED, 0);
@@ -191,7 +191,7 @@ int main(int argc, char **argv)
 		games[1].ping = 120;
 		games[3].ping = 15;
 		add("Golf newer", "bloodgulch", 1, 15, 16, 1, 0);
-		games[count - 1].network_version = HALO_PORT_NETWORK_VERSION + 1;
+		games[count - 1].network_version = HALO_PORT_NETWORK_VERSION_MAXIMUM + 1;
 		games[count - 1].ping = 5;
 		p2p_lobby_sort(games, count - 1, P2P_LOBBY_SORT_PING, 0);
 		CHECK(order_is(lowest, count - 1), "the lowest ping first, those with none last (by name)");
@@ -214,7 +214,7 @@ int main(int argc, char **argv)
 		CHECK(!strcmp(games[0].name, "Golf older"), "the oldest version played with: first, with the most players");
 		CHECK(!strcmp(games[shown - 1].name, "Hotel too old"), "older than the oldest: last");
 		CHECK(HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_NETWORK_VERSION, 1) &&
-			!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_NETWORK_VERSION + 1, 0) &&
+			!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_NETWORK_VERSION_MAXIMUM + 1, 0) &&
 			HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_NETWORK_VERSION_OLDEST, 0) &&
 			!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_NETWORK_VERSION_OLDEST_MCC - 1, 1),
 			"the range: this version always, a newer one never, an MCC map's from its own oldest");
