@@ -1,0 +1,76 @@
+# rc12 MENUS: the COMMUNITY SERVICES consent page (two operators, one ACCEPT, a dark panel over a bright scene), the classic main
+# menu (his social column, this build's version in the version box, no corner watermark) and issue #23, the tournament's CONTINUE
+# (each pad stays on its own controller, each player's profile is put back). Every test opens on its scene from its setup lines.
+# The consent page is the first start's page (screen 37), answers write nothing a later test reads. Issue 23 needs two pads and the
+# keyboard: the post-game lobby and the map vote open with a party of two (`social start ... party 2`), a guest seated; press
+# on each pad in turn and watch whose outline moves.
+list rc12-menus
+revision 2
+title RC12 MENUS: CONSENT, CLASSIC MAIN MENU, TOURNAMENT CONTINUE
+
+test consent-page
+title COMMUNITY SERVICES: two operators, one ACCEPT
+screen 37
+card bottom
+check Two columns: ChupathingyCE and Content Evolved by Watanoge
+check A dark panel behind the text; DECLINE has the focus
+check ACCEPT covers both; B declines (do not answer yet)
+expect 1 log ae community: open
+
+test consent-130
+title COMMUNITY SERVICES at UI SCALE 130 %
+screen 37
+card bottom
+set display.arena_menus_scale 130
+check Body text stays the 100 % size, nothing cut off
+check IP line and buttons are on screen, not overlapping
+check The dark panel still covers the whole text
+expect 1 log ae community: open
+
+test classic-offline
+title CLASSIC MAIN MENU: consent off
+menus
+setup config network.community_services no
+setup menu classic main_menu
+check The social column shows its offline text (ONLINE page)
+check The version box reads this build's version (see ABOUT)
+check No watermark in the corner of the main menu
+expect 1 log classic screen: main_menu open
+
+test classic-social
+title CLASSIC MAIN MENU: consent on, his social column
+menus
+setup config network.community_services yes
+setup menu classic main_menu
+check The social column is the live one: friends, chat dock
+check The version box and the line under it (OpenGL), no watermark
+check BUILD tag in the version box is Content Evolved's 154
+expect 1 log classic screen: main_menu open
+
+test classic-global-chat
+title CLASSIC MAIN MENU: GLOBAL chat sends (rc11 known issue)
+menus
+setup config network.community_services yes
+setup menu classic main_menu
+check A SOCIAL page first? Choose DONE there (asked once)
+check Chat dock: GLOBAL, A, type a line, Enter: it shows
+check No error or offline line under the dock
+expect 1 log classic screen: main_menu open
+
+test continue-vote
+title TOURNAMENT: the map vote with two players
+menus
+setup social start team-slayer vote party 2
+check Two seats in the party: player 1 and a guest, two outlines
+check Press A on pad 2: only its own outline moves
+check Press on the keyboard: it drives player 1 only
+expect 1 log ae social vote:
+
+test continue-postgame
+title TOURNAMENT: the post-game lobby, CONTINUE, two players
+menus
+setup social start team-slayer postgame party 2
+check The REMATCH vote lists both of you by name, not Guest 2
+check Press A on pad 2: its outline moves, not player 1's
+check CONTINUE (A on SAME AGAIN): both profiles are still yours
+expect 1 log ae social

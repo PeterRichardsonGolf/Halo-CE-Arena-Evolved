@@ -1,0 +1,159 @@
+# Content Evolved merge: the switch warning, CUSTOM HUD, the Steam QR sign-in page and SERVER LISTS. Each check opens on its
+# scene from its setup lines (the staged QR and SERVER LISTS scenes make up their data and send nothing); only qr-real
+# waits on a phone and a Steam account, and it is the feature itself.
+list merge-ce152-ui
+revision 11
+title MERGE: SWITCH WARNING, CUSTOM HUD, STEAM QR, SERVER LISTS
+
+test switch-warning
+title MENUS asks before it switches to classic
+check Right on MENUS opens Switch to classic menus?, KEEP focused
+check The body names the screens classic lacks and fits the box
+check B closes it and MENUS still says ARENA EVOLVED
+menus
+setup config display.arena_menus true
+setup config display.hud_style ae
+setup menu settings row display.arena_menus
+expect 1 log ae settings: link to SYSTEM MENUS
+
+test switch-confirm
+title SWITCH TO CLASSIC sets HUD STYLE to CLASSIC once
+check Right, pick SWITCH TO CLASSIC: MENUS says CLASSIC
+check HUD > HUD STYLE now says CLASSIC
+check Back to the top level asks Restart now? (pick LATER)
+menus
+setup config display.arena_menus true
+setup config display.hud_style ae
+setup menu settings row display.arena_menus
+expect 1 log ae settings: link to SYSTEM MENUS
+
+test custom-hud-row
+title CUSTOM HUD sits under HUD STYLE and greys with CLASSIC
+check CUSTOM HUD is under HUD STYLE, greyed: Needs HUD STYLE: AE
+check A on it goes to HUD STYLE; set AE and CUSTOM HUD is live
+check It steps OFF, CUSTOM ONLY, HYBRID
+menus
+setup config display.hud_style classic
+setup menu settings row display.custom_hud
+expect 1 log ae settings: focus CUSTOM HUD
+
+test custom-hud-map
+title CUSTOM ONLY: a custom map's own ammo HUD in place of AE's
+check The weapon's own ammo HUD shows; AE's ammo group is gone
+check AE's score strip and motion sensor are still there
+check With custom_hud off (DEV config) AE's ammo group is back
+fresh
+map ascetic@ce
+gametype AE BR TS
+set bots.count 0
+setup config display.hud_style ae
+setup config display.custom_hud custom
+setup give plasma_cannon
+expect 1 log custom hud: player 1 weapon hud
+
+test custom-hud-warlock
+title CUSTOM ONLY on Warlock: its own meters and weapon HUD
+check The map's own shield and health meters show
+check The map's own weapon and grenade HUD show; no AE ammo
+check AE's sensor stays; its strip takes the map HUD's colour
+fresh
+map h2_warlock@ce
+gametype AE BR TS
+set bots.count 0
+setup config display.hud_style ae
+setup config display.custom_hud custom
+expect 1 log custom hud: player 1 view 0 unit custom
+expect 1 log the map's own HUD
+
+test custom-hud-hybrid
+title CUSTOM HUD HYBRID: the game's HUD, AE's strip and timers
+check Original meters, ammo, CLASSIC sensor; no AE panels
+check The strip and timers in the HUD's blue; one clock
+check Kill lines and medals as with HUD STYLE CLASSIC
+fresh
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 3
+setup config display.hud_style ae
+setup config display.custom_hud always
+setup god me
+setup kill 2 by 1
+expect 1 log hud style: hybrid, medals: content evolved, kill feed: game
+
+test classic-medal-killfeed
+title HUD STYLE CLASSIC: his medal, the game's kill lines
+check A double kill shows Content Evolved's medal
+check The kills are the game's own lines: no AE kill feed
+fresh
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 3
+setup config display.hud_style classic
+setup god me
+setup kill enemy by me
+setup kill enemy by me
+expect 1 log hud style: classic, medals: content evolved, kill feed: game
+expect 1 log hud style: content evolved medal shown: DOUBLE KILL!
+
+test qr-waiting
+title The QR page, staged
+check A white square code with a clear border, sharp edges
+check Waiting for the Steam app... under it; the clock counts up
+check CANCEL SIGN-IN focused; B goes back, QR row focused
+menus
+setup menu steam qr
+expect 1 log ae steam: qr scene qr
+
+test qr-states
+title A failed sign-in
+check The code is a grey box; the reason shows in blue
+check TRY AGAIN focused, BACK TO SIGN-IN under it
+check BACK TO SIGN-IN: sign-in page, QR row focused
+menus
+setup menu steam qr-failed
+expect 1 log ae steam: qr scene qr-failed
+
+test qr-new
+title Steam makes a new code
+check A code shows; the line reads Steam made a new code
+check After about 4 s it reads Waiting for the Steam app...
+check The clock keeps counting
+menus
+setup menu steam qr-new
+expect 1 log ae steam: qr scene qr-new
+
+test qr-real
+title Sign in with the Steam app (your phone, your account)
+check SIGN IN WITH A QR CODE, A: a code shows
+check Scan and approve in the Steam app: the page goes on
+check The account page shows signed in
+menus
+setup menu steam open
+expect 1 log ae steam: page signed out
+
+test server-lists
+title SERVER LISTS on WORKSHOP, staged
+check SHOW says SERVER LISTS; lists grouped under server names
+check The card says what server lists are
+check A opens a list: the get row first, then its maps
+menus
+setup menu maps workshop server-lists
+expect 1 log ae steam: server lists scene server-lists
+
+test server-lists-off
+title SERVER LISTS with community services off
+check SERVER LISTS ARE OFF and one row, OPEN ONLINE SETTINGS
+check A opens SETTINGS on COMMUNITY SERVICES
+check B comes back to SERVER LISTS
+menus
+setup menu maps workshop server-lists-off
+expect 1 log ae steam: server lists view (staged)
+
+test whats-new-mark-all
+title WHAT'S NEW: X marks every release read
+check Unread releases have a blue square; footer has X Mark all
+check X: every square and the X prompt go, one sound
+check B: the main menu's WHAT'S NEW row shows no NEW badge
+menus
+setup menu whats_new seen 0.9.0-beta
+expect 1 log ae whats new: staged seen 0.9.0-beta
