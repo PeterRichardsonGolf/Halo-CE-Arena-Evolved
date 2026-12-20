@@ -1,0 +1,41 @@
+# rc12 CAMPAIGN ALONE WITH THE AI SQUAD: that game is hosted as the co-op of one human machine plus the squad's bot machines, and plays
+# by single player's rules for the garbage collection (bodies and weapons stay where they fell; no 30 wu limit) and the cutscene skip (no
+# vote text, the press skips). Real network co-op (another human machine) keeps its rules. DIALOGUE VOLUME: Settings > Audio, the volume of
+# the campaign's characters (not the players' voice chat). Each test opens on its scene from its setup lines.
+list rc12-solo-squad
+revision 1
+title RC12 SOLO WITH THE SQUAD: GARBAGE, SKIP, DIALOGUE VOLUME
+
+group b30
+map b30
+gametype coop
+
+test garbage-bodies
+title SINGLE-PLAYER GARBAGE: bodies far off stay
+fresh
+setup god me
+setup companion 3
+setup actor commander 4
+setup actor kill
+setup goto -62.4 20.7 1.6
+check The log says the single-player rules are in use
+check Walk 40 steps from the bodies: they are still lying there
+expect 1 log single-player rules: garbage collection
+
+test skip-intro
+title CUTSCENE: no vote text, the press skips
+fresh
+setup companion 3
+setup intro play
+check The intro plays: no vote line at the bottom of the screen
+check Press SPACE or A: the cutscene ends at once
+
+group audio
+menus
+
+test voices-row
+title SETTINGS > AUDIO: the DIALOGUE VOLUME row
+setup menu settings row audio.dialogue_volume
+check DIALOGUE VOLUME is under EFFECTS VOLUME, a slider
+check Help: what the characters say; EFFECTS lowers it too
+check VOICE VOLUME's help says voice chat

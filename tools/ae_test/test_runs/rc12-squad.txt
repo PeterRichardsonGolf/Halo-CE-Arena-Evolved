@@ -1,0 +1,48 @@
+# rc12 CAMPAIGN AI SQUAD: the squad's CALL BOOK (one voice a category,
+# a call at each team-state change, one "enemy spotted" by the member nearest the enemy) and STICKY COVER (a member in cover keeps
+# it two seconds after the enemy is out of sight). Each test opens on its scene from its setup lines; DEV god keeps you alive.
+# The call book's words show as chat lines over the HUD (the check names them); the cover line is in the log.
+list rc12-squad
+revision 2
+title RC12 SQUAD: CALL BOOK, STICKY COVER
+
+group b30
+map b30
+gametype coop
+set debug.bot_events true
+
+test call-state
+title CALL BOOK: one member says the order's change
+fresh
+setup companion 3
+setup fireteam go ahead 12
+check One member says "moving out", not all three
+check They reach the spot; a different call words the next order
+
+test call-regroup
+title CALL BOOK: regroup is said once
+fresh
+setup companion 3
+setup fireteam go ahead 12
+setup fireteam regroup
+check One member says "regrouping" or "falling in", not three
+check They come back to you and follow
+
+test call-contact
+title CALL BOOK: one "enemy spotted", by the nearest
+fresh
+setup god me
+setup companion 3
+setup actor commander 4
+check One member says "enemy spotted", the one nearest them
+check Not a second one while the fight goes on
+
+test sticky-cover
+title STICKY COVER: they stay in cover a moment
+fresh
+setup god me
+setup companion 3
+setup actor commander 4
+check Members step to cover and stay crouched while it shoots
+check Walk behind a rock: they do not walk back and forth
+expect 1 log takes cover

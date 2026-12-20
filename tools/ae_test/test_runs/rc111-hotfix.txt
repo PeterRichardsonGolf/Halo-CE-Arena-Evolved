@@ -1,0 +1,28 @@
+# 1.0.0-rc11.1 hotfix: a lobby on this PC waits for START GAME (Content Evolved's one-machine auto-countdown is off
+# while the AE lobby is up), no callouts over Firefight, and the weapon cache loads (the AE weapons are back).
+list rc111-hotfix
+revision 2
+title RC11.1 HOTFIX: LOBBY WAITS, FIREFIGHT QUIET, AE WEAPONS
+
+test ff-lobby-waits
+title FIREFIGHT lobby waits for START GAME
+check The lobby stays open: no countdown starts by itself
+check START GAME counts down; the game loads
+check In the game: no talking clock or item calls
+menus
+setup menu firefight lobby
+
+test host-game-waits
+title HOST GAME offline waits for START GAME
+check From here: MULTIPLAYER > HOST GAME, offline
+check The lobby stays open: no countdown starts by itself
+check B leaves it; nothing started
+menus
+
+test br-start
+title AE weapons: the battle rifle in hand
+check The game starts with the battle rifle in hand
+check Its HUD shows the battle rifle, not a stock weapon
+menus
+setup social start team-slayer map chillout now
+expect 1 log weapon cache: attached
