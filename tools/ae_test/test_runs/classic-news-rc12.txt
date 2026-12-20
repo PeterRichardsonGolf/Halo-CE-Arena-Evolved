@@ -1,0 +1,40 @@
+# The classic (PC) main menu's NEWS window in two sections (rc12): CONTENT EVOLVED (his release notes from GitHub, asked
+# for only with COMMUNITY SERVICES on) and ARENA EVOLVED (this game's CHANGELOG.md and the saved message of the day), each ending in a
+# line that says where its news comes from. Each test opens on its exact scene: `setup menu classic news_ce` / `news_ae`
+# open the window on a section, `main_menu` the main menu itself (X opens NEWS there). No waiting in the game. GitHub
+# may not answer on the test machine: CONTENT EVOLVED then shows its "asking" or "did not answer" page.
+list classic-news-rc12
+revision 1
+title CLASSIC NEWS: TWO SECTIONS
+
+group classic-news
+menus
+
+test ce-section
+title NEWS: CONTENT EVOLVED, services on
+check Top row: CONTENT EVOLVED blue, ARENA EVOLVED grey, LB, RB
+check Two muted lines under Back: Content Evolved's GitHub notes
+check Panel: his notes, or the page that says why not
+setup config network.community_services yes
+setup config network.community_page 2
+setup menu classic news_ce
+expect 1 log classic screen: news_ce open
+
+test ae-section
+title NEWS: ARENA EVOLVED, LB and RB
+check ARENA EVOLVED blue; the newest release; one muted line
+check RB (or C): CONTENT EVOLVED and its own line; LB: back
+check Left / right step the releases; build line "This is ..."
+setup config network.community_services yes
+setup menu classic news_ae
+expect 1 log classic screen: news_ae open
+
+test consent-off
+title NEWS: services off, nothing asked
+check X NEWS shows on the main menu; X opens ARENA EVOLVED
+check LB: CONTENT EVOLVED says the notes are off, and why
+check The log says once: news not asked (services off)
+setup config game.skulls_unlock_mode play
+setup config network.community_services no
+setup menu classic main_menu
+expect 1 log classic screen: main_menu open

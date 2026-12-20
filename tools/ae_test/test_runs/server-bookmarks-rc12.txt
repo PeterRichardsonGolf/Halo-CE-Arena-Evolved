@@ -1,0 +1,58 @@
+# rc12 SERVER BROWSER: SAVED and RECENT. SAVED (the profile's servers, 20 at most, oldest first) and RECENT (the last 10 joined, 5 shown)
+# open above ALL GAMES as folders. X (F on a keyboard) saves a game or removes a saved one, 5 seconds of X UNDO after a remove; a
+# saved server that is not listed now keeps its row, dimmed with NOT LISTED, and A joins it by the address it was saved with.
+# Every test opens on its scene from its setup line: `menu browser demo` is the SERVER BROWSER on five made-up games with SAVED = AE #2 BTB
+# and Friday Night CTF (not listed) and RECENT = AE #3 Comp and mcc.haloae.com; `demo empty` has both lists empty; `demo full` has 20
+# saved. The made-up lists are never written to the profile. The focus opens on the first game (AE #2 BTB, SAVED's first).
+list server-bookmarks-rc12
+revision 1
+title SERVER BROWSER: SAVED AND RECENT
+
+test saved-remove-undo
+title X removes a saved server, X again puts it back
+check Card: SAVED tag by AE #2 BTB; footer X reads Remove
+check X: crumb REMOVED: AE #2 BTB, X UNDO; SAVED counts 1
+check X again within 5 s: it is back first in SAVED
+menus
+setup menu browser demo
+expect 1 log ae browser: saved not listed: 1
+
+test not-listed
+title A saved server that is not listed now
+check Down once: Friday Night CTF dimmed, NOT LISTED, dashes
+check Card: NOT LISTED NOW, Last seen 2 days ago: CTF, 9 / 16
+check A: the demo says it has nothing to join
+menus
+setup menu browser demo
+
+test save-a-game
+title X saves a game from ALL GAMES
+check Down 6 to AE #1 Casual in ALL GAMES: X reads Save
+check X: crumb SAVED: AE #1 CASUAL, SAVED 3, focus stays
+check Chip row ends before the card; AE GAMES on its own line
+menus
+setup menu browser demo
+
+test folders
+title Folders fold with left and open with right
+check Up to the SAVED row: footer A Fold, no X
+check Left folds SAVED, right opens it; A does too
+check RT jumps folder to folder; the fold stays next time
+menus
+setup menu browser demo
+
+test first-time
+title Nothing saved or joined yet
+check SAVED 0 and RECENT 0: one row each, with a hint
+check Focus starts on the first game of ALL GAMES; X reads Save
+check X on it: SAVED holds it
+menus
+setup menu browser demo empty
+
+test saved-full
+title SAVED is full
+check SAVED holds 20; X on a game in ALL GAMES reads Save
+check X: crumb SAVED is full (20), muted; nothing changes
+check X on a saved row removes it; X on a game then saves it
+menus
+setup menu browser demo full

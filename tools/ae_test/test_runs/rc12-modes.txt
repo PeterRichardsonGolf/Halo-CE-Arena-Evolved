@@ -1,0 +1,61 @@
+# rc12 GAMETYPE ROWS AND MODES: three rows on the AE modes, AE PICKUPS on SEARCH AND DESTROY, the AE modes' 10 m motion sensor.
+# The row tests are menus tests: `menu game_options changed for <gametype> change <row>=<value>` opens GAME OPTIONS on that
+# gametype's copy with the rows changed (the CHANGED tab holds only them, an old value struck); nothing is saved. The two
+# game tests open on their scene from their setup lines. JUGGERNAUT BETRAYAL POINT LOSS shows in team games only.
+list rc12-modes
+revision 1
+title RC12 GAMETYPES: JUGGERNAUT, BOMB TYPE, PICKUPS, SENSOR
+
+test jug-sensor-row
+title JUGGERNAUT MOTION SENSOR row on AE JUGGER
+menus
+card bottom
+setup menu game_options changed for AE_JUGGER change JUGGERNAUT_MOTION_SENSOR=ON
+check CHANGED tab: JUGGERNAUT MOTION SENSOR ON, OFF struck
+check A on it: the help says it shows every moving player
+check The row sits with the other JUGGERNAUT rows
+expect 1 log dev: menu game_options changed opened, 1 changed
+
+test jug-betrayal-row
+title JUGGERNAUT BETRAYAL POINT LOSS row, a team game
+menus
+card bottom
+setup menu game_options changed for AE_TEAM_OB change JUGGERNAUT_BETRAYAL_POINT_LOSS=ON
+check CHANGED tab: BETRAYAL POINT LOSS ON, OFF struck
+check A on it: a team kill costs the killer a point
+check The same row is not on AE JUGGER (free for all)
+expect 1 log dev: menu game_options changed opened, 1 changed
+
+test bomb-type-row
+title BOMB TYPE row on AE SND
+menus
+card bottom
+setup menu game_options changed for AE_SND change BOMB_TYPE=SINGLE
+check CHANGED tab: BOMB TYPE SINGLE, GAMETYPE'S struck
+check A on it: GAMETYPE'S, SINGLE, NEUTRAL, with their help
+check SINGLE's help: the bomb at the attackers' flag
+expect 1 log dev: menu game_options changed opened, 1 changed
+
+test snd-pickups
+title AE PICKUPS on SEARCH AND DESTROY
+map hangemhigh
+gametype AE SND
+set bots.count 0
+set debug.network_test_cache_weapon 1
+set debug.network_test_pack_map_spawns true
+check The weapons lying on the map are AE's, in an SND round
+check The sniper on the map is the BOLT SNIPER
+check The starts are SND's own, the pickups are the map's spots
+expect 1 log spawners on this map
+
+test sensor-10m
+title AE modes keep the 10 m motion sensor
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 3
+set bots.teams even
+set bots.skill easy
+set debug.ae_panel_log true
+check The motion sensor ring is the small AE one, about 10 m
+check A bot walking close shows on it; one far off does not
+expect 1 log range=13.333

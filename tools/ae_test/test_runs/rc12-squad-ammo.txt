@@ -1,0 +1,46 @@
+# rc12 SQUAD AMMO + ORDER KEYS: a squad member whose weapons run dry in a fight gets a magazine back after a short wait (6 s, not
+# 15 s of quiet it never had), looks for a weapon 12 wu out instead of 8, and picks up grenades lying near when it has none; the
+# squad's eight orders are keys (controls.squad_*, the keypad: 5 SMART, 8 ATTACK, 2 DEFEND, 6 ENEMY, 3 FALL IN, 1 MOUNT, 4 MOVE,
+# 7 WATCH). Every test opens on its scene from its setup lines; DEV god keeps you alive.
+list rc12-squad-ammo
+revision 2
+title RC12 SQUAD AMMO AND ORDER KEYS
+
+group b30
+map b30
+gametype coop
+set debug.bot_events true
+
+test dry-in-fight
+title DRY IN A FIGHT: a magazine comes back
+fresh
+setup god me
+setup goto -61.4 38.9 0.8 facing 180
+setup companion 3
+setup actor commander 4
+setup companion bare
+check The members' weapons are empty with enemies in view
+check Within about 10 s one shoots again, and the log says so
+expect 1 log magazine back (in a fight
+
+test grenades-lying
+title GRENADES: a member with none picks one up
+fresh
+setup god me
+setup goto -62.4 20.7 1.6 facing 90
+setup powerup frag_grenade ahead
+setup companion 3
+setup companion nades
+check The grenades lie 3 units ahead of you; stand still
+check The nearest member walks to them and picks them up
+expect 1 log has no grenades: goes for
+expect 2 log picked up grenades
+
+test order-keys
+title ORDER KEYS: keypad 8, 5 and 2
+fresh
+setup god me
+setup companion 3
+check Face open ground; press keypad 8 (ATTACK)
+check Press keypad 5 (SMART)
+check Press keypad 2 (DEFEND)
