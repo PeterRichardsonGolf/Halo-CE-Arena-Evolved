@@ -1,0 +1,11 @@
+# After the soak: the soak's newest recording plays back (replay play newest), in the soak's own folder.
+list soak-replay
+revision 1
+title SOAK: THE RECORDING PLAYS BACK
+
+test play
+title The soak's recording plays back
+menus
+setup replay play newest
+check The soak's game plays back
+expect 1 log replay: the game is loaded; playing from tick

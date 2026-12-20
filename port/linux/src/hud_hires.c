@@ -1,0 +1,993 @@
+/*
+HUD_HIRES.C
+
+The high-res HUD's textures (hud_hires.h): which one stands for a bitmap being
+uploaded, and each one's GL texture.
+
+Which bitmap is at an address the game knows (from the loaded map's tags:
+port/linux/game/hud_hires_tags.c). Each texture is uploaded from its PNG when
+first drawn and kept: up to 86 of the HUD's, about 85 MB with their mip
+levels, though a game draws only some (the scopes' only when zoomed), and
+the titles of the menus shown, about 3 MB each (11 MB for the carnage
+report's, a whole panel), and their button icons, about 0.3 MB each (5.3
+MB for the message icons' sheet). The HUD's PNGs in a map are decoded as it
+loads, on a thread of their own, so that the HUD's first frame only uploads
+them (decoding them there held that frame up); what is decoded and not drawn
+is let go when the map is unloaded.
+They are drawn with linear filtering and their mip levels (d3d8_gl.c,
+configure_sampler), as they are larger than they appear.
+
+The embedded PNGs are the ones tools/hud_assets.py, title_assets.py and
+button_assets.py write. A menus folder's PNGs can be anyone's. Only 8-bit
+RGB/RGBA, non-interlaced PNGs are read, with their data inflated by the port's
+zlib (port/third_party/zlib).
+*/
+
+#include "hud_hires.h"
+#include "embedded_assets.h"
+#include "platform.h"
+#include "png_decode.h"
+#include "port_config.h"
+#include "xgpu.h"
+#include "ae_ce_hud.h" /* AE hook */
+#include "server_mode.h" /* port: halo_server_hosting */
+
+/* (the text chat's on-screen keyboard: its buttons are a menu's, network_chat.c) */
+unsigned char network_chat_keyboard_open(void);
+
+#include "zlib_prefixed.h"
+
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* the game's (port/linux/game/hud_hires_tags.c) */
+long hud_hires_asset_at(unsigned long address, long width, long height);
+
+/* Include every embedded HUD and button style, including stick frames. */
+#define MAXIMUM_TEXTURES 256
+/* a PNG's inflated rows and its texels, which are held at once: 128 MB for
+a 4096 by 4096 sheet (the largest shipped, 2048 by 2048, takes 32 MB), and
+no more for a small file that names a large size (a menus folder's) */
+#define MAXIMUM_DECODED_SIZE (192UL << 20)
+
+/* a texture's PNG decoded ahead of its first draw (decode_state) */
+enum
+{
+	_decode_none,
+	_decode_queued,
+	_decode_decoding,
+	_decode_done,
+};
+
+static struct
+{
+	unsigned int texture;
+	unsigned long levels;
+	int failed;
+	int other_pixels_logged;
+	/* (the Switch's, Android's and the PS5's: whether its PNG decodes, 1
+	yes, -1 no, 0 not tried) */
+	int decodes;
+	/* (decoded ahead: these, the decoding thread's until it is done, under
+	decode_lock) */
+	int decode_state;
+	unsigned char *pixels;
+	unsigned long width, height;
+} textures[MAXIMUM_TEXTURES];
+
+/* (the thread, detached, is waited for by its decode_running) */
+static pthread_mutex_t decode_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t decode_finished = PTHREAD_COND_INITIALIZER;
+static int decode_running, decode_stopping;
+
+static unsigned char *png_decode(const unsigned char *data, unsigned long size, unsigned long *png_width,
+	unsigned long *png_height);
+
+long hud_hires_asset_count(void)
+{
+	return hud_hires_embedded_count < MAXIMUM_TEXTURES ? (long)hud_hires_embedded_count : MAXIMUM_TEXTURES;
+}
+
+/* whether the texture may stand for a Custom Edition map's stock bitmap of
+its name too (port/assets/hud/custom_edition.json) */
+int hud_hires_asset_custom_edition(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].custom_edition;
+}
+
+int hud_hires_asset_ce_only(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].ce_only;
+}
+
+long hud_hires_ce_stock_find(char const *tag, long bitmap)
+{
+	unsigned int index;
+	for (index = 0; index < hud_hires_ce_stock_count; index++)
+		if (hud_hires_ce_stock[index].bitmap == bitmap && !strcmp(tag, hud_hires_ce_stock[index].tag))
+			return (long)index;
+	return -1;
+}
+
+long hud_hires_ce_stock_count_get(void) { return hud_hires_ce_stock_count; }
+char const *hud_hires_ce_stock_tag(long index) { return hud_hires_ce_stock[index].tag; }
+long hud_hires_ce_stock_bitmap(long index) { return hud_hires_ce_stock[index].bitmap; }
+
+int hud_hires_ce_stock_matches(long index, unsigned long address, long width, long height,
+	unsigned long size)
+{
+	const struct hud_hires_ce_stock *stock;
+	if (index < 0 || (unsigned long)index >= hud_hires_ce_stock_count || !address)
+		return 0;
+	stock = &hud_hires_ce_stock[index];
+	return width == stock->width && height == stock->height && size == stock->size &&
+		crc32(0L, (const Bytef *)xbox_pointer(address), (uInt)size) == stock->crc;
+}
+
+/* whether the asset's picture is right where it is drawn now: in a game (gameplay), or in the menus, whose buttons
+the Switch can swap (controls.nintendo_menu_buttons; xinput_sdl.c); and, where the port has art of its own, whether
+it is the art chosen: the port's, or with display.xbox_buttons the Xbox's */
+int hud_hires_asset_applies(long asset, int gameplay)
+{
+	unsigned int contexts;
+	unsigned int art;
+	unsigned int now = HUD_HIRES_CONTEXT_GAME;
+
+	if (asset < 0 || asset >= hud_hires_asset_count())
+		return 0;
+	contexts = hud_hires_embedded[asset].contexts;
+	if (!contexts)
+		return 1;
+	art = contexts & (HUD_HIRES_CONTEXT_PLATFORM_ART | HUD_HIRES_CONTEXT_XBOX_ART);
+	if (art)
+	{
+#if defined(HALO_SWITCH) || defined(HALO_PS5)
+		unsigned int chosen = config_boolean("display.xbox_buttons") ? HUD_HIRES_CONTEXT_XBOX_ART :
+			HUD_HIRES_CONTEXT_PLATFORM_ART;
+#else
+		unsigned int chosen = HUD_HIRES_CONTEXT_XBOX_ART;
+#endif
+
+		if (!(art & chosen))
+			return 0;
+	}
+	if (!(contexts & HUD_HIRES_CONTEXT_PLACES))
+		return 1;
+	/* (hosting from the menus, the host's screen is a menu, in a game too:
+	its buttons' pictures the menus', as xinput_sdl.c swaps them) */
+	if (!gameplay || halo_server_hosting() || network_chat_keyboard_open())
+	{
+#ifdef HALO_SWITCH
+		now = config_boolean("controls.nintendo_menu_buttons") ? HUD_HIRES_CONTEXT_MENUS_SWAPPED : HUD_HIRES_CONTEXT_MENUS;
+#else
+		now = HUD_HIRES_CONTEXT_MENUS;
+#endif
+	}
+	return (contexts & now) != 0;
+}
+
+char const *hud_hires_asset_tag(long asset)
+{
+	return hud_hires_embedded[asset].tag;
+}
+
+long hud_hires_asset_bitmap(long asset)
+{
+	return hud_hires_embedded[asset].bitmap;
+}
+
+/* whether the texture can stand for a bitmap of this size: a whole multiple
+of it, the same both ways */
+long hud_hires_asset_fits(long asset, long width, long height)
+{
+	const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
+
+	return width > 0 && height > 0 && embedded->width % width == 0 && embedded->height % height == 0 &&
+		embedded->width / width == embedded->height / height && embedded->width / width > 1;
+}
+
+/* Changed settings since the previous rendered frame: HUD bit 0, titles bit 1.
+ * Pending menu edits do not change config_changes(). */
+unsigned long hud_hires_settings_changed(void)
+{
+	static unsigned long read_at = (unsigned long)-1;
+	static unsigned long previous;
+	unsigned long current, changed;
+
+	if (read_at == config_changes()) return 0;
+	current = (config_boolean("display.high_res_hud") ? 1UL : 0UL) |
+		(config_boolean("display.high_res_text") ? 2UL : 0UL);
+	changed = read_at == (unsigned long)-1 ? 0 : previous ^ current;
+	read_at = config_changes();
+	previous = current;
+	return changed;
+}
+
+int hud_hires_bitmap_affected(unsigned long address, long width, long height, unsigned long changed)
+{
+	long asset = hud_hires_asset_at(address, width, height);
+
+	return asset >= 0 && asset < hud_hires_asset_count() &&
+		(changed & (hud_hires_embedded[asset].title ? 2UL : 1UL)) != 0;
+}
+
+static int hud_enabled, titles_enabled;
+static unsigned long settings_changes;
+
+/* the settings read again when the configuration has changed, counted when
+either is not as it was */
+static void settings_read(void)
+{
+	static unsigned long read_at = (unsigned long)-1;
+
+	if (read_at != config_changes())
+	{
+		int hud = config_boolean("display.high_res_hud");
+		int titles = config_boolean("display.high_res_text");
+
+		if (read_at != (unsigned long)-1 && (hud != hud_enabled || titles != titles_enabled))
+			settings_changes++;
+		read_at = config_changes();
+		hud_enabled = hud;
+		titles_enabled = titles;
+	}
+}
+
+unsigned long hud_hires_settings(void)
+{
+	settings_read();
+	return settings_changes;
+}
+
+long hud_hires_override_find(unsigned long address, unsigned long width, unsigned long height,
+	unsigned long level0_size)
+{
+	long asset;
+
+	settings_read();
+	if (!hud_enabled && !titles_enabled)
+		return -1;
+	asset = hud_hires_asset_at(address, (long)width, (long)height);
+	if (asset < 0 || asset >= hud_hires_asset_count())
+		return -1;
+	if (!(hud_hires_embedded[asset].title ? titles_enabled : hud_enabled))
+		return -1;
+	if (ae_ce_hud_pixels(hud_hires_embedded[asset].tag, hud_hires_embedded[asset].bitmap, address, level0_size)) /* AE hook */
+		return asset;
+#ifdef HALO_64BIT
+	/* (an Xbox address: the texture's pixels in the contiguous memory) */
+	if (crc32(0L, (const Bytef *)xbox_pointer(address), (uInt)level0_size) != hud_hires_embedded[asset].crc)
+#else
+	if (crc32(0L, (const Bytef *)address, (uInt)level0_size) != hud_hires_embedded[asset].crc)
+#endif
+	{
+		if (!textures[asset].other_pixels_logged)
+		{
+			platform_log("high-res hud: %s bitmap %d is not the one its texture was drawn for here "
+				"(another language's or a modified map): drawn as it is",
+				hud_hires_embedded[asset].tag, hud_hires_embedded[asset].bitmap);
+			textures[asset].other_pixels_logged = 1;
+		}
+		return -1;
+	}
+	return asset;
+}
+
+int hud_hires_override_coverage(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].coverage;
+}
+
+/* ---------- sprites */
+
+/* the placeholders of the textures drawn for some of a bitmap's sprites
+(port/linux/game/hud_hires_tags.c): their D3D textures' Data */
+/* Room for the gameplay button styles and map-owned sprite placeholders. */
+#define MAXIMUM_PLACEHOLDERS 32
+
+static struct
+{
+	unsigned long data;
+	long asset;
+} placeholders[MAXIMUM_PLACEHOLDERS];
+static long placeholder_count = 0;
+/* counts the placeholders' changes (hud_hires_placeholder_serial) */
+static unsigned long placeholder_serial = 1;
+/* a bit of 1024 for each placeholder's Data (placeholder_filter_bit): a
+texture whose bit is clear is no placeholder, found without searching
+them, as the renderer asks for each texture it binds */
+static unsigned char placeholder_filter[128];
+
+static unsigned long placeholder_filter_bit(unsigned long data)
+{
+	return (unsigned long)((data * 2654435761UL) & 0xFFFFFFFFUL) >> 22;
+}
+
+/* (after a placeholder's Data has changed) */
+static void placeholder_filter_build(void)
+{
+	long index;
+
+	memset(placeholder_filter, 0, sizeof(placeholder_filter));
+	for (index = 0; index < placeholder_count; index++)
+	{
+		unsigned long bit = placeholder_filter_bit(placeholders[index].data);
+
+		if (placeholders[index].data)
+			placeholder_filter[bit >> 3] |= (unsigned char)(1 << (bit & 7));
+	}
+}
+
+/* the sequences whose sprites the texture is drawn for (hud_hires.h), or 0 */
+unsigned long hud_hires_asset_sprites(long asset)
+{
+	return hud_hires_embedded[asset].sprites;
+}
+
+/* whether the texture drawn for some of a bitmap's sprites can be drawn for
+the bitmap whose pixels are at address (guest virtual; its first mip level
+level0_size bytes): its setting on, the pixels those it was drawn for, and
+the texture decoded */
+int hud_hires_sprites_drawable(long asset, unsigned long address, unsigned long level0_size)
+{
+	static int hud_enabled, titles_enabled;
+	static unsigned long read_at = (unsigned long)-1;
+	unsigned long levels;
+
+	if (read_at != config_changes())
+	{
+		read_at = config_changes();
+		hud_enabled = config_boolean("display.high_res_hud");
+		titles_enabled = config_boolean("display.high_res_text");
+	}
+	if (asset < 0 || asset >= hud_hires_asset_count() || !hud_hires_embedded[asset].sprites ||
+		!(hud_hires_embedded[asset].title ? titles_enabled : hud_enabled))
+	{
+		return 0;
+	}
+#ifdef HALO_64BIT
+	/* (an Xbox address, as hud_hires_override_find's) */
+	if (crc32(0L, (const Bytef *)xbox_pointer(address), (uInt)level0_size) != hud_hires_embedded[asset].crc)
+#else
+	if (crc32(0L, (const Bytef *)address, (uInt)level0_size) != hud_hires_embedded[asset].crc)
+#endif
+	{
+		if (!textures[asset].other_pixels_logged)
+		{
+			platform_log("high-res hud: %s bitmap %d is not the one its sprites' texture was drawn for "
+				"here (another language's or a modified map): drawn as it is",
+				hud_hires_embedded[asset].tag, hud_hires_embedded[asset].bitmap);
+			textures[asset].other_pixels_logged = 1;
+		}
+		return 0;
+	}
+#if defined(HALO_SWITCH) || defined(HALO_ANDROID) || defined(HALO_PS5) || defined(HALO_MACOS)
+	/* (the texture caches of deko3d and Vulkan make their own images of it,
+	and Android's and the PS5's OpenGL images make theirs where it is drawn: here the
+	PNG need only decode. A GL texture asked for in deko3d's image, which
+	has no GL, was none, and the sprites were drawn as they are) */
+	(void)levels;
+#ifdef HALO_SWITCH
+	/* (the host decodes it, on a thread of its own: should it not, the
+	sprites' own texture is drawn, xbox_textures_dk.c's hud_image) */
+	if (!textures[asset].decodes)
+		textures[asset].decodes = 1;
+#endif
+	if (!textures[asset].decodes)
+	{
+		unsigned long width, height;
+		unsigned char *pixels = hud_hires_png_pixels(embedded_asset(hud_hires_embedded[asset].png_asset), hud_hires_embedded[asset].png_size,
+			&width, &height);
+
+		textures[asset].decodes = pixels ? 1 : -1;
+		free(pixels);
+	}
+	return textures[asset].decodes > 0;
+#else
+	return hud_hires_override_texture(asset, &levels) != 0;
+#endif
+}
+
+/* the placeholder the game draws the texture's sprites from: its D3D
+texture (NULL forgets it) */
+void hud_hires_register_placeholder(long asset, const unsigned long *texture)
+{
+	long index;
+
+	/* (the placeholder's lookups give the texture drawn for it from now on) */
+	xgpu_texture_lookups_changed();
+	for (index = 0; index < placeholder_count && placeholders[index].asset != asset; index++)
+		;
+	if (texture && index == placeholder_count && placeholder_count < MAXIMUM_PLACEHOLDERS)
+		placeholder_count++;
+	if (index < placeholder_count)
+	{
+		placeholders[index].data = texture ? texture[1] : 0;
+		placeholders[index].asset = asset;
+		placeholder_serial++;
+	}
+	placeholder_filter_build();
+}
+
+/* the texture drawn for the placeholder whose D3D texture has this Data, or -1 (the texture caches that make their
+own images of it) */
+long hud_hires_placeholder_asset(unsigned long data)
+{
+	unsigned long bit = placeholder_filter_bit(data);
+	long index;
+
+	if (!(placeholder_filter[bit >> 3] & 1 << (bit & 7)))
+		return -1;
+	for (index = 0; data && index < placeholder_count; index++)
+	{
+		if (placeholders[index].data == data)
+			return placeholders[index].asset;
+	}
+	return -1;
+}
+
+unsigned long hud_hires_placeholder_serial(void)
+{
+	return placeholder_serial;
+}
+
+unsigned int hud_hires_placeholder_texture(unsigned long data, unsigned long *levels)
+{
+	long asset = hud_hires_placeholder_asset(data);
+
+	return asset >= 0 ? hud_hires_override_texture(asset, levels) : 0;
+}
+
+int hud_hires_override_point_threshold(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].point_threshold;
+}
+
+/* ---------- decoding */
+
+/* Catmull-Rom interpolation of the map's original texels. No font, sprite
+ * rectangle, registration point or animation frame is substituted. Keeping
+ * the input centres at (x + .5) also keeps the original HUD alignment. */
+static void upscale_weights(float t, float *weights)
+{
+	float square = t * t, cube = square * t;
+
+	weights[0] = -0.5f * t + square - 0.5f * cube;
+	weights[1] = 1.0f - 2.5f * square + 1.5f * cube;
+	weights[2] = 0.5f * t + 2.0f * square - 1.5f * cube;
+	weights[3] = -0.5f * square + 0.5f * cube;
+}
+
+static unsigned char *upscale_pixels(const unsigned char *bgra, unsigned long width, unsigned long height,
+	unsigned long maximum)
+{
+	unsigned char *out;
+	unsigned long x, y, channel;
+
+	if (!bgra || !width || !height || width > maximum || height > maximum)
+		return NULL;
+	out = malloc(width * height * 16 * 4);
+	if (!out)
+		return NULL;
+	for (y = 0; y < height * 4; y++)
+	{
+		float sy = (y + 0.5f) * 0.25f - 0.5f, wy[4];
+		long iy = (long)sy;
+
+		if (sy < iy) iy--;
+		upscale_weights(sy - iy, wy);
+		for (x = 0; x < width * 4; x++)
+		{
+			float sx = (x + 0.5f) * 0.25f - 0.5f, wx[4];
+			long ix = (long)sx;
+
+			if (sx < ix) ix--;
+			upscale_weights(sx - ix, wx);
+			for (channel = 0; channel < 4; channel++)
+			{
+				float value = 0.0f;
+				long row, column;
+				unsigned long source_channel = channel == 0 ? 2 : channel == 2 ? 0 : channel;
+
+				for (row = 0; row < 4; row++)
+				{
+					long py = iy + row - 1;
+
+					if (py < 0) py = 0;
+					if (py >= (long)height) py = height - 1;
+					for (column = 0; column < 4; column++)
+					{
+						long px = ix + column - 1;
+
+						if (px < 0) px = 0;
+						if (px >= (long)width) px = width - 1;
+						value += bgra[(py * width + px) * 4 + source_channel] * wy[row] * wx[column];
+					}
+				}
+				out[(y * width * 4 + x) * 4 + channel] =
+					(unsigned char)(value < 0 ? 0 : value > 255 ? 255 : value + 0.5f);
+			}
+		}
+	}
+	return out;
+}
+
+unsigned char *hud_hires_upscale_pixels(const unsigned char *bgra, unsigned long width, unsigned long height)
+{
+	return upscale_pixels(bgra, width, height, 256);
+}
+
+static unsigned char *png_decode(const unsigned char *data, unsigned long size,
+	unsigned long *png_width, unsigned long *png_height)
+{
+	unsigned char *pixels;
+	unsigned long width, height, decoded_bytes;
+
+	/* (no data: an embedded PNG the host could not give, embedded_asset) */
+	if (!data)
+		return NULL;
+	pixels = png_decode_rgba(data, size, 0, 8192, MAXIMUM_DECODED_SIZE, png_width, png_height);
+	if (!pixels && png_decode_ihdr(data, size, &width, &height, NULL, &decoded_bytes) &&
+		width <= 8192 && height <= 8192 && decoded_bytes > MAXIMUM_DECODED_SIZE)
+		platform_log("png: %lux%lu is too large to decode (more than %lu MB)", width, height,
+			(unsigned long)(MAXIMUM_DECODED_SIZE >> 20)); /* AE hook: 64-bit builds' %lu */
+	return pixels;
+}
+
+/* a GL texture of a decoded PNG's texels (which it frees), as below */
+static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long width, unsigned long height,
+	unsigned long *levels)
+{
+	unsigned long largest;
+	GLuint texture;
+
+	/* (no OpenGL: a null renderer's postgame scoreboard asks for its icons) */
+	if (!pixels || !xgpu_gl_ready())
+	{
+		free(pixels);
+		return 0;
+	}
+	if (!glGenTextures) { free(pixels); return 0; } /* AE hook (no window, no GL: key prompts' preload crashed windowless runs) */
+	*levels = 1;
+	for (largest = width > height ? width : height; largest > 1; largest >>= 1)
+		(*levels)++;
+	glGenTextures(1, &texture);
+	glBindTexture(GL_TEXTURE_2D, texture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)*levels - 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	xgpu_gl_state_invalidate();
+	free(pixels);
+	return texture;
+}
+
+/* The background's old icon otherwise draws over the existing high-res meter
+ * contour. Only the five known Xbox sheets get this matching contour; their
+ * text, and customized sheets, retain their original pixels and layout. */
+static void upscale_outline(unsigned char *pixels, const unsigned char *bgra,
+	unsigned long width, unsigned long height, long kind)
+{
+	unsigned long crc, png_width, png_height, row;
+	long asset;
+	unsigned char *outline;
+	char const *name;
+	unsigned long left, top, right, bottom;
+
+	if (width != 128 || height != 32 || (kind != 2 && kind != 3))
+		return;
+	crc = crc32(0L, bgra, (uInt)(width * height * 4));
+	if (kind == 2)
+	{
+		if (crc != 0x23894da5UL && crc != 0x38fb467aUL && crc != 0xcd279468UL)
+			return;
+		name = "ui\\hud\\redraws\\vehicle_wrench_outline";
+		left = 73; top = 11; right = 101; bottom = 25;
+	}
+	else
+	{
+		if (crc != 0x17446e88UL && crc != 0xb14f00a1UL)
+			return;
+		name = "ui\\hud\\redraws\\passenger_health_outline";
+		left = 74; top = 10; right = 89; bottom = 24;
+	}
+	for (asset = 0; asset < hud_hires_asset_count(); asset++)
+	{
+		const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
+
+		if (strcmp(embedded->tag, name))
+			continue;
+		outline = png_decode((const unsigned char *)embedded_asset(embedded->png_asset), embedded->png_size, &png_width, &png_height);
+		if (outline && png_width == width * 4 && png_height == height * 4)
+			for (row = top * 4; row < bottom * 4; row++)
+				memcpy(pixels + (row * width * 4 + left * 4) * 4,
+					outline + (row * width * 4 + left * 4) * 4, (right - left) * 16);
+		free(outline);
+		break;
+	}
+}
+
+/* The upscaled textures by their sheet's pixels, kept after the texture
+ * that wanted one lets it go: a sheet out of sight for half a minute is
+ * dropped by the texture cache (xbox_textures.c) and the game writes some
+ * sheets again, the same pixels each time, and each time the upscale (tens
+ * of milliseconds for a 256-pixel sheet) held a frame up, about once a
+ * minute through a game. The same pixels, width, height and kind give the
+ * same texture, so it is used again (the pixels compared whole), in this map
+ * or a later one: the stock sheets are the same in every map. Up to
+ * UPSCALE_CACHE_SIZE are kept; of those no texture uses, the
+ * UPSCALE_CACHE_UNUSED last used stay while they hold no more than
+ * UPSCALE_CACHE_UNUSED_BYTES (all go when the cache is full). */
+#define UPSCALE_CACHE_SIZE 32
+#define UPSCALE_CACHE_UNUSED 8
+#define UPSCALE_CACHE_UNUSED_BYTES (16UL << 20)
+
+struct upscale_cached
+{
+	GLuint texture;
+	unsigned long crc;
+	unsigned long width, height;
+	long kind;
+	/* the sheet's pixels, compared whole */
+	unsigned char *source;
+	unsigned long levels;
+	long users;
+	unsigned long last_used;
+	/* about what it holds: the texture (4 times as wide and high, RGBA,
+	a third more for its mip levels) and the sheet's pixels */
+	unsigned long bytes;
+};
+
+static struct upscale_cached upscale_cache[UPSCALE_CACHE_SIZE];
+static unsigned long upscale_cache_clock;
+
+/* the longest unused of the cached textures no texture uses, deleted, while
+more than keep of them are cached, or more than keep_bytes */
+static void upscale_cache_trim(long keep, unsigned long keep_bytes)
+{
+	for (;;)
+	{
+		long index, oldest = -1, unused = 0;
+		unsigned long unused_bytes = 0;
+
+		for (index = 0; index < UPSCALE_CACHE_SIZE; index++)
+		{
+			if (!upscale_cache[index].texture || upscale_cache[index].users > 0)
+				continue;
+			unused++;
+			unused_bytes += upscale_cache[index].bytes;
+			if (oldest < 0 || upscale_cache[index].last_used < upscale_cache[oldest].last_used)
+				oldest = index;
+		}
+		if (oldest < 0 || (unused <= keep && unused_bytes <= keep_bytes))
+			return;
+		glDeleteTextures(1, &upscale_cache[oldest].texture);
+		xgpu_gl_state_invalidate();
+		free(upscale_cache[oldest].source);
+		memset(&upscale_cache[oldest], 0, sizeof(upscale_cache[oldest]));
+	}
+}
+
+void hud_hires_upscale_release(unsigned int texture)
+{
+	long index;
+
+	if (!texture)
+		return;
+	for (index = 0; index < UPSCALE_CACHE_SIZE; index++)
+	{
+		if (upscale_cache[index].texture == texture)
+		{
+			if (upscale_cache[index].users > 0)
+				upscale_cache[index].users--;
+			upscale_cache[index].last_used = ++upscale_cache_clock;
+			upscale_cache_trim(UPSCALE_CACHE_UNUSED, UPSCALE_CACHE_UNUSED_BYTES);
+			return;
+		}
+	}
+	/* (one the cache had no room for) */
+	glDeleteTextures(1, (GLuint *)&texture);
+	xgpu_gl_state_invalidate();
+}
+
+static unsigned int upscale_texture_make(const unsigned char *bgra, unsigned long width,
+	unsigned long height, long kind, unsigned long *levels);
+
+/* port: a sheet upscaled with its outline, as RGBA (malloc'd), for the
+backends that make their own images of it (Vulkan, deko3d) */
+unsigned char *hud_hires_upscale_rgba(const unsigned char *bgra, unsigned long width, unsigned long height, long kind)
+{
+	unsigned char *pixels = kind == 4 ? upscale_pixels(bgra, width, height, 512) :
+		hud_hires_upscale_pixels(bgra, width, height);
+
+	if (pixels)
+		upscale_outline(pixels, bgra, width, height, kind);
+	return pixels;
+}
+
+unsigned int hud_hires_upscale_texture(const unsigned char *bgra, unsigned long width,
+	unsigned long height, long kind, unsigned long *levels)
+{
+	unsigned long crc;
+	long index, free_index = -1;
+	GLuint texture;
+	unsigned char *source;
+
+	if (!xgpu_gl_ready() || !bgra)
+		return 0;
+	crc = crc32(0L, (const Bytef *)bgra, (uInt)(width * height * 4));
+	for (index = 0; index < UPSCALE_CACHE_SIZE; index++)
+	{
+		struct upscale_cached *cached = &upscale_cache[index];
+
+		if (!cached->texture)
+		{
+			if (free_index < 0)
+				free_index = index;
+			continue;
+		}
+		if (cached->crc == crc && cached->width == width && cached->height == height && cached->kind == kind &&
+			!memcmp(cached->source, bgra, width * height * 4))
+		{
+			cached->users++;
+			cached->last_used = ++upscale_cache_clock;
+			*levels = cached->levels;
+			return cached->texture;
+		}
+	}
+	texture = upscale_texture_make(bgra, width, height, kind, levels);
+	if (!texture)
+		return 0;
+	if (free_index < 0)
+	{
+		upscale_cache_trim(0, 0);
+		for (index = 0; index < UPSCALE_CACHE_SIZE && free_index < 0; index++)
+		{
+			if (!upscale_cache[index].texture)
+				free_index = index;
+		}
+	}
+	if (free_index >= 0 && (source = (unsigned char *)malloc(width * height * 4)) != NULL)
+	{
+		struct upscale_cached *cached = &upscale_cache[free_index];
+
+		memcpy(source, bgra, width * height * 4);
+		cached->source = source;
+		cached->texture = texture;
+		cached->crc = crc;
+		cached->width = width;
+		cached->height = height;
+		cached->kind = kind;
+		cached->levels = *levels;
+		cached->users = 1;
+		cached->last_used = ++upscale_cache_clock;
+		cached->bytes = width * height * 4 * (16 * 4 / 3 + 1);
+	}
+	return texture;
+}
+
+static unsigned int upscale_texture_make(const unsigned char *bgra, unsigned long width,
+	unsigned long height, long kind, unsigned long *levels)
+{
+	unsigned char *pixels;
+
+	pixels = kind == 4 ? upscale_pixels(bgra, width, height, 512) : hud_hires_upscale_pixels(bgra, width, height);
+	if (!pixels)
+		return 0;
+	upscale_outline(pixels, bgra, width, height, kind);
+	return png_pixels_texture(pixels, width * 4, height * 4, levels);
+}
+
+unsigned char *hud_hires_png_pixels(const void *png, unsigned long size, unsigned long *width, unsigned long *height)
+{
+	*width = *height = 0;
+	return png_decode(png, size, width, height);
+}
+void hud_hires_png_pixels_free(unsigned char *pixels)
+{
+	free(pixels);
+}
+unsigned int hud_hires_png_texture(const void *png, unsigned long size, unsigned long *levels)
+{
+	unsigned long width = 0, height = 0;
+	unsigned char *pixels = png_decode(png, size, &width, &height);
+
+	return png_pixels_texture(pixels, width, height, levels);
+}
+
+#ifdef HALO_CONSOLE_HOST_ART
+unsigned char *hud_hires_png_pixels(const void *png, unsigned long size, unsigned long *width, unsigned long *height)
+{
+	*width = *height = 0;
+	return png_decode(png, size, width, height);
+}
+#endif
+
+unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
+{
+	const struct hud_hires_embedded *embedded;
+
+	if (asset < 0 || asset >= hud_hires_asset_count() || textures[asset].failed || !xgpu_gl_ready())
+		return 0;
+	if (textures[asset].texture)
+	{
+		*levels = textures[asset].levels;
+		return textures[asset].texture;
+	}
+	embedded = &hud_hires_embedded[asset];
+	{
+		unsigned char *pixels = NULL;
+		unsigned long width = 0, height = 0;
+		int decoded = 0;
+
+		/* (its PNG decoded as the map loaded, or being decoded: waited for) */
+		pthread_mutex_lock(&decode_lock);
+		while (textures[asset].decode_state == _decode_decoding)
+			pthread_cond_wait(&decode_finished, &decode_lock);
+		if (textures[asset].decode_state == _decode_done)
+		{
+			pixels = textures[asset].pixels;
+			width = textures[asset].width;
+			height = textures[asset].height;
+			textures[asset].pixels = NULL;
+			decoded = 1;
+		}
+		textures[asset].decode_state = _decode_none;
+		pthread_mutex_unlock(&decode_lock);
+		if (!decoded)
+			pixels = png_decode((const unsigned char *)embedded_asset(embedded->png_asset), embedded->png_size, &width, &height);
+		textures[asset].texture = png_pixels_texture(pixels, width, height, &textures[asset].levels);
+	}
+	if (!textures[asset].texture)
+	{
+		platform_log("high-res hud: could not decode the texture for %s bitmap %d", embedded->tag, embedded->bitmap);
+		textures[asset].failed = 1;
+		return 0;
+	}
+	*levels = textures[asset].levels;
+	return textures[asset].texture;
+}
+
+/* ---------- decoding ahead */
+
+static void *decode_thread_main(void *unused)
+{
+	long asset, count = hud_hires_asset_count();
+
+	(void)unused;
+	for (asset = 0; asset < count; asset++)
+	{
+		const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
+		unsigned long width = 0, height = 0;
+		unsigned char *pixels;
+
+		pthread_mutex_lock(&decode_lock);
+		if (decode_stopping)
+		{
+			pthread_mutex_unlock(&decode_lock);
+			break;
+		}
+		if (textures[asset].decode_state != _decode_queued)
+		{
+			pthread_mutex_unlock(&decode_lock);
+			continue;
+		}
+		textures[asset].decode_state = _decode_decoding;
+		pthread_mutex_unlock(&decode_lock);
+		pixels = png_decode((const unsigned char *)embedded_asset(embedded->png_asset), embedded->png_size, &width, &height);
+		pthread_mutex_lock(&decode_lock);
+		textures[asset].pixels = pixels;
+		textures[asset].width = width;
+		textures[asset].height = height;
+		textures[asset].decode_state = _decode_done;
+		pthread_cond_broadcast(&decode_finished);
+		pthread_mutex_unlock(&decode_lock);
+	}
+	pthread_mutex_lock(&decode_lock);
+	decode_running = 0;
+	pthread_cond_broadcast(&decode_finished);
+	pthread_mutex_unlock(&decode_lock);
+	return NULL;
+}
+
+#ifdef HALO_CONSOLE_HOST_ART
+static long assets_queued[MAXIMUM_TEXTURES];
+#endif
+
+#if defined(HALO_ANDROID) && !defined(HALO_SWITCH)
+/* Android's Vulkan renderer has its sheets decoded by the host as a map loads (port/android/guest/xbox_textures_vk.c,
+port/android/host/host_vk_hud.c), and defines these; the OpenGL ES renderer's image, sharing this file, decodes each
+when first drawn, as before, and has these do nothing */
+void __attribute__((weak)) textures_hud_prepare(const long *assets, long count)
+{
+	(void)assets;
+	(void)count;
+}
+
+void __attribute__((weak)) textures_hud_forget(void)
+{
+}
+#endif
+
+void hud_hires_map_unloaded(void)
+{
+	long asset;
+
+#ifdef HALO_CONSOLE_HOST_ART
+	/* (the host's sheets decoded for the map and not drawn) */
+	dk_hud_forget();
+#endif
+	pthread_mutex_lock(&decode_lock);
+	decode_stopping = 1;
+	while (decode_running)
+		pthread_cond_wait(&decode_finished, &decode_lock);
+	pthread_mutex_unlock(&decode_lock);
+	for (asset = 0; asset < MAXIMUM_TEXTURES; asset++)
+	{
+		free(textures[asset].pixels);
+		textures[asset].pixels = NULL;
+		textures[asset].decode_state = _decode_none;
+	}
+}
+
+void hud_hires_map_loaded(const long *assets, long count)
+{
+	long index, queued = 0;
+	pthread_t thread;
+
+	hud_hires_map_unloaded();
+#ifdef HALO_CONSOLE_HOST_ART
+	/* (decoded by the host, on a thread of its own, into its own memory:
+	the Switch's, port/switch/host/host_dk_hud.c. The titles' are decoded when first drawn) */
+	if (!config_boolean("display.high_res_hud"))
+		return;
+	for (index = 0; index < count; index++)
+	{
+		if (assets[index] >= 0 && assets[index] < hud_hires_asset_count() &&
+			!hud_hires_embedded[assets[index]].title)
+			assets_queued[queued++] = assets[index];
+	}
+	dk_hud_prepare(assets_queued, queued);
+	(void)thread;
+	return;
+#endif
+#if defined(HALO_SERVER) || defined(HALO_ANDROID)
+	/* (the dedicated server draws nothing; Android, whose memory is the
+	tightest, decodes each when first drawn: holding a map's decoded HUD
+	pictures takes about 60 MB more at once) */
+	(void)assets;
+	(void)count;
+	return;
+#endif
+	/* (none for a test's run that draws nothing, or with the high-res HUD
+	off: then each is decoded when first drawn, as titles are) */
+	if (!config_boolean("display.high_res_hud") || config_boolean("debug.null_renderer"))
+		return;
+	for (index = 0; index < count; index++)
+	{
+		long asset = assets[index];
+
+		if (asset >= 0 && asset < hud_hires_asset_count() && !hud_hires_embedded[asset].title &&
+			!textures[asset].texture && !textures[asset].failed)
+		{
+			textures[asset].decode_state = _decode_queued;
+			queued++;
+		}
+	}
+	if (!queued)
+		return;
+	decode_stopping = 0;
+	decode_running = 1;
+	if (pthread_create(&thread, NULL, decode_thread_main, NULL) == 0)
+	{
+		pthread_detach(thread);
+	}
+	else
+	{
+		decode_running = 0;
+		for (index = 0; index < MAXIMUM_TEXTURES; index++)
+			textures[index].decode_state = _decode_none;
+	}
+}
