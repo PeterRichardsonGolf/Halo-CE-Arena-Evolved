@@ -1,0 +1,2 @@
+# Mismatches tools/ae_decl_def_check.py accepts today: name | prototype file | definition file. Rewrite with --update.
+

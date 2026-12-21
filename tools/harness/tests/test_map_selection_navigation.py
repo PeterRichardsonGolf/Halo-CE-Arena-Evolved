@@ -1,0 +1,60 @@
+"""Map selection tabs and scroll positions in the PC menus."""
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run  # noqa: E402
+
+pytestmark = pytest.mark.skip(reason="Content Evolved's map selection screen (menu_map_selection.c) is not built: Arena Evolved's PC menus pick maps (menu_functions.c)")
+
+
+def navigation(fault=None):
+    menu = read("port/linux/game/menu_functions.c")
+    drawing = read("port/linux/game/menu_map_selection.c")
+    code = "\n".join([
+        enum_with(menu, "MAP_KIND_SINGLEPLAYER"), enum_with(menu, "MAP_STEP_MAPS"),
+        enum_with(menu, "GAMETYPE_BANK_STANDARD"),
+        enum_with(read("source/input/input.h"), "_gamepad_analog_button_white"),
+        enum_with(drawing, "FILMSTRIP_ROWS"), enum_with(drawing, "TABS_LEFT"),
+        # (the fork's format tabs: XBOX, CUSTOM EDITION, MCC, FORGE and DAILY,
+        # and the drawing's words for them)
+        f"#define MENU_MAP_SELECTION_FORMATS {constant(read('port/linux/game/menu_map_selection.h'), 'MENU_MAP_SELECTION_FORMATS')}",
+        re.search(r"^static struct\n\{[^{}]*\} selection_formats = [^;]*;", drawing, re.M).group(0),
+        function(drawing, "selection_tab_width"), function(drawing, "selection_tabs_fitting"),
+        function(drawing, "menu_map_selection_formats"), function(drawing, "menu_map_selection_format_count"),
+        function(drawing, "menu_map_selection_format_disabled"),
+        enum_with(menu, "MAP_FORMAT_XBOX"),
+        re.search(r"^static short const map_format_kinds\[[^;]*;", menu, re.M | re.S).group(0),
+        re.search(r"^static wchar_t const \*const map_format_labels\[[^;]*;", menu, re.M | re.S).group(0),
+        function(read("source/math/integer_math.c"), "set_rectangle2d"),
+        function(drawing, "menu_map_selection_rows"), function(drawing, "menu_map_selection_bounds"),
+        function(drawing, "menu_map_selection_tab"),
+        *(function(menu, name) for name in (
+            "descendant", "named", "focused_row", "gametype_edit_profile", "focus_row", "visible_set", "map_kind_rows_update", "sibling_index", "menu_style_rows_show",
+            "map_kind_singleplayer", "map_kind_format", "map_selection_kind_allowed", "map_selection_format_usable", "map_selection_formats", "map_kind_has_maps", "map_selection_categories",
+            "map_selection_format_tabs", "map_kind_tab", "map_kind_scroll", "map_kind_mcc",
+            "map_kind_focus", "mcc_browser_focus", "gametype_profile_list", "gametype_selection_screen", "gametype_selection_banks", "gametype_selection_tabs",
+            "gametype_selection_change",
+            "pc_menu_map_selection_active", "map_selection_difficulty",
+            "pc_menu_map_selection_hit_bounds",
+            "map_selection_list", "map_selection_change", "pc_menu_map_selection_click", "map_selection_move",
+            "pc_menu_map_selection_scroll", "pc_menu_map_selection_button")),
+    ])
+    if fault:
+        code = mutated(code, *fault)
+    return build("map_selection_navigation", (("under_test.inc", code),))
+
+
+@pytest.mark.parametrize("case", ["tabs", "scroll", "folder", "empty", "controller", "pointer", "difficulty", "gametype", "editor", "editor-empty", "styles"])
+def test_map_navigation(case):
+    status, output = run(navigation(), case)
+    assert status == 0, output
+
+
+def test_last_filmstrip_row_scrolls():
+    status, output = run(navigation(("chosen - rows + 1", "chosen - rows")), "scroll")
+    assert status == CHECK_FAILED, output

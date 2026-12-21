@@ -1,0 +1,139 @@
+# BUILD-152 MERGE, round A: the merged build in AE Latest. Menu tests open on their exact page with `menu classic <page>` (the
+# PC menus' own screens, named by widget path) or `menu settings find`; game tests open on the scene named by their setup lines.
+# Three tests (the two pause boxes, Firefight's drop) need ONE key press or a few seconds in the game that no DEV MODE command
+# stages: their first check says which. B leaves a menus test's screen; the next test opens its own.
+list merge-ce152-a
+revision 3
+title BUILD-152 MERGE: CLASSIC MENUS, PAUSE, PRESETS, SOUND, SKULLS, DROP PODS
+
+group classic-menus
+menus
+
+test profile-row
+title CLASSIC PROFILE: the ARENA EVOLVED row
+setup menu classic profile
+check The ARENA EVOLVED row's gap to its neighbours (judge it)
+check A on it opens the section: groups listed
+check ONLINE, then COMMUNITY AND PRIVACY, opens
+expect 1 log classic screen: profile open
+
+test mp-pages
+title CLASSIC: ITEM OPTIONS, OPENCE OPTIONS, JOIN GAME
+setup menu classic main_menu
+check SETTINGS, MP SETUP, ITEM OPTIONS: rows fit the frame
+check Same place, OPENCE OPTIONS: page fits, help reads
+check MULTIPLAYER, JOIN GAME: the password field fits
+expect 1 log classic screen: main_menu open
+
+test profile-pages
+title CLASSIC PROFILE: MOUSE, MULTIPLAYER HUD, FOV
+setup menu classic profile
+check MOUSE: his page, no AE rows, fits
+check NETWORK, MULTIPLAYER HUD: rows fit
+check VIDEO, FOV AND VIEWMODELS: rows fit
+expect 1 log classic screen: profile open
+
+test presets-classic
+title CLASSIC GAMEPAD LAYOUT: preset spinner
+setup menu classic profile
+check GAMEPAD, LAYOUT: AE's 16, then BOXER, GREEN THUMB
+check BUMPER JUMPER (CE) fits the spinner, nothing cut
+check Your own preset (RECLAIMER) is the one selected
+expect 1 log classic screen: profile open
+
+test maps-classic
+title CLASSIC MAP LIST: community maps
+setup menu classic main_menu
+check CREATE GAME, MAP: past the first 13, names show
+check Those maps' pictures show, not blank
+check A map past 13 selected: its description reads
+expect 1 log classic screen: main_menu open
+
+group presets-ae
+menus
+
+test presets-ae
+title AE CONTROLS: BUTTON LAYOUT list
+setup menu settings find BUTTON LAYOUT
+check Left/right through: AE's 16 first
+check Then BOXER, GREEN THUMB, BUMPER JUMPER (CE), RECLAIMER (CE)
+check Names fit the row, nothing cut
+expect 1 log ae settings: open
+
+group mp-ae
+map bloodgulch
+gametype AE TEAM SLY
+set bots.count 7
+set network.record_replays true
+
+test mp-sound-pause-ae
+title MULTIPLAYER with AE menus: sound and PAUSE
+setup god me
+setup give all
+check Fire each weapon 20 s: no missing sound or dropout
+check START: the pause box frame fits its buttons (key press)
+check B closes it; play on 10 s more, then pass
+expect 1 no log EXCEPTION assert
+
+group mp-classic
+map octagon_b
+gametype AE TEAM SLY
+set bots.count 0
+set display.arena_menus false
+
+test pause-classic
+title MULTIPLAYER with the PC (classic) menus: PAUSE
+setup god me
+check START (key press): the pause box frame fits its buttons
+check The art is Content Evolved's short box, not a tall one
+check B closes it
+expect 1 no log EXCEPTION assert
+
+group campaign-sound
+map b30
+gametype coop
+set game.ragdoll_ai modern
+
+test campaign-sound
+title SILENT CARTOGRAPHER beach: sound
+setup god me
+setup actor commander 4
+check Fire each weapon at the elites: no missing sound
+check Grenades, melee, footsteps: nothing cuts out
+check Weapons sound as they did in rc10
+expect 1 no log EXCEPTION assert
+
+group skulls
+map b30
+gametype coop
+set game.skulls true
+set game.skulls_unlock_mode play
+set game.skulls_all_unlocked false
+set game.skulls_unlocked outbreak,scarab
+set game.skulls_active outbreak,scarab
+set game.skulls_drop_count 4
+set game.skulls_drop_chance 400
+
+test skulls-campaign
+title CAMPAIGN SKULLS: drops, OUTBREAK, SCARAB
+setup god me
+setup actor commander 4
+check Kill an elite: a skull comes off it (first kill: always)
+check OUTBREAK on: flood spores burst from the dead
+check SCARAB on: your pistol or rifle fires rockets
+expect 1 no log EXCEPTION assert
+
+group firefight
+map bloodgulch
+gametype firefight
+set game.firefight_pack true
+
+test firefight-drop-model
+title FIREFIGHT: the resupply drop pod and rack
+setup god me
+setup firefight wave 1
+check Wave 1 starts; the HUD shows SET, ROUND, WAVE
+check Within ~10 s the resupply pods arrive: name each model
+check Look at the ammo rack, if any: what model shows
+expect 1 log firefight wave
+expect 1 no log no firefight\props\drop_area_pod
