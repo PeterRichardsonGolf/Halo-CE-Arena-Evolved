@@ -182,8 +182,9 @@ int modern_shadow_mesh_create(const struct modern_shadow_vertex *vertices, int v
 }
 
 int modern_shadow_draw(int mesh, const float *matrices, int node_count, const void *alpha_texture,
-	const float uv_transform[8], int views)
+	const float uv_transform[8], int views, float camouflage)
 {
+	/* (camouflage fades the shadow on OpenGL alone: drawn whole here) */
 	struct dk_shadow_draw *draw;
 	int faces;
 	uint32_t alpha = 0;

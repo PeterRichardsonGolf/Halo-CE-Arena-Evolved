@@ -1,6 +1,5 @@
 #include "mcc_errors.h"
-#include <stdio.h>
-#include <string.h>
+#include "map_load_message.h"
 
 char const *mcc_status_explanation(enum mcc_cache_status status)
 {
@@ -30,13 +29,6 @@ char const *mcc_status_explanation(enum mcc_cache_status status)
 
 void mcc_error_message(char const *name, char const *reason, char *out, size_t size)
 {
-    size_t i;
-    size_t length;
-    char label[25];
-    char summary[81];
-    if (!out || !size) return;
-    /* The stock dismissible dialog has five short lines. Keep both ends of
-     * long package/level names, and leave detailed checks in the load log. */
     if (name && !strncmp(name, "mcc_maps", 8) && (name[8] == '/' || name[8] == '\\')) name += 9;
     /* (Arena Evolved) a scenario's path, levels\test\<identity>\<identity>: its identity (<name>@mcc, <name>@ws<id>) */
     if (name && !strncmp(name, "levels", 6) && (name[6] == '/' || name[6] == '\\')) {
@@ -44,20 +36,7 @@ void mcc_error_message(char const *name, char const *reason, char *out, size_t s
         for (cursor = name; *cursor; cursor++) if (*cursor == '/' || *cursor == '\\') leaf = cursor + 1;
         name = leaf;
     }
-    if (!name) name="(unknown)";
-    if (!reason) reason="See debug.txt for details.";
-    length=strlen(name);
-    if (length>24) snprintf(label,sizeof(label),"%.10s...%s",name,name+length-11);
-    else snprintf(label,sizeof(label),"%s",name);
-    if (strlen(reason)>80) {
-        length=sizeof(summary)-sizeof("... See debug.txt.");
-        while (length && reason[length]!=' ') --length;
-        if (!length) length=sizeof(summary)-sizeof("... See debug.txt.");
-        snprintf(summary,sizeof(summary),"%.*s... See debug.txt.",(int)length,reason);
-    } else snprintf(summary,sizeof(summary),"%s",reason);
-    snprintf(out, size, "MCC %s: %s",label,summary);
-    for (i = 0; out[i]; i++)
-        if ((unsigned char)out[i] < 32 || (unsigned char)out[i] >= 127) out[i] = '?';
+    map_load_message("MCC", name ? name : "(unknown)", reason, out, size);
 }
 
 void mcc_error_text(char const *name, char const *reason, wchar_t *out, size_t size)

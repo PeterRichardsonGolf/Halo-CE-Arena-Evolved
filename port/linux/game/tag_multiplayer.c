@@ -468,6 +468,7 @@ static boolean share_hash(
 {
 	FILE *stream = platform_fopen_host(host_path, "rb");
 	byte *piece = NULL;
+	long end;
 	long count;
 	long index;
 	boolean hashed;
@@ -477,7 +478,9 @@ static boolean share_hash(
 	if (!stream)
 		return FALSE;
 	hashed = fseek(stream, 0, SEEK_END) == 0;
-	*size = hashed ? (unsigned long)ftell(stream) : 0;
+	/* (an archive past 2 GB: ftell fails on Windows, -1 read as 4 GB) */
+	end = hashed ? ftell(stream) : -1;
+	*size = end > 0 ? (unsigned long)end : 0;
 	hashed = hashed && *size > 0 && fseek(stream, 0, SEEK_SET) == 0;
 	count = hashed ? map_share_piece_count(*size) : 0;
 	piece = hashed ? malloc(MAP_SHARE_PIECE_BYTES) : NULL;
@@ -841,6 +844,9 @@ static void host_update(
 	long index;
 
 	boolean takes = host_takes(game);
+
+	/* (a client's delta, built on its own thread, offered when it is) */
+	tag_share2_update();
 
 	/* (what it is made of looked at again when a setting changed, or a game
 	is hosted anew) */

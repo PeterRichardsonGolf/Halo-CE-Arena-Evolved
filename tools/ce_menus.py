@@ -126,8 +126,10 @@ CHILD_OFFSETS = {
     **{("ui\\shell\\main_menu\\multiplayer_type_select\\multiplayer_type_select_list",
         f"ui\\shell\\main_menu\\multiplayer_type_select\\{row}"): port_settings.multiplayer_row_place(row)
        for row in port_settings.MULTIPLAYER_ROWS[:7]},
+    # (the line over Edit Gametypes, between CO-OP CAMPAIGN's bottom at 342
+    # and the row's top at 358)
     ("ui\\shell\\main_menu\\multiplayer_type_select\\multiplayer_type_select_screen",
-     "ui\\shell\\main_menu\\blueline"): (64, 376),
+     "ui\\shell\\main_menu\\blueline"): (64, 349),
     # the profile settings' rows, eleven in the nine's room
     # (port_settings.PROFILE_ROWS)
     **{("ui\\shell\\main_menu\\settings_select\\player_setup\\player_profile_edit\\profile_edit_select_list",

@@ -108,11 +108,13 @@ def test_the_netcode_and_the_screen_use_them():
     render = read("source/render/render.c")
     assert function(render, "render_nonplayer_frame").count("network_chat_draw_screen();") == 1
     assert function(render, "render_frame_pregame").count("network_chat_draw_screen();") == 1
-    # new lobby messages follow the lobby chat kinds, leaving their numbers unchanged
+    # Lobby chat followed vehicle riding. Later messages can be unrelated to the lobby.
     kinds = {name: int(value) for name, value in
              re.findall(r"(_distributed_message_\w+) = (\d+)", read("port/linux/game/network_distributed.h"))}
     lobby = [kinds[name] for name in ("_distributed_message_lobby_chat_up", "_distributed_message_lobby_chat_down",
                                       "_distributed_message_lobby_chat_config")]
     assert lobby == [108, 109, 110]
+    assert kinds["_distributed_message_vehicle_riding_map"] == min(lobby) - 1
+    assert len(set(kinds.values())) == len(kinds)
     # (this fork's own kinds start at 160, out of upstream's way: network_distributed.h)
-    assert min(lobby) > max(value for name, value in kinds.items() if "lobby_" not in name and value < 160)
+    assert all(value < 160 or "lobby_" not in name for name, value in kinds.items())

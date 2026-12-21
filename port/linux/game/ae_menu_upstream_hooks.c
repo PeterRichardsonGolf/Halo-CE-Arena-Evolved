@@ -11,6 +11,8 @@ did before them.
 #include "cseries.h"
 #include "interface/ui_widget.h"
 #include "menu_map_selection.h"
+#include "menu_map_vote.h"
+#include "menu_button_glyphs.h"
 
 boolean pc_menu_map_selection_active(struct widget_instance *screen)
 {
@@ -89,4 +91,62 @@ boolean mod_bitmaps_have_flag_teams(long tag_index)
 {
 	(void)tag_index;
 	return FALSE;
+}
+
+/* Content Evolved's PC menus' panels and Xbox-style controller prompts (its menu_functions.c, menu_map_vote.c and
+menu_map_selection.c), which its menu_button_glyphs.c draws the post-game and error prompts with: Arena Evolved's
+menus draw their own, so these draw nothing and handle nothing */
+boolean menu_xbox_selection(void)
+{
+	return FALSE;
+}
+
+boolean pc_menu_controller_button(struct widget_instance *screen, short button, short port, boolean physical,
+	boolean *deleted)
+{
+	(void)screen; (void)button; (void)port; (void)physical; (void)deleted;
+	return FALSE;
+}
+
+boolean menu_controller_caption(rectangle2d bounds, short button, short port, wchar_t const *caption,
+	boolean focused, real alpha)
+{
+	(void)bounds; (void)button; (void)port; (void)caption; (void)focused; (void)alpha;
+	return FALSE;
+}
+
+struct bitmap_data *menu_panel_bitmap(char const *name, short frame)
+{
+	(void)name; (void)frame;
+	return NULL;
+}
+
+void menu_panel_draw(rectangle2d const *bounds)
+{
+	(void)bounds;
+}
+
+short menu_panel_width(wchar_t const *text, boolean large, real scale)
+{
+	(void)text; (void)large; (void)scale;
+	return 0;
+}
+
+short menu_panel_text(rectangle2d const *bounds, wchar_t const *text, boolean large, boolean centered,
+	real scale, pixel32 color)
+{
+	(void)bounds; (void)text; (void)large; (void)centered; (void)scale; (void)color;
+	return 0;
+}
+
+void menu_panel_label(rectangle2d const *bounds, wchar_t const *text, boolean large, short alignment,
+	real scale, pixel32 color)
+{
+	(void)bounds; (void)text; (void)large; (void)alignment; (void)scale; (void)color;
+}
+
+void menu_panel_name(rectangle2d const *bounds, wchar_t const *text, short alignment,
+	real scale, pixel32 color, boolean align_capitals, boolean selected)
+{
+	(void)bounds; (void)text; (void)alignment; (void)scale; (void)color; (void)align_capitals; (void)selected;
 }

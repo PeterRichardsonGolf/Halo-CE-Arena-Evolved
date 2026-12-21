@@ -747,6 +747,8 @@ static void dim_if_no_system_link_cable(
 /* port: ui_widget.c's and port/linux/game/menu_tags.c's */
 short ui_widget_port_list_index(
 	struct widget_instance *list_widget);
+short ui_widget_port_list_row_index(
+	struct widget_instance *list_widget);
 boolean pc_menu_tag(
 	long tag_index);
 
@@ -1027,8 +1029,9 @@ static void multiplayer_type_menu_update_extended_description(
 		"invalid widget trying to update its extended list description");
 
 	/* port: in the PC version's lists (port/assets/menus), the item's number
-	among those that take events, as its game counts them (past its labels) */
-	index = ui_widget_port_list_index(list_widget);
+	among those that take events, as its game counts them (past its labels);
+	rows a mode hides still count, so each row keeps its own words */
+	index = ui_widget_port_list_row_index(list_widget);
 
 #if defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_ONLINE_GAMES)
 	{

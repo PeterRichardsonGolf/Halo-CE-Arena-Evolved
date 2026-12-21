@@ -118,6 +118,10 @@ as it is). A Custom Edition map's move too where its tag cache is not at
 #define VALIDATE_MOVE(pointer) ((void)0)
 #endif
 
+/* the definition pointers of blocks' last elements left as they are
+(claim_trailing_definition) */
+#define MAXIMUM_KEPT_DEFINITIONS 256
+
 /* ---------- structures */
 
 /* a tag in the header's table (cache_files.c's struct
@@ -231,10 +235,16 @@ static struct
 	struct tag_validate_file_range file_ranges[MAXIMUM_TAG_VALIDATE_FILE_RANGES];
 	short file_range_count;
 	boolean custom_edition;
+	boolean local_placements;
 	char map_name[64];
 	long corrections;
 	/* blocks and data accepted as another's (claim_extent) */
 	long shared_extents;
+	long refused_group;
+	/* blocks' last elements' definition pointers that are the next tag's
+	bytes (claim_trailing_definition): left as they are */
+	void const *kept_definitions[MAXIMUM_KEPT_DEFINITIONS];
+	short kept_definition_count;
 } tag_validate_globals;
 
 /* a bit for each byte of the tag cache that a tag's root, block or data
@@ -646,6 +656,88 @@ static boolean claim_extent(
 	return FALSE;
 }
 
+/* port: whether a definition's elements end with a block's or data's
+definition pointer (which nothing reads at run time) */
+static boolean definition_ends_with_definition_pointer(
+	struct tag_schema_definition const *definition)
+{
+	struct tag_schema_field const *field;
+
+	for (field = definition->fields; field && field->type != _tag_schema_terminator; field++)
+	{
+		if ((field->type == _tag_schema_block || field->type == _tag_schema_data ||
+				field->type == _tag_schema_file_data) &&
+			field->offset + (long)field->size * (field->count > 0 ? field->count : 1) == definition->size)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+/* whether any of size bytes at address is claimed (nothing claimed by it) */
+static boolean claimed_any(
+	void const *address,
+	unsigned long size)
+{
+	byte const *tag_cache = (byte const *)tag_validate_globals.header;
+	unsigned long first = (unsigned long)((byte const *)address - tag_cache);
+	unsigned long bit;
+
+	if (first > tag_validate_globals.tag_cache_size || size > tag_validate_globals.tag_cache_size - first)
+		return TRUE;
+	for (bit = first; bit < first + size; bit++)
+	{
+		if (tag_validate_claims[bit / CLAIM_BITS] & (1UL << (bit % CLAIM_BITS)))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+/* port: a Custom Edition map's block whose last element's last 4 bytes, a
+definition pointer, are the next tag's first (forge1,8's ustr
+var_kill_penalty: a packer that overlapped what Halo PC never reads): its
+bytes up to them claimed, and that pointer left as it is. FALSE if the block
+is not one */
+static boolean claim_trailing_definition(
+	struct tag_validation *validation,
+	struct tag_block const *block,
+	struct tag_schema_definition const *definition)
+{
+	unsigned long size = (unsigned long)block->count * (unsigned long)definition->size;
+	byte const *trailing = (byte const *)xbox_pointer(block->address) + size - 4;
+
+	if (!tag_validate_globals.custom_edition || block->count <= 0 || size <= 4 ||
+		!claimed_any(trailing, 4) ||
+		tag_validate_globals.kept_definition_count >= MAXIMUM_KEPT_DEFINITIONS ||
+		!definition_ends_with_definition_pointer(definition) ||
+		claimed_any(xbox_pointer(block->address), size - 4) ||
+		!claim(xbox_pointer(block->address), size - 4))
+	{
+		return FALSE;
+	}
+	extent_note(xbox_pointer(block->address), size - 4, definition);
+	tag_validate_globals.kept_definitions[tag_validate_globals.kept_definition_count++] = trailing;
+	tag_validate_correct(validation, "has %ld elements of %ld bytes at %08lx, the last 4 of them another's: kept",
+		block->count, definition->size, (unsigned long)block->address);
+	return TRUE;
+}
+
+/* port: whether a block's or data's definition pointer is another tag's
+bytes (claim_trailing_definition): not to be written */
+static boolean definition_kept(
+	void const *definition_pointer)
+{
+	short index;
+
+	for (index = 0; index < tag_validate_globals.kept_definition_count; index++)
+	{
+		if (tag_validate_globals.kept_definitions[index] == definition_pointer)
+			return TRUE;
+	}
+	return FALSE;
+}
+
 /* whether a string ends in the region, or in the tags (where a bsp's tag
 references' names are) */
 static boolean string_valid(
@@ -808,7 +900,8 @@ static void validate_block_extent(
 	struct tag_schema_definition const *definition = field->definition;
 
 	VALIDATE_MOVE(block->address);
-	block->definition = XBOX_NULL;
+	if (!tag_validate_globals.kept_definition_count || !definition_kept(&block->definition))
+		block->definition = XBOX_NULL;
 	/* port: a Custom Edition or Halo PC map's block of fewer than no
 	elements (HaloMD's mgmsuper_1: the grenade smoke effect's events, -1),
 	which Halo PC, counting up to it, took for none: none */
@@ -832,7 +925,9 @@ static void validate_block_extent(
 		block->count = 0;
 	}
 	if (field->maximum > 0 && block->count > field->maximum &&
-		!(tag_validate_globals.custom_edition && TEST_FLAG(field->flags, _tag_schema_tool_maximum_bit)))
+		!(tag_validate_globals.custom_edition && TEST_FLAG(field->flags, _tag_schema_tool_maximum_bit)) &&
+		!(tag_validate_globals.local_placements && TEST_FLAG(field->flags, _tag_schema_local_placement_bit) &&
+			block->count <= SHORT_MAX))
 	{
 		tag_validate_correct(validation, "has %ld elements, more than the game's %ld: cut to %ld",
 			block->count, field->maximum, field->maximum);
@@ -846,7 +941,8 @@ static void validate_block_extent(
 			block->count, definition->size, (unsigned long)block->address);
 		return;
 	}
-	if (!claim_extent(xbox_pointer(block->address), (unsigned long)block->count * definition->size, definition))
+	if (!claim_trailing_definition(validation, block, definition) &&
+		!claim_extent(xbox_pointer(block->address), (unsigned long)block->count * definition->size, definition))
 	{
 		tag_validate_refuse(validation, "has %ld elements of %ld bytes at %08lx, which overlap another's%s",
 			block->count, definition->size, (unsigned long)block->address,
@@ -864,7 +960,8 @@ static void validate_data_extent(
 	struct tag_data *data,
 	struct tag_schema_field const *field)
 {
-	data->definition = XBOX_NULL;
+	if (!tag_validate_globals.kept_definition_count || !definition_kept(&data->definition))
+		data->definition = XBOX_NULL;
 	if (data->size < 0)
 	{
 		tag_validate_refuse(validation, "has %ld bytes", data->size);
@@ -1113,8 +1210,11 @@ static void validate_fields(
 					validate_data_extent(validation, (struct tag_data *)address, field);
 				break;
 
+			case _tag_schema_custom_edition_prepare:
 			case _tag_schema_check:
-				if (validation->pass == _pass_checks && !field->check(validation, base))
+				if ((field->type == _tag_schema_check ? validation->pass == _pass_checks :
+					tag_validate_globals.custom_edition && validation->pass == _pass_values) &&
+					!field->check(validation, base))
 				{
 					if (!validation->refused)
 						tag_validate_refuse(validation, "failed its check");
@@ -1861,6 +1961,8 @@ static boolean validate_tag_table(
 				shared->base_address = XBOX_NULL;
 				continue;
 			}
+			if (tag_validate_globals.custom_edition)
+				tag_validate_globals.refused_group = instance->group_tag;
 			tag_validate_refuse(validation, "has its data at %08lx, outside the tags or overlapping another's",
 				(unsigned long)instance->base_address);
 			break;
@@ -1980,6 +2082,7 @@ boolean tag_validate_custom_edition_tags(
 	unsigned long tag_cache_size,
 	struct tag_validate_file_range const *file_ranges,
 	short file_range_count,
+	boolean local,
 	char const *map_name)
 {
 	struct tag_validate_custom_edition_header *header = tag_header;
@@ -1987,6 +2090,7 @@ boolean tag_validate_custom_edition_tags(
 	short range_index;
 
 	validation_begin(&validation, tag_header, loaded_size, tag_cache_size, TRUE, map_name);
+	tag_validate_globals.local_placements = local;
 	for (range_index = 0; range_index < file_range_count && range_index < MAXIMUM_TAG_VALIDATE_FILE_RANGES; range_index++)
 		tag_validate_globals.file_ranges[range_index] = file_ranges[range_index];
 	tag_validate_globals.file_range_count = range_index;
@@ -2074,6 +2178,12 @@ boolean tag_validate_structure_bsp(
 	return !validation.refused;
 }
 
+long tag_validate_refused_group(
+	void)
+{
+	return tag_validate_globals.refused_group;
+}
+
 long tag_validate_corrections(
 	void)
 {
@@ -2151,6 +2261,13 @@ void tag_validate_refuse(
 		return;
 	}
 
+	if (!validation->refused && tag_validate_globals.custom_edition && validation->depth)
+	{
+		struct tag_validate_instance *instance = instance_get(validation->tag_index);
+
+		if (instance)
+			tag_validate_globals.refused_group = instance->group_tag;
+	}
 	validation->refused = TRUE;
 	va_start(arguments, format);
 	validation_message(validation, "cannot be played", format, arguments);

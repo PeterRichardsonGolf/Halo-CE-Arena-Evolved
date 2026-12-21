@@ -1780,10 +1780,11 @@ static int sort_order(const struct p2p_listing *first, const struct p2p_listing 
 	switch (order)
 	{
 	case P2P_LOBBY_SORT_PLAYERS:
-		/* (the column alone, ties by name: p2p_lobby_games' order puts the
-		dedicated servers first, which the DEDICATED column does here) */
-		difference = second->player_count - first->player_count;
-		break;
+		/* (upstream's: ties by the listing's id, which a rename cannot move;
+		reversing turns the counts alone) */
+		if (first->player_count != second->player_count)
+			return reverse ? first->player_count - second->player_count : second->player_count - first->player_count;
+		return strcmp(first->favourite_id, second->favourite_id);
 	case P2P_LOBBY_SORT_BOTS:
 		/* (unknown counts and pings trail known ones in either direction) */
 		if ((first->bot_count < 0) != (second->bot_count < 0))

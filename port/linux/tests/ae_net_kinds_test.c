@@ -24,10 +24,13 @@ int main(void)
 		/* outside the two ranges nothing moves (OpenCE's kinds, Content Evolved's 160-172, the batch) */
 		if (kind < 108 || (kind > 128 && kind < 200) || kind > 220)
 			CHECK(ae_net_kind_out((unsigned char)kind, 1) == kind && ae_net_kind_in((unsigned char)kind, 1) == kind);
+		/* OpenCE's kinds in the old numbers (its lobby, 108 to 112; the shield look, 113): never sent to such a machine */
+		if (kind >= 108 && kind <= 128)
+			CHECK(ae_net_kind_out((unsigned char)kind, 1) == 0);
 		if (kind >= 200 && kind <= 220)
 			CHECK(ae_net_kind_in(ae_net_kind_out((unsigned char)kind, 1), 1) == kind);
 		if (kind >= 108 && kind <= 128)
-			CHECK(ae_net_kind_out(ae_net_kind_in((unsigned char)kind, 1), 1) == kind);
+			CHECK(ae_net_kind_out(ae_net_kind_in((unsigned char)kind, 1), 1) == kind); /* (heard from it: AE's, sent back as it numbers them) */
 	}
 	if (failures)
 		printf("%d failures\n", failures);

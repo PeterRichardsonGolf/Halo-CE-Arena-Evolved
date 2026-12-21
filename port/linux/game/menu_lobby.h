@@ -39,7 +39,7 @@ struct browser_view
 
 short menu_browser_row_top(short index);
 short menu_browser_edge(short column, short margin);
-void menu_browser_draw(rectangle2d const *screen, struct browser_view const *view);
+void menu_browser_draw(rectangle2d const *screen, struct browser_view const *view, short port);
 
 struct network_game;
 struct network_player;
@@ -57,7 +57,7 @@ struct lobby_summary
 struct lobby_pages
 {
 	short first[2], count[2];
-	boolean teams;
+	boolean teams, paired;
 };
 
 struct lobby_view
@@ -75,7 +75,7 @@ struct lobby_view
 	boolean host, dedicated, cooperative, mcc, voting, action_focused;
 	/* (the host still checking an MCC map's files: the countdown waits) */
 	boolean checking;
-	short page_focus;
+	short page_focus, port;
 	unsigned long elapsed;
 	wchar_t const *map_name;
 	wchar_t const *publisher;

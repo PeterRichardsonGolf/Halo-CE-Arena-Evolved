@@ -799,6 +799,36 @@ static struct cm_message *cm_call(struct steam_cm *cm, char const *method, struc
 
 /* ---------- the connection */
 
+/* when the directory cannot be read (a player's phone was answered 500 by
+it at every try, 2026-12-21, while it answered everyone else): Steam's TCP
+servers as it listed them then, a pair in each of its datacentres */
+static char const *const cm_known_servers[] =
+{
+	/* (one of each first: MAXIMUM_SERVERS are tried) */
+	"162.254.193.102:27017", /* ord1 */
+	"162.254.196.67:27017", /* lhr1 */
+	"162.254.194.52:27017", /* dfw2 */
+	"185.25.182.20:27017", /* par1 */
+	"162.254.192.101:27017", /* iad1 */
+	"162.254.195.66:27017", /* lax1 */
+	"162.254.199.163:27017", /* atl3 */
+	"205.196.6.134:27017", /* sea1 */
+	"162.254.193.74:27017", "162.254.196.84:27017", "162.254.194.36:27017", "185.25.182.52:27017",
+};
+
+static int cm_servers_known(char (*servers)[64], int capacity, char const *why)
+{
+	int count = 0;
+
+	while (count < capacity && count < (int)(sizeof(cm_known_servers) / sizeof(cm_known_servers[0])))
+	{
+		snprintf(servers[count], 64, "%s", cm_known_servers[count]);
+		count++;
+	}
+	steam_log("steam: %s: trying the %d servers this build knows", why, count); /* AE hook */
+	return count;
+}
+
 /* up to MAXIMUM_SERVERS of the directory's servers of a type ("netfilter": TCP, "a.b.c.d:port"; "websockets": "host:port"
 of the WebSocket route) */
 static int cm_servers(char (*servers)[64], int capacity, char const *type_name, char *error, int error_size)
@@ -812,13 +842,14 @@ static int cm_servers(char (*servers)[64], int capacity, char const *type_name, 
 
 	snprintf(url, sizeof(url), "https://api.steampowered.com/ISteamDirectory/GetCMListForConnect/v1/?cellid=0&cmtype=%s",
 		type_name);
+	/* (the directory unread: Steam's TCP servers as this build knows them; the WebSocket route has none) */
 	if (!steam_https_get(url, 256 * 1024, &body, &size, &status, error, error_size))
-		return 0;
+		return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
 	if (status != 200)
 	{
 		snprintf(error, (size_t)error_size, "Steam's directory answered %d", status);
 		free(body);
-		return 0;
+		return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
 	}
 	/* (each server's "endpoint":"host:port" of the type) */
 	for (at = (char const *)body; count < capacity && (at = strstr(at, "\"endpoint\":\"")) != NULL;)

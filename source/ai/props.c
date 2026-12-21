@@ -462,6 +462,11 @@ static void prop_setup_orphan(
 	preserved_parent_prop_index = prop->parent_prop_index;
 
 	memcpy(prop, source_prop, sizeof(*prop));
+	/* port: a friend's knowledge (prop_orphan_from_friend), its enemy flag
+	with it: none for a Forge spawn still holding fire, whose own props have
+	none (prop_add). Firefight's waves, its allies, passed theirs on */
+	if (prop->enemy && forge_ai_actor_holds_fire(actor_index))
+		prop->enemy = FALSE;
 	prop->owner_actor_index = owner_actor_index;
 	prop->next_prop_index = next_prop_index;
 	prop->identifier = identifier;

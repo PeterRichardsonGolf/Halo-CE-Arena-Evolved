@@ -1,8 +1,11 @@
 /* Share v2: a network game's share told with its manifest (tag_share2.h). */
 
 #include "cseries.h"
+#include "cseries/cseries_windows.h"
+#include <xtl.h>
 #include "cseries/errors.h"
 #include "bungie_net/common/message_header.h"
+#include "bungie_net/common/thread.h"
 #include "game/game.h"
 #include "networking/network_game_globals.h"
 
@@ -40,6 +43,8 @@ long port_tag_profiles_share_manifest(char const *share_folder, char const *id, 
 	int unreliable, char const *const *authors, int author_count, char *text, unsigned long text_size);
 long port_tag_profiles_share_delta_build(char const *share_folder, long const *tags, long count, char const *archive);
 long port_tag_profiles_downloaded_find(char const *id);
+/* port_tag_store.c's */
+void port_tag_store_lock_init(void);
 int port_tag_profiles_downloaded_apply(long profile, char const *delta_id);
 int port_tag_profiles_downloaded_identity(long profile, char const *id, char const *owner, char const *const *authors,
 	int author_count, long revision, int unreliable, char const *share);
@@ -54,6 +59,8 @@ boolean tag_multiplayer_archive_hash(char const *host_path, byte *hash, unsigned
 void tag_multiplayer_archive_hash_free(byte *piece_hashes);
 unsigned long system_milliseconds(void);
 int config_boolean(char const *name);
+/* network_game_globals.c's (port) */
+unsigned long network_game_server_machine_address(long machine_index);
 
 /* ---------- constants */
 
@@ -67,9 +74,11 @@ enum
 	MANIFEST_ID_DIGITS = 32,
 	MANIFEST_FINGERPRINT_DIGITS = 32,
 	MANIFEST_MACHINES = HALO_PORT_MAXIMUM_NETWORK_MACHINES,
-	/* how long a client waits for the host's answer before it asks again; the host builds a machine's delta once in
-	that time and answers a repeat with the offer it kept */
+	/* how long a client waits for the host's answer before it asks again */
 	DELTA_ASK_AGAIN_MILLISECONDS = 15000,
+	/* a delta's most bytes: map sharing's sizes (and a Windows ftell) end
+	short of 2 GB */
+	DELTA_MAXIMUM_BYTES = 0x7FF00000,
 };
 
 /* (map sharing's name of the shares' folder, as tag_multiplayer.c has it) */
@@ -137,18 +146,48 @@ static struct
 	byte hosted_hash[TAG_MULTIPLAYER_HASH_BYTES];
 	char text[MANIFEST_MAXIMUM_BYTES];
 	unsigned long length;
-	/* ... each client's delta (made: its hash and size; asked: when its last ask was answered, and which tags) */
+	/* ... each client's delta (made: its hash and size) */
 	struct
 	{
-		boolean asked;
-		unsigned long asked_at;
-		short asked_count;
-		word asked_tags[MANIFEST_MAXIMUM_TAGS];
 		boolean made;
 		byte hash[TAG_MULTIPLAYER_HASH_BYTES];
 		unsigned long size;
+		/* (the machine it was made for: another joining at that index later
+		asked for the share whole and was offered this, "The host's offer
+		was not of this tag profile") */
+		unsigned long address;
 	} deltas[MANIFEST_MACHINES];
+	/* ... each client's ask not built yet (a delta is built on a thread of
+	its own, one at a time: its bundles are hundreds of MB, which the game's
+	thread stalled on for a minute, its clients timed out) */
+	struct
+	{
+		boolean waiting;
+		byte share_hash[TAG_MULTIPLAYER_HASH_BYTES];
+		unsigned short count;
+		unsigned short tags[MANIFEST_MAXIMUM_TAGS];
+	} asks[MANIFEST_MACHINES];
 } host;
+
+/* the delta being built: what the thread is given, and what it gives back
+(read once it has exited) */
+static struct
+{
+	struct thread_reference *thread;
+	long machine_index;
+	byte share_hash[TAG_MULTIPLAYER_HASH_BYTES];
+	unsigned short count;
+	unsigned short tags[MANIFEST_MAXIMUM_TAGS];
+	char host_path[1024];
+	long built;
+	boolean hashed;
+	byte hash[TAG_MULTIPLAYER_HASH_BYTES];
+	unsigned long size;
+	byte *piece_hashes;
+	long piece_count;
+	unsigned long started_at;
+	unsigned long address;
+} delta_job;
 
 static struct
 {
@@ -170,6 +209,8 @@ static struct
 } client;
 
 /* ---------- private code */
+
+static void delta_jobs_update(boolean wait);
 
 static void share2_header(
 	struct distributed_message_header *header,
@@ -309,7 +350,9 @@ boolean tag_share2_on(
 void tag_share2_reset(
 	void)
 {
+	delta_jobs_update(TRUE);
 	csmemset(host.deltas, 0, sizeof(host.deltas));
+	csmemset(host.asks, 0, sizeof(host.asks));
 }
 
 void tag_share2_hosted(
@@ -320,8 +363,11 @@ void tag_share2_hosted(
 	int author_count = 0;
 	long length;
 
+	/* (a delta being built reads the share's folder: it is finished first) */
+	delta_jobs_update(TRUE);
 	host.length = 0;
 	csmemset(host.deltas, 0, sizeof(host.deltas));
+	csmemset(host.asks, 0, sizeof(host.asks));
 	if (!tag_share2_on() || profile == NONE || !share_hash || !port_tag_profiles_id(profile)[0])
 		return;
 	while (author_count < MANIFEST_MAXIMUM_AUTHORS && author_count < port_tag_profiles_author_count(profile))
@@ -383,6 +429,11 @@ boolean tag_share2_share_file_for(
 
 	if (!share2_hosting() || machine_index < 0 || machine_index >= MANIFEST_MACHINES || !host.deltas[machine_index].made)
 		return FALSE;
+	if (host.deltas[machine_index].address != network_game_server_machine_address(machine_index))
+	{
+		host.deltas[machine_index].made = FALSE;
+		return FALSE;
+	}
 	delta_name(machine_index, name, sizeof(name));
 	if (path)
 		snprintf(path, (size_t)path_size, "%s%s", SHARE2_DIRECTORY, name);
@@ -406,71 +457,161 @@ boolean tag_share2_handles_message(
 		header.type == _distributed_message_tag_delta_offer;
 }
 
-/* (the host) a client's ask for the tags it has not got: archived for it */
-static void host_delta_requested(
-	long machine_index,
-	struct delta_request_message const *request)
+/* the delta thread: the client's tags archived, and the archive hashed */
+static unsigned long __stdcall delta_job_run(
+	void *input)
 {
-	struct delta_offer_message offer;
-	char name[32];
-	char host_path[1024];
-	char xbox_path[MAP_SHARE_PATH_SIZE];
 	long tags[MANIFEST_MAXIMUM_TAGS];
-	byte *piece_hashes = NULL;
-	long piece_count = 0;
-	long built;
 	short index;
 
+	(void)input;
+	for (index = 0; index < (short)delta_job.count; index++)
+		tags[index] = delta_job.tags[index];
+	delta_job.built = port_tag_profiles_share_delta_build("host", tags, delta_job.count, delta_job.host_path);
+	delta_job.hashed = delta_job.built >= 0 && tag_multiplayer_archive_hash(delta_job.host_path, delta_job.hash,
+		&delta_job.size, &delta_job.piece_hashes, &delta_job.piece_count);
+	return 0;
+}
+
+/* (the host) a delta built: offered to its client (or none, and it
+downloads the share whole) */
+static void delta_job_offer(
+	void)
+{
+	long machine_index = delta_job.machine_index;
+	struct delta_offer_message offer;
+	char name[32];
+	char xbox_path[MAP_SHARE_PATH_SIZE];
+
 	csmemset(&offer, 0, sizeof(offer));
-	csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash));
-	/* (a repeat within the time the client waits: the offer kept, no new archive to build and hash) */
-	if (host.deltas[machine_index].asked &&
-		system_milliseconds() - host.deltas[machine_index].asked_at < DELTA_ASK_AGAIN_MILLISECONDS)
+	csmemcpy(offer.share_hash, delta_job.share_hash, sizeof(offer.share_hash));
+	/* (a share hosted since, a game no longer hosted, or the machine gone
+	(another at its index): it is asked again) */
+	if (!share2_hosting() || !host.length ||
+		csmemcmp(delta_job.share_hash, host.hosted_hash, sizeof(host.hosted_hash)) ||
+		delta_job.address != network_game_server_machine_address(machine_index))
 	{
-		if (host.deltas[machine_index].made && host.length && request->count == host.deltas[machine_index].asked_count &&
-			!csmemcmp(request->tags, host.deltas[machine_index].asked_tags, request->count * sizeof(word)) &&
-			!csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
-		{
-			csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash));
-			offer.size = host.deltas[machine_index].size;
-			offer.made = 1;
-		}
-		share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
-		network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
 		return;
 	}
-	host.deltas[machine_index].asked = TRUE;
-	host.deltas[machine_index].asked_at = system_milliseconds();
-	host.deltas[machine_index].asked_count = request->count;
-	csmemcpy(host.deltas[machine_index].asked_tags, request->tags, request->count * sizeof(word));
-	host.deltas[machine_index].made = FALSE;
-	if (host.length && !csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
+	if (delta_job.hashed && delta_job.size > DELTA_MAXIMUM_BYTES)
 	{
-		for (index = 0; index < request->count; index++)
-			tags[index] = request->tags[index];
+		error(_error_silent, "tag share: machine %ld asked for %d tags: %lu bytes, more than can be sent", machine_index,
+			delta_job.count, delta_job.size);
+	}
+	else if (delta_job.hashed)
+	{
 		delta_name(machine_index, name, sizeof(name));
-		port_tag_profiles_shared_path(name, host_path, sizeof(host_path));
-		built = port_tag_profiles_share_delta_build("host", tags, request->count, host_path);
-		if (built >= 0 && tag_multiplayer_archive_hash(host_path, host.deltas[machine_index].hash,
-			&host.deltas[machine_index].size, &piece_hashes, &piece_count))
-		{
-			snprintf(xbox_path, sizeof(xbox_path), "%s%s", SHARE2_DIRECTORY, name);
-			map_share_file_hashed(xbox_path, _map_share_file_tags, host.deltas[machine_index].size, piece_hashes,
-				piece_count, host.deltas[machine_index].hash);
-			host.deltas[machine_index].made = TRUE;
-			csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash));
-			offer.size = host.deltas[machine_index].size;
-			offer.made = 1;
-			error(_error_silent, "tag share: machine %ld asked for %d tags: %ld bundles, %lu bytes", machine_index,
-				request->count, built, offer.size);
-		}
-		/* (tag_multiplayer.c's allocator's, so freed there) */
-		tag_multiplayer_archive_hash_free(piece_hashes);
+		snprintf(xbox_path, sizeof(xbox_path), "%s%s", SHARE2_DIRECTORY, name);
+		host.deltas[machine_index].size = delta_job.size;
+		csmemcpy(host.deltas[machine_index].hash, delta_job.hash, sizeof(host.deltas[machine_index].hash));
+		map_share_file_hashed(xbox_path, _map_share_file_tags, delta_job.size, delta_job.piece_hashes,
+			delta_job.piece_count, delta_job.hash);
+		host.deltas[machine_index].made = TRUE;
+		host.deltas[machine_index].address = delta_job.address;
+		csmemcpy(offer.delta_hash, delta_job.hash, sizeof(offer.delta_hash));
+		offer.size = delta_job.size;
+		offer.made = 1;
+		error(_error_silent, "tag share: machine %ld asked for %d tags: %ld bundles, %lu bytes, in %lu ms",
+			machine_index, delta_job.count, delta_job.built, offer.size, system_milliseconds() - delta_job.started_at);
 	}
 	if (!offer.made)
 		error(_error_silent, "tag share: no delta for machine %ld: it downloads the share whole", machine_index);
 	share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
 	network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
+}
+
+/* (the host) the delta thread's work taken when it has exited (waited for
+when `wait`), and the next ask begun */
+static void delta_jobs_update(
+	boolean wait)
+{
+	long machine_index;
+
+	if (delta_job.thread)
+	{
+		while (wait && !thread_has_exited(delta_job.thread))
+			Sleep(1);
+		if (!thread_has_exited(delta_job.thread))
+			return;
+		dispose_thread(delta_job.thread);
+		delta_job.thread = NULL;
+		delta_job_offer();
+		/* (tag_multiplayer.c's allocator's, so freed there) */
+		tag_multiplayer_archive_hash_free(delta_job.piece_hashes);
+		delta_job.piece_hashes = NULL;
+	}
+	if (wait)
+		return;
+	for (machine_index = 0; machine_index < MANIFEST_MACHINES; machine_index++)
+	{
+		char name[32];
+
+		if (!host.asks[machine_index].waiting)
+			continue;
+		host.asks[machine_index].waiting = FALSE;
+		if (!share2_hosting() || !host.length || csmemcmp(host.asks[machine_index].share_hash, host.hosted_hash,
+			sizeof(host.hosted_hash)))
+		{
+			continue;
+		}
+		csmemset(&delta_job, 0, sizeof(delta_job));
+		delta_job.machine_index = machine_index;
+		csmemcpy(delta_job.share_hash, host.asks[machine_index].share_hash, sizeof(delta_job.share_hash));
+		delta_job.count = host.asks[machine_index].count;
+		csmemcpy(delta_job.tags, host.asks[machine_index].tags, sizeof(delta_job.tags));
+		delta_name(machine_index, name, sizeof(name));
+		port_tag_profiles_shared_path(name, delta_job.host_path, sizeof(delta_job.host_path));
+		delta_job.started_at = system_milliseconds();
+		delta_job.address = network_game_server_machine_address(machine_index);
+		error(_error_silent, "tag share: machine %ld asked for %d tags: building them", machine_index, delta_job.count);
+		port_tag_store_lock_init();
+		if (create_thread(1, delta_job_run, NULL, &delta_job.thread))
+			return;
+		/* (no thread: built here, the game waiting) */
+		delta_job.thread = NULL;
+		delta_job_run(NULL);
+		delta_job_offer();
+		tag_multiplayer_archive_hash_free(delta_job.piece_hashes);
+		delta_job.piece_hashes = NULL;
+	}
+}
+
+/* (the host) a client's ask for the tags it has not got: archived for it,
+on the delta thread */
+static void host_delta_requested(
+	long machine_index,
+	struct delta_request_message const *request)
+{
+	host.deltas[machine_index].made = FALSE;
+	/* (asked again while it is built: answered when it is) */
+	if (delta_job.thread && delta_job.machine_index == machine_index && delta_job.count == request->count &&
+		!csmemcmp(delta_job.share_hash, request->share_hash, sizeof(delta_job.share_hash)) &&
+		!csmemcmp(delta_job.tags, request->tags, request->count * sizeof(request->tags[0])))
+	{
+		return;
+	}
+	if (!host.length || csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
+	{
+		struct delta_offer_message offer;
+
+		csmemset(&offer, 0, sizeof(offer));
+		csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash));
+		error(_error_silent, "tag share: no delta for machine %ld: it downloads the share whole", machine_index);
+		share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
+		network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
+		return;
+	}
+	host.asks[machine_index].waiting = TRUE;
+	csmemcpy(host.asks[machine_index].share_hash, request->share_hash, sizeof(host.asks[machine_index].share_hash));
+	host.asks[machine_index].count = request->count;
+	csmemcpy(host.asks[machine_index].tags, request->tags, sizeof(host.asks[machine_index].tags));
+	delta_jobs_update(FALSE);
+}
+
+void tag_share2_update(
+	void)
+{
+	delta_jobs_update(FALSE);
 }
 
 void tag_share2_handle_message(

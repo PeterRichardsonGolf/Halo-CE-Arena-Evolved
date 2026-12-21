@@ -700,6 +700,7 @@ boolean cache_file_tags_are_ce(void);
 #include "opence_features.h"
 #include "social_extensions.h"
 #include "network_replay.h" /* port: port/linux/game/network_replay_playback.c */
+#include "menu_button_glyphs.h" /* port: port/linux/game/menu_button_glyphs.c */
 #include "touch_postgame.h" /* port: port/linux/game/touch_postgame.c */
 
 /* network_game_globals.c's */
@@ -3837,6 +3838,9 @@ postgame_prompt:
 				FALSE);
 			return;
 		}
+		/* port: the PC menu prompts replace the whole line, even on maps that spell out keys */
+		if (menu_postgame_prompts(server != NULL, bounds.y0, prompt_color.alpha))
+			return;
 		if (server)
 		{
 			bounds.x0 = 380;
@@ -4493,6 +4497,33 @@ static boolean game_engine_force_team_spawns(
 	return team_has_spawn[_team_red] && team_has_spawn[_team_blue];
 }
 
+/* port: whether the player's team has a starting location of its own for
+the game played: a map made for free for all names every one team 0
+([H2]_Lockout), and CTF's blue team then never spawned */
+static boolean game_engine_team_has_starting_location(
+	long player_index)
+{
+	struct player_datum *player = player_get(player_index);
+	long game_type = game_engine_force_team_spawns(player_index) ? game_engine_ctf : game_engine_get_type();
+	short starting_location_count = player_get_starting_location_count();
+	short starting_location_index;
+
+	for (starting_location_index = 0;
+		starting_location_index < starting_location_count;
+		starting_location_index++)
+	{
+		struct player_starting_location const *starting_location =
+			player_get_starting_location(starting_location_index);
+
+		if (starting_location->team_index == player->team_index &&
+			match_game_type(game_type, 4, starting_location->game_types))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 /* port: as game_engine_get_friendly_bonus_ex, and *zero_reason (when not
 NULL) set to why the rating is 0 (_spawn_rating_..., spawn_heat.c's) */
 static real default_starting_location_rate_function_ex(
@@ -4506,7 +4537,8 @@ static real default_starting_location_rate_function_ex(
 
 	if (game_engine_running() &&
 		(game_engine_test_flag(0) || game_engine_force_team_spawns(player_index)) &&
-		player->team_index != starting_location->team_index)
+		player->team_index != starting_location->team_index &&
+		game_engine_team_has_starting_location(player_index))
 	{
 		rating = 0.0f;
 		if (zero_reason)

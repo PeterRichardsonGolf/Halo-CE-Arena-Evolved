@@ -160,6 +160,9 @@ addresses are the process's) keep them in this unit */
 #include "../../android/host/host_replay.c"
 #endif
 
+/* port/forge's: a Forge session turned on in the menus */
+extern int g_forge_session_enabled;
+
 /* the touch controls (port/linux/src/touch_input.c): whether they show, and
 the replay's buttons for them to press, each TOUCH_TARGET_FIELDS ints (x0,
 y0, x1, y1 in ten-thousandths of the screen, and its controller button: its
@@ -1323,6 +1326,11 @@ boolean network_replay_watch(
 	playback_find_recorders(format, header, header_size);
 	free(header);
 	playback_index_facings();
+	/* (a Forge session the menus left on is not the recording's: its level
+	loads as Forge by the recorded game's own variant alone, or a co-op
+	campaign's was stripped of its AI and vehicles, nothing like what was
+	recorded) */
+	g_forge_session_enabled = 0;
 	/* (as a client joins a game: none of this machine's own network game is
 	left, benchmark.c's way) */
 	playback.setting_up = TRUE;

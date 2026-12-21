@@ -147,14 +147,6 @@ SWITCH_BUTTON_STYLES = [("SWITCH CLASSIC", "switch_classic"), ("SWITCH GEMS", "s
                        ("SWITCH MODERN", "switch_modern")]
 SENSITIVITIES = [(f"{value:g}", f"{value:g}") for value in (0.1, 0.15, 0.25, 0.4, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4)]
 VOLUMES = [(str(step), f"{step / 10:g}") for step in range(11)]
-# an HDR display's paper white and peak in nits (display.hdr_paper_white,
-# display.hdr_peak_brightness), in steps fine enough for HDR Calibration's
-# patterns (and BT.2408's reference white, 203); Display's rows have the
-# same, so they show what it chose
-PAPER_WHITES = [("AUTO", "0")] + [(str(nits), str(nits)) for nits in sorted({*range(80, 200, 10), 200, 203, *range(220, 401, 20), 250})]
-PEAK_BRIGHTNESSES = [("AUTO", "0")] + [(str(nits), str(nits)) for nits in
-                                       [*range(250, 600, 25), *range(600, 1200, 50), *range(1200, 2001, 100),
-                                        2500, 3000, 4000, 5000, 6000, 8000, 10000]]
 
 # Gamepads' BUTTON LAYOUT's values (profile.button_preset)
 BUTTON_LAYOUTS = [("DEFAULT", "0"), ("SWAP TRIGGERS", "1"), ("SWAP A, L TRIGGER", "2"), ("SWAP B, L TRIGGER", "3"),
@@ -300,21 +292,6 @@ SCREENS = {
              ["Same lighting as original XBOX.", "Enhanced lighting for glowing objects.",
               "I don't even know why this setting's here.", "You know there's flashlights, right?",
               "Look at mr. rave lover over here!"], None),
-            # (the OpenGL renderer's alone, as texture filtering: the deko3d
-            # and Vulkan ones draw the Xbox's range)
-            ("HDR:", "display.hdr", ON_OFF,
-             "Let explosions, plasma and the sun shine brighter\nthan white, then fit them to the screen.",
-             "desktop android web"),
-            ("HDR DISPLAY:", "display.hdr_output", ON_OFF,
-             "On an HDR display (Windows HDR on), show that\nlight truly brighter. From the next start.", "desktop"),
-            ("TONE CURVE:", "display.hdr_tone_mapping",
-             [("GT7", "gt7"), ("NEUTRAL", "neutral"), ("ACES", "aces"), ("REINHARD", "reinhard")],
-             "GT7: bright light turns white, as on film. Neutral:\nas drawn. ACES: more contrast. Reinhard: softer.",
-             "desktop android web"),
-            ("PAPER WHITE:", "display.hdr_paper_white", PAPER_WHITES,
-             "With HDR Display, how bright white is, in nits.\nAuto: Windows' SDR content brightness.", "desktop"),
-            ("PEAK BRIGHTNESS:", "display.hdr_peak_brightness", PEAK_BRIGHTNESSES,
-             "With HDR Display, your display's brightest, in\nnits. Auto: Windows' HDR calibration.", "desktop"),
         ],
     },
     "mouse_settings": {
@@ -452,11 +429,13 @@ SCREENS = {
         "same_place": ["hud_button_style_xbox", "hud_button_style_ps", "hud_button_style_switch", "detected_button_style"],
         "rows": [
             ("AUTO BUTTON DETECTION:", "input.auto_button_detection", ON_OFF,
-             "Detect controller artwork and, with Keyboard\nGlyphs enabled, follow keyboard/mouse activity.", None),
+             "Use controller prompts while a pad is connected.\nUnplug it to return to keyboard prompts.", None),
             ("KEYBOARD GLYPHS:", "display.keyboard_glyphs", ON_OFF,
-             "Opt in to automatic keyboard/mouse keycaps.\nRequires Auto Button Detection.", None),
+             "Show keycaps when using a keyboard or mouse.\nRequires Auto Button Detection.", None),
             ("MENU GLYPHS:", "display.menu_button_glyphs", ON_OFF,
              "Use dark gems for Xbox and PlayStation, gems for\nSwitch, or keycaps for keyboard menu controls.", None),
+            ("CONTROLLER NAVIGATION:", "input.controller_navigation", ON_OFF,
+             "Use controller shortcuts in PC menus. With Menu\nGlyphs off, prompts use Xbox buttons.", None),
             ("BUTTON STYLE:", "display.hud_button_style", XBOX_BUTTON_STYLES + PS_BUTTON_STYLES + SWITCH_BUTTON_STYLES + [("KEYBOARD", "keyboard")],
              "Manual style when auto detection is off. Keyboard\nuses current bindings; controllers need High-Res HUD.", None),
             ("BUTTON STYLE:", "display.hud_button_style_xbox", XBOX_BUTTON_STYLES,
@@ -637,12 +616,11 @@ _shield_lighting = {"display.shield_glow", "display.shield_glow_intensity"}
 _shield_rows = [row for row in _video["rows"] if row[1] in _shield_lighting]
 # (the OpenGL renderer's fade up the body: Extra Effects')
 _extra_effects = {"display.overshield_effect"}
-# Display: the mode, resolution, frame rate and HDR (each platform's rows
+# Display: the mode, resolution and frame rate (each platform's rows
 # packed: Android's backend and Vulkan driver, the consoles' resolution
 # limits, take places of their own)
 SCREENS["video_settings/display"] = {
     "screen": "display_settings_screen", "header": _video_header, "spacing": 24, "compact": True,
-    # (leave room for the twelfth row, HDR calibration, above two lines of help)
     "platform_places": True, "help_top": 366, "help_height": 46,
     # (Window Size in Resolution's place, menu_functions.c showing the one
     # the display mode chosen uses)
@@ -654,19 +632,13 @@ SCREENS["video_settings/display"] = {
     "bar_buttons": [("button_vk_driver_import", "IMPORT DRIVER", "port vk driver import", "android", 130)],
     "rows": [row for row in _video["rows"]
              if row[1] not in _graphics | _user_interface | _shield_lighting | _extra_effects],
-    # (shown only with an HDR display: menu_functions.c's
-    # hdr_calibration_row_show)
-    "categories": [
-        ("HDR CALIBRATION:", "video_settings/hdr_calibration",
-         "Set Peak Brightness and Paper White by eye,\nwith patterns brighter than white.", "desktop"),
-    ],
 }
 SCREENS["video_settings/user_interface"] = {
     "screen": "user_interface_settings_screen", "header": _video_header, "spacing": 30,
     "rows": [
         *[row for row in _video["rows"] if row[1] == "display.menus"],
-        ("MENU STYLE:", "display.map_selection_layout", [("DEFAULT", "original"), ("MODERN", "filmstrip")],
-         "Default lists names. Modern adds thumbnails to\nlevel, map and gametype lists.", None),
+        ("MENU STYLE:", "display.map_selection_layout", [("DEFAULT", "original"), ("MODERN", "filmstrip"), ("XBOX", "xbox")],
+         "Default lists names. Modern adds thumbnails.\nXbox shows three cards side by side.", None),
         ("THUMBNAIL STYLE:", "display.map_thumbnail_style", [("DEFAULT", "default"), ("ORIGINAL", "original")],
          "Default fills the panel. Original centres a smaller\npicture with a border.", None),
         *[row for row in _video["rows"] if row[1] in _user_interface - {"display.menus"}],
@@ -691,30 +663,16 @@ SCREENS["video_settings/extra_effects"] = {
     "rows": [row for row in _video["rows"] if row[1] in _extra_effects] + [
         ("ARM SHIELDS:", "display.viewmodel_shield", ON_OFF,
          "The energy shield's flare on your first-person\narms too, as on your body.", None),
+        ("SHIELD LOOK:", "display.shield_look", [("CLASSIC", "classic"), ("ENHANCED", "classic_with_sprinkles")],
+         "Enhanced adds arcs and a recharge flare to\nstock shields. Custom shields keep their look.", None),
         ("LEGS:", "display.first_person_legs", ON_OFF,
          "Your legs in first person, seen looking down,\nmoving as you run. Your body as others see it.", None),
-        ("SHIELD COLOR:", "display.shield_color", [("DEFAULT", "default")] + [(c.upper(), c) for c in SHIELD_COLORS],
-         "Your shield's flare in an armor color, whatever\nyour armor. Only you see it. Default: its own.", None),
-    ],
-}
-# HDR Calibration: the peak, then paper white, each row's pattern drawn by
-# the renderer between the rows and the help, at the values shown, which the
-# display takes while the screen is open (menu_functions.c's "port hdr
-# calibration", d3d8_gl.c's hdr_calibration_draw)
-SCREENS["video_settings/hdr_calibration"] = {
-    "screen": "hdr_calibration_settings_screen", "header": _video_header, "spacing": 30,
-    "inputs": ["port hdr calibration"],
-    "rows": [
-        ("PEAK BRIGHTNESS:", "display.hdr_peak_brightness", PEAK_BRIGHTNESSES,
-         "Raise it until the ring just disappears into\nthe square: the brightest your display shows.", None),
-        ("PAPER WHITE:", "display.hdr_paper_white", PAPER_WHITES,
-         "How bright white is (the menus, the HUD, the\ngrey bars), in nits. Choose what looks right.", None),
     ],
 }
 _video["rows"] = []
 _video["categories"] = [
     ("DISPLAY:", "video_settings/display",
-     "Resolution, V-Sync, frame rate, Smooth Motion\nand HDR."),
+     "Resolution, V-Sync, frame rate and Smooth Motion."),
     ("GRAPHICS:", "video_settings/graphics",
      "Model detail, draw distance, anti-aliasing,\ndynamic lighting and shadows."),
     ("USER INTERFACE:", "video_settings/user_interface",
@@ -732,7 +690,7 @@ SCREENS["video_settings/shadows"] = {
     "rows": [
         ("SHADOW MODE:", "display.modern_shadows",
          [("CLASSIC", "off"), ("MODERN HARD", "hard"), ("MODERN SOFT", "soft")],
-         "Choose Classic, Hard or Soft shadows.\nApplies on next map load.", None),
+         "Choose a shadow mode supported by your GPU.\nApplies on next map load.", None),
         ("SHADOW RESOLUTION:", "display.shadow_resolution",
          [(str(size), str(size)) for size in (128, 256, 512, 1024, 2048)],
          "Shadow map size. For Modern shadows, use 2048 on\nmid-range or faster GPUs and 1024 on lower-end GPUs.", None),
@@ -783,7 +741,7 @@ SCREENS["video_settings/dynamic_lighting"] = {
 # dynamic_lighting_rows_show)
 SCREENS["video_settings/dynamic_lighting"]["rows"] = [
     ("BLOOM:", "display.bloom", [("OFF", "off"), ("DEFAULT", "default"), ("STRONG", "strong"), ("STRONGER", "stronger")],
-     "Default is the recommended choice for Bloom\nin SDR and HDR.", "desktop android web"),
+     "Default is the recommended choice for Bloom.", "desktop android web"),
 ] + SCREENS["video_settings/dynamic_lighting"]["rows"]
 SCREENS["video_settings/dynamic_lighting"]["platform_places"] = True
 # the Switch's clocks (port/switch/host/host_sdl2.c)
@@ -2833,6 +2791,24 @@ def settings_files() -> dict:
     files[f"{PE}/controls_setup".replace("/", ".") + ".xml"] = _controls_screen()
     files["main_menu.difficulty_select.randomizer.xml"] = _randomizer_screen()
     files["main_menu.difficulty_select.skulls.xml"] = _skulls_screen()
+    files["main_menu.settings_select.player_setup.xml"] = _widget(
+        "main_menu/settings_select/player_setup/profile_to_edit_screen",
+        [("width", 640), ("height", 480), ("flags", "pass_unhandled_to_focused_child"), ("bitmap", "bitmaps/gradient")],
+        ['<on event="x" run="request del player profile" open="error/confirm_delete_profile_modal_fullscreen"/>',
+         '<on event="y" run="new campaign chosen" open="main_menu/profile_manager/pm_empty_creating_profile"/>',
+         '<child widget="main_menu/settings_select/player_setup/profile_to_edit_list"/>',
+         '<child widget="main_menu/player_profiles_select/header_select_profile"/>']) + _widget(
+        "main_menu/settings_select/player_setup/profile_to_edit_list",
+        [("type", "column_list"), ("width", 640), ("height", 480),
+         ("flags", "pass_unhandled_to_focused_child up_down_tabs_children"),
+         ("description", "main_menu/profile_manager/player_profile_extended_desc")],
+        ['<data input="3wide player profile list update"/>',
+         '<on event="created" run="player profile list initialize"/>',
+         '<on event="deleted" run="player profile list dispose"/>',
+         f'<on event="custom_activation" run="profile manager select" open="{PE}/player_profile_edit_screen" branch="true"/>',
+         '<conditional widget="main_menu/profile_manager/pm_empty_selected" if_failed="true"/>',
+         *[f'<child widget="main_menu/new_select/list_item_{i}" x="20" y="{73 + i * 30}"/>' for i in range(11)],
+         '<child widget="main_menu/profile_manager/profile_manager_button_bar" y="414"/>'])
     return {name: ['<?xml version="1.0" encoding="UTF-8"?>',
                    "<!-- The port's settings screen, in the PC version's style (tools/port_settings.py) -->",
                    "<menus>", *lines, "</menus>", ""] for name, lines in files.items()}
@@ -2918,13 +2894,13 @@ THIRD_PERSON_HELP = [
     "Each player may see over their shoulder (their\\nThird Person setting). Older builds: first person.",
 ]
 SHIELD_EFFECTS_HELP = [
-    "Everyone sees the stock game's shields and\\novershield, whatever their own settings.",
+    "Everyone uses the original glow and\\novershield settings.",
     "Everyone's shields light their surroundings as\\nthey flare.",
     "Everyone's shields light their surroundings as\\nthey flare, three times as far (Light Show).",
     "For everyone, the overshield rises up the body\\nand stays lit, in its own color.",
     "For everyone, shields light their surroundings,\\nand the overshield rises and stays lit.",
     "For everyone, Light Show's shield glow, and the\\novershield rising and staying lit.",
-    "Not synced: each player sees the shield effects\\nof their own Video Setup settings.",
+    "Each player chooses their own shield glow\\nand overshield effects.",
 ]
 
 # OpenCE's gametypes' options (port/linux/game/game_modes.c), a screen of the
@@ -2980,6 +2956,23 @@ OPENCE_ROWS = [
         "A melee kill takes the victim back a weapon."]),
 ]
 OPENCE_ITEM = f"{PLAYLIST_EDIT}/playlist_edit_opence_item"
+
+# the gametype editor's GAME OPTIONS for a gametype that is not Firefight's
+# (menu_functions.c's game_options_*): BASE GAMEMODE, which opens the
+# gametype list hosting a game opens (its tabs STANDARD, OPENCE, CUSTOM and
+# CONTENT EVOLVED) to take a gametype as this one's base, then the rows of
+# the gametype it is, OPENCE OPTIONS' (HARDCORE, Infection's, Gun Game's) and
+# the game engine's rules screen's (the PC version's). The engines' rows are
+# their screens' own, each screen's rows all, in their order, so that its
+# helps follow on ("game settings lists text update" counts every row's
+# values, shown or not; BASE GAMEMODE, a row of no spinner, one)
+GAME_OPTIONS_EDIT = f"{PLAYLIST_EDIT}/game_options_edit"
+GAME_OPTIONS_BASE_HELP = "The gametype this one is built on. A opens the\\ngametype lists to pick another."
+# the engines' rules screens (their folders and lists), in the order of
+# their rows on GAME OPTIONS
+GAME_OPTIONS_ENGINES = [("ctf_edit", "ctf_options_menu"), ("koth_edit", "koth_options_menu"),
+                        ("slayer_edit", "slayer_options_menu"), ("oddball_edit", "oddball_options_menu"),
+                        ("race_edit", "race_options_menu")]
 
 # Floodfection's settings (port/linux/game/infection.c's
 # _floodfection_setting_*, packed in the gametype's options; the loadout the
@@ -3080,14 +3073,14 @@ STRING_INSERTS = {
         "Show servers on maps you do not have if their\\nhost shares them: they download as you join."]),
         # (the port's rows' helps: BROWSER_FILTER_ROWS)
         (12, [text for *_, helps in BROWSER_FILTER_ROWS for text in helps])],
-    # (the gametype editor's OPENCE OPTIONS' words, after the PC version's:
-    # menu_functions.c's playlist_edit_description)
+    # (the gametype editor's TAG PROFILE's words, after the PC version's:
+    # menu_functions.c's playlist_edit_description, which adds the profile)
     f"{PLAYLIST_EDIT}/playlist_edit_list_extended_dsc_text": [(8, [
-        "Choose the rules of OpenCE's\\ngametypes: SWAT, Infection,\\nGun Game, Headhunter and\\nHardcore. This gametype:",
+        "The Tag Injector profile this\\ngametype plays: hosting it\\nskips the TAG PROFILE screen.\\nThis gametype's:",
         # (and its FLOODFECTION's, a Floodfection gametype's: FLOOD_ITEM)
         "The Spartans' loadout and last\\nstands, and the infected's\\nforms.\\nThis gametype:"])],
-    f"{PLAYER_EDIT}/player_options_labels": [(8, ["AIM ASSIST:", "SHIELD EFFECTS:", "THIRD PERSON:"])],
-    f"{PLAYER_EDIT}/cap_player_options": [(28, AIM_ASSIST_HELP + SHIELD_EFFECTS_HELP + THIRD_PERSON_HELP)],
+        f"{PLAYER_EDIT}/cap_player_options": [(28, AIM_ASSIST_HELP + [
+        "Choose glow, overshield and shield look options."] + THIRD_PERSON_HELP)],
     # (Teamplay Options' voice chat and vote kick rows, after its own:
     # TEAMPLAY_ROWS)
     f"{TEAMPLAY_EDIT}/teamplay_options_labels": [(3, [label for _, label, *_ in TEAMPLAY_EXTRA_ROWS])],
@@ -3737,6 +3730,7 @@ TITLES = {
     "main_menu/multiplayer_type_select/header_standard": "STANDARD",
     "main_menu/multiplayer_type_select/header_firefight": "FIREFIGHT",
     "main_menu/multiplayer_type_select/header_forge": "FORGE",
+    "main_menu/header_enter_name": "ENTER NAME",
     "main_menu/mods/header_mods": "MODS",
     # (the community services' first-run opt-in: _community_services)
     COMMUNITY_HEADER: "COMMUNITY SERVICES",
@@ -3851,9 +3845,14 @@ TITLE_LEFT, TITLE_TOP, TITLE_CAP = 30.68, 33.5, 21.5
 TITLE_COLOR = (0x29, 0x95, 0xFD, 255)
 
 
-def _header(name: str, bitmap: str, platform=None) -> list:
-    return _widget(name, [("controller", 1), ("left", 35), ("top", 11), ("width", 363), ("height", 59),
-                          ("bitmap", bitmap), ("platform", platform)], [])
+def _header(name: str, bitmap: str, platform=None, *, title=None) -> list:
+    fields = [("controller", 1), ("left", 35), ("top", 11), ("width", 363), ("height", 59)]
+    if title is None:
+        fields.append(("bitmap", bitmap))
+    else:
+        fields += [("type", "text"), ("text", title), ("font", "ui\\large_ui"), ("color", "#FFFFFFFF"),
+                   ("text_x", 13), ("text_y", 16)]
+    return _widget(name, fields + [("platform", platform)], [])
 
 
 # a text field's B and Back do nothing of their own (the engine would go
@@ -4999,7 +4998,7 @@ def _map_content_tags_screen() -> list:
     return lines
 
 
-def _setup_option_screen(base: str, key: str, rows: list, fit: bool = False, extra_helps=()) -> list:
+def _setup_option_screen(base: str, key: str, rows: list, fit: bool = False, extra_helps=(), title=None) -> list:
     """a screen of options laid out as the gametype's are (Teamplay
     Options'), its spinners setting config.toml's settings (menu_functions.c's
     "port setup options init" and "port setup options save", OK), each
@@ -5013,7 +5012,7 @@ def _setup_option_screen(base: str, key: str, rows: list, fit: bool = False, ext
                                             ("flags", "pass_unhandled_to_focused_child"),
                                             ("bitmap", "bitmaps/gradient")],
                     [f'<child widget="{base}/header_{key}"/>', f'<child widget="{base}/{key}_menu"/>'])
-    lines += _header(f"{base}/header_{key}", f"{base}/header_{key}")
+    lines += _header(f"{base}/header_{key}", f"{base}/header_{key}", title=title)
     lines += _widget(f"{base}/{key}_help", [("type", "text"), ("controller", 1), ("left", 68), ("top", help_top),
                                            ("width", 482), ("height", 414 - help_top if coop else 71), ("string_list", f"{base}/cap_{key}"),
                                            ("font", "ui\\small_ui" if coop else "ui\\large_ui"), ("color", "#FFFFFFFF")], [])
@@ -5280,8 +5279,8 @@ def _lobby() -> list:
                                                 ("font", "ui\\large_ui"), ("color", "#FF2896FF")], [])
     lines += _widget(f"{base}/preview_button_bar", [("type", "column_list"), ("width", 640), ("height", 28),
                                                     ("flags", "pass_unhandled_to_focused_child left_right_tabs_items")],
-                     [f'<child widget="{base}/preview_button_join" x="250" y="1"/>',
-                      f'<child widget="{base}/preview_button_add" x="380" y="1"/>',
+                     [f'<child widget="{base}/preview_button_add" x="250" y="1"/>',
+                      f'<child widget="{base}/preview_button_join" x="380" y="1"/>',
                       f'<child widget="{base}/preview_button_back" x="510" y="1"/>'])
     for key, caption, run in (("join", "JOIN GAME", "port lobby preview join"),
                               ("add", "ADD PLAYER", "port lobby add player"),
@@ -6050,26 +6049,25 @@ def _player_options_extras() -> list:
     hidden while editing saved gametypes."""
     base = PLAYER_EDIT
     lines = []
-    for key, label_index, words in (("aim_assist", 8, ["ALLOWED", "BLOCK M+KB"]),
-                                    ("shield_effects", 9, SHIELD_EFFECTS),
-                                    ("third_person", 10, THIRD_PERSON_WORDS)):
-        lines += _widget(f"{base}/op_{key}", [("width", 512), ("height", 28),
-            ("flags", "pass_unhandled_to_focused_child"), ("bitmap", "bitmaps/option_bkds"),
-            ("color", "#FF2896FF")], [f'<child widget="{base}/{key}_label"/>',
-            f'<child widget="{base}/{key}_spinner" x="286" y="1"/>'])
-        lines += _widget(f"{base}/{key}_label", [("type", "text"), ("controller", 1),
-            ("width", 280), ("height", 22), ("string_list", f"{base}/player_options_labels"),
-            ("string_index", label_index), ("font", "ui\\large_ui"), ("color", "#FF2896FF"),
-            ("text_x", 13), ("text_y", 4)], [])
-        lines += _widget(f"{base}/{key}_spinner", [("type", "spinner"), ("top", 2),
-            ("width", 206), ("height", 20), ("flags", "pass_unhandled_to_focused_child left_right_tabs_items"),
-            ("string_list", f"{base}/var_{key}"), ("font", "ui\\large_ui"),
-            ("color", "#FF2896FF"), ("align", "center"), ("text_y", 4),
-            ("list_flags", "items_from_strings"), ("header_bitmap", "bitmaps/arrow_sm_left"),
-            ("footer_bitmap", "bitmaps/arrow_sm_right"), ("header_bounds", "7 -13 19 -7"),
-            ("footer_bounds", "7 208 19 214")], ['<on event="left_mouse" run="mouse spinner 1wide click"/>'])
-    return lines + _strings(f"{base}/var_aim_assist", ["ALLOWED", "BLOCK M+KB"]) + \
-        _strings(f"{base}/var_shield_effects", SHIELD_EFFECTS) + _strings(f"{base}/var_third_person", THIRD_PERSON_WORDS)
+    lines += _setup_option_rows(base, "host", [
+        ("aim_assist", "AIM ASSIST:", ["ALLOWED", "BLOCK M+KB"], AIM_ASSIST_HELP)], 28)
+    screen = f"{base}/shield"
+    lines += _widget(f"{base}/op_shield_effects", [("type", "text"), ("width", 512), ("height", 28),
+        ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF"), ("text", "SHIELD EFFECTS:"),
+        ("font", "ui\\large_ui"), ("text_x", 13), ("text_y", 4)],
+        [f'<on event="a" open="{screen}/shield_screen"/>',
+         f'<on event="start" open="{screen}/shield_screen"/>',
+         '<on event="left_mouse" run="mouse emit accept event"/>'])
+    lines += _setup_option_rows(base, "host_third", [
+        ("third_person", "THIRD PERSON:", THIRD_PERSON_WORDS, THIRD_PERSON_HELP)], 28)
+    rows = [
+        ("shield_look", "SHIELD LOOK:", ["FORCED OFF", "PLAYER'S CHOICE"], [
+            "Everyone sees Classic shields. Maps with\\ncustom shields keep their own look.",
+            "Players choose Classic or Enhanced under\\nVideo Setup > Extra Effects."]),
+        ("shield_effects", "GLOW & OVERSHIELD:", SHIELD_EFFECTS, SHIELD_EFFECTS_HELP),
+    ]
+    lines += _setup_option_screen(screen, "shield", rows, title="SHIELD EFFECTS")
+    return lines
 
 
 def _opence_options() -> list:
@@ -6083,12 +6081,96 @@ def _opence_options() -> list:
              .replace(f'bitmap="{OPENCE_EDIT}/header_opence"',
                       'type="text" text="OPENCE OPTIONS" font="ui\\large_ui" color="#FFFFFFFF" text_x="13" text_y="16"')
              for line in lines]
+    # (the editor's row in OPENCE OPTIONS' place: its rows are GAME OPTIONS'
+    # now, _game_options; TAG PROFILE, the Tag Injector multiplayer profile
+    # the gametype plays, which hosting it takes in place of the game's TAG
+    # PROFILE screen: menu_functions.c's gametype_tag_profile_open)
     lines += _widget(OPENCE_ITEM, [("type", "text"), ("left", 51), ("top", 309), ("width", 232), ("height", 32),
-                                   ("bitmap", "bitmaps/list_item_bkd"), ("text", "OPENCE OPTIONS"),
+                                   ("bitmap", "bitmaps/list_item_bkd"), ("text", "TAG PROFILE"),
                                    ("font", "ui\\large_ui"), ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 5)],
-                     [f'<on event="a" open="{OPENCE_EDIT}/opence_screen"/>',
-                      f'<on event="start" open="{OPENCE_EDIT}/opence_screen"/>',
+                     ['<on event="a" run="mp gametype tag profile"/>',
+                      '<on event="start" run="mp gametype tag profile"/>',
                       '<on event="left_mouse" run="mouse emit accept event"/>'])
+    return lines
+
+
+def _pc_menus() -> tuple:
+    """the PC version's menus as tools/ce_menus.py wrote them (its widgets by
+    name, and its string lists' words by name), for the screens made of its
+    rows: GAME OPTIONS' engines'"""
+    import xml.etree.ElementTree as ElementTree
+
+    folder = Path(__file__).resolve().parent.parent / "port/assets/menus/ce"
+    widgets, strings = {}, {}
+    for path in sorted(folder.glob("*.xml")):
+        root = ElementTree.parse(path).getroot()
+        for widget in root.iter("widget"):
+            widgets[widget.get("name")] = widget
+        for string_list in root.iter("strings"):
+            strings[string_list.get("name")] = [string.get("text") for string in string_list.findall("string")]
+    return widgets, strings
+
+
+def _game_options() -> list:
+    """the gametype editor's GAME OPTIONS for a gametype that is not
+    Firefight's (GAME_OPTIONS_EDIT): BASE GAMEMODE (A: "mp game options
+    base"), then OPENCE OPTIONS' rows and each engine screen's, those of the
+    gametype shown (menu_functions.c's "mp game options update"), OK setting
+    them all ("mp profile set game options"). Its helps: BASE GAMEMODE's,
+    OPENCE OPTIONS', then each engine screen's, whole"""
+    base = GAME_OPTIONS_EDIT
+    widgets, strings = _pc_menus()
+    children = ['<data input="mp game options update"/>', '<data input="game settings lists text update"/>',
+                '<on event="created" run="mp profile init game options"/>']
+    helps = [GAME_OPTIONS_BASE_HELP]
+    shown = [f"{base}/op_go_base"]
+    shown += [f"{OPENCE_EDIT}/op_{key}" for key, *_ in OPENCE_ROWS]
+    helps += [text for *_, row_helps in OPENCE_ROWS for text in row_helps]
+    for folder, list_name in GAME_OPTIONS_ENGINES:
+        engine_list = widgets.get(f"{PLAYLIST_EDIT}/{folder}/{list_name}")
+        if engine_list is None:
+            raise SystemExit(f"port_settings: GAME OPTIONS needs {PLAYLIST_EDIT}/{folder}/{list_name} (ce_menus.py)")
+        help_list = widgets[engine_list.get("description")].get("string_list")
+        shown += [child.get("widget") for child in engine_list.findall("child")
+                  if "/op_" in child.get("widget")]
+        helps += strings[help_list]
+    for index, row in enumerate(shown):
+        children.append(f'<child widget="{row}" x="54" y="{73 + 25 * min(index, 13)}"/>')
+    children.append(f'<child widget="{base}/game_options_button_bar" y="414"/>')
+    lines = _widget(f"{base}/game_options_screen", [("width", 640), ("height", 480),
+                                                    ("flags", "pass_unhandled_to_focused_child"),
+                                                    ("bitmap", "bitmaps/gradient")],
+                    [f'<child widget="{base}/header_game_options"/>', f'<child widget="{base}/game_options_menu"/>'])
+    lines += _header(f"{base}/header_game_options", None, title="GAME OPTIONS")
+    lines += _widget(f"{base}/game_options_help", [("type", "text"), ("controller", 1), ("left", 68), ("top", 341),
+                                                   ("width", 482), ("height", 71),
+                                                   ("string_list", f"{base}/cap_game_options"),
+                                                   ("font", "ui\\large_ui"), ("color", "#FFFFFFFF")], [])
+    lines += _widget(f"{base}/game_options_menu", [("type", "column_list"), ("width", 640), ("height", 480),
+                                                   ("flags", "pass_unhandled_to_focused_child up_down_tabs_children"),
+                                                   ("description", f"{base}/game_options_help")], children)
+    lines += _widget(f"{base}/game_options_button_bar", [("type", "column_list"), ("width", 640), ("height", 28),
+                                                         ("flags", "pass_unhandled_to_focused_child "
+                                                                   "left_right_tabs_items")],
+                     ['<data input="common button bar update"/>',
+                      f'<child widget="{base}/game_options_button_ok" x="380" y="1"/>',
+                      '<child widget="common_button_cancel" x="510" y="1"/>'])
+    lines += _button(f"{base}/game_options_button_ok", 1,
+                     ['<on event="a" run="mp profile set game options" back="true"/>',
+                      '<on event="start" run="mp profile set game options" back="true"/>'])
+    # (BASE GAMEMODE: its label, and its value, the gametype it is, the code's)
+    lines += _widget(f"{base}/op_go_base", [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
+                                            ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
+                     ['<on event="a" run="mp game options base"/>', '<on event="start" run="mp game options base"/>',
+                      '<on event="left_mouse" run="mouse emit accept event"/>',
+                      f'<child widget="{base}/go_base_label"/>', f'<child widget="{base}/go_base_value" x="286" y="1"/>'])
+    lines += _widget(f"{base}/go_base_label", [("type", "text"), ("controller", 1), ("width", 280), ("height", 22),
+                                               ("text", "BASE GAMEMODE:"), ("font", "ui\\large_ui"),
+                                               ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
+    lines += _widget(f"{base}/go_base_value", [("type", "text"), ("controller", 1), ("left", 2), ("top", 2),
+                                               ("width", 206), ("height", 20), ("font", "ui\\large_ui"),
+                                               ("color", "#FF2896FF"), ("align", "center"), ("text_y", 4)], [])
+    lines += _strings(f"{base}/cap_game_options", helps)
     return lines
 
 
@@ -6840,6 +6922,7 @@ def multiplayer_files() -> dict:
         TEAMPLAY_EDIT.replace("/", ".") + ".port.xml": head + _teamplay_options_extras() + ["</menus>", ""],
         KOTH_EDIT.replace("/", ".") + ".port.xml": head + _setup_option_rows(KOTH_EDIT, "king", KOTH_ROWS, 30) + ["</menus>", ""],
         OPENCE_EDIT.replace("/", ".") + ".port.xml": head + _opence_options() + ["</menus>", ""],
+        GAME_OPTIONS_EDIT.replace("/", ".") + ".port.xml": head + _game_options() + ["</menus>", ""],
         FLOOD_EDIT.replace("/", ".") + ".port.xml": head + _floodfection_options() + ["</menus>", ""],
         MODS.replace("/", ".") + ".xml": [head[0], "<!-- The port's Mods screen, in the PC version's style "
                                           "(tools/port_settings.py) -->", head[2]] + _mods() + _mods_hub() + ["</menus>", ""],

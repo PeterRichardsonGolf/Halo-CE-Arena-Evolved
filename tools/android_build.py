@@ -76,14 +76,18 @@ MUSL_URL = f"https://musl.libc.org/releases/musl-{MUSL_VERSION}.tar.gz"
 MUSL_SHA256 = "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4"
 # (the same archive, byte for byte, where musl.libc.org does not answer: it was
 # down on 2026-11-03 and failed a branch's Switch build, whose cache is only the
-# tags'; download checks each against MUSL_SHA256)
+# tags'; download checks each against MUSL_SHA256. Alpine's and MacPorts' are
+# upstream's, 2026-12)
 MUSL_MIRRORS = [
     f"https://deb.debian.org/debian/pool/main/m/musl/musl_{MUSL_VERSION}.orig.tar.gz",
     f"https://sources.buildroot.net/musl/musl-{MUSL_VERSION}.tar.gz",
+    f"https://distfiles.alpinelinux.org/distfiles/v3.21/musl-{MUSL_VERSION}.tar.gz",
+    f"https://distfiles.macports.org/musl/musl-{MUSL_VERSION}.tar.gz",
 ]
 # (as tools/windows_build.py's and tools/linux_sysroot.py's SDL_VERSION)
 # (the download's SHA-256, and the tag's commit, when they were pinned)
 MUSL_SHA256 = "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4"
+# (as tools/windows_build.py's and tools/linux_sysroot.py's SDL_VERSION)
 SDL_TAG = "release-3.4.16"
 SDL_COMMIT = "fa2c02bb6e21974a89ea9824bc53c9932abe5f9c"
 SDL_DIR = THIRD_PARTY / "SDL3"
@@ -854,19 +858,27 @@ def generate_guest_image(n: Writer, sln: Any, config: Dict[str, Any], *, arch: G
     return result
 
 
-def generate_android_build(n: Writer, sln: Any) -> None:
+def generate_android_build(n: Writer, sln: Any, required: bool = False) -> None:
+    def unavailable(reason: str) -> None:
+        if required:
+            raise SystemExit(f"Android build failed: {reason}")
+        n.comment(f"Android build disabled: {reason}")
+
     config_path = LINUX_DIR / "port.json"
     if not config_path.is_file() or not (PORT_DIR / "host").is_dir():
+        unavailable("missing port configuration or Android host sources")
         return
     validation = bool(getattr(sln, "android_vulkan_validation", False))
     ndk = Path(sln.android_ndk) if getattr(sln, "android_ndk", None) else _find_ndk()
     if not ndk or not ndk.is_dir():
-        n.comment("Android build: no NDK found (set ANDROID_NDK_HOME or pass --android-ndk)")
+        unavailable("no NDK found (set ANDROID_NDK_HOME or pass --android-ndk)")
         return
     try:
         fetch_third_party()
         fetch_android_third_party(validation)
     except (subprocess.CalledProcessError, OSError, RuntimeError) as error:
+        if required:
+            raise SystemExit(f"Android dependency setup failed: {error}") from error
         print(f"Android build disabled: cannot fetch musl/SDL3/glslang ({error})", file=sys.stderr)
         return
     import json
@@ -885,7 +897,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         # an NDK that names its host folder differently: take the one there is
         _tags = sorted(entry.name for entry in prebuilt.iterdir() if entry.is_dir()) if prebuilt.is_dir() else []
         if not _tags:
-            n.comment("Android build: the NDK has no LLVM toolchain")
+            unavailable("the NDK has no LLVM toolchain")
             return
         _host_tag = _tags[0]
     toolchain = prebuilt / _host_tag

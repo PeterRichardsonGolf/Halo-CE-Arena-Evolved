@@ -311,6 +311,9 @@ enum
 	_distributed_message_tag_delta_request = 171,
 	_distributed_message_tag_delta_offer = 172,
 
+	/* Permission to use a local shield look. Older builds ignore it. */
+	_distributed_message_shield_look = 113,
+
 	NUMBER_OF_DISTRIBUTED_MESSAGES = 221 /* AE hook: one past Arena Evolved's last kind, _distributed_message_ae_spawners */
 };
 

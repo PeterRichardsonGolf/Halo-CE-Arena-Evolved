@@ -672,17 +672,22 @@ void actor_stimulus_damage(
 			_actor_surprise_unprepared_damage,
 			prop_index,
 			surprise_vector);
-		actor_stimulus_combat(
-			actor_index,
-			_actor_stimulus_combat_damage,
-			NULL,
-			NONE,
-			0.0f,
-			90,
-			surprise_vector,
-			prop_index,
-			150,
-			FALSE);
+		/* port: one still holding fire (INOFFENSIVE, or hurt by no one it
+		knows: !prop) startles, but goes into no fight */
+		if (!forge_ai_actor_holds_fire(actor_index))
+		{
+			actor_stimulus_combat(
+				actor_index,
+				_actor_stimulus_combat_damage,
+				NULL,
+				NONE,
+				0.0f,
+				90,
+				surprise_vector,
+				prop_index,
+				150,
+				FALSE);
+		}
 	}
 
 	if (prop_index != NONE)

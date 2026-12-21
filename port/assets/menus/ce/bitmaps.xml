@@ -338,6 +338,9 @@
 	<bitmap name="main_menu/social/header_social">
 		<frame png="ce/port/main_menu/social/header_social.png" width="512" height="64"/>
 	</bitmap>
+	<bitmap name="main_menu/header_enter_name">
+		<frame png="ce/port/main_menu/header_enter_name.png" width="512" height="64"/>
+	</bitmap>
 	<bitmap name="main_menu/mods/header_mods">
 		<frame png="ce/port/main_menu/mods/header_mods.png" width="512" height="64"/>
 	</bitmap>

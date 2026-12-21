@@ -511,11 +511,36 @@ static wchar_t *ctf_get_team_score_string(
 	return buffer;
 }
 
+/* port: (both flags made: a map without CTF flags, "failed to find one of
+the ctf flags", has none to measure from) a team's starting location nearer
+the enemy flag than its own (an assault's: than the enemy flag) */
+static boolean ctf_starting_location_too_close(
+	struct player_starting_location const *starting_location)
+{
+	boolean assault = game_engine_get_variant()->game_engine_variant.ctf.assault > 0;
+	long own_team_index = starting_location->team_index % 2;
+	real distance_to_own_flag;
+	real distance_to_enemy_flag;
+
+	if (!ctf_globals.flags[0] || !ctf_globals.flags[1])
+		return FALSE;
+	distance_to_own_flag = distance_squared3d(
+		&ctf_globals.flags[own_team_index]->position,
+		&starting_location->position);
+	distance_to_enemy_flag = distance_squared3d(
+		&ctf_globals.flags[(own_team_index + 1) % 2]->position,
+		&starting_location->position);
+	return assault ?
+		distance_to_own_flag < distance_to_enemy_flag :
+		distance_to_own_flag > distance_to_enemy_flag;
+}
+
 static boolean ctf_engine_initialize_for_new_map(
 	void)
 {
 	struct scenario *scenario;
 	long team_index;
+	boolean keep_team_locations[2];
 	short starting_location_count;
 	short starting_location_index;
 
@@ -586,7 +611,45 @@ static boolean ctf_engine_initialize_for_new_map(
 	/* port: with Kills Score on, the editor's captures to win, in points */
 	ctf_globals.score_to_win *= ctf_capture_points();
 
+	/* port: a team's spawns all nearer the enemy flag are the map's flags
+	placed the other way around ([H2]_Lockout): that team's are kept, or it
+	never spawns */
 	starting_location_count = player_get_starting_location_count();
+	{
+		short team_locations[2] = { 0, 0 };
+		short team_too_close[2] = { 0, 0 };
+
+		for (starting_location_index = 0;
+			starting_location_index < starting_location_count;
+			starting_location_index++)
+		{
+			struct player_starting_location const *starting_location =
+				player_get_starting_location(starting_location_index);
+			long location_team_index = starting_location->team_index;
+
+			if ((location_team_index != _team_red && location_team_index != _team_blue) ||
+				!match_game_type(game_engine_ctf, 4, starting_location->game_types))
+			{
+				continue;
+			}
+			team_locations[location_team_index]++;
+			if (ctf_starting_location_too_close(starting_location))
+				team_too_close[location_team_index]++;
+		}
+		for (team_index = 0; team_index < 2; team_index++)
+		{
+			keep_team_locations[team_index] =
+				team_locations[team_index] > 0 && team_too_close[team_index] == team_locations[team_index];
+			if (keep_team_locations[team_index])
+			{
+				error(
+					_error_silent,
+					"NETGAME_FLAG_WARNING all %d starting locations of team %ld are nearer the enemy flag: kept",
+					team_locations[team_index],
+					team_index);
+			}
+		}
+	}
 	for (starting_location_index = 0;
 		starting_location_index < starting_location_count;
 		starting_location_index++)
@@ -603,32 +666,16 @@ static boolean ctf_engine_initialize_for_new_map(
 				starting_location_index,
 				starting_location->team_index);
 		}
-		/* port: and both flags made: a map without CTF flags ("failed to find
-		one of the ctf flags" above) has none to measure from */
 		else if (match_game_type(game_engine_ctf, 4, starting_location->game_types) &&
-			ctf_globals.flags[0] && ctf_globals.flags[1])
+			!keep_team_locations[starting_location->team_index] &&
+			ctf_starting_location_too_close(starting_location))
 		{
-			boolean assault = game_engine_get_variant()->game_engine_variant.ctf.assault > 0;
-			long location_team_index = starting_location->team_index;
-			long own_team_index = location_team_index % 2;
-			real distance_to_own_flag = distance_squared3d(
-				&ctf_globals.flags[own_team_index]->position,
-				&starting_location->position);
-			real distance_to_enemy_flag = distance_squared3d(
-				&ctf_globals.flags[(own_team_index + 1) % 2]->position,
-				&starting_location->position);
-
-			if (assault ?
-				distance_to_own_flag < distance_to_enemy_flag :
-				distance_to_own_flag > distance_to_enemy_flag)
-			{
-				error(
-					_error_silent,
-					"NETGAME_FLAG_WARNING starting location %d team %d, too close to enemy flag",
-					starting_location_index,
-					location_team_index);
-				starting_location->team_index = CTF_STARTING_LOCATION_BAD_TEAM_INDEX;
-			}
+			error(
+				_error_silent,
+				"NETGAME_FLAG_WARNING starting location %d team %d, too close to enemy flag",
+				starting_location_index,
+				starting_location->team_index);
+			starting_location->team_index = CTF_STARTING_LOCATION_BAD_TEAM_INDEX;
 		}
 	}
 

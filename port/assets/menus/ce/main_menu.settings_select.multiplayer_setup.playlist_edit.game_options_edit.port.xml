@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The port's multiplayer screens, in the PC version's style (tools/port_settings.py) -->
+<menus>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_screen" width="640" height="480" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/gradient">
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/header_game_options"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_menu"/>
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/header_game_options" controller="1" left="35" top="11" width="363" height="59" type="text" text="GAME OPTIONS" font="ui\large_ui" color="#FFFFFFFF" text_x="13" text_y="16">
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_help" type="text" controller="1" left="68" top="341" width="482" height="71" string_list="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/cap_game_options" font="ui\large_ui" color="#FFFFFFFF">
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_menu" type="column_list" width="640" height="480" flags="pass_unhandled_to_focused_child up_down_tabs_children" description="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_help">
+		<data input="mp game options update"/>
+		<data input="game settings lists text update"/>
+		<on event="created" run="mp profile init game options"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/op_go_base" x="54" y="73"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_oce_mode" x="54" y="98"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_oce_hardcore" x="54" y="123"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_zombies" x="54" y="148"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_speed" x="54" y="173"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_damage" x="54" y="198"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_respawn" x="54" y="223"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_countdown" x="54" y="248"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_inf_shields" x="54" y="273"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_gg_order" x="54" y="298"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_gg_melee" x="54" y="323"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_assault" x="54" y="348"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_single_flag" x="54" y="373"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_flag_must_reset" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_flag_at_home" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_captures_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_kills_score" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_kills_per_capture" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_time_limit" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/koth_edit/op_moving_hill" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/koth_edit/op_score_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/koth_edit/op_skulls_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/koth_edit/op_team_play" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/koth_edit/op_koth_multi_hill" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_time_limit" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_death_bonus" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_kill_penalty" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_kill_in_order" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_kills_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_team_play" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_time_limit" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_trait_with_ball" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_trait_without_ball" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_speed_with_ball" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_ball_type" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_random_start" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_ball_spawn_count" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_score_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_team_play" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/oddball_edit/op_time_limit" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/race_edit/op_team_scoring" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/race_edit/op_race_type" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/race_edit/op_laps_to_win" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/race_edit/op_team_play" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/ctf_edit/op_time_limit" x="54" y="398"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_button_bar" y="414"/>
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_button_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
+		<data input="common button bar update"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_button_ok" x="380" y="1"/>
+		<child widget="common_button_cancel" x="510" y="1"/>
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/game_options_button_ok" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" string_list="strings/common_button_captions" string_index="1" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
+		<on event="a" run="mp profile set game options" back="true"/>
+		<on event="start" run="mp profile set game options" back="true"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/op_go_base" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
+		<on event="a" run="mp game options base"/>
+		<on event="start" run="mp game options base"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/go_base_label"/>
+		<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/go_base_value" x="286" y="1"/>
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/go_base_label" type="text" controller="1" width="280" height="22" text="BASE GAMEMODE:" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/go_base_value" type="text" controller="1" left="2" top="2" width="206" height="20" font="ui\large_ui" color="#FF2896FF" align="center" text_y="4">
+	</widget>
+	<strings name="main_menu/settings_select/multiplayer_setup/playlist_edit/game_options_edit/cap_game_options">
+		<string text="The gametype this one is built on. A opens the\ngametype lists to pick another."/>
+		<string text="The game type's own rules."/>
+		<string text="No shields, and a shot to the head kills. Slayer only."/>
+		<string text="Humans killed join the zombies, who win when\nno human is left. Team Slayer only."/>
+		<string text="Each kill gives the next weapon; a kill with the\nlast wins. Free for all Slayer only."/>
+		<string text="Infection with green zombies, every map under\nthe Flood's fog. Team Slayer only."/>
+		<string text="Gun Game with weapons drawn each game, a Tag\nInjector profile's too. Free for all Slayer only."/>
+		<string text="The dead drop skulls; bring them to a hill to\nscore. King of the Hill only."/>
+		<string text="The motion sensor and aim assist as the game\ntype has them."/>
+		<string text="No motion sensor, no aim assist, and a kill\nrestores the killer's health and shields."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="How fast zombies move, of a human's speed."/>
+		<string text="The damage of a zombie's skull's melee."/>
+		<string text="The damage of a zombie's skull's melee."/>
+		<string text="The damage of a zombie's skull's melee."/>
+		<string text="The damage of a zombie's skull's melee."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long a dead zombie waits to respawn."/>
+		<string text="How long the round waits, once two players are\nalive, before the first zombies are chosen."/>
+		<string text="How long the round waits, once two players are\nalive, before the first zombies are chosen."/>
+		<string text="How long the round waits, once two players are\nalive, before the first zombies are chosen."/>
+		<string text="How long the round waits, once two players are\nalive, before the first zombies are chosen."/>
+		<string text="How long the round waits, once two players are\nalive, before the first zombies are chosen."/>
+		<string text="Zombies have no shields."/>
+		<string text="Zombies have shields, as humans do."/>
+		<string text="From the rocket launcher to the pistol."/>
+		<string text="From the pistol to the rocket launcher."/>
+		<string text="In an order the host draws for each game."/>
+		<string text="A melee kill takes nothing from the victim."/>
+		<string text="A melee kill takes the victim back a weapon."/>
+		<string text="You must carry your own flag into the opposing\nteam's base to score."/>
+		<string text="You must capture the enemy's flag and return it to\nyour own base."/>
+		<string text="Each team will have its own individual flag."/>
+		<string text="There will be only one flag on the map at any given\ntime. It will appear in a team base. Each team alter-\nnates offense and defense every minute."/>
+		<string text="There will be only one flag on the map at any given\ntime. It will appear in a team base. Each team alter-\nnates offense and defense in 2 minute intervals."/>
+		<string text="There will be only one flag on the map at any given\ntime. It will appear in a team base. Each team alter-\nnates offense and defense in 3 minute intervals."/>
+		<string text="There will be only one flag on the map at any given\ntime. It will appear in a team base. Each team alter-\nnates offense and defense in 5 minute intervals."/>
+		<string text="There will be only one flag on the map at any given\ntime. It will appear in a team base. Each team alter-\nnates offense and defense in 10 minute intervals."/>
+		<string text="You cannot return the flag to your base; it will return\nitself after a set amount of time."/>
+		<string text="The flag will return to the base if you walk over it."/>
+		<string text="In order to score, your team's flag must be in its home\nlocation. Use this option if you enjoy chasing\nflag-bearing enemies before you can score."/>
+		<string text="You will be able to score even if your own flag is in\nthe scurrilous hands of the enemy."/>
+		<string text="The first team to capture the flag wins."/>
+		<string text="You'll need to capture three flags to win the game."/>
+		<string text="Capture the flag five times and you'll win the game."/>
+		<string text="You'll need to capture ten flags if you want to win."/>
+		<string text="Grab fifteen flags and you'll rack up a win - not to\nmention an impressive flag collection."/>
+		<string text="Each kill scores a point for the killer's team (a\nbetrayal takes one away), and each capture is worth\nKills per Capture. The limit is in captures."/>
+		<string text="Only flag captures score."/>
+		<string text="With Kills Score on, each flag capture is worth\n5 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n10 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n15 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n20 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n25 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n30 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n40 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n50 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n75 points (a kill is worth 1)."/>
+		<string text="With Kills Score on, each flag capture is worth\n100 points (a kill is worth 1)."/>
+		<string text="The game will have no time limit.  It will only end\nwhen someone wins."/>
+		<string text="This game will have a 10 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 15 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 20 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 25 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 30 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 45 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="During the course of the game, the Hill will teleport to\na random location."/>
+		<string text="The Hill will always be in the same spot."/>
+		<string text="The first player to spend sixty seconds atop the hill\nwins."/>
+		<string text="You'll need to hold the hill for a mere two minutes to \nwin the crown."/>
+		<string text="You'll need to hold the hill for five minutes to win."/>
+		<string text="Spend a full ten minutes dominating the hill and the\ngame is yours."/>
+		<string text="Get a comfy chair, because you'll need to control the\nhill for a solid fifteen minutes in order to win."/>
+		<string text="There is no skull limit."/>
+		<string text="Deliver 1 skull to a hill to win."/>
+		<string text="Deliver 2 skulls to a hill to win."/>
+		<string text="Deliver 5 skulls to a hill to win."/>
+		<string text="Deliver 10 skulls to a hill to win."/>
+		<string text="Deliver 15 skulls to a hill to win."/>
+		<string text="Deliver 20 skulls to a hill to win."/>
+		<string text="Deliver 25 skulls to a hill to win."/>
+		<string text="Deliver 30 skulls to a hill to win."/>
+		<string text="Deliver 40 skulls to a hill to win."/>
+		<string text="Deliver 50 skulls to a hill to win."/>
+		<string text="Deliver 75 skulls to a hill to win."/>
+		<string text="Deliver 100 skulls to a hill to win."/>
+		<string text="Keep the current skull limit."/>
+		<string text="This is a team game."/>
+		<string text="It's every man for himself."/>
+		<string text="There will be only one Hill at a time."/>
+		<string text="There will be two Hills at once."/>
+		<string text="There will be three Hills at once."/>
+		<string text="There will be four Hills at once."/>
+		<string text="There will be five Hills at once."/>
+		<string text="The game will have no time limit.  It will only end\nwhen someone wins."/>
+		<string text="This game will have a 10 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 15 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 20 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 25 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 30 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 45 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="When you die and respawn you'll run a little faster.\nGives new meaning to &quot;The Quick and the Dead.&quot; This \nhelps balance play with newbies and experts."/>
+		<string text="You will always run at the same speed no matter how\nmany times you die."/>
+		<string text="You will only score when you kill your designated\ntarget. The target will change each time you make\na kill."/>
+		<string text="Each kill you make counts toward your score."/>
+		<string text="Every time you kill another player, you will run a\nlittle slower. An entertaining handicap for the\nsharp-eyed marksman."/>
+		<string text="You will always run at the same speed, no matter how\nmany other players you kill."/>
+		<string text="Scoring a mere five kills will win the game for you."/>
+		<string text="First player to plug ten enemies wins."/>
+		<string text="At the end of this game there will be fifteen angry\nmen. Angry because the winning player killed them."/>
+		<string text="You'll need to secure twenty-five kills in order to\nwin the game."/>
+		<string text="We hope you've got plenty of time, because you'll\nneed to make a full fifty kills to win this one."/>
+		<string text="Seventy-five kills to win. Settle in for a long\nfight."/>
+		<string text="A hundred kills to win. Made for big games."/>
+		<string text="A hundred and fifty kills to win. Only a crowded\nserver gets there."/>
+		<string text="Two hundred kills to win. Bring friends. Lots of\nthem."/>
+		<string text="Two hundred and fifty kills to win."/>
+		<string text="Five hundred kills to win. You'll be here a while."/>
+		<string text="This is a team game."/>
+		<string text="It's every man for himself."/>
+		<string text="The game will have no time limit.  It will only end\nwhen someone wins."/>
+		<string text="This game will have a 10 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 15 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 20 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 25 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 30 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 45 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="You will have no special abilities while carrying the\nball."/>
+		<string text="While the ball is in your possession, you will be\ninvisible to the other players."/>
+		<string text="While carrying the ball, you will do extra damage to\nyour opponents."/>
+		<string text="While you're carrying the ball, you will be more\nresistant to damage."/>
+		<string text="You will have no special abilities when you are not\ncarrying the ball."/>
+		<string text="Only the player carrying the ball is visible; all others\nare invisible."/>
+		<string text="Players who are not carrying the ball do extra damage;\nthis ability disappears while they have the ball."/>
+		<string text="Players who are not carrying the ball are more\nresistant to damage than the player who has the ball."/>
+		<string text="You will run at the same speed whether you have the\nball or not."/>
+		<string text="When you have the ball, you will run slower than the\nother players."/>
+		<string text="When you have the ball, you'll run faster than the\nother players."/>
+		<string text="The object of the game is to hold the ball for as long\nas possible. The winner is the first player to hold the\nball for the specified time."/>
+		<string text="The first player to kill another becomes It. Others\nbecome It by killing the player who is It. Be It for\nthe specified time to win. There is no ball. Odd, eh?"/>
+		<string text="The first player to kill becomes the Juggernaut, and\nscores for all kills. Others take his place by killing\nhim. Once again there is no ball to speak of."/>
+		<string text="The ball will appear in random locations on the map."/>
+		<string text="The ball will always appear in the same spot on\nthe map."/>
+		<string text="Like Cinderella, you will concern yourself with only\none ball."/>
+		<string text="You probably expected a crass &quot;two balls&quot; joke in\nthis space. Are you nuts? We'd get sacked!"/>
+		<string text="Three balls equals thrice the fun."/>
+		<string text="What has four balls and thrills for all? This game!"/>
+		<string text="Five balls are scattered about willy-nilly."/>
+		<string text="Six balls, and all's well."/>
+		<string text="What is the hidden significance of the seventh ball?"/>
+		<string text="Eight balls is definitely enough."/>
+		<string text="This game shall henceforth be known as the\nGame O' Nine Balls."/>
+		<string text="Ten! Ten balls in this game! Ha ha ha ha ha ha ha!"/>
+		<string text="This game goes to eleven. Balls, that is."/>
+		<string text="... and then there were twelve balls in the game."/>
+		<string text="Lucky you - there are thirteen balls in this game."/>
+		<string text="What do you get when you double the excitement and\nmystery of seven balls? Fourteen balls, that's what!"/>
+		<string text="Be the first on your block to collect all fifteen balls!"/>
+		<string text="You'll barely be able to walk without stepping over\none of the sixteen balls in this game."/>
+		<string text="You'll only need to hang onto the ball or be It for a\ntotal of one minute to win. Juggernauts only need\none kill to win."/>
+		<string text="Control the ball or be It for two minutes and the\ngame is yours. First Juggernaut with two kills wins."/>
+		<string text="Control the ball or be It for five minutes and the\ngame is yours. First Juggernaut to five kills wins."/>
+		<string text="First person to carry the ball or be It for ten minutes\nwins the game. First Juggernaut to ten kills wins."/>
+		<string text="You'll need to spend fifteen minutes of quality time\nwith the ball or being It in order to win. Juggernauts\nmust score an impressive fifteen kills."/>
+		<string text="This is a team game."/>
+		<string text="It's every man for himself."/>
+		<string text="The game will have no time limit.  It will only end\nwhen someone wins."/>
+		<string text="This game will have a 10 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 15 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 20 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 25 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 30 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 45 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="When the game ends, each team is ranked by its\nlowest-scoring member."/>
+		<string text="Each team's score is equal to that of the highest-\nscoring team member."/>
+		<string text="Each team's score is the sum total of its individual\nmember's scores."/>
+		<string text="To complete a lap, you must reach all the flags in\norder."/>
+		<string text="You complete a lap by touching all the flags, in\nwhatever order you please."/>
+		<string text="Everyone has one point as the destination, and the\nplayer who reaches it first scores a lap."/>
+		<string text="A single lap is all that's required to win the game. \nUnless your pants are on fire, this should be quick \nand easy."/>
+		<string text="Three quick laps and you're done.  Just like a\nlollipop."/>
+		<string text="You'll need to use all the fingers on one of your hands\nto count the laps in this game."/>
+		<string text="To win, you'll need nerves of steel, brass balls and\nten laps."/>
+		<string text="You'll need fifteen laps (and maybe one pit stop) to \ncomplete this race."/>
+		<string text="You'll want to keep a barf bag handy if you want to\nfinish all 25 laps to win."/>
+		<string text="This is a team game."/>
+		<string text="It's every man for himself."/>
+		<string text="The game will have no time limit.  It will only end\nwhen someone wins."/>
+		<string text="This game will have a 10 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 15 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 20 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 25 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 30 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+		<string text="This game will have a 45 minute time limit.  It will\nend after the time limit is up or someone wins."/>
+	</strings>
+</menus>

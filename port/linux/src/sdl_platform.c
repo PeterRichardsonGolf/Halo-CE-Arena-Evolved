@@ -22,6 +22,7 @@ and the debug keyboard that the game's console reads.
 #include "ae_drawable_size.h" /* AE hook */
 #include "gl.h"
 #include "port_config.h"
+#include "keyboard_prompts.h"
 #include "driver_threading.h"
 #include "p2p.h"
 #include "port_mods.h"
@@ -173,11 +174,11 @@ static unsigned int chat_ime_head, chat_ime_count;
 /* the system's on-screen keyboard shown or hidden as wanted (Steam's, or
 Android's) */
 static void screen_keyboard_update(void);
+/* crash_notice.c (port/linux/game): a phone's session left for another app */
+void crash_notice_focus(int focused);
 #ifndef HALO_ANDROID
 /* dsound_sdl.c's: the output device followed */
 void dsound_sdl_output_device_check(void);
-/* crash_notice.c (port/linux/game): a phone's session left for another app */
-void crash_notice_focus(int focused);
 /* updater.c's: the desktop self-updater */
 void updater_start(void);
 void updater_poll(SDL_Window *window);
@@ -3304,6 +3305,7 @@ void platform_pump_events(void)
 #endif
 #if !defined(HALO_ANDROID) && !defined(HALO_GLES)
 	menu_cursor_fit();
+	keyboard_prompt_keyboard(SDL_HasKeyboard());
 #endif
 #ifndef HALO_ANDROID
 	updater_poll(platform_window);

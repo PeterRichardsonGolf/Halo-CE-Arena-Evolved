@@ -596,18 +596,32 @@ static int open_archive(const char *setting, void **library, char *description, 
 		snprintf(error, error_size, "Android's storage is unavailable: %s", SDL_GetError());
 		return 0;
 	}
+	snprintf(directory, sizeof(directory), "%s/vk_driver/%s/", internal, setting);
 	if (!archive_find(external, setting, archive_path, sizeof(archive_path), &archive_stat))
 	{
-		snprintf(error, error_size, "%s: %s", archive_path, strerror(errno));
-		return 0;
+		int found_errno = errno;
+		char stamp[1024];
+		struct stat unpacked;
+
+		/* (the archive gone from freedreno_drivers, or hidden from this
+		process, while what was unpacked of it is whole: that is used; a
+		player's driver otherwise fell back to the phone's at every start,
+		the import then leaving the archive's name "already there") */
+		snprintf(stamp, sizeof(stamp), "%s" STAMP_NAME, directory);
+		if (stat(stamp, &unpacked) != 0)
+		{
+			snprintf(error, error_size, "%s: %s", archive_path, strerror(found_errno));
+			return 0;
+		}
+		host_logf(HOST_LOG_WARN, "vk driver: %s: %s; what was unpacked of it in %s is used", archive_path,
+			strerror(found_errno), directory);
 	}
-	if (!S_ISREG(archive_stat.st_mode))
+	else if (!S_ISREG(archive_stat.st_mode))
 	{
 		snprintf(error, error_size, "%s is not a file", archive_path);
 		return 0;
 	}
-	snprintf(directory, sizeof(directory), "%s/vk_driver/%s/", internal, setting);
-	if (!unpacked_is_current(directory, &archive_stat))
+	else if (!unpacked_is_current(directory, &archive_stat))
 	{
 		uint64_t start = SDL_GetTicks();
 

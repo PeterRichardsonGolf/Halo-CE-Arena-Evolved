@@ -644,6 +644,21 @@ void *cache_files_tag_cache(
 	return physical_memory_get_tag_cache_base_address();
 }
 
+/* port: whether size bytes at address lie in the loaded map's tag cache (an MCC map's in its own window) */
+boolean cache_file_tag_cache_contains( /* AE hook: shield_look.c's */
+	void const *address, /* AE hook */
+	long size) /* AE hook */
+{ /* AE hook */
+	unsigned long tag_cache_size; /* AE hook */
+	byte const *tag_cache = cache_files_tag_cache(&tag_cache_size); /* AE hook */
+
+	if (mcc_cache_tags_loaded()) /* AE hook */
+		return mcc_cache_contains(address, size); /* AE hook */
+	return tag_cache && address && size > 0 && (byte const *)address >= tag_cache && /* AE hook */
+		(unsigned long)size <= tag_cache_size && /* AE hook */
+		(unsigned long)((byte const *)address - tag_cache) <= tag_cache_size - (unsigned long)size; /* AE hook */
+} /* AE hook */
+
 /* port (Arena Evolved): whether the map loaded is the main menu's, ui.map
 (by its header's name, which the game finds a map by: cache_files_windows.c) */
 boolean cache_files_loaded_map_is_main_menu(

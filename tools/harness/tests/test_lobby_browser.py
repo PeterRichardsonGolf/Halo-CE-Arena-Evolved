@@ -35,13 +35,37 @@ def generated(fault=None):
                       function(source, 'sort_order'), function(source, 'sort_group'),
                       function(source, 'p2p_lobby_sort'),
                       function(source, 'p2p_lobby_sort_parse'), function(source, 'p2p_lobby_sort_text')])
+    menu = read('port/linux/game/menu_functions.c')
+    enums += f'#define MAXIMUM_ADVERTISED_GAMES {constant(menu, "MAXIMUM_ADVERTISED_GAMES")}\n'
+    enums += enum_with(menu, '_multiplayer_mode_server_browser') + '\n' + structure(menu, 'advertised_game') + '\n'
+    enums += f'#define BROWSER_MAP_HINT_LIFETIME {constant(menu, "BROWSER_MAP_HINT_LIFETIME")}\n'
+    code += '\n' + function(read('port/linux/game/network_lobby.c'), 'network_lobby_map_format')
+    enums += structure(menu, 'browser_map_hint') + '\n'
+    enums += re.search(r'^#define SWAP4.*', read('source/memory/byte_swapping.h'), re.M)[0] + '\n'
+    code += '\n' + function(read('source/game/players.c'), 'player_name_character_ascii')
+    for name in ('scenario_name', 'browser_map_matches', 'browser_local_game', 'lobby_browser_joined_game', 'browser_stop_join',
+                 'browser_find_hint', 'browser_remember_map', 'browser_map_format'):
+        code += '\n' + function(menu, name)
+    panel = read('port/linux/game/menu_lobby.h')
+    drawing = read('port/linux/game/menu_lobby.c')
+    enums += f'#define BROWSER_ROWS {constant(panel, "BROWSER_ROWS")}\n'
+    enums += structure(panel, 'browser_row') + '\n' + structure(panel, 'browser_view') + '\n'
+    enums += enum_with(read('source/input/input.h'), '_gamepad_analog_button_white') + '\n'
+    enums += re.search(r'static struct\s*\{[^{}]*\} const browser_sources\[.*?\};', menu, re.S)[0] + '\n'
+    for name in ('descendant', 'named', 'lobby_browser_focus_row', 'browser_choose', 'browser_source_step',
+                 'browser_change_page', 'browser_controller_button'):
+        code += '\n' + function(menu, name)
+    code += '\n' + function(menu, 'browser_population')
+    code += '\n' + function(drawing, 'menu_browser_edge') + '\n' + function(drawing, 'menu_browser_row_top')
+    code += '\n' + function(drawing, 'browser_dividers')
     if fault:
         code = mutated(code, *fault)
     return (('enums.inc', enums), ('under_test.inc', code))
 
 
-CASES = ['source', 'empty_full', 'game_type', 'maps', 'dedicated_first', 'sort_each_way', 'other_version', 'older_in_range',
-         'sort_text', 'ping_order']
+CASES = ['targeted_join', 'rotation_during_join', 'mcc_listing_title', 'legacy_glyph',
+         'favourites', 'pinned', 'player_ties', 'source', 'empty_full', 'game_type', 'maps', 'local_maps', 'local_join', 'dedicated_first', 'sort_each_way', 'other_version', 'older_in_range',
+         'sort_text', 'ping_order', 'population', 'bots_ping', 'totals', 'bounds', 'dividers', 'controller']
 
 
 @pytest.mark.parametrize('case', CASES)
@@ -51,6 +75,17 @@ def test_case(case):
 
 
 @pytest.mark.parametrize('fault,case', [
+    (('address = SWAP4(address);', ''), 'targeted_join'),
+    (('!browser_map_matches(selected->map, level)', '0'), 'rotation_during_join'),
+    (('button == _gamepad_analog_button_left_trigger ? -1 : 1', '1'), 'controller'),
+    (('!strcmp(hint->map, game->map)', '1'), 'legacy_glyph'),
+    (('line.y0 = (y - thickness) / scale;', 'line.y0 = y / scale - 1.0f;'), 'dividers'),
+    (('return strcmp(first->favourite_id, second->favourite_id);', 'return strcmp(first->name, second->name);'),
+     'player_ties'),
+    (('!match[length] || match[length] ==', '1 || match[length] =='), 'favourites'),
+    (('return second->favourite - first->favourite;', 'return 0;'), 'pinned'),
+    (('games[i].bot_count < 0', 'games[i].bot_count <= 0'), 'totals'),
+    (('i < count; i++', 'i < count && i < BROWSER_ROWS; i++'), 'totals'),
     (('(choices->source == P2P_LOBBY_SOURCE_PLAYERS && game->dedicated)',
       '(choices->source == P2P_LOBBY_SOURCE_PLAYERS && !game->dedicated)'), 'source'),
     (('occupied >= game->maximum_player_count', 'occupied > game->maximum_player_count'),

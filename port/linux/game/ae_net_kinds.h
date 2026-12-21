@@ -21,6 +21,10 @@ static inline unsigned char ae_net_kind_out(unsigned char kind, int legacy)
 {
 	if (legacy && kind >= AE_NET_KINDS_FIRST && kind <= AE_NET_KINDS_LAST)
 		return (unsigned char)(kind - AE_NET_KINDS_FIRST + AE_NET_KINDS_LEGACY_FIRST);
+	/* (OpenCE's own kinds in those numbers, its lobby's 108 to 112 and the shield look's 113: such a machine would read
+	them as Arena Evolved's, so they go to it as kind 0, which every build drops) */
+	if (legacy && kind >= AE_NET_KINDS_LEGACY_FIRST && kind <= AE_NET_KINDS_LEGACY_LAST)
+		return 0;
 	return kind;
 }
 

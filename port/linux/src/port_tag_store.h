@@ -29,6 +29,10 @@ the regions its pack has not got added to it, and the tag file `file`.
 *stored is the bytes the folder grew by. 0 if it cannot be written (a
 region added before stays in the pack, for a later bundle to have, or
 port_tag_store_collect to let go). */
+/* the lock every public call takes (tag_share2.c reads bundles on a thread
+of its own): made on the game's thread before another thread calls */
+void port_tag_store_lock_init(void);
+
 int port_tag_store_write(const char *folder, const char *file, const unsigned char *bundle, unsigned long size,
 	unsigned long tags_size, const struct port_tag_store_region *regions, long region_count, unsigned long *stored);
 /* the size of the bundle a tag file holds, read from its header: 0 when it

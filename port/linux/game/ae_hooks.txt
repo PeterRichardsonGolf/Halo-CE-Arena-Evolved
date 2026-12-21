@@ -5979,3 +5979,46 @@ port/linux/game/network_map_vote.c	char const *levels[NETWORK_MAP_VOTE_MAXIMUM_C
 port/linux/game/network_map_vote.c	for (index = 0; index < count && index < NETWORK_MAP_VOTE_MAXIMUM_CHOICES; index++) /* AE hook */
 port/linux/game/network_map_vote.c	network_map_vote_begin(levels, gametypes, (short)MIN(count, NETWORK_MAP_VOTE_MAXIMUM_CHOICES), seconds); /* AE hook */
 port/linux/game/network_map_vote.c	levels[index] = map_names[index]; /* AE hook: network_map_vote_begin takes the names' pointers */
+source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c	real_rgb_color chosen; /* AE hook: shield_color.c */
+port/linux/game/custom_edition_errors.c	#include "cev/custom_edition_cache.h" /* AE hook: Arena Evolved's Custom Edition copy */
+port/linux/game/mcc_checkpoint.c	struct encounter_definition const *encounters = xbox_pointer(block->address); /* AE hook: 64-bit tag addresses */
+source/cache/cache_files.c	boolean cache_file_tag_cache_contains( /* AE hook: shield_look.c's */
+source/cache/cache_files.c	void const *address, /* AE hook */
+source/cache/cache_files.c	long size) /* AE hook */
+source/cache/cache_files.c	unsigned long tag_cache_size; /* AE hook */
+source/cache/cache_files.c	byte const *tag_cache = cache_files_tag_cache(&tag_cache_size); /* AE hook */
+source/cache/cache_files.c	if (mcc_cache_tags_loaded()) /* AE hook */
+source/cache/cache_files.c	return mcc_cache_contains(address, size); /* AE hook */
+source/cache/cache_files.c	return tag_cache && address && size > 0 && (byte const *)address >= tag_cache && /* AE hook */
+source/cache/cache_files.c	(unsigned long)size <= tag_cache_size && /* AE hook */
+source/cache/cache_files.c	(unsigned long)((byte const *)address - tag_cache) <= tag_cache_size - (unsigned long)size; /* AE hook */
+source/cache/cache_files.h	boolean cache_file_tag_cache_contains(void const *address, long size); /* AE hook: shield_look.c's */
+port/linux/game/shield_arcs.inl	} *shield_arcs_tags; /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_arcs (shield_arcs_tags->group) /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_sequence (shield_arcs_tags->sequence) /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_frames (shield_arcs_tags->frames) /* AE hook */
+port/linux/game/shield_arcs.inl	if (shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	bitmap_delete(xbox_pointer(shield_arcs.bitmaps.address)); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.bitmaps.address = 0; /* AE hook */
+port/linux/game/shield_arcs.inl	return shield_arcs_tags && xbox_pointer(shield_arcs.bitmaps.address) != NULL; /* AE hook */
+port/linux/game/shield_arcs.inl	if (!shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs_tags = malloc(sizeof(*shield_arcs_tags)); /* AE hook */
+port/linux/game/shield_arcs.inl	if (!shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	return FALSE; /* AE hook */
+port/linux/game/shield_arcs.inl	memset(shield_arcs_tags, 0, sizeof(*shield_arcs_tags)); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_sequence.sprites.address = XBOX_ADDRESS(shield_frames); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.sequences.address = XBOX_ADDRESS(&shield_sequence); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.bitmaps.address = XBOX_ADDRESS(bitmap); /* AE hook */
+port/linux/game/shield_arcs.inl	pixels = xbox_pointer(bitmap->base_address); /* AE hook */
+port/linux/game/custom_edition_errors.c	boolean custom_edition_main_load_failed(char const *name) /* AE hook */
+port/linux/game/custom_edition_errors.c	boolean custom_edition_main_network_load_failed(char const *name) /* AE hook */
+port/linux/game/custom_edition_errors.c	return custom_edition_load_failed(name, FALSE); /* AE hook */
+port/linux/game/custom_edition_errors.c	return custom_edition_load_failed(name, TRUE); /* AE hook */
+source/cache/cache_files.c	{ /* AE hook */
+source/cache/cache_files.c	} /* AE hook */
+port/android/host/steam_cm.c	steam_log("steam: %s: trying the %d servers this build knows", why, count); /* AE hook */
+port/android/host/steam_cm.c	return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
+port/linux/game/custom_edition_errors.c	{ /* AE hook */
+port/linux/game/custom_edition_errors.c	} /* AE hook */
+port/linux/game/menu_functions.c	short mcc_controller; /* AE hook */
+port/linux/game/menu_functions.c	mcc_controller = mcc_ui_settings_controller(); /* AE hook */

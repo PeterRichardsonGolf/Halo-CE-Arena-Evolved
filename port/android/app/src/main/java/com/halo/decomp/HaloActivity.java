@@ -850,7 +850,9 @@ public class HaloActivity extends SDLActivity {
             String name = driverName(documentName(document));
             File archive = new File(directory, name);
             File part = new File(directory, name + ".part");
-            if (archive.exists()) {
+            // (one of that name that is a driver archive the game reads stays; one that is not, or one this
+            // process cannot read - a report's archive "already there" the driver loader never found - is replaced)
+            if (archive.exists() && archive.canRead() && archive.length() > 0 && driverArchiveProblem(archive) == null) {
                 skipped++;
                 continue;
             }
@@ -872,6 +874,8 @@ public class HaloActivity extends SDLActivity {
                 String problem = driverArchiveProblem(part);
                 if (problem != null)
                     throw new IOException(problem);
+                if (archive.exists())
+                    archive.delete();
                 if (!part.renameTo(archive))
                     throw new IOException("it cannot be kept");
                 copied.add(name.substring(0, name.length() - 4));

@@ -3659,6 +3659,8 @@ static struct forge_ai_vehicle_kind const *forge_ai_vehicle_kind(int vehicle)
 	return &s_ai_vehicle_table.kinds[vehicle > 0 && vehicle < s_ai_vehicle_table.count ? vehicle : 0];
 }
 
+static void forge_ai_passive_riders(long unit_index, long vehicle_index);
+
 static struct
 {
 	long unit_index;
@@ -4238,8 +4240,12 @@ static void forge_ai_vehicles_update(long now)
 			/* (a gunner seat its own AI's, of the spawn's GUNNER: the driver
 			drives; NONE leaves it unmanned) */
 			if (s_ai_vehicle_pending[i].variant != NONE)
+			{
 				firefight_vehicle_gunners_fill(vehicle_index, s_ai_vehicle_pending[i].variant,
 					unit->object.owner_team_index);
+				/* (and they hold fire as its driver does) */
+				forge_ai_passive_riders(unit_index, vehicle_index);
+			}
 		}
 		else if (s_ai_vehicle_refused_logged++ < 4)
 		{
@@ -4438,6 +4444,54 @@ static int forge_ai_passive_find(long actor_index)
 			return i;
 	}
 	return -1;
+}
+
+/* (a PASSIVE or INOFFENSIVE spawn's vehicle's gunners, made for it:
+firefight_vehicle_gunners_fill) as its driver, `unit_index`, is; their props
+made before this without enemies too */
+boolean forge_ai_actor_holds_fire(long actor_index);
+
+static void forge_ai_passive_riders(long unit_index, long vehicle_index)
+{
+	struct object_iterator iterator;
+	struct object_datum *object;
+	int entry_index, mode, provoked;
+	int i;
+
+	for (i = 0; i < s_ai_passive_count && s_ai_passive[i].unit_index != unit_index; i++)
+		;
+	if (i == s_ai_passive_count || s_ai_passive[i].mode == FORGE_AI_PASSIVE_OFF)
+		return;
+	entry_index = s_ai_passive[i].entry_index;
+	mode = s_ai_passive[i].mode;
+	provoked = s_ai_passive[i].provoked;
+	object_iterator_new(&iterator, _object_mask_unit, 0);
+	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
+	{
+		struct unit_datum *rider = (struct unit_datum *)object;
+		struct prop_iterator props;
+		struct prop_datum *prop;
+		int k;
+
+		if (iterator.index == unit_index || object->object.parent_object_index != vehicle_index ||
+			rider->unit.actor_index == NONE || !actor_try_and_get(rider->unit.actor_index))
+		{
+			continue;
+		}
+		for (k = 0; k < s_ai_passive_count && s_ai_passive[k].unit_index != iterator.index; k++)
+			;
+		if (k == s_ai_passive_count)
+		{
+			forge_ai_passive_note(iterator.index, entry_index, mode);
+			if (s_ai_passive_count && s_ai_passive[s_ai_passive_count - 1].unit_index == iterator.index)
+				s_ai_passive[s_ai_passive_count - 1].provoked = (uint8_t)provoked;
+		}
+		if (!forge_ai_actor_holds_fire(rider->unit.actor_index))
+			continue;
+		prop_iterator_new(&props, rider->unit.actor_index);
+		while ((prop = prop_iterator_next(&props)) != NULL)
+			prop->enemy = FALSE;
+	}
 }
 
 boolean forge_ai_actor_holds_fire(long actor_index)

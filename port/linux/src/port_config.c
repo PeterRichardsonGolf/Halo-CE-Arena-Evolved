@@ -462,9 +462,9 @@ static const struct config_setting config_settings[] =
 	{ "display.menu_button_glyphs", _config_boolean, "false", "HALO_MENU_BUTTON_GLYPHS", _environment_value, _platform_all,
 		"Use the selected keyboard/controller style in PC-menu face-button legends." },
 	{ "display.map_selection_layout", _config_string, MAP_SELECTION_LAYOUT, "HALO_MAP_SELECTION_LAYOUT", _environment_value, _platform_all,
-		"Load Level, Select Map, Select Gametype and Edit Gametypes. original lists ten names, filmstrip shows five rows with pictures." },
+		"Levels, maps, gametypes, profiles and multiplayer colours. original lists names, filmstrip shows five rows with pictures, xbox shows three cards." },
 	{ "display.map_thumbnail_style", _config_string, "\"default\"", "HALO_MAP_THUMBNAIL_STYLE", _environment_value, _platform_all,
-		"Pictures in lobbies, voting and the original map selection layout. default fades the picture into the panel.\n"
+		"Pictures in lobbies, voting and the original and xbox map selection layouts. default fades the picture into the panel.\n"
 		"original shows a smaller picture with a thin border." },
 	{ "display.keyboard_glyphs", _config_boolean, "true", "HALO_KEYBOARD_GLYPHS", _environment_value, _platform_all, /* AE hook */
 		"With auto button detection on, show binding-aware gameplay keycaps after\n"
@@ -477,6 +477,9 @@ static const struct config_setting config_settings[] =
 	{ "input.auto_button_detection", _config_boolean, "true", "HALO_AUTO_BUTTON_DETECTION", _environment_value, _platform_all,
 		"Limit Button Style to the assigned controller's family. Unknown devices\n"
 		"keep the manual choice. Device detection itself is always available." },
+	{ "input.controller_navigation", _config_boolean, "true", "HALO_CONTROLLER_NAVIGATION", _environment_value, _platform_all,
+		"Show controller shortcuts in PC menus while a controller is connected,\n"
+		"or always when Auto Button Detection is off." },
 	{ "input.controller_p1", _config_string, "\"\"", "HALO_CONTROLLER_P1", _environment_value, _platform_all,
 		"P1 custom controller layout; empty uses the profile. Edit in Gamepads >\n"
 		"Button Remapping. v3: stores 26 physical-button names, including unbound.\n"
@@ -1218,6 +1221,9 @@ static const struct config_setting config_settings[] =
 		"synced, each player sees their own settings'. An online co-op game is\n"
 		"always each player's own. SHIELD EFFECTS in Server Setup > Player\n"
 		"Options writes its choice here." },
+	{ "network.allow_shield_look", _config_boolean, "false", "HALO_NET_ALLOW_SHIELD_LOOK", _environment_value, _platform_all,
+		"Allow each player to use display.shield_look in multiplayer. Otherwise\n"
+		"everyone sees Classic. Co-op always uses each player's own choice." },
 	{ "network.fire_origins", _config_boolean, "true", "HALO_NET_FIRE_ORIGINS", _environment_value, _platform_all,
 		"Host: whether a reported hit the shooter's camera had no line of sight\n"
 		"to may still count from where their machine says the shot left, when\n"
@@ -2514,8 +2520,9 @@ static const struct config_setting config_settings[] =
 		"Detailed sun shadows extend to 4, 8, 12, 16 or 20 world units. Applies on the next map load." },
 	{ "display.modern_shadows", _config_string, "\"off\"", "HALO_MODERN_SHADOWS", _environment_value, _platform_all,
 		"Rendered shadows for up to eight enabled dynamic lights: \"off\",\n"
-		"\"hard\" or \"soft\". Changes apply on the next map load. Sun, fixture and\n"
-		"flashlight shadows are the desktop OpenGL renderer's alone." },
+		"\"hard\" or \"soft\". AMD GPUs temporarily use Hard for Soft. Changes\n"
+		"apply on the next map load. Sun, fixture and flashlight shadows are the\n"
+		"desktop OpenGL renderer's alone." },
 	{ "display.soft_shadow_filter", _config_string, "\"pcss\"", "HALO_SOFT_SHADOW_FILTER", _environment_value, _platform_desktop,
 		"Soft shadows use a full blocker search (\"pcss\") or fewer samples (\"fast\"). Applies on map load." },
 	{ "display.plasma_occlusion", _config_boolean, "false", "HALO_PLASMA_OCCLUSION", _environment_value, _platform_all,
@@ -2678,6 +2685,10 @@ static const struct config_setting config_settings[] =
 		"loading screen is held." },
 	{ "display.profile_names", _config_boolean, "true", "HALO_PROFILE_NAMES", _environment_value, _platform_all,
 		"Show players by their shared Delta profile name in Delta games." },
+	{ "display.shield_look", _config_string, "\"classic\"", "HALO_SHIELD_LOOK", _environment_value, _platform_all,
+		"\"classic\" keeps the map's shields. \"classic_with_sprinkles\" (Enhanced)\n"
+		"adds a flare, electrical arcs and a recharge animation to stock player\n"
+		"shields. In multiplayer the host controls network.allow_shield_look." },
 
 	{ "game.campaign_armor_color", _config_boolean, "true", "HALO_CAMPAIGN_ARMOR_COLOR", _environment_value,
 		_platform_all,
@@ -6550,7 +6561,7 @@ static const struct
 		"ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", "switch_classic", "switch_gems", "switch_modern", NULL }, NULL },
 	{ "display.hud_button_style_xbox", { "classic", "gems", "menu_gems", "dark_gems", "xbox_modern", NULL }, NULL },
 	{ "display.hud_bumper_style", { "original", "modern", NULL }, NULL },
-	{ "display.map_selection_layout", { "original", "filmstrip", NULL }, NULL },
+	{ "display.map_selection_layout", { "original", "filmstrip", "xbox", NULL }, NULL },
 	{ "display.map_thumbnail_style", { "default", "original", NULL }, NULL },
 	{ "display.hud_button_style_ps", { "ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", NULL }, NULL },
 	{ "display.hud_button_style_switch", { "switch_classic", "switch_gems", "switch_modern", NULL }, NULL },
@@ -6563,6 +6574,7 @@ static const struct
 	{ "display.pistol_trim", { "default", "white", "black", "red", "blue", "gray", "yellow", "green", "pink", /* AE hook */
 		"purple", "cyan", "cobalt", "orange", "teal", "sage", "brown", "tan", "maroon", "salmon", NULL }, NULL }, /* AE hook */
 	{ "audio.resampler", { "xbox", "sinc", "linear", NULL }, "\"xbox\"" }, /* AE hook */
+	{ "display.shield_look", { "classic", "classic_with_sprinkles", NULL }, NULL },
 	{ "audio.voice_chat", { "push_to_talk", "open_mic", "off", NULL }, NULL },
 	{ "display.scoreboard_platforms", { "auto", "on", "off", NULL }, "\"auto\"" },
 	{ "display.follow_camera", { "long_waits", "always", "off", NULL }, "\"long_waits\"" },
@@ -7131,6 +7143,25 @@ static void config_apply_older_settings(toml_datum_t table)
 		if (toml_seek(table, "game.ragdoll_ai").type == TOML_UNKNOWN)
 			config_replace_string("game.ragdoll_ai", legacy.u.s);
 	}
+}
+
+/* tomlc17 counts columns in bytes, after any leading UTF-8 BOM */
+static char *config_value_position(char *text, toml_datum_t value)
+{
+	char *line = text;
+	int number;
+
+	if (!strncmp(line, "\xEF\xBB\xBF", 3))
+		line += 3;
+	for (number = 1; number < value.lineno && line; number++)
+	{
+		line = strchr(line, '\n');
+		if (line)
+			line++;
+	}
+	if (!line || value.colno < 1 || (size_t)value.colno > strcspn(line, "\n"))
+		return NULL;
+	return line + value.colno - 1;
 }
 
 static void config_load(void)

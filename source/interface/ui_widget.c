@@ -2051,6 +2051,15 @@ void draw_bitmap_in_rect(
 	draw_bitmap_rectangle(bitmap, rect, bitmap_rect, clip_rect, argb, FALSE, no_plasma);
 }
 
+/* port: the portrait crop can start below the top of the bitmap */
+void ui_widget_port_draw_portrait(
+	struct bitmap_data *bitmap,
+	rectangle2d *bounds,
+	rectangle2d *source)
+{
+	draw_bitmap_rectangle(bitmap, bounds, source, NULL, 0xFFFFFFFFUL, TRUE, TRUE);
+}
+
 /* port: a section of the lobby's plasma panel */
 void ui_widget_port_draw_panel_section(
 	struct bitmap_data *bitmap,
@@ -4886,6 +4895,28 @@ short ui_widget_port_list_index(
 	for (child = list_widget->child; child && child != list_widget->focused_child; child = child->next)
 	{
 		if (!skip_labels || !widget_instance_port_is_label(child))
+			index++;
+	}
+	return index;
+}
+
+/* port: the same, but rows hidden or disabled still count: lists whose
+descriptions are fixed per row (Multiplayer's, whose CO-OP CAMPAIGN and LOCAL
+Firefight hides) keep each row's own words */
+short ui_widget_port_list_row_index(
+	struct widget_instance *list_widget)
+{
+	boolean skip_labels = pc_menu_tag(list_widget->definition_tag_index);
+	struct widget_instance *child;
+	short index = 0;
+
+	for (child = list_widget->child; child && child != list_widget->focused_child; child = child->next)
+	{
+		/* (a label: no handlers of its own and no children, whatever its
+		state: widget_instance_can_handle_events without the disabled test) */
+		if (!skip_labels || child->child ||
+			ui_widget_definition_get(child->definition_tag_index)->event_handlers.count > 0 ||
+			child->type == _ui_widget_type_spinner_list || child->type == _ui_widget_type_column_list)
 			index++;
 	}
 	return index;
@@ -7947,6 +7978,21 @@ wchar_t const *ui_widget_port_editor_text(struct widget_instance *widget, short 
 	return text ? text : L"";
 }
 
+/* port: a drawn controller prompt replaces the hidden legend and its hit target */
+void ui_widget_port_button_target(struct widget_instance *widget, rectangle2d const *bounds, short button)
+{
+	struct ui_mouse_target *target;
+
+	if (!ui_mouse_noting_targets || widget->disabled || !widget->visible || ui_mouse_target_count >= UI_MOUSE_MAXIMUM_TARGETS)
+		return;
+	target = &ui_mouse_targets[ui_mouse_target_count++];
+	memset(target, 0, sizeof(*target));
+	target->widget = widget;
+	target->bounds = target->icon_bounds = *bounds;
+	target->kind = _ui_mouse_target_button;
+	target->button_index = button;
+}
+
 /* port: the visible editor rows have different bounds from the original widgets */
 void ui_widget_port_editor_target(struct widget_instance *widget, rectangle2d const *bounds)
 {
@@ -10564,6 +10610,14 @@ static void widget_instance_process_one_event_recursive(
 	boolean event_for_this_widget = widget_takes_events_of_controller(widget, event->controller_index);
 	long audio_feedback = _ui_audio_feedback_none;
 
+	/* port: a controller shortcut owns the press before the focused child can act on it */
+	if (event_for_this_widget && !widget->parent && event->type == _event_type_button &&
+		event->data.button.value == 1 && (event->data.button.physical ||
+			event->data.button.index == _gamepad_analog_button_y || event->data.button.index == _gamepad_analog_button_x) &&
+		pc_menu_controller_button(widget, event->data.button.index, event->controller_index,
+			event->data.button.physical, return_widget_deleted))
+		return;
+
 	match_assert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
 		3067,
@@ -10741,6 +10795,14 @@ static void widget_instance_process_one_event_recursive(
 		{
 			event_handled = pc_menu_map_selection_button(widget,
 				event->data.stick.y == SHORT_MIN ? _widget_event_dpad_down : _widget_event_dpad_up);
+		}
+		/* port: the Xbox cards scroll horizontally */
+		else if (event_for_this_widget && !event_handled && !widget->parent &&
+			event->type == _event_type_left_stick &&
+			(event->data.stick.x == SHORT_MIN || event->data.stick.x == SHORT_MAX))
+		{
+			event_handled = pc_menu_map_selection_button(widget,
+				event->data.stick.x == SHORT_MIN ? _widget_event_dpad_left : _widget_event_dpad_right);
 		}
 		if (event_for_this_widget && event->type == _event_type_button &&
 			event->data.button.index == _gamepad_analog_button_a && event->data.button.value == 1)
