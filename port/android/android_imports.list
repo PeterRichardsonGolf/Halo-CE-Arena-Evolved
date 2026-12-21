@@ -1,0 +1,37 @@
+# Host functions only the Android app's guest imports (declared in
+# port/android/guest/runtime/guest_host.h, defined in port/android/host's
+# host_main.c and host_touch.c), beyond host_imports.list's.
+host_android_path
+host_gesture_insets
+host_folder_pick_begin
+host_folder_pick_result
+host_touch_read
+host_touch_look_read
+host_touch_rumble
+host_touch_scene
+host_touch_bindings
+host_touch_gyro_mode
+host_touch_menu_fingers
+# the overlay's devices: a touchscreen, a controller (host_touch.c; touch_input.c)
+host_touch_devices
+# a replay's buttons on the screen, for the overlay to press (host_touch.c;
+# touch_input.c, port/linux/game/network_replay_playback.c)
+host_touch_targets
+# the phone's GPU family, for the GL ES renderer's fixes (host_render_policy.c; guest_render_policy.c)
+host_android_chip_family
+# the Theater's EXPORT and IMPORT (port/android/host/host_main.c; port/linux/game/menu_functions.c)
+host_android_export_replays
+host_android_import_replays
+# the Mods screen's IMPORT (port/android/host/host_main.c; port/linux/game/menu_functions.c)
+host_android_import_mods
+# Video Setup's IMPORT DRIVER (port/android/host/host_main.c; port/linux/game/menu_functions.c)
+host_android_import_vk_drivers
+# the map lists' IMPORT (port/android/host/host_main.c; port/linux/game/menu_functions.c)
+host_android_import_maps
+# Settings > Gameplay > GAME FILES (port/android/host/host_main.c; menu_functions.c)
+host_android_move_game_files
+# the custom maps folder's storage access asked for again at start (host_main.c; xbox_files.c)
+host_android_custom_maps_access
+# the party service's JSON requests (port/linux/src/ae_party_http.c; Android's own, as it has more than the x86-64
+# guests' six registers' arguments)
+host_https_post

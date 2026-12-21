@@ -1,0 +1,32 @@
+# rc12 MEDAL PICTURES for a player without MCC: Content Evolved's credited set (35 medals) and AE's own 31 draw wherever MCC has no
+# picture; the other 52 show their name in one outlined chip. Every test opens on its page from its setup lines: `pgcr_demo` is a
+# made-up post-game report on the player of slot 3 (its medals are a mix: Content Evolved's, AE's own, and ones with no picture),
+# `record_medals` a made-up player with that many kinds of medal. On a PC without MCC every picture here is Content Evolved's or
+# AE's own; with MCC, only the medals MCC has no picture for change.
+list medals-rc12
+revision 1
+title RC12 MEDAL PICTURES
+
+test strip-flag
+title POST-GAME BOARD: the medal strip
+check A picture, then its count; a medal with no picture: one chip
+check Your white row: navy discs behind the pictures
+check Only "+N MORE" reaches toward the K column
+menus
+setup pgcr_demo 4v4 flag
+expect 1 cmd pgcr_demo ok
+
+test pane-medals
+title POST-GAME BOARD: the player's MEDALS pane
+check Two columns: a picture, then its name and count
+check The last line ends above VERSUS; "+N MORE" at the right
+menus
+setup pgcr_demo 8v8 slayer
+expect 1 cmd pgcr_demo ok
+
+test medals-page
+title SERVICE RECORD: the MEDALS page
+check Pictures where a medal has one, its name where not
+menus
+setup record_medals 118 7 page 7
+expect 1 cmd record_medals ok

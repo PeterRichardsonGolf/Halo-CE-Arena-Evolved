@@ -1,0 +1,85 @@
+# rc13 = Content Evolved build-156 merged. What the merge and its fixes changed that only a player can judge. Each test opens on
+# its scene; the checks name what to look at. The 4K checks need a 4K screen (the 1080p look is the one to match).
+# DISCORD needs the Discord desktop app open on the same PC (skip it where Discord is not installed).
+list merge156-rc13
+revision 4
+title RC13: THE BUILD-156 MERGE
+
+group squad-b30
+map b30
+gametype coop
+set debug.bot_events true
+
+test pause-squad
+title Pause with the AI squad (best on the 4K TV)
+fresh
+setup companion 2
+setup pause
+check The panel is as big as at 1080p, not a small box
+check RESUME has no help line; FRIENDLY FIRE: "your squad"
+check QUIT reads "Leave the level ..."; its confirm too
+expect 1 log ae pause: open player 1
+
+group weapons-b30
+map b30
+gametype coop
+set game.campaign_ae_weapons true
+set game.campaign_ae_weapons_share 100
+
+test ae-weapon-ammo
+title AE weapons in the campaign carry ammo
+fresh
+setup campaign_weapons goto 1
+check Pick up the AE weapon ahead: it has rounds, not 0
+check Fire half of it; walk over a same-name weapon: it refills
+check (an ammo pack you meet later refills it too)
+
+test pack-icon-size
+title A pack pistol's swap prompt: its picture at the stock size
+fresh
+setup campaign_weapons goto 1
+check Walk to the AE pistol just past the rifle, a bit left
+check The "swap for" picture is about a stock pistol icon's size
+check It sits beside the words, not far above them
+
+group menus
+menus
+
+test player-down-help
+title Campaign menu: PLAYER DOWN help
+setup menu campaign focus down
+check The help reads plainly for RESPAWN
+check Step to CHECKPOINT: its help reads plainly too
+check Neither line is cut off
+
+test discord
+title Discord shows the game (Discord app open)
+setup menu campaign
+check Your Discord profile shows the game, in the menus
+check Settings > Online: DISCORD: SHOW GAME row, one row
+check Turn it OFF: the profile drops the game's name
+
+group hud-mp
+map bloodgulch
+gametype slayer
+
+test hud-sizes
+title HUD sizes, CE classic HUD
+fresh
+setup config display.hud_style classic
+setup give pistol
+check Ammo numbers and the radar are their usual size
+check Take damage: the arrows are not doubled in size
+check Same with HUD STYLE back to AE
+
+group shaders-b30
+map b30
+gametype coop
+set display.shader_prepare true
+
+test shader-prepare-on
+title Shader prepare ON: loading and the first minute
+fresh
+check The level loads (a little longer is fine)
+check Look round, fire: no hitch the first time effects show
+check Lights and lens flares look as before
