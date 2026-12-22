@@ -899,6 +899,9 @@ static void busy_wait_begin(char *text, size_t size) /* AE hook */
 /* LOG OUT's revoke is tried once even while the back-off runs (session_lock held: the session thread's) */
 static int ignore_busy_once; /* AE hook */
 
+/* each connecting of a saved sign-in, and Steam's answer to it, must come within this */
+#define SESSION_BUDGET_MILLISECONDS 30000ul /* AE hook */
+
 /* connected and signed in with the saved token: 1 */
 static int session_ensure(char *error, int error_size)
 {
@@ -922,7 +925,7 @@ static int session_ensure(char *error, int error_size)
 	machine_id_size = steam_cm_machine_id(steam.seed, machine_id, sizeof(machine_id));
 	/* (a server that answers busy or unavailable: the next ones of Steam's
 	list, a moment later) */
-	for (attempt = 0; attempt < LOGON_ATTEMPTS; attempt++)
+	for (attempt = 0; attempt < (ignore_busy_once ? 1 : LOGON_ATTEMPTS); attempt++) /* AE hook */
 	{
 		if (attempt)
 		{
@@ -932,9 +935,13 @@ static int session_ensure(char *error, int error_size)
 			session_drop();
 			nanosleep(&pause, NULL);
 		}
-		steam.cm = steam_cm_open_past(attempt, error, error_size);
+		steam.cm = steam_cm_open_past(attempt, error, error_size, SESSION_BUDGET_MILLISECONDS); /* AE hook */
 		if (!steam.cm)
+		{ /* AE hook */
+			if (attempt) /* AE hook: Steam was busy just now: the wait begins all the same */
+				busy_wait_begin(error, (size_t)error_size); /* AE hook */
 			return 0;
+		} /* AE hook */
 		result = steam_cm_logon_token(steam.cm, steam.token, DEVICE_NAME, machine_id, machine_id_size);
 		if (!steam_result_transient(result) || result == STEAM_RESULT_FAIL)
 			break;
@@ -954,6 +961,7 @@ static int session_ensure(char *error, int error_size)
 		}
 		return 0;
 	}
+	steam_cm_set_budget(steam.cm, 0); /* AE hook */
 	steam_log("steam: signed in");
 	pthread_mutex_lock(&steam.state_lock);
 	steam_backoff_clear(&busy_backoff); /* AE hook */
@@ -1451,6 +1459,8 @@ static int depot_open_shown(uint32_t depot, uint64_t manifest, unsigned char key
 			steam_log("steam: depot %u: key result %d", (unsigned)depot, result); /* AE hook */
 			if (result == STEAM_RESULT_OK || !steam_result_transient(result) || result == STEAM_RESULT_FAIL)
 				break;
+			if (attempt + 1 == LOGON_ATTEMPTS || (shown && download_cancelled(NULL))) /* AE hook */
+				break; /* AE hook */
 			nanosleep(&pause, NULL);
 		}
 		if (result == STEAM_RESULT_OK)

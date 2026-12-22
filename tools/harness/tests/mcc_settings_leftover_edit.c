@@ -30,6 +30,13 @@ static struct game_variant world_variant;
 
 void mcc_ui_settings_profile_released(void);
 
+/* the profile's save is Arena Evolved's: a player's settings without their profile, and a match's pause menu,
+leave the edit to its owner (neither is the case here) */
+#define controller_of(widget) 0
+#define pc_menu_settings_without_profile(controller) FALSE
+#define settings_in_match() FALSE
+static short pause_profile_owner = NONE;
+
 static short local_player_count(void) { return world_local_players; }
 
 static struct player_profile *player_ui_get_edit_player_profile(void)

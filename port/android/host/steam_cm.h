@@ -62,9 +62,9 @@ void steam_cm_set_abort(struct steam_cm *cm, int (*abort_check)(void));
 void steam_cm_set_budget(struct steam_cm *cm, unsigned long milliseconds);
 /* why a wait ended without an answer: 0 not stopped, 1 the abort check, 2 the budget */
 int steam_cm_stopped(struct steam_cm const *cm);
-/* the same, past the first skip servers of Steam's list (one that answered
-busy is passed over on the next try) */
-struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size);
+/* the same without an abort, past the first skip servers of Steam's list (one that answered
+busy is passed over on the next try), going round; the budget holds until steam_cm_set_budget(cm, 0) */
+struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms); /* AE hook */
 /* an EResult of Steam's side that a while later, or another server, may
 not give again (busy, unavailable, timed out, unreachable, no answer) */
 int steam_result_transient(int result);

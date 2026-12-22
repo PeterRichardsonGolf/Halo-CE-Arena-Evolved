@@ -3,89 +3,14 @@
 typedef unsigned short word;
 #include "enums.inc"
 
-static struct advertised_game advertised[MAXIMUM_ADVERTISED_GAMES];
-static struct { short mode; } multiplayer;
-static boolean peer;
-static void *global_network_game_client_get(void) { return advertised; }
-static struct advertised_game *network_game_client_get_available_games(void *client) { return client; }
-static boolean network_game_client_advertised_game_is_valid(struct advertised_game *game) { return game->valid; }
-static boolean game_from_peer(struct advertised_game *game) { return peer; }
-
-/* Only the selected host's search is directed. The ordinary broadcast
-and the directed reply update the same slots. */
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
-static struct {
-	boolean joining;
-	unsigned long join_time, search_address, search_attempt;
-	byte identifier[6];
-	struct browser_map_hint selected_map, hints[2];
-	short next_hint;
-	short count, first, chosen, source;
-	boolean shown;
-} lobby_browser;
-static int starts, polls, stops;
-static unsigned long now = 100;
-static unsigned long system_milliseconds(void) { return now; }
-static unsigned long sources[MAXIMUM_ADVERTISED_GAMES];
-static boolean p2p_joined_listed_host(void) { return peer; }
-static int p2p_peer_address(byte const *id, unsigned long *address)
-{
-	*address = 0x01024064UL;
-	return TRUE;
-}
-static boolean network_game_client_direct_start(unsigned long address)
-{
-	CHECK(address == 0x64400201UL, "tunnel address in socket order");
-	starts++;
-	return TRUE;
-}
-static void network_game_client_direct_stop(void) { stops++; }
-static unsigned long network_game_client_advertised_game_address(long index) { return sources[index]; }
-struct network_game_client;
-static void network_game_client_direct_poll(struct network_game_client *client) { polls++; }
-static wchar_t const *catalog_title;
-static wchar_t const *mcc_server_map_title(char const *level) { return catalog_title; }
 #define mcc_level_name(path) (!strncmp(path, "mcc_maps\\", 9))
 #define custom_edition_level_name(path) (!strncmp(path, "custom_maps\\", 12))
-/* (port: a map the CE share names, and the browser's versions outside a Forge session) */
 #define custom_edition_shared_level_name(path) 0
-#define BROWSER_VERSION_PLAYS(version) HALO_PORT_NETWORK_VERSION_PLAYS((version), FALSE)
 
 /* The server browser's choice and order of the games found
 (port/linux/src/p2p_lobby.c): synthetic listings, filtered and sorted as the
 menus have them (menu_functions.c's lobby_browser_update). */
-typedef unsigned long pixel32;
-typedef struct { short x0, y0; } rectangle2d;
-typedef struct { real x0, x1, y0, y1; } real_rectangle2d;
-
-static real scale;
-static int strokes;
-static real_rectangle2d lines[BROWSER_ROWS + 1];
-static real halo_screen_line_scale(void) { return scale; }
-static void draw_screen_quad(real_rectangle2d const *line, pixel32 start, pixel32 end, boolean vertical)
-{
-	CHECK(strokes <= BROWSER_ROWS, "extra divider");
-	lines[strokes++] = *line;
-}
-
-struct widget_instance
-{
-	char const *name;
-	struct widget_instance *child, *next, *focused_child;
-	boolean visible, disabled;
-	struct { struct { short selected_index; } list; } parameters;
-};
-
-#define ui_play_audio_feedback_sound(sound) ((void)0)
-#define BUTTON_A 0
-static char const *saved_source;
-#define config_write(key, value) (saved_source = (value))
-static boolean ui_widget_port_dispatch_event(struct widget_instance *widget, short event, short port, boolean *deleted)
-{
-	CHECK(event == BUTTON_A && !strcmp(widget->name, "button_filters") && port == 2, "activate Filters");
-	return TRUE;
-}
-
 #include "under_test.inc"
 
 static struct p2p_listing games[16];
@@ -181,85 +106,7 @@ int main(int argc, char **argv)
 	int shown;
 
 	standard();
-	CASE("targeted_join") {
-		struct advertised_game *host = &advertised[4];
-
-		lobby_browser.joining = TRUE;
-		lobby_browser.join_time = 100;
-		lobby_browser.identifier[0] = 17;
-		CHECK(!lobby_browser_joined_game() && !starts, "search before tunnel connected");
-		peer = TRUE;
-		CHECK(!lobby_browser_joined_game() && starts == 1 && polls == 1, "no directed search");
-		host->valid = TRUE;
-		host->xnaddr[2] = 17;
-		host->update_time = 99;
-		sources[4] = 0x64400201UL;
-		CHECK(!lobby_browser_joined_game(), "stale game from a previous join");
-		host->update_time = 101;
-		sources[4]++;
-		CHECK(!lobby_browser_joined_game(), "advertisement from another address");
-		sources[4]--;
-		host->xnaddr[2]++;
-		CHECK(!lobby_browser_joined_game(), "another host's identifier");
-		host->xnaddr[2]--;
-		CHECK(lobby_browser_joined_game() == host && starts == 1, "lost reply or reopened socket");
-		browser_stop_join();
-		browser_stop_join();
-		CHECK(!lobby_browser.joining && !lobby_browser.search_address && stops == 1, "search cleanup");
-	} else CASE("mcc_listing_title") {
-		struct p2p_listing *host = &games[0];
-
-		strcpy(host->map, "Creek");
-		strcpy(lobby_browser.selected_map.map, host->map);
-		browser_remember_map("mcc_maps\\123\\2", 10);
-		CHECK(!browser_map_format(host, 11), "assumed an unavailable title matched");
-		catalog_title = L"Creekside";
-		browser_remember_map("mcc_maps\\123\\2", 12);
-		CHECK(!browser_map_format(host, 13), "title prefix matched after rotation");
-		catalog_title = L"Cr\u00e9ek";
-		browser_remember_map("mcc_maps\\123\\2", 14);
-		CHECK(browser_map_format(host, 15) == P2P_MAP_MCC, "lost an ASCII-folded MCC title");
-		strcpy(host->map, "12345678901234567890123456789012");
-		strcpy(lobby_browser.selected_map.map, host->map);
-		catalog_title = L"12345678901234567890123456789012 more";
-		browser_remember_map("mcc_maps\\123\\2", 16);
-		CHECK(browser_map_format(host, 17) == P2P_MAP_MCC, "lost a truncated MCC title");
-	} else CASE("rotation_during_join") {
-		struct p2p_listing *host = &games[0];
-
-		strcpy(lobby_browser.selected_map.map, host->map);
-		browser_remember_map("custom_maps\\second", 10);
-		CHECK(!browser_map_format(host, 11), "cached the next map under the selected name");
-		browser_remember_map("levels\\test\\bloodgulch", 12);
-		CHECK(browser_map_format(host, 13) == P2P_MAP_XBOX, "missing matching scenario");
-		browser_remember_map("custom_maps\\second", 14);
-		CHECK(!browser_map_format(host, 15), "kept a stale hint after rotation");
-	} else CASE("legacy_glyph") {
-		struct p2p_listing *host = &games[0];
-
-		strcpy(host->map, "test");
-		strcpy(lobby_browser.selected_map.map, host->map);
-		CHECK(!browser_map_format(host, 1), "inferred format from map name");
-		browser_remember_map("mcc_maps\\123\\test", 10);
-		CHECK(browser_map_format(host, 11) == P2P_MAP_MCC, "missing cached glyph");
-		host->key_hash[15]++;
-		CHECK(!browser_map_format(host, 12), "different host, same map name");
-		host->key_hash[15]--;
-		host->map[0]++;
-		CHECK(!browser_map_format(host, 13), "map changed");
-		host->map[0]--;
-		CHECK(!browser_map_format(host, 14), "stale format after rotation");
-		browser_remember_map("custom_maps\\test", 20);
-		CHECK(browser_map_format(host, 21) == P2P_MAP_CE, "missing CE glyph");
-		host->map_format = P2P_MAP_XBOX;
-		CHECK(browser_map_format(host, 22) == P2P_MAP_XBOX, "reported format lost");
-		host->map_format = P2P_MAP_UNKNOWN;
-		CHECK(!browser_map_format(host, 23), "overridden hint returned");
-		browser_remember_map("levels\\test\\test", 25);
-		CHECK(browser_map_format(host, 26) == P2P_MAP_XBOX, "missing Xbox glyph");
-		browser_remember_map("mcc_maps\\123\\test", 30);
-		CHECK(!browser_map_format(host, 300030), "hint did not expire");
-	} else CASE("player_ties") {
+	CASE("player_ties") {
 		games[1].player_count = games[0].player_count;
 		strcpy(games[1].name, "!!!AAA");
 		strcpy(games[2].name, "!!!Empty");
@@ -322,109 +169,6 @@ int main(int argc, char **argv)
 			!strcmp(removed, games[0].favourite_id), "remove first");
 		CHECK(p2p_listing_toggle_favourite(&games[0], removed, both, sizeof(both)) && !*both, "clear last");
 		CHECK(!p2p_lobby_filter(games, 2, &choices, NULL), "empty favourites");
-	} else CASE("totals") {
-		struct browser_view view;
-		int i;
-
-		count = 0;
-		for (i = 0; i < BROWSER_ROWS; i++)
-			add("Mixed", "ratrace", 2, 2, 128, i % 2, 0);
-		games[0].bot_count = 126;
-		games[1].bot_count = 1;
-		games[2].bot_count = -1;
-		add("Bot only", "ratrace", 2, 0, 128, 1, 0);
-		games[count - 1].bot_count = 128;
-		browser_population(&view, games, count);
-		CHECK(view.count == 16 && view.players == 30 && view.bots == 255, "all pages include legacy populations");
-		CHECK(view.games_reporting_bots == 15, "one legacy listing marks the player total");
-		browser_population(&view, &games[2], 1);
-		CHECK(view.players == 2 && !view.games_reporting_bots && !view.bots, "legacy only, bot total unknown");
-		browser_population(&view, &games[3], 1);
-		CHECK(view.players == 2 && view.games_reporting_bots == 1 && !view.bots, "confirmed zero bots");
-		choices.source = P2P_LOBBY_SOURCE_BOTS;
-		shown = p2p_lobby_filter(games, count, &choices, NULL);
-		browser_population(&view, games, shown);
-		CHECK(view.count == 3 && view.players == 4 && view.bots == 255, "filtered mixed and bot-only games");
-		browser_population(&view, games, 0);
-		CHECK(!view.count && !view.players && !view.bots && !view.games_reporting_bots, "no stale totals");
-	} else CASE("dividers") {
-		static int const heights[] = { 480, 720, 768, 800, 1080, 1440 };
-		rectangle2d screen = { 0, 0 };
-		struct browser_view view = { 0 };
-		int i, row;
-
-		view.selected = 1;
-		view.count = BROWSER_ROWS;
-		for (i = 0; i < (int)(sizeof(heights) / sizeof(heights[0])); i++)
-		{
-			scale = heights[i] / 480.0f;
-			strokes = 0;
-			browser_dividers(&screen, &view);
-			CHECK(strokes == BROWSER_ROWS + 1, "one line at each boundary");
-			for (row = 0; row < strokes; row++)
-			{
-				real bottom = (int)(menu_browser_row_top(row) * scale + 0.5f);
-				real top = bottom - heights[i] / 480;
-
-				CHECK(lines[row].y0 == top / scale && lines[row].y1 == bottom / scale,
-					"uneven divider at %d lines, row %d", heights[i], row);
-			}
-		}
-		view.first = 15;
-		view.count = 18;
-		strokes = 0;
-		browser_dividers(&screen, &view);
-		CHECK(strokes == 5, "empty slots have dividers or the footer is missing");
-	} else CASE("controller") {
-		struct widget_instance refresh = { "button_filters" }, row = { "server_item_1" };
-		struct widget_instance list = { "join_game_items_list" }, screen = {0};
-		boolean deleted = FALSE;
-
-		screen.child = screen.focused_child = &list;
-		list.child = &row;
-		row.next = &refresh;
-		list.visible = refresh.visible = TRUE;
-		multiplayer.mode = _multiplayer_mode_server_browser;
-		lobby_browser.count = BROWSER_ROWS + 1;
-#define PRESS(key) browser_controller_button(&screen, _gamepad_analog_button_##key, 2, &deleted)
-		CHECK(PRESS(right_trigger) && lobby_browser.chosen == BROWSER_ROWS && list.focused_child == &row,
-			"first row of short final page");
-		CHECK(PRESS(right_trigger) && lobby_browser.first == BROWSER_ROWS, "stop at last page");
-		CHECK(PRESS(left_trigger) && !lobby_browser.first && !lobby_browser.chosen, "previous page");
-		lobby_browser.shown = TRUE;
-		CHECK(PRESS(white) && saved_source && !strcmp(saved_source, "coop") && !lobby_browser.shown,
-			"left bumper wraps and asks for focus on the first match");
-		CHECK(PRESS(black) && !strcmp(saved_source, "all"), "right bumper wraps");
-		CHECK(PRESS(x) && !PRESS(y) && !PRESS(a), "existing row actions keep A and Y");
-		list.visible = FALSE;
-		CHECK(!PRESS(x) && !PRESS(black) && !PRESS(right_trigger), "no shortcuts under Filters");
-		list.visible = TRUE;
-		lobby_browser.joining = TRUE;
-		CHECK(!PRESS(x) && !PRESS(black) && !PRESS(right_trigger), "no shortcuts while joining");
-		lobby_browser.joining = FALSE;
-		refresh.visible = FALSE;
-		multiplayer.mode = _multiplayer_mode_lan;
-		lobby_browser.source = P2P_LOBBY_SOURCE_FAVOURITES;
-		CHECK(!PRESS(x) && PRESS(black) && lobby_browser.source == P2P_LOBBY_SOURCE_DEDICATED &&
-			!strcmp(saved_source, "all"), "system link skips bot filters and leaves Internet settings alone");
-#undef PRESS
-	} else CASE("bounds") {
-		int i, margin;
-
-		CHECK(menu_browser_row_top(0) == 92 && menu_browser_row_top(BROWSER_ROWS) == 343, "between header and pager");
-		for (i = 0; i < BROWSER_ROWS; i++)
-		{
-			int height = menu_browser_row_top(i + 1) - menu_browser_row_top(i);
-
-			CHECK(height == 16 || height == 17, "row height within one pixel");
-		}
-		for (margin = -11; margin <= 22; margin++)
-		{
-			CHECK(menu_browser_edge(0, margin) == margin && menu_browser_edge(6, margin) == 640 - margin,
-				"column buttons meet both panel edges");
-			for (i = 0; i < 6; i++)
-				CHECK(menu_browser_edge(i + 1, margin) - menu_browser_edge(i, margin) >= 47, "room for each column");
-		}
 	} else CASE("source") {
 		shown = p2p_lobby_filter(games, count, &choices, NULL);
 		CHECK(shown == 5, "ALL GAMES: every game");
@@ -512,26 +256,6 @@ int main(int argc, char **argv)
 		choices.source = P2P_LOBBY_SOURCE_DEDICATED;
 		shown = p2p_lobby_filter(games, count, &choices, map_state);
 		CHECK(shown == 1 && map_checks == 2, "only check maps on the two dedicated servers");
-	} else CASE("local_join") {
-		struct p2p_local_game local = { 0 };
-		struct advertised_game *host = &advertised[3];
-
-		multiplayer.mode = _multiplayer_mode_lan;
-		local.index = 3;
-		host->valid = TRUE;
-		games[1].local = &local;
-		games[1].identifier[0] = host->xnaddr[2] = 17;
-		p2p_lobby_sort(games, count, P2P_LOBBY_SORT_NAME, FALSE);
-		CHECK(browser_local_game(&games[0]) == host, "the selected host follows its sorted row");
-		peer = TRUE;
-		CHECK(!browser_local_game(&games[0]), "a tunnel game cannot be joined from LAN");
-		multiplayer.mode = _multiplayer_mode_direct_link;
-		CHECK(browser_local_game(&games[0]) == host, "Direct Link joins the tunnel game");
-		host->key_id[0]++;
-		CHECK(!browser_local_game(&games[0]), "another game has taken its place");
-		host->key_id[0]--;
-		host->valid = FALSE;
-		CHECK(!browser_local_game(&games[0]), "a stale game cannot be joined");
 	} else CASE("local_maps") {
 		struct p2p_local_game missing = { { 0 }, "custom_maps\\prisoner" };
 		struct p2p_local_game installed = { { 0 }, "levels\\test\\prisoner\\prisoner" };

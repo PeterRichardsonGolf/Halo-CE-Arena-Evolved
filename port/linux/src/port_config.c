@@ -5264,6 +5264,9 @@ static void config_append_setting(struct config_text *text, const struct config_
 	config_append(text, buffer);
 }
 
+/* marks files created or upgraded since the HDR controls were withdrawn */
+#define CONFIG_SDR_DEFAULTS "# OpenCE: SDR defaults applied"
+
 /* the file with every setting of this build at its default */
 static char *config_default_text(void)
 {
@@ -5271,6 +5274,7 @@ static char *config_default_text(void)
 	char section[32] = "";
 	size_t index;
 
+	config_append(&text, CONFIG_SDR_DEFAULTS "\n");
 #ifdef HALO_ANDROID
 	config_append(&text,
 		"# Halo settings\n"
@@ -7164,11 +7168,76 @@ static char *config_value_position(char *text, toml_datum_t value)
 	return line + value.colno - 1;
 }
 
+/* the scene and window have separate HDR switches. Keep later manual edits
+and one-run environment overrides while the menu controls are unavailable. */
+static char *config_reset_hdr(char *text, toml_datum_t table, int can_write)
+{
+	static const char *const names[] = { "display.hdr", "display.hdr_output" };
+	char *positions[2], *updated, *start = text;
+	const char *line;
+	size_t index, count = 0;
+
+	if (!strncmp(start, "\xEF\xBB\xBF", 3))
+		start += 3;
+	/* (players may have added their own comments above the marker) */
+	for (line = start; *line; line += strcspn(line, "\n"))
+	{
+		line += strspn(line, " \t\r\n");
+		if (*line != '#')
+			break;
+		if (!strncmp(line, CONFIG_SDR_DEFAULTS, sizeof(CONFIG_SDR_DEFAULTS) - 1))
+			return NULL;
+	}
+	for (index = 0; index < sizeof(names) / sizeof(names[0]); index++)
+	{
+		struct config_value *value = &config_values[config_setting_index(names[index])];
+
+		if (value->boolean)
+		{
+			char *position = config_value_position(text, toml_seek(table, names[index]));
+
+			value->boolean = 0;
+			if (position && !strncmp(position, "true", 4))
+				positions[count++] = position;
+			else
+				can_write = 0;
+		}
+	}
+	if (!can_write)
+		return NULL;
+
+	/* ("false" takes one more byte than "true". Change the later value
+	first so both positions still refer to the parsed text.) */
+	updated = malloc(strlen(text) + sizeof(CONFIG_SDR_DEFAULTS "\n") + count);
+	if (!updated)
+		return NULL;
+	strcpy(updated, text);
+	if (count == 2 && positions[0] > positions[1])
+	{
+		char *first = positions[1];
+
+		positions[1] = positions[0];
+		positions[0] = first;
+	}
+	while (count)
+	{
+		char *position = updated + (positions[--count] - text);
+
+		memmove(position + 5, position + 4, strlen(position + 4) + 1);
+		memcpy(position, "false", 5);
+	}
+	start = updated + (start - text);
+	memmove(start + sizeof(CONFIG_SDR_DEFAULTS), start, strlen(start) + 1);
+	memcpy(start, CONFIG_SDR_DEFAULTS "\n", sizeof(CONFIG_SDR_DEFAULTS));
+	return updated;
+}
+
 static void config_load(void)
 {
 	char path[1024];
 	size_t size = 0;
 	char *text;
+	char *sdr_before = NULL; /* (the text before the SDR switch, which the parsed settings point into) */
 	size_t index;
 
 	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
@@ -7237,6 +7306,7 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 		{
 			char *updated = config_update_layout(text, result.toptab);
 			char *completed;
+			char *sdr;
 
 			if (updated && !config_answer_only)
 			{
@@ -7305,6 +7375,17 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 			}
 			config_report_unknown_keys(result.toptab);
 			platform_log("settings: %s", path);
+			/* (upstream's one-time switch to SDR while its HDR controls are withdrawn: a run that only answers its
+			command line, or a file with lines skipped, writes nothing) */
+			sdr_before = text;
+			sdr = config_reset_hdr(text, result.toptab, !config_answer_only && !skipped);
+			if (sdr)
+			{
+				text = sdr;
+				updated = text;
+			}
+			else
+				sdr_before = NULL;
 			completed = skipped ? NULL : config_add_missing(text, result.toptab);
 #ifndef HALO_SERVER
 			if (!skipped)
@@ -7348,6 +7429,7 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 		}
 		toml_free(result);
 		free(text);
+		free(sdr_before);
 	}
 	else if (!config_answer_only)
 	{

@@ -25,6 +25,8 @@ struct bitmap_group { struct tag_block bitmaps; };
 struct bitmap_data { int width, height, depth, type, mipmap_count, format, flags, pixels_offset, pixels_size; };
 struct game_globals { struct tag_block first_person_interface; };
 struct game_globals_first_person_interface { struct tag_reference hands; };
+/* (the tags' addresses are pointers here) */
+#define xbox_pointer(address) ((void *)(address))
 #include "types.inc"
 
 static struct object_definition biped;

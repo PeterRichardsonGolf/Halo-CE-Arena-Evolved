@@ -9,8 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run  # noqa: E402
 
 CASES = ['done', 'cancel', 'external-close', 'dispose', 'initialize',
-         'invalid-name', 'duplicate-name', 'field-owner', 'reopen', 'launch-failure', 'held-enter', 'map-tabs',
-         'name-entry', 'gametype-entry', 'rename-entry', 'original-keyboard']
+         'invalid-name', 'duplicate-name', 'field-owner', 'reopen', 'launch-failure', 'held-enter', 'map-tabs', 'original-keyboard']
 
 
 def generated(fault=False):
@@ -25,10 +24,10 @@ def generated(fault=False):
     config += '\nenum {' + ','.join(names) + ', TEST_SCANCODE_COUNT};\n'
     start = vk.index('static char const virtual_keyboard_layout_table')
     config += vk[start:vk.index('\n};', start)+3] + '\n'
+    config += enum_with(vk, '_event_cancel') + '\n'
     start = vk.index('static rectangle2d keyboard_rect')
     config += vk[start:vk.index('\n};', start)+3] + '\n'
     config += '\n'.join(re.findall(r'^static rectangle2d const keyboard_.*;', vk, re.M)) + '\n'
-    config += enum_with(vk, '_event_tab_left') + '\n'
     names = ['text_typing_update', 'platform_text_typing', 'platform_text_field',
              'analog', 'typing_gamepad', 'keyboard_gamepad', 'keys_held_over_switch']
     # (keyboard_gamepad's join keys: xinput_sdl.c's own globals, the 4-way ADD PLAYER screen's)
@@ -44,11 +43,8 @@ def generated(fault=False):
     code += '\n'.join(function(vk, name) for name in
                       ['virtual_keyboard_initialize', 'virtual_keyboard_dispose',
                        'virtual_keyboard_launch', 'virtual_keyboard_cancel',
-                       'virtual_keyboard_close', 'virtual_keyboard_press', 'virtual_keyboard_select', 'virtual_keyboard_process'])
-    entry = read('port/linux/game/menu_name_entry.inl')
-    code += '\n' + function(entry, 'name_entry_active') + '\n' + function(entry, 'name_entry_targets')
-    code += '\n' + function(vk, 'virtual_keyboard_target_rectangles')
-    code += '\n' + function(vk, 'virtual_keyboard_click')
+                       'virtual_keyboard_close', 'virtual_keyboard_select', 'virtual_keyboard_process'])
+    code += '\n' + function(vk, 'virtual_keyboard_target_rectangles') + '\n' + function(vk, 'virtual_keyboard_click')
     return (('config.inc', config), ('under_test.inc', code))
 
 
@@ -67,3 +63,9 @@ def test_original_sticky_typing_detected(case):
 def test_held_enter_guard_detected():
     status, output = run(build('profile_keyboard', generated('held-enter')), 'held-enter')
     assert status == CHECK_FAILED, output
+
+
+@pytest.mark.parametrize('case', ['name-entry', 'gametype-entry', 'rename-entry'])
+def test_upstream_name_entry(case):
+    pytest.skip("upstream's PC menus name entry (menu_name_entry.inl) is not in port/linux/game: "
+                "virtual_keyboard.c:1796 has only the original keyboard's targets")

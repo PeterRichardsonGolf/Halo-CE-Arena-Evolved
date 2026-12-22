@@ -18,6 +18,7 @@ static struct { boolean custom_edition; } tag_validate_globals;
 #define validate_block_extent(...) abort()
 #define validate_element(...) abort()
 #define validate_value(...) abort()
+#define xbox_pointer(pointer) ((void *)(pointer))
 #define COLLISION_BSP_FIELDS(schema, check) TAG_SCHEMA_END
 #include "under_test.inc"
 

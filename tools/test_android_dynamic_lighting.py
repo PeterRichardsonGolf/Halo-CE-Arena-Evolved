@@ -207,7 +207,7 @@ def test_dynamic_lighting_menu_and_config_on_every_platform():
                                 if 'android' in c.get('platform', 'android').split()]
                 # (Android has the whole page, as the desktop does, since build-156: bloom first, the bar last)
                 assert android_rows[0] == 'op_bloom' and android_rows[-1] == 'button_bar' and 'op_plasma_lighting' in android_rows
-                assert r'Default is the recommended choice for Bloom\nin SDR and HDR.' in [
+                assert 'Default is the recommended choice for Bloom.' in [
                     item.get('text') for item in widgets.iter('string')]
                 spinner = next(w for w in widgets.iter('widget') if w.get('setting') == 'display.bloom')
                 assert list(zip(spinner.get('strings').split('|'), spinner.get('values').split('|'))) == [

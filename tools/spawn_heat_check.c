@@ -192,6 +192,30 @@ void *object_get_and_verify_type(long object_index, unsigned long valid_type_fla
 	return &check_objects[object_index];
 }
 
+/* (the scenario's starting locations, as the engine reads them: the check's spawns) */
+short player_get_starting_location_count(void)
+{
+	return (short)check_spawn_count;
+}
+
+struct player_starting_location *player_get_starting_location(short index)
+{
+	return &check_spawns[index];
+}
+
+/* (the stock rule's: whether the player's team has a starting location of its own for the game played; a team with
+none may use any) */
+static boolean check_team_has_spawn(long player_index, long type)
+{
+	struct player_datum *player = player_get(player_index);
+	int index;
+
+	for (index = 0; index < check_spawn_count; index++)
+		if (check_spawns[index].team_index == player->team_index && match_game_type(type, 4, check_spawns[index].game_types))
+			return TRUE;
+	return FALSE;
+}
+
 void scenario_location_from_point(struct location *location, const real_point3d *point)
 {
 	(void)point;
@@ -361,7 +385,7 @@ static real stock_rating(long player_index, struct player_starting_location cons
 		}
 	}
 	if (game_engine && game_engine->test_flag && game_engine->test_flag(0) &&
-		player->team_index != location->team_index)
+		player->team_index != location->team_index && check_team_has_spawn(player_index, type))
 	{
 		rating = 0.0f;
 		*reason = _spawn_rating_zero_team;

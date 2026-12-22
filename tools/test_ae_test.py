@@ -2237,10 +2237,11 @@ class FireteamWire(unittest.TestCase):
         # Arena Evolved's kinds up by 8 (ae_variant 105 -> 113) and added OpenCE's checkpoint, 96, and the riding map, 107: 63 kinds; OpenCE's MCC admission, sharing and
         # load progress, 103 to 106, make 67)
         # (network version 46: OpenCE's lobby takes 108 to 112 and Arena Evolved's kinds move to 200 on, the same order:
-        # mark_up 200 ... ae_variant 205; a machine before 46 hears them in the old numbers, ae_net_kinds.c)
+        # mark_up 200 ... ae_variant 205; a machine before 46 hears them in the old numbers, ae_net_kinds.c; OpenCE's shield
+        # look, 113, makes 67)
         released = {name: int(number) for name, number in kinds.items() if int(number) <= 113}
-        self.assertEqual(len(released), 66)
-        self.assertEqual(max(released.values()), 112)
+        self.assertEqual(len(released), 67)
+        self.assertEqual(max(released.values()), 113)
         for name, number in (("mark_up", 200), ("mark_down", 201), ("call_up", 202), ("call_down", 203), ("medal", 204),
                              ("ae_variant", 205)):
             self.assertEqual(int(kinds["_distributed_message_" + name]), number, name)

@@ -77,6 +77,18 @@ static void tag_multiplayer_share_name(byte const *h, char *id) { (void)h; strcp
 static void tag_multiplayer_share_local_path(byte const *h, char *p, unsigned long s) { (void)h; snprintf(p, s, "/s/delta"); }
 static void game_free(void *pointer) { CHECK(pointer != NULL, "free(NULL)"); free(pointer); }
 #define free(pointer) game_free(pointer)
+/* (the delta thread: what it is given runs when the test says, delta_finish) */
+#define __stdcall
+struct thread_reference { unsigned long (*run)(void *input); int exited; };
+static struct thread_reference delta_thread;
+static int threads;
+static boolean create_thread(int priority, unsigned long (*run)(void *input), void *input, struct thread_reference **reference)
+{ (void)priority; (void)input; delta_thread.run = run; delta_thread.exited = 0; threads++; *reference = &delta_thread; return TRUE; }
+static int thread_has_exited(struct thread_reference *thread) { return thread->exited; }
+static void dispose_thread(struct thread_reference *thread) { (void)thread; }
+static void Sleep(unsigned long milliseconds) { (void)milliseconds; delta_thread.run(NULL); delta_thread.exited = 1; }
+static void port_tag_store_lock_init(void) {}
+static unsigned long network_game_server_machine_address(long machine_index) { return 100UL + (unsigned long)machine_index; }
 #include "under_test.inc"
 #undef free
 
@@ -230,7 +242,8 @@ int main(int argc, char **argv)
         struct delta_request_message request;
         struct delta_offer_message *offer = (struct delta_offer_message *)offered;
 
-        /* (a host with a manifest; machine 3 asks for two tags, then again at once, then for others, then after the wait) */
+        /* (a host with a manifest; machine 3 asks for two tags, then again while they are built; machine 4 asks
+        meanwhile and waits its turn) */
         connection = _game_connection_network_server;
         host.length = 10;
         memcpy(host.hosted_hash, share_hash, sizeof(share_hash));
@@ -243,18 +256,48 @@ int main(int argc, char **argv)
         request.tags[0] = 1;
         request.tags[1] = 2;
         tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
-        CHECK(builds == 1 && offers == 1 && offer->made == 1 && offer->size == 777, "first ask: %d builds, %d offers", builds, offers);
+        CHECK(threads == 1 && !builds && !offers, "first ask: %d threads, %d offers", threads, offers);
         tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
-        CHECK(builds == 1 && offers == 2 && offer->made == 1 && offer->size == 777 && offer->delta_hash[0] == 5,
-            "a repeat rebuilt: %d builds, %d offers", builds, offers);
-        request.tags[1] = 3;
-        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
-        CHECK(builds == 1 && offers == 3 && offer->made == 0, "other tags in the wait built: %d builds", builds);
+        CHECK(!host.asks[3].waiting, "a repeat while it is built was queued");
         tag_share2_handle_message(4, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
-        CHECK(builds == 2, "another machine's ask refused: %d builds", builds);
-        now += 20000;
-        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + 2 * sizeof(word)), TRUE);
-        CHECK(builds == 3 && offer->made == 1, "an ask after the wait not built: %d builds", builds);
+        CHECK(threads == 1 && host.asks[4].waiting, "another machine's ask not held: %d threads", threads);
+        Sleep(0);
+        tag_share2_update();
+        CHECK(builds == 1 && offers == 1 && offer->made == 1 && offer->size == 777 && offer->delta_hash[0] == 5,
+            "the first delta: %d builds, %d offers", builds, offers);
+        CHECK(threads == 2 && !host.asks[4].waiting, "the waiting ask not begun: %d threads", threads);
+        Sleep(0);
+        tag_share2_update();
+        CHECK(builds == 2 && offers == 2 && threads == 2, "the repeat built again: %d builds, %d offers", builds, offers);
+        return 0;
+    }
+    CASE("host-kept-offer") {
+        struct delta_request_message request;
+        struct delta_offer_message *offer = (struct delta_offer_message *)offered;
+
+        /* (a delta built and offered; the same ask again at once is answered without building it again) */
+        connection = _game_connection_network_server;
+        host.length = 10;
+        memcpy(host.hosted_hash, share_hash, sizeof(share_hash));
+        memset(&request, 0, sizeof(request));
+        request.header.header = 8;
+        request.header.type = _distributed_message_tag_delta_request;
+        request.header.count = 1;
+        memcpy(request.share_hash, share_hash, sizeof(share_hash));
+        request.count = 1;
+        request.tags[0] = 1;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + sizeof(word)), TRUE);
+        Sleep(0);
+        tag_share2_update();
+        CHECK(builds == 1 && offers == 1, "first ask: %d builds, %d offers", builds, offers);
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + sizeof(word)), TRUE);
+        CHECK(threads == 1 && offers == 2, "a repeat built again: %d threads, %d offers", threads, offers);
+        CHECK(offer->made == 1 && offer->size == 777 && offer->delta_hash[0] == 5, "the repeat's offer is not the kept one");
+        /* (another ask, then a first one's repeat: each is built, none is given the other's) */
+        request.tags[0] = 2;
+        tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + sizeof(word)), TRUE);
+        CHECK(threads == 2 && offers == 2 && !host.deltas[3].made, "another ask was given the kept offer: %d threads, %d offers",
+            threads, offers);
         return 0;
     }
     CASE("off") {
@@ -274,7 +317,7 @@ int main(int argc, char **argv)
         request.count = 1;
         request.tags[0] = 1;
         tag_share2_handle_message(3, (word *)&request, (word)(DELTA_REQUEST_HEAD_BYTES + sizeof(word)), TRUE);
-        CHECK(builds == 0 && offers == 0 && !host.deltas[3].asked, "a request read: %d builds, %d offers", builds, offers);
+        CHECK(builds == 0 && offers == 0 && !host.asks[3].waiting && !threads, "a request read: %d builds, %d offers", builds, offers);
         tag_share2_manifest_send(3);
         CHECK(offers == 0, "a manifest sent");
         tag_share2_hosted(3, hosted);

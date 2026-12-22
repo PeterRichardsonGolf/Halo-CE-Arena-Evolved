@@ -5960,10 +5960,7 @@ port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->ce_modded && bytes
 port/linux/src/xinput_sdl.c	static unsigned long long keyboard_menu_chat_held; /* AE hook */
 port/linux/src/xinput_sdl.c	held & ((1ULL << HALO_KEYBOARD_CHAT) | (1ULL << HALO_KEYBOARD_TEAM_CHAT)) : 0; /* AE hook */
 port/linux/src/hud_hires.c	#include <stdint.h> /* AE hook */
-port/android/host/steam_cm.c	struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size) /* AE hook */
 port/android/host/steam_cm.c	{ /* AE hook */
-port/android/host/steam_cm.c	(void)skip; /* AE hook */
-port/android/host/steam_cm.c	return steam_cm_open_with(error, error_size, NULL, 0); /* AE hook */
 port/android/host/steam_cm.c	} /* AE hook */
 port/android/host/steam_downloads.c	steam_log("steam: sign-in answered %d, trying another server", result); /* AE hook */
 port/android/host/steam_downloads.c	steam_log("steam: depot %u: key result %d", (unsigned)depot, result); /* AE hook */
@@ -6022,3 +6019,61 @@ port/linux/game/custom_edition_errors.c	{ /* AE hook */
 port/linux/game/custom_edition_errors.c	} /* AE hook */
 port/linux/game/menu_functions.c	short mcc_controller; /* AE hook */
 port/linux/game/menu_functions.c	mcc_controller = mcc_ui_settings_controller(); /* AE hook */
+port/android/host/steam_cm.c	static void cm_queue_clear(struct steam_cm *cm) /* AE hook */
+port/android/host/steam_cm.c	while (cm->queued) /* AE hook */
+port/android/host/steam_cm.c	struct cm_message *next = cm->queued->next; /* AE hook */
+port/android/host/steam_cm.c	message_free(cm->queued); /* AE hook */
+port/android/host/steam_cm.c	cm->queued = next; /* AE hook */
+port/android/host/steam_cm.c	cm->queued_tail = NULL; /* AE hook */
+port/android/host/steam_cm.c	cm->queued_count = 0; /* AE hook */
+port/android/host/steam_cm.c	cm_queue_clear(cm); /* AE hook */
+port/android/host/steam_cm.c	int accepted; /* AE hook */
+port/android/host/steam_cm.c	accepted = size >= 24 && read32(bytes) == EMSG_CHANNEL_ENCRYPT_RESULT && read32(bytes + 20) == STEAM_RESULT_OK; /* AE hook */
+port/android/host/steam_cm.c	free(bytes); /* AE hook */
+port/android/host/steam_cm.c	if (!accepted) /* AE hook */
+port/android/host/steam_cm.c	static struct steam_cm *cm_open_from(int skip, char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	server = websockets[(websocket_made++ + skip) % websocket_count]; /* AE hook */
+port/android/host/steam_cm.c	server = servers[(tcp_made++ + skip) % count]; /* AE hook */
+port/android/host/steam_cm.c	steam_cm_close(cm); /* AE hook */
+port/android/host/steam_cm.c	struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	return cm_open_from(0, error, error_size, abort_check, budget_ms); /* AE hook */
+port/android/host/steam_cm.c	struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	return cm_open_from(skip > 0 ? skip : 0, error, error_size, NULL, budget_ms); /* AE hook */
+port/android/host/steam_cm.h	struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms); /* AE hook */
+port/android/host/steam_downloads.c	#define SESSION_BUDGET_MILLISECONDS 30000ul /* AE hook */
+port/android/host/steam_downloads.c	for (attempt = 0; attempt < (ignore_busy_once ? 1 : LOGON_ATTEMPTS); attempt++) /* AE hook */
+port/android/host/steam_downloads.c	steam.cm = steam_cm_open_past(attempt, error, error_size, SESSION_BUDGET_MILLISECONDS); /* AE hook */
+port/android/host/steam_downloads.c	if (attempt) /* AE hook: Steam was busy just now: the wait begins all the same */
+port/android/host/steam_downloads.c	busy_wait_begin(error, (size_t)error_size); /* AE hook */
+port/android/host/steam_downloads.c	steam_cm_set_budget(steam.cm, 0); /* AE hook */
+port/android/host/steam_downloads.c	if (attempt + 1 == LOGON_ATTEMPTS || (shown && download_cancelled(NULL))) /* AE hook */
+port/android/host/steam_downloads.c	break; /* AE hook */
+port/linux/src/p2p_lobby.c	if (listing->ce_modded && !listing->ce_mod_version) /* AE hook */
+port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->kind; /* AE hook */
+port/linux/src/p2p_lobby.c	listing->kind = 0; /* AE hook */
+source/networking/network_server_manager.c	ae_lan_bots_network_player(&server->game.players[slot])) /* AE hook */
+port/linux/game/tag_share2.c	unsigned long offered_at; /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].offered_at = system_milliseconds(); /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].made = FALSE; /* AE hook */
+port/linux/game/tag_share2.c	if (host.deltas[machine_index].made && !host.asks[machine_index].waiting && host.length && /* AE hook */
+port/linux/game/tag_share2.c	system_milliseconds() - host.deltas[machine_index].offered_at < DELTA_ASK_AGAIN_MILLISECONDS && /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].address == network_game_server_machine_address(machine_index) && /* AE hook */
+port/linux/game/tag_share2.c	request->count == host.asks[machine_index].count && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->tags, host.asks[machine_index].tags, request->count * sizeof(request->tags[0])) && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->share_hash, host.asks[machine_index].share_hash, sizeof(host.asks[machine_index].share_hash)) && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash))) /* AE hook */
+port/linux/game/tag_share2.c	{ /* AE hook */
+port/linux/game/tag_share2.c	struct delta_offer_message offer; /* AE hook */
+port/linux/game/tag_share2.c	csmemset(&offer, 0, sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash)); /* AE hook */
+port/linux/game/tag_share2.c	csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash)); /* AE hook */
+port/linux/game/tag_share2.c	offer.size = host.deltas[machine_index].size; /* AE hook */
+port/linux/game/tag_share2.c	offer.made = 1; /* AE hook */
+port/linux/game/tag_share2.c	share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	return; /* AE hook */
+port/linux/game/tag_share2.c	} /* AE hook */
+port/android/host/steam_cm.c	steam_wipe(session_key, sizeof(session_key)); /* AE hook */
+port/linux/src/p2p_lobby.c	if (lobby.bot_count >= 0 && lobby.player_count <= lobby.maximum_player_count && !(flags & _listing_closed)) /* AE hook */
+port/linux/src/p2p_lobby.c	int seats = lobby.maximum_player_count - lobby.player_count; /* AE hook */
+port/linux/src/p2p_lobby.c	bytes[size + 2] = (unsigned char)(lobby.bot_count > seats ? seats : lobby.bot_count); /* AE hook */

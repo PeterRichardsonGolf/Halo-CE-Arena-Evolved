@@ -15,7 +15,9 @@ CONTROLS = {'fingerprints-ignored': ('\t\t\t\t!strcmp(digits, tag->fingerprint))
             'parts-anywhere': ('client.complete || message.offset != client.received ||', 'client.complete ||', 'bad'),
             'asked-every-frame': ('if (client.asked && system_milliseconds() - client.asked_at < DELTA_ASK_AGAIN_MILLISECONDS)',
                                   'if (0)', 'ask'),
-            'host-rebuilds': ('if (host.deltas[machine_index].asked &&', 'if (0 &&', 'host-asked-once'),
+            'host-rebuilds': ('if (delta_job.thread && delta_job.machine_index == machine_index &&', 'if (0 &&', 'host-asked-once'),
+            'kept-offer-forgotten': ('if (host.deltas[machine_index].made && !host.asks[machine_index].waiting && host.length &&', 'if (0 &&',
+                                     'host-kept-offer'),
             'tag-share-always-on': ('return config_boolean("network.tag_share") != 0;', 'return 1;', 'off'),
             'other-share-taken': ('if (!client.total || csmemcmp(client.share_hash, share_hash, sizeof(client.share_hash)))',
                                   'if (!client.total)', 'none-of-it')}
@@ -45,6 +47,11 @@ def test_case(case):
 def test_negative_control(fault):
     status, output = run(build('tag_share2', generated(fault), ('-Wno-error',)), CONTROLS[fault][2])
     assert status == CHECK_FAILED and 'check failed:' in output, output
+
+
+def test_repeat_gets_kept_offer():
+    status, output = run(build('tag_share2', generated(), ('-Wno-error',)), 'host-kept-offer')
+    assert status == 0, output
 
 
 def test_message_ids():

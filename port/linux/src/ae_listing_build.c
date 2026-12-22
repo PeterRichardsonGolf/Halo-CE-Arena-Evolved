@@ -55,6 +55,9 @@ int ae_listing_build_older_source(const unsigned char *stamp)
 		return -1;
 	if (stamp[2] == 'A' && stamp[1] <= 3)
 		return stamp[1];
+	/* (1.0.0-rc13.1: its bots, or a 0, between the source and the marker) */
+	if (stamp[3] == 'A' && stamp[1] <= 3)
+		return stamp[1];
 	if (stamp[3] == 'A' && stamp[1] > 3 && stamp[2] <= 3)
 		return stamp[2];
 	return -1;

@@ -11,6 +11,21 @@ static char const *load_error;
 static char dialog[128];
 static int dedicated, ce, mcc, prompts, aborted, queued, loaded, credits, cleared, rejected;
 #define csstrlen strlen
+#define MAP_PATH_SIZE 256
+#define csstrcasecmp strcasecmp
+#define custom_campaign_custom_edition_map(name) FALSE
+#define GetTickCount() 1000ul
+#define custom_edition_map_named(name, path) FALSE
+#define is_xbox_flg1_forge_map(path) FALSE
+static struct { char level_name[MAP_PATH_SIZE]; boolean is_flg1; unsigned long looked_at; } custom_edition_flg1_lookup;
+#define xbox_pointer(pointer) ((void *)(pointer))
+#define XBOX_POINTER(type, address) ((type *)xbox_pointer(address))
+#define ae_tag_table_changed() ((void)0)
+#define xbox_address(pointer) (pointer)
+#define ae_weapon_pack_tags_loaded_mcc(...) ((void)0)
+#define firing_range_tags_loaded(...) ((void)0)
+#define ae_server_playlist_next_fitting(rotation, index) NONE
+#define ae_tag_validate_custom_edition_map(...) ((void)0)
 #define _strnicmp strncmp
 #define error(...) ((void)0)
 #define halo_server_mode() dedicated
@@ -67,7 +82,7 @@ static long global_tag_count;
 #define sound_cache_close() (sound_open--)
 #define mcc_level_name(name) FALSE
 #define mcc_cache_tags_load(...) NULL
-#define mcc_pause_runtime_load() TRUE
+static boolean mcc_pause_runtime_load(void) { return TRUE; }
 #define scenario_tags_unload() abort()
 #define custom_edition_structure_bsp_proc_set(proc) ((void)0)
 #define custom_edition_cache_tags_load(...) (ce ? &header : NULL)
@@ -79,7 +94,13 @@ void program_cache_map_loaded(char const *name) {}
 struct tag_block { long count; void *address, *definition; };
 struct tag_schema_definition { int size; };
 struct tag_schema_field { struct tag_schema_definition *definition; long maximum, flags; };
-static struct { int custom_edition, local_placements; } tag_validate_globals;
+static struct { int custom_edition, local_placements, kept_definition_count; } tag_validate_globals;
+#define VALIDATE_MOVE(pointer) ((void)0)
+#define XBOX_NULL NULL
+#define definition_kept(pointer) FALSE
+#define claim_trailing_definition(validation, block, definition) FALSE
+#define claim_extent(address, size, kind) TRUE
+#define extent_find(address) NULL
 #define region_contains(v, p, size) ((size) <= (v)->region_size)
 #define claim(p, size) (1)
 #define SHORT_MAX 32767

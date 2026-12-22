@@ -353,36 +353,11 @@ jobs:
           key: ccache-android-${{ github.sha }}
           restore-keys: ccache-android-
 
-      - name: Read Android dependency pins
-        id: pins
-        run: |
-          python3 - >> "$GITHUB_OUTPUT" <<'PY'
-          from tools.android_build import MUSL_ARCHIVE, MUSL_SHA256, MUSL_VERSION, SDL_COMMIT
-          print(f"archive={MUSL_ARCHIVE}")
-          print(f"musl=android-musl-{MUSL_VERSION}-{MUSL_SHA256}")
-          print(f"sdl=android-sdl-{SDL_COMMIT}")
-          PY
-
-      - uses: actions/cache/restore@v4
-        id: musl
-        with:
-          path: ${{ steps.pins.outputs.archive }}
-          key: ${{ steps.pins.outputs.musl }}
-
-      - name: Fetch and verify musl
-        run: python3 -c 'from tools.android_build import fetch_musl_archive; fetch_musl_archive()'
-
-      # Keep the verified archive even if compilation or signing fails later.
-      - uses: actions/cache/save@v4
-        if: steps.musl.outputs.cache-hit != 'true'
-        with:
-          path: ${{ steps.pins.outputs.archive }}
-          key: ${{ steps.pins.outputs.musl }}
-
+      # musl and SDL, which configure.py fetches
       - uses: actions/cache@v4
         with:
-          path: build/android/third_party/SDL3
-          key: ${{ steps.pins.outputs.sdl }}-${{ hashFiles('port/android/patches/**') }}
+          path: build/android/third_party
+          key: android-third-party-${{ hashFiles('tools/android_build.py', 'port/android/patches/**') }}
 
       - uses: actions/cache@v4
         with:

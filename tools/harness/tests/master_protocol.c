@@ -1067,10 +1067,10 @@ int main(int argc, char **argv)
 		CHECK(!listing_read(bytes, size + 1, &listing), "a listing with a byte after its signature was read");
 		size = make_listing(bytes, 3, _listing_open, 4, 4, 4);
 		CHECK(!listing_read(bytes, size, &listing), "a listing of format 3 was read");
-		/* (format 2 is the modded Content Evolved host's: read, as that host's and with no build of ours; its stamp's
-		first byte is read as the kind, as OpenCE's listing_read does) */
+		/* (format 2 is the modded Content Evolved host's: read, as that host's and with no build of ours; with no mod
+		version in its place, the stamp's first byte, 3 here, is the oldest modded hosts' mod version, not a kind) */
 		size = make_listing(bytes, AE_CE_HOST_LISTING_FORMAT, _listing_open, 4, 4, 4);
-		CHECK(listing_read(bytes, size, &listing) && listing.ce_modded && listing.ce_mod_version == 0 && listing.ae_build == 0,
+		CHECK(listing_read(bytes, size, &listing) && listing.ce_modded && listing.ce_mod_version == 3 && !listing.kind && listing.ae_build == 0,
 			"a listing of format 2 was not read as a modded host's");
 		size = make_listing(bytes, 1, _listing_open, 4, 4, 4);
 		bytes[0] = 'h';

@@ -430,6 +430,14 @@ static void lobby_checks(void)
 			ae_listing_build_find(rc13_modded) == (1ul << 24 | 1ul << 16) && ae_listing_build_find(upstream) == 0 &&
 			ae_listing_build_find(upstream_modded) == 0 && ae_listing_build_find(ours) == (1ul << 24 | 1ul << 16) &&
 			ae_listing_build_find(NULL) == 0, "the build is found wherever a host put it, and only there");
+		{
+			/* (1.0.0-rc13.1: its bots, or a 0, between the source and the marker) */
+			static const unsigned char xbox[8] = { 0x81, 1, 6, 'A', 1, 0, 0 }, mcc[8] = { 0x81, 3, 0, 'A', 1, 0, 0 };
+
+			check(ae_listing_build_older_source(xbox) == 1 && ae_listing_build_older_source(mcc) == 3 &&
+				ae_listing_build_find(xbox) == (1ul << 24 | 1ul << 16) && ae_listing_build_find(mcc) == ae_listing_build_find(xbox),
+				"a 1.0.0-rc13.1 host's map source and build, never a bot count");
+		}
 		check(ae_listing_build_older_source(rc13) == 2 && ae_listing_build_older_source(rc13_modded) == 3 &&
 			ae_listing_build_older_source(upstream) == -1 && ae_listing_build_older_source(ours) == -1,
 			"an Arena Evolved host before network version 46: its map's source, never a bot count");
@@ -465,6 +473,23 @@ static void lobby_checks(void)
 	check(publish_count == count + 1, "a bot-only change republishes the listing");
 	hear(published, published_size, 0, NULL);
 	check(games(&listing) == 1 && listing.bot_count == 0, "zero bots is distinct from unknown");
+	/* (AE: a host's limit lowered as it runs: its listing stays, with no more bots than the seats left) */
+	host_bots = 5;
+	clock_now += 5000;
+	lobby_update(token, 3, 6);
+	hear(published, published_size, 0, NULL);
+	check(games(&listing) == 1 && listing.maximum_player_count == 6 && listing.bot_count == 3,
+		"no more bots are said than the seats left");
+	clock_now += 5000;
+	lobby_update(token, 3, 2);
+	hear(published, published_size, 0, NULL);
+	check(games(&listing) == 1 && listing.maximum_player_count == 2 && listing.bot_count == -1,
+		"a game over its lowered limit is listed, with no bot count");
+	host_bots = 0;
+	clock_now += 5000;
+	lobby_update(token, 3, 16);
+	hear(published, published_size, 0, NULL);
+	check(games(&listing) == 1 && listing.bot_count == 0, "the limit raised again: the count is back");
 	p2p_lobby_refresh();
 	lobby_update(token, 3, 16);
 	check(probe_count == 2 && games(&listing) == 1 && listing.ping == 42,

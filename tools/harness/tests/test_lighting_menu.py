@@ -3,11 +3,13 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import build, read, run, function, structure
 
 
-def test_groups():
+def lighting(case):
     source = re.sub(r'^#include.*$', '', read('port/linux/game/lighting_menu.c'), flags=re.M)
     import port_settings
     tags = read('port/linux/game/menu_tags.c')
@@ -17,5 +19,15 @@ def test_groups():
     menus = read('port/linux/game/menu_functions.c')
     names = ('text_is_number', 'spinner_item', 'setting_value_index', 'setting_text', 'setting_write', 'setting_load', 'setting_save', 'setting_changed_save', 'setting_default_show', 'descendant', 'named', 'focus_row', 'shadow_setting_choice', 'shadow_rows_show')
     source += '\n' + '\n'.join(function(menus, name) for name in names)
-    status, output = run(build('lighting_menu', (('under_test_types.inc', structure(menus, 'pc_menu_setting')), ('under_test.inc', source), ('spinner.inc', spinner))), 'groups')
+    status, output = run(build('lighting_menu', (('under_test_types.inc', structure(menus, 'pc_menu_setting')), ('under_test.inc', source), ('spinner.inc', spinner))), case)
     assert status == 0, output
+
+
+def test_groups():
+    lighting('groups')
+
+
+@pytest.mark.xfail(strict=True, reason="GAP: setting_text (port/linux/game/menu_functions.c:584) loads a saved Soft shadow "
+                   "mode as Soft on a GPU without it, where the spinner has no Soft row")
+def test_saved_soft_shadows_without_soft():
+    lighting('amd')

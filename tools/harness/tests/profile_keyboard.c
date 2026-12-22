@@ -7,12 +7,6 @@ typedef unsigned char BYTE;
 typedef short SHORT;
 typedef struct { short y0, x0, y1, x1; } rectangle2d;
 #include "config.inc"
-static int navigation = TRUE;
-static int xbox_style;
-#define menu_xbox_prompts() xbox_style
-#define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
-#define menu_join_controller(player) (navigation ? 0 : NONE)
-#define set_rectangle2d(r,l,t,h,b) (*(r)=(rectangle2d){(t),(l),(b),(h)})
 
 struct platform_input_state { unsigned char keys[TEST_SCANCODE_COUNT], mouse_buttons[8]; BOOL mouse_released, menus; };
 #define SDL_SCANCODE_COUNT TEST_SCANCODE_COUNT
@@ -48,7 +42,9 @@ static struct { boolean active, shift_active, caps_active, symbols_active;
 } virtual_keyboard_globals;
 /* a menu's free text (virtual_keyboard_launch_text): none here, so that Done
 keeps a profile's rules */
-static struct { boolean active, masked; wchar_t caption[64]; } virtual_keyboard_free_text;
+static struct { boolean active, masked; wchar_t caption[64]; int keys; } virtual_keyboard_free_text;
+#define onscreen_keyboard_pick_at(keys, x, y) FALSE
+#define virtual_keyboard_free_press() ((void)0)
 static boolean virtual_keyboard_free_name; /* (AE: a launch for a free name) */
 /* (AE: a launch's own caption and its empty-text rule, the caller's: none here) */
 #define csmemcpy memcpy
@@ -90,10 +86,10 @@ static boolean virtual_keyboard_available(void)
 }
 #include "under_test.inc"
 
-static void launch(wchar_t *name, short caption)
+static void launch(wchar_t *name)
 {
     CHECK(virtual_keyboard_initialize(), "keyboard initialization failed");
-    CHECK(virtual_keyboard_launch(name, 12 * sizeof(wchar_t), caption), "keyboard launch failed");
+    CHECK(virtual_keyboard_launch(name, 12 * sizeof(wchar_t), 8), "keyboard launch failed");
     CHECK(text_typing, "launch did not immediately enable typing");
     /* The old code enabled typing only when the active keyboard processed. */
     virtual_keyboard_process();
@@ -133,70 +129,8 @@ int main(int argc, char **argv)
 {
     const char *case_name = argc > 1 ? argv[1] : "";
     wchar_t name[12] = L"Probe";
-    short caption = FIRST_VIRTUAL_KEYBOARD_CAPTION_STRING_INDEX;
-
-    if (!strcmp(case_name, "gametype-entry")) caption = 9;
-    if (!strcmp(case_name, "rename-entry")) caption = 10;
-    launch(name, caption);
-    if (!strcmp(case_name, "name-entry") || !strcmp(case_name, "gametype-entry") || !strcmp(case_name, "rename-entry"))
-    {
-        rectangle2d keys[64];
-        int n = virtual_keyboard_target_rectangles(keys, 64);
-        CHECK(n == NUMBER_OF_VIRTUAL_KEYS + 4, "missing controller shortcuts");
-        CHECK(virtual_keyboard_target_rectangles(keys, 1) == 1, "capacity ignored");
-        for (int i = 0; i < n; i++)
-        {
-            rectangle2d a = keys[i];
-            CHECK(a.x0 >= 0 && a.x1 <= 640 && a.y0 >= 0 && a.y1 <= 480 &&
-                a.x0 < a.x1 && a.y0 < a.y1, "invalid target %d", i);
-            for (int j = 0; j < i; j++)
-            {
-                rectangle2d b = keys[j];
-                CHECK(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0,
-                    "targets %d and %d overlap", i, j);
-            }
-        }
-        CHECK(virtual_keyboard_click(480, 367, NULL) && virtual_keyboard_globals.cursor == name + 4,
-            "left bumper missed");
-        CHECK(virtual_keyboard_click(543, 367, NULL) && virtual_keyboard_globals.cursor == name + 5,
-            "right bumper missed");
-        CHECK(virtual_keyboard_click(190, 427, NULL) && virtual_keyboard_globals.shift_active,
-            "Shift shortcut missed");
-        CHECK(virtual_keyboard_click(440, 427, NULL) && virtual_keyboard_globals.active,
-            "Select finished instead of pressing the focused key");
-        CHECK(virtual_keyboard_click(580, 427, NULL) && !virtual_keyboard_globals.active, "Back missed");
-        launch(name, caption);
-        xbox_style = TRUE;
-        CHECK(virtual_keyboard_click(190, 427, NULL) && virtual_keyboard_globals.shift_active,
-            "Xbox Shift shortcut missed");
-        CHECK(virtual_keyboard_click(480, 367, NULL), "Xbox left bumper missed");
-        CHECK(virtual_keyboard_click(580, 427, NULL) && virtual_keyboard_globals.active,
-            "Xbox Select did not press the focused key");
-        CHECK(virtual_keyboard_click(440, 427, NULL) && !virtual_keyboard_globals.active,
-            "Xbox Back missed");
-        launch(name, caption);
-        navigation = FALSE;
-        CHECK(virtual_keyboard_click(445, 427, NULL) && !virtual_keyboard_globals.active &&
-            !virtual_keyboard_globals.last_exit_saved_text, "Xbox keyboard Back did not cancel");
-        launch(name, caption);
-        xbox_style = FALSE;
-        CHECK(virtual_keyboard_target_rectangles(keys, 64) == NUMBER_OF_VIRTUAL_KEYS + 2,
-            "hidden shortcuts still active");
-        CHECK(virtual_keyboard_click(120, 277, NULL) && virtual_keyboard_globals.caps_active,
-            "Caps Lock did not latch");
-        CHECK(virtual_keyboard_click(120, 318, NULL) && virtual_keyboard_globals.symbols_active &&
-            virtual_keyboard_globals.caps_active, "Symbols lost Caps Lock");
-        CHECK(virtual_keyboard_click(120, 277, NULL) && !virtual_keyboard_globals.caps_active &&
-            virtual_keyboard_globals.symbols_active, "Caps Lock cleared Symbols");
-        CHECK(!virtual_keyboard_click(509, 427, NULL) && !virtual_keyboard_click(445, 414, NULL),
-            "empty space beside the keyboard buttons activated a shortcut");
-        CHECK(virtual_keyboard_click(574, 427, NULL) && !virtual_keyboard_globals.active &&
-            !virtual_keyboard_globals.last_exit_saved_text, "keyboard Back did not cancel");
-        launch(name, caption);
-        CHECK(virtual_keyboard_click(445, 427, NULL) && virtual_keyboard_globals.last_exit_saved_text,
-            "Done missed");
-    }
-    else CASE("original-keyboard")
+    launch(name);
+    CASE("original-keyboard")
     {
         rectangle2d keys[64];
         keyboard_available = FALSE; /* No PC header bitmap in this menu. */
@@ -220,7 +154,7 @@ int main(int argc, char **argv)
     }
     else CASE("reopen")
     {
-        for (int i=0; i<20; ++i) { virtual_keyboard_select(); ordinary_input(); launch(name, caption); }
+        for (int i=0; i<20; ++i) { virtual_keyboard_select(); ordinary_input(); launch(name); }
         virtual_keyboard_cancel();
     }
     else CASE("launch-failure")

@@ -9,7 +9,7 @@ from harness import (CHECK_FAILED, build, constant, enum_with, function, mutated
                      run, structure)
 from harness.audio import permutation_picker  # noqa: E402
 
-CASES = ["forty-variations", "thirty-two", "maximum", "replaced-ranges", "map-rate"]
+CASES = ["forty-variations", "thirty-two", "maximum", "replaced-ranges"]
 NEGATIVE_CONTROLS = {
     # the old refusal (OpenH1 issue 1170): a mod's sound picking from more than 32 permutations left out
     "refuse-past-32": (("\t\t\t\trange->actual_permutation_count < 1 ||\n",
@@ -22,7 +22,8 @@ NEGATIVE_CONTROLS = {
 }
 
 
-def generated(fault=None):
+def generated(fault=None, map_decoder=False):
+    """The mods' sound loader and its encoder, or with map_decoder the map's own decoder."""
     definitions = read("source/sound/sound_definitions.h")
     tags = read("source/tag_files/tag_groups.h")
     mods_header = read("port/linux/game/mods.h")
@@ -37,8 +38,12 @@ def generated(fault=None):
     types += "#define SOUND_DEFINITION_TAG 0x736E6421\n"
     types += "".join(line + "\n" for line in mods_header.splitlines()
                      if line.startswith(("#define MOD_TAG_FILE_", "#define MAXIMUM_MOD_TAG_FILE_SIZE")))
-    encoder = read("port/linux/game/loose_sounds_encode.c")
     types += "static void map_loading_pulse(void) {}\n"
+    if map_decoder:
+        decoder = read("port/linux/game/cev/custom_edition_sounds.c")
+        code = read("port/linux/src/xbox_adpcm.h") + "\n" + decoder[decoder.index("/* ---------- constants */"):]
+        return (("types.inc", types), ("under_test.inc", code))
+    encoder = read("port/linux/game/loose_sounds_encode.c")
     code = encoder[encoder.index("/* ---------- constants */"):]
     mods = read("port/linux/game/mods.c")
     code += "\n".join(function(mods, name) for name in ["mods_read_be16", "mods_read_be32", "mods_read_short",
@@ -56,6 +61,12 @@ def generated(fault=None):
 @pytest.mark.parametrize("case", CASES)
 def test_case(case):
     status, output = run(build("mod_sound_variations", generated()), case)
+    assert status == 0, output
+
+
+def test_map_rate():
+    """An empty or unrated map sound needs no sample read; the rate comes from a Vorbis stream."""
+    status, output = run(build("mod_sound_map_rate", generated(map_decoder=True)), "map-rate")
     assert status == 0, output
 
 

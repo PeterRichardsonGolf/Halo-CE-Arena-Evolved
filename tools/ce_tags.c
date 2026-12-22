@@ -53,7 +53,7 @@ tools/web_build.py), and wherever a 32-bit build can map that address.
 #include <sys/mman.h>
 #endif
 
-#include "../port/linux/game/cache_file_formats.h"
+#include "../port/linux/game/cev/cache_file_formats.h" /* AE hook: the Custom Edition copy (cev/), whose units this tool links */
 
 /* (cseries.h's, for tag_bundle.h) */
 typedef unsigned char boolean;

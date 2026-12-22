@@ -57,6 +57,7 @@ static struct {real game_time_sec;} global_frame_parameters;
     renderer = (ROOT / "source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c").read_text()
     draw = function(renderer, "rasterizer_plasma_energy_draw")
     colors = draw[draw.index("perpendicular_color = plasma->perpendicular_color;"):draw.index("rasterizer_set_texture(0,")]
+    code += "\n" + function((ROOT / "port/linux/game/shield_color.c").read_text(), "shield_color_apply")
     code += r'''
 /* (Arena Evolved: HIT FEEDBACK's own colors, none here) */
 static boolean ae_shield_fx_color(real const *values, real_rgb_color *chosen) {(void)values; (void)chosen; return FALSE;}
@@ -72,6 +73,8 @@ static void render_colors(real const *values, real_rgb_color *perpendicular, rea
     struct {real_rgb_color const *colors; real const *exponents;} parameters = {NULL, values};
     real_rgb_color perpendicular_color, parallel_color;
     real_rgb_color const *tint, *global_real_rgb_white = NULL;
+    real_rgb_color chosen; /* (Arena Evolved's Shield Color and HIT FEEDBACK choose a color here) */
+    void const *runtime = &parameters;
 '''
     code += colors.replace("plasma->", "authored.").replace("runtime->", "parameters.").replace("runtime && ", "")
     code += "*perpendicular = perpendicular_color; *parallel = parallel_color;\n}\n"

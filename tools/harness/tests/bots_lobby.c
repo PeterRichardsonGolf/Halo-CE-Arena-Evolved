@@ -58,6 +58,8 @@ struct network_game_server
 
 /* the world the lobby asks */
 static boolean local_game;
+/* the machine index a person's machine that joined holds, or NONE */
+static long joined_machine = NONE;
 static long wanted;
 static short teams_setting;
 static long sends;
@@ -70,13 +72,21 @@ static struct
 } p2p;
 
 static boolean network_game_is_splitscreen_local(void) { return local_game; }
+static unsigned char network_game_server_port_machine_joined(long machine_index) { return machine_index == joined_machine; }
+/* (ae_lan_bots.c's network bots: none in these lobbies) */
+static boolean ae_lan_bots_network_player(struct network_player const *player) { (void)player; return FALSE; }
 /* (ae_bots_objective.c's: the games bots play, Slayer, CTF, Oddball, King, Race and Bomb, engines 1 to 6) */
 static boolean ae_bots_engine_played(long game_engine_index) { return game_engine_index >= 1 && game_engine_index <= 6; }
 /* (bots.c's: local, system link or a private internet game; here, the case's
 local game) */
 static int bots_game_allowed(void) { return local_game; }
 static void network_game_server_player_presence(struct network_game *game, struct network_player const *player,
-	boolean joined) { (void)game; (void)player; (void)joined; }
+	boolean joined)
+{
+	/* (as the server's: a slot whose player leaves is no bot's) */
+	if (!joined && game == &server.game && player->player_list_index >= 0)
+		server.bot_players[(long)player->player_list_index] = FALSE;
+}
 static struct network_game_server *global_network_game_server_get(void) { return &server; }
 #define NETWORK_GAME_SERVER_NAME_TEXT_SIZE 16
 #define network_game_server_client_machine_is_loaded(server,machine) FALSE
@@ -225,12 +235,12 @@ int main(int argc, char **argv)
 		/* Even the same name, machine, controller and slot can belong to a human. */
 		bots_network_player(0, &joining);
 		server.game.machines[(long)joining.machine_index].machine_index = joining.machine_index;
+		joined_machine = joining.machine_index;
 		CHECK(network_game_add_player(&server.game, &joining), "high-index player could not join");
 		network_game_server_port_bots(&server);
 		network_game_server_report_population(&server);
-		/* (the listing's count takes a bot machine for a bot, bots_machine_is_bot: not checked here) */
-		CHECK(p2p.game_player_maximum == 128 && server.game.player_count == 2,
-			"high-index player removed");
+		CHECK(p2p.game_player_count == 2 && p2p.game_bot_count == 0 && p2p.game_player_maximum == 128 &&
+			server.game.player_count == 2, "high-index player removed or counted as a bot");
 		return 0;
 	}
 

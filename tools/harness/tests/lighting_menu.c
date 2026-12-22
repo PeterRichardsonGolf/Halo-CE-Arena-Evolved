@@ -178,6 +178,11 @@ static void check_shadow_rows(void)
 }
 int main(int argc, char **argv)
 {
+	if (argc > 1 && !strcmp(argv[1], "amd"))
+	{
+		check_amd_shadow_menu();
+		return 0;
+	}
 	char text[32];
 	int i;
 	struct widget_instance spinner;
@@ -260,6 +265,5 @@ int main(int argc, char **argv)
 	CHECK(setting_default_show(&spinner,&shadow_setting)&&!strcmp(shadow_mode,"soft"),"shadow defaults are staged");
 	CHECK(setting_load(&spinner)&&spinner.parameters.list.selected_index==2,"Cancel defaults retains saved Soft");
 	CHECK(setting_default_show(&spinner,&shadow_setting)&&setting_changed_save(&spinner,&shadow_setting)&&!strcmp(shadow_mode,"off"),"Save defaults restores Off");
-	check_amd_shadow_menu();
 	return 0;
 }

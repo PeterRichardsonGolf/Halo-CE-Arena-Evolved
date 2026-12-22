@@ -14,16 +14,16 @@ from harness import build, enum_with, function, inline, read, run, structure
     "bad-plane", "bad-start", "conflicting-reference", "conflicting-plane", "indirect", "one-way", "ambiguous", "nan",
 ])
 def test_collision(case):
-    schema = read("port/linux/game/tag_schema_collision.c")
-    header = read("port/linux/game/tag_schema.h")
-    validator = read("port/linux/game/tag_validate.c")
+    schema = read("port/linux/game/cev/tag_schema_collision.c")
+    header = read("port/linux/game/cev/tag_schema.h")
+    validator = read("port/linux/game/cev/tag_validate.c")
     bsp = read("source/physics/collision_bsp_definitions.h")
     maths = read("source/math/real_math.h")
     source = [structure(bsp, name) for name in ("collision_surface", "collision_vertex", "collision_edge")]
     source += [structure(schema, "bsp2d_reference"), structure(bsp, "collision_bsp")]
     source += [inline(maths, name) for name in (
         "vector_from_points3d", "dot_product3d", "cross_product3d", "triple_product3d", "plane3d_distance_to_point")]
-    source += [read("port/linux/game/custom_edition_collision.inl"), function(schema, "collision_surfaces_check")]
+    source += [read("port/linux/game/cev/custom_edition_collision.inl"), function(schema, "collision_surface_ring_broken"), function(schema, "collision_surfaces_check")]
     fields = schema.index("static struct tag_schema_field const collision_model_bsp_fields[]")
     source += [header[header.index("enum tag_schema_field_type"):header.index("struct tag_schema_group\n")],
                enum_with(validator, "_pass_extents"), function(validator, "validate_fields"),

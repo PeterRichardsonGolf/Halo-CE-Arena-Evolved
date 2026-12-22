@@ -39,8 +39,21 @@ static void vehicle_riding_map_received(short map){(void)map;}
 static void vehicle_riding_latched_get(struct distributed_riding_latched *out){memset(out,0,sizeof(*out));}
 static void vehicle_riding_latched_received(struct distributed_riding_latched const *in){(void)in;}
 static void vehicle_riding_latched_forget(void){}
-static void distributed_send(void *data,byte type,int count,word size,int destination){(void)data;(void)type;(void)count;(void)size;(void)destination;}
-static void distributed_send_to_machine_reliably(long machine,void *data,byte type,int count,word size){(void)machine;(void)data;(void)type;(void)count;(void)size;}
+static word wire[6];
+static int broadcasts, ready;
+static void distributed_send(void *data,byte type,int count,word size,int destination)
+{
+ struct distributed_message_header header = { 2<<2, type, (byte)count, 0 };
+ if(type!=_distributed_message_shield_look || size!=sizeof(wire)) return;
+ memcpy(wire,data,size);
+ memcpy(wire,&header,sizeof(header));
+ if(destination==_distributed_to_clients_reliably) broadcasts++;
+}
+static void distributed_send_to_machine_reliably(long machine,void *data,byte type,int count,word size)
+{
+ if(machine==7 && type==_distributed_message_shield_look) ready++;
+ distributed_send(data,type,count,size,NONE);
+}
 /* (Arena Evolved: the gametype's MOUSE AIM ASSIST rule (ae_mouse_aim.h) and its OFFLINE lobby's own shield effects
 (ae_shield_effects_rules.c): none here, the host's settings alone) */
 static boolean ae_mouse_aim_assist_host_blocks(boolean setting){return setting;}

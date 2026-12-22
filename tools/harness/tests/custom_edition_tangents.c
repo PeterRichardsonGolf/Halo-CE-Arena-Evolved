@@ -47,6 +47,7 @@ static boolean out_of_memory;
 #define rasterizer_geometry_get_vertex_size(type) vertex_sizes[type]
 #define rasterizer_geometry_compress_vertices(type, count, dst, bytes, src, size) memcpy(captured, src, size)
 
+#define xbox_pointer(pointer) ((void *)(pointer))
 #include "under_test.inc"
 
 int main(int argc, char **argv)

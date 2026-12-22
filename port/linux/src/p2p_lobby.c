@@ -462,10 +462,13 @@ static int listing_make_token(unsigned char *bytes, int flags, const unsigned ch
 	memset(bytes + size, 0, STAMP_SIZE);
 	bytes[size] = (unsigned char)lobby.kind;
 	/* (older browsers skip the rest of the stamp and see the human count) */
-	if (lobby.bot_count >= 0 && !(flags & _listing_closed))
+	/* (a reader drops a listing that counts more than the game holds: a limit lowered as it runs says no bots, or fewer) */
+	if (lobby.bot_count >= 0 && lobby.player_count <= lobby.maximum_player_count && !(flags & _listing_closed)) /* AE hook */
 	{
+		int seats = lobby.maximum_player_count - lobby.player_count; /* AE hook */
+
 		bytes[size + 1] = STAMP_SEPARATE_BOTS;
-		bytes[size + 2] = (unsigned char)lobby.bot_count;
+		bytes[size + 2] = (unsigned char)(lobby.bot_count > seats ? seats : lobby.bot_count); /* AE hook */
 	}
 	if (!(flags & _listing_closed))
 		bytes[size + 3] = (unsigned char)lobby.map_format;
@@ -566,6 +569,12 @@ static int listing_read(const unsigned char *bytes, int size, struct listing *li
 			return 0;
 		}
 	}
+	/* (the oldest modded hosts put the mod version where the game's kind is now) */
+	if (listing->ce_modded && !listing->ce_mod_version) /* AE hook */
+	{ /* AE hook */
+		listing->ce_mod_version = listing->kind; /* AE hook */
+		listing->kind = 0; /* AE hook */
+	} /* AE hook */
 	listing->signed_size = offset + STAMP_SIZE;
 	return 1;
 }

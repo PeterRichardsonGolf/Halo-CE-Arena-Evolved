@@ -2051,7 +2051,8 @@ static void network_game_server_report_population(
 			continue;
 		/* (this fork's bots join elsewhere too, the console's and the Host
 		Server's: their machines say so, bots_machine_is_bot) */
-		if (server->bot_players[slot] || bots_machine_is_bot(server->game.players[slot].machine_index))
+		if (server->bot_players[slot] || bots_machine_is_bot(server->game.players[slot].machine_index) ||
+			ae_lan_bots_network_player(&server->game.players[slot])) /* AE hook */
 			bots++;
 		else
 			humans++;

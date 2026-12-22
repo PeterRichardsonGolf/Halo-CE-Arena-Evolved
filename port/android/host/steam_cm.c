@@ -157,8 +157,22 @@ static void message_free(struct cm_message *message)
 	}
 }
 
+/* the messages queued, let go: they are of one connection, and none may be read as another's */
+static void cm_queue_clear(struct steam_cm *cm) /* AE hook */
+{ /* AE hook */
+	while (cm->queued) /* AE hook */
+	{ /* AE hook */
+		struct cm_message *next = cm->queued->next; /* AE hook */
+		message_free(cm->queued); /* AE hook */
+		cm->queued = next; /* AE hook */
+	} /* AE hook */
+	cm->queued_tail = NULL; /* AE hook */
+	cm->queued_count = 0; /* AE hook */
+} /* AE hook */
+
 static void cm_drop_connection(struct steam_cm *cm)
 {
+	cm_queue_clear(cm); /* AE hook */
 #if defined(HALO_STEAM_CLIENT)
 	if (cm->ws)
 		ae_steam_ws_close(cm->ws);
@@ -990,7 +1004,7 @@ static int cm_handshake(struct steam_cm *cm)
 	unsigned char session_key[32];
 	unsigned char blob[48];
 	unsigned char response[20 + 8 + 128 + 8];
-	struct cm_message *result;
+	int accepted; /* AE hook */
 
 	if (cm_receive_packet(cm, ANSWER_MILLISECONDS, &bytes, &size) <= 0)
 		return 0;
@@ -1028,21 +1042,25 @@ static int cm_handshake(struct steam_cm *cm)
 	write32(response + 28 + 128, steam_crc32(response + 28, 128));
 	write32(response + 28 + 128 + 4, 0);
 	if (!cm_send_packet(cm, response, sizeof(response)))
+	{ /* AE hook */
+		steam_wipe(session_key, sizeof(session_key)); /* AE hook */
 		return 0;
+	} /* AE hook */
 	steam_aes_key(&cm->aes, session_key);
 	memcpy(cm->hmac_key, session_key, 16);
 	steam_wipe(session_key, sizeof(session_key));
 	if (cm_receive_packet(cm, ANSWER_MILLISECONDS, &bytes, &size) <= 0)
 		return 0;
-	result = cm_parse(cm, bytes, size, 0);
-	if (!result || result->emsg != EMSG_CHANNEL_ENCRYPT_RESULT || result->body_size < 4 ||
-		read32(result->body) != STEAM_RESULT_OK)
+	/* (read as it is, never as a message: what comes before the channel is encrypted is anyone's, and a Multi's messages
+	would wait in the queue for the encrypted session) */
+	accepted = size >= 24 && read32(bytes) == EMSG_CHANNEL_ENCRYPT_RESULT && read32(bytes + 20) == STEAM_RESULT_OK; /* AE hook */
+	free(bytes); /* AE hook */
+	if (!accepted) /* AE hook */
 	{
-		message_free(result);
 		cm_fail(cm, "Steam did not accept the channel's key%s", NULL);
 		return 0;
 	}
-	message_free(result);
+	cm_queue_clear(cm); /* AE hook */
 	cm->encrypted = 1;
 	return 1;
 }
@@ -1088,7 +1106,8 @@ static int cm_next_route(int websocket_made, int tcp_made, int websocket_count, 
 #endif
 }
 
-struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms)
+/* (skip: how many of each list's servers to begin after, going round) */
+static struct steam_cm *cm_open_from(int skip, char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
 {
 	char servers[MAXIMUM_SERVERS][64];
 	char websockets[MAXIMUM_SERVERS][64];
@@ -1171,7 +1190,7 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 #if defined(HALO_STEAM_CLIENT)
 		if (route == AE_ROUTE_WEBSOCKET)
 		{
-			server = websockets[websocket_made++];
+			server = websockets[(websocket_made++ + skip) % websocket_count]; /* AE hook */
 			if (!cm_connect_websocket(cm, server))
 			{
 				if (cm->stopped)
@@ -1182,7 +1201,7 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 		else
 #endif
 		{
-			server = servers[tcp_made++];
+			server = servers[(tcp_made++ + skip) % count]; /* AE hook */
 			if (!cm_connect_to(cm, server))
 			{
 				if (cm->stopped)
@@ -1214,20 +1233,24 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 			cm->error[0] ? "; the last: " : "", cm->error[0] ? cm->error : "");
 	else
 		snprintf(error, (size_t)error_size, "%s", cm->error[0] ? cm->error : "no Steam server could be reached");
-	free(cm);
+	steam_cm_close(cm); /* AE hook */
 	return NULL;
 }
+
+struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+{ /* AE hook */
+	return cm_open_from(0, error, error_size, abort_check, budget_ms); /* AE hook */
+} /* AE hook */
 
 struct steam_cm *steam_cm_open(char *error, int error_size)
 {
 	return steam_cm_open_with(error, error_size, NULL, 0);
 }
 
-/* (AE: the routes are steam_cm_open_with's, which goes on past a server that does not answer: skip is not needed) */
-struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size) /* AE hook */
+/* (the routes are steam_cm_open_with's, begun skip servers further on, within budget_ms) */
+struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms) /* AE hook */
 { /* AE hook */
-	(void)skip; /* AE hook */
-	return steam_cm_open_with(error, error_size, NULL, 0); /* AE hook */
+	return cm_open_from(skip > 0 ? skip : 0, error, error_size, NULL, budget_ms); /* AE hook */
 } /* AE hook */
 
 void steam_cm_close(struct steam_cm *cm)
@@ -1235,13 +1258,6 @@ void steam_cm_close(struct steam_cm *cm)
 	if (!cm)
 		return;
 	cm_drop_connection(cm);
-	while (cm->queued)
-	{
-		struct cm_message *next = cm->queued->next;
-
-		message_free(cm->queued);
-		cm->queued = next;
-	}
 	/* (the channel's key with it) */
 	wipe_free(cm, sizeof(*cm));
 }

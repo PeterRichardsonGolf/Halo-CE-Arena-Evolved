@@ -156,6 +156,8 @@ static struct
 		asked for the share whole and was offered this, "The host's offer
 		was not of this tag profile") */
 		unsigned long address;
+		/* (when it was built: the same ask again soon after gets it as it is) */
+		unsigned long offered_at; /* AE hook */
 	} deltas[MANIFEST_MACHINES];
 	/* ... each client's ask not built yet (a delta is built on a thread of
 	its own, one at a time: its bundles are hundreds of MB, which the game's
@@ -508,6 +510,7 @@ static void delta_job_offer(
 			delta_job.piece_count, delta_job.hash);
 		host.deltas[machine_index].made = TRUE;
 		host.deltas[machine_index].address = delta_job.address;
+		host.deltas[machine_index].offered_at = system_milliseconds(); /* AE hook */
 		csmemcpy(offer.delta_hash, delta_job.hash, sizeof(offer.delta_hash));
 		offer.size = delta_job.size;
 		offer.made = 1;
@@ -556,6 +559,8 @@ static void delta_jobs_update(
 		}
 		csmemset(&delta_job, 0, sizeof(delta_job));
 		delta_job.machine_index = machine_index;
+		/* (its file is written over from here: an earlier offer is no more) */
+		host.deltas[machine_index].made = FALSE; /* AE hook */
 		csmemcpy(delta_job.share_hash, host.asks[machine_index].share_hash, sizeof(delta_job.share_hash));
 		delta_job.count = host.asks[machine_index].count;
 		csmemcpy(delta_job.tags, host.asks[machine_index].tags, sizeof(delta_job.tags));
@@ -582,6 +587,25 @@ static void host_delta_requested(
 	long machine_index,
 	struct delta_request_message const *request)
 {
+	/* (the same ask within the time a client waits: the offer kept, no new archive to build and hash) */
+	if (host.deltas[machine_index].made && !host.asks[machine_index].waiting && host.length && /* AE hook */
+		system_milliseconds() - host.deltas[machine_index].offered_at < DELTA_ASK_AGAIN_MILLISECONDS && /* AE hook */
+		host.deltas[machine_index].address == network_game_server_machine_address(machine_index) && /* AE hook */
+		request->count == host.asks[machine_index].count && /* AE hook */
+		!csmemcmp(request->tags, host.asks[machine_index].tags, request->count * sizeof(request->tags[0])) && /* AE hook */
+		!csmemcmp(request->share_hash, host.asks[machine_index].share_hash, sizeof(host.asks[machine_index].share_hash)) && /* AE hook */
+		!csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash))) /* AE hook */
+	{ /* AE hook */
+		struct delta_offer_message offer; /* AE hook */
+		csmemset(&offer, 0, sizeof(offer)); /* AE hook */
+		csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash)); /* AE hook */
+		csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash)); /* AE hook */
+		offer.size = host.deltas[machine_index].size; /* AE hook */
+		offer.made = 1; /* AE hook */
+		share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer)); /* AE hook */
+		network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer)); /* AE hook */
+		return; /* AE hook */
+	} /* AE hook */
 	host.deltas[machine_index].made = FALSE;
 	/* (asked again while it is built: answered when it is) */
 	if (delta_job.thread && delta_job.machine_index == machine_index && delta_job.count == request->count &&
