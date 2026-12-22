@@ -254,11 +254,19 @@ static int send_all(struct steam_cm *cm, unsigned char const *data, size_t size)
 
 static int receive_all(struct steam_cm *cm, unsigned char *data, size_t size, unsigned long milliseconds)
 {
+	int begun = 0;
+
 	while (size)
 	{
 		int got;
 		int ready = socket_wait(cm, milliseconds, 0);
 
+		/* (what came of it is taken: as "nothing yet" the next read would start in the middle of a packet) */
+		if (!ready && begun && !cm->stopped)
+		{
+			steam_log("steam: the rest of a packet did not come (%lu bytes from the server)", cm->received_total);
+			return -1;
+		}
 		if (ready <= 0)
 			return ready;
 		got = posix_socket_recv(cm->socket, data, (int)(size > 65536 ? 65536 : size), 0);
@@ -272,6 +280,7 @@ static int receive_all(struct steam_cm *cm, unsigned char *data, size_t size, un
 		cm->received_total += (unsigned long)got;
 		data += got;
 		size -= (size_t)got;
+		begun = 1;
 		/* (the rest of a packet begun comes soon) */
 		milliseconds = ANSWER_MILLISECONDS;
 	}
@@ -1220,7 +1229,17 @@ static struct steam_cm *cm_open_from(int skip, char *error, int error_size, int 
 		}
 		memset(&hello, 0, sizeof(hello));
 		steam_pb_varint(&hello, 1, PROTOCOL_VERSION);
-		cm_send(cm, EMSG_CLIENT_HELLO, JOB_NONE, NULL, &hello);
+		if (!cm_send(cm, EMSG_CLIENT_HELLO, JOB_NONE, NULL, &hello))
+		{
+			/* (the server left at once: the next one, not a connection already closed given as a good one) */
+			steam_pb_free(&hello);
+			steam_log("steam: %s closed before the first message", server);
+			cm_drop_connection(cm);
+			cm->encrypted = 0;
+			if (cm->stopped)
+				break;
+			continue;
+		}
 		steam_pb_free(&hello);
 		steam_log("steam: connected to %s (%s) in %lu ms", server, cm->encrypted ? "TCP, encrypted channel" :
 			"WebSocket, TLS", steam_milliseconds() - started);

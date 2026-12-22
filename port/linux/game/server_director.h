@@ -108,6 +108,10 @@ boolean server_director_end_game(short reason, boolean skip_postgame);
 the entry marked failed), FALSE for the caller to end it as before; then, asked once by the client's start, whether it was kept */
 boolean server_director_load_failed(char const *map_name);
 boolean server_director_load_failure_kept(void);
+/* the lobby's map cannot be read on a dedicated server: TRUE if its entry was left out and another is chosen, FALSE for
+the caller's error screen; then whether that map still waits to be replaced (not to be read again) */
+boolean server_director_map_unreadable(char const *map_name);
+boolean server_director_map_set_aside(char const *map_name);
 /* (network_server_manager.c) the network server to its postgame after such a failure */
 struct network_game_server;
 boolean network_game_server_port_load_failed(struct network_game_server *server);

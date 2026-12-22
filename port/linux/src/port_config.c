@@ -3793,7 +3793,7 @@ static const struct config_setting config_settings[] =
 		"random. Skip the last game when enough other entries are available." },
 	{ "server.map_vote_choices", _config_integer, "4", "HALO_SERVER_MAP_VOTE_CHOICES", _environment_value,
 		_platform_server | _platform_host,
-		"The entries a map vote offers (2 to 6)." },
+		"The entries a map vote offers (2 to 5), SAME AGAIN not counted." },
 	{ "server.map_vote_seconds", _config_integer, "20", "HALO_SERVER_MAP_VOTE_SECONDS", _environment_value,
 		_platform_server | _platform_host,
 		"How long a map vote runs (5 to 120 seconds); it ends sooner once every\n"

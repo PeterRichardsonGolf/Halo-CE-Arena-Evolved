@@ -24,7 +24,8 @@ import zlib
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "port/linux/game/cache_file_formats.c"
+# (Arena Evolved: the copy the game converts Custom Edition maps with, custom_edition_cache.c's own)
+MODULE = ROOT / "port/linux/game/cev/cache_file_formats.c"
 TOOL = ROOT / "port/tools/cache_file_report.c"
 
 BASE = 0x40440000
@@ -70,7 +71,7 @@ def report_tool(tmp_path_factory):
     errors = []
     for target in target_flag_sets():
         command = [clang, *target, "-std=c99", *STRICT_FLAGS, *UB_TRAP_FLAGS, "-O1", "-g",
-                   f"-I{MODULE.parent}", str(MODULE), str(TOOL), "-o", str(output)]
+                   f"-I{MODULE.parent}", f"-I{MODULE.parents[1]}", str(MODULE), str(TOOL), "-o", str(output)]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode == 0:
             return output
@@ -86,7 +87,7 @@ def test_module_compiles_as_game_code_without_warnings(tmp_path):
     if clang is None:
         pytest.skip("clang is needed")
     for target in target_flag_sets():
-        command = [clang, *target, "-std=gnu89", *STRICT_FLAGS, "-Wno-long-long", "-c", str(MODULE),
+        command = [clang, *target, "-std=gnu89", *STRICT_FLAGS, "-Wno-long-long", f"-I{MODULE.parents[1]}", "-c", str(MODULE),
                    "-o", str(tmp_path / "cache_file_formats.o")]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode == 0:

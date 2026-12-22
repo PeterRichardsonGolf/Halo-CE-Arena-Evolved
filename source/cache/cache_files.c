@@ -155,6 +155,7 @@ symbols in this file:
 #include "ae_mcc_boot.h" /* AE hook */
 #include "ae_join_fetch.h" /* AE hook */
 #include "ae_menus_swap.h" /* AE hook */
+#include "server_director.h" /* AE hook */
 #include "ae_pack_versions.h" /* AE hook */
 #include "ae_forge_maps.h" /* AE hook */
 #include "ae_weapon_pack.h" /* AE hook */
@@ -1828,6 +1829,8 @@ boolean cache_files_give_time_to_precache(
 	there yet: precached once it is */
 	if (map_share_downloading(map_name))
 		return FALSE;
+	if (server_director_map_set_aside(map_name)) /* AE hook: a server's unreadable map, until its lobby has another */
+		return FALSE; /* AE hook */
 	if (cache_files_precache_map_loaded(map_name))
 	{
 		result = TRUE;
@@ -1845,7 +1848,9 @@ boolean cache_files_give_time_to_precache(
 			real progress;
 			short status = cache_files_precache_map_status(&progress);
 
-			if (status == 2)
+			if (status == 2 && server_director_map_unreadable(map_name)) /* AE hook */
+				cache_files_precache_map_end(); /* AE hook */
+			else if (status == 2) /* AE hook */
 				display_error_damaged_media();
 			else if (status == 1)
 				cache_files_precache_map_end();
@@ -1853,7 +1858,7 @@ boolean cache_files_give_time_to_precache(
 		else
 		{
 			cache_files_precache_set_priority(0);
-			if (!cache_files_precache_map_begin(map_name, FALSE))
+			if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */
 				cache_files_display_map_error(map_name);
 		}
 	}

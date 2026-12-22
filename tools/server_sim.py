@@ -281,10 +281,6 @@ SCHEMA = [
     _field("options", "primary_weapon", "choice", "A custom loadout's first weapon", choices=LOADOUT_WEAPONS),
     _field("options", "secondary_weapon", "choice", "A custom loadout's second weapon", choices=LOADOUT_WEAPONS),
     _field("options", "no_map_weapons", "boolean", "No weapons lie on the map"),
-    _field("options", "frag_grenades", "integer", "Frag grenades each player spawns with; no rule for the game's usual",
-           low=0, high=4),
-    _field("options", "plasma_grenades", "integer", "Plasma grenades each player spawns with; no rule for the game's "
-           "usual", low=0, high=4),
     _field("options", "team_vehicles", "choice", "Each team's vehicles: the vehicle set's (gametype), every one the "
            "map places (pc), the counts below (custom), or a vehicle set by its name", choices=TEAM_VEHICLES),
     _field("options", "warthogs", "integer", "Warthogs of each team, with team_vehicles custom", low=0, high=4),
@@ -515,7 +511,7 @@ def default_settings():
         _setting("server.map_vote", "boolean", False, "The players vote for the next game in the lobby.",
                  "HALO_SERVER_MAP_VOTE"),
         _setting("server.map_vote_choices", "integer", 4, "The entries a map vote offers.",
-                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=6),
+                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=5),
         _setting("server.map_vote_seconds", "integer", 20, "How long a map vote runs.", "HALO_SERVER_MAP_VOTE_SECONDS",
                  low=5, high=120),
         # (0.7.7: the warned stop, the backups, the whitelist and the reserved slots)

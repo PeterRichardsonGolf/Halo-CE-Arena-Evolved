@@ -6077,3 +6077,16 @@ port/android/host/steam_cm.c	steam_wipe(session_key, sizeof(session_key)); /* AE
 port/linux/src/p2p_lobby.c	if (lobby.bot_count >= 0 && lobby.player_count <= lobby.maximum_player_count && !(flags & _listing_closed)) /* AE hook */
 port/linux/src/p2p_lobby.c	int seats = lobby.maximum_player_count - lobby.player_count; /* AE hook */
 port/linux/src/p2p_lobby.c	bytes[size + 2] = (unsigned char)(lobby.bot_count > seats ? seats : lobby.bot_count); /* AE hook */
+port/linux/game/custom_edition_errors.c	if (custom_edition_level_name(name) && server_director_load_failed(name)) /* AE hook */
+port/linux/game/custom_edition_errors.c	error(_error_silent, "custom edition: refused '%s': %s; the server is back in its lobby", name, /* AE hook */
+port/linux/game/custom_edition_errors.c	load_error ? load_error : "the level could not be prepared"); /* AE hook */
+port/linux/game/custom_edition_errors.c	load_error = NULL; /* AE hook */
+port/linux/game/custom_edition_errors.c	errors_clear(); /* AE hook */
+port/linux/game/custom_edition_errors.c	return TRUE; /* AE hook */
+source/cache/cache_files.c	#include "server_director.h" /* AE hook */
+source/cache/cache_files.c	if (server_director_map_set_aside(map_name)) /* AE hook: a server's unreadable map, until its lobby has another */
+source/cache/cache_files.c	return FALSE; /* AE hook */
+source/cache/cache_files.c	if (status == 2 && server_director_map_unreadable(map_name)) /* AE hook */
+source/cache/cache_files.c	cache_files_precache_map_end(); /* AE hook */
+source/cache/cache_files.c	else if (status == 2) /* AE hook */
+source/cache/cache_files.c	if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */

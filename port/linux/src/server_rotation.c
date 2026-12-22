@@ -117,10 +117,6 @@ const struct server_rule_definition server_rule_definitions[] =
 	RULE_CHOICE("start", NULL, "options", ALL, start_words,
 		"The first starting weapon, on any gametype: a stock word or a weapon pack's (battle_rifle, evo_rifle, sidearm, protomag...); the second stays the gametype's"),
 	RULE_BOOLEAN("no_map_weapons", NULL, "options", ALL, "No weapons lie on the map"),
-	RULE_INTEGER("frag_grenades", NULL, "options", ALL, 0, 4,
-		"Frag grenades each player spawns with; no rule for the game's usual"),
-	RULE_INTEGER("plasma_grenades", NULL, "options", ALL, 0, 4,
-		"Plasma grenades each player spawns with; no rule for the game's usual"),
 	RULE_CHOICE("team_vehicles", NULL, "options", ALL, team_vehicles_words,
 		"Each team's vehicles: the vehicle set's (gametype), every one the map places (pc), the counts below (custom), "
 		"or a vehicle set by its name"),

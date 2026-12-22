@@ -511,8 +511,6 @@ static void server_gametype_rule(
 	else if (!strcmp(key, "secondary_weapon")) options->secondary_weapon = (byte)value;
 	else if (!strcmp(key, "start")) server_gametype_start(variant, options, value);
 	else if (!strcmp(key, "no_map_weapons")) options->no_map_weapons = (boolean)(value != 0);
-	/* (a count is kept as one more than it: _starting_grenades_game is the
-	game's own) */
 	else if (!strcmp(key, "hardcore")) options->hardcore = (boolean)(value != 0);
 	else if (!strcmp(key, "force_team_spawns")) options->force_team_spawns = (boolean)(value != 0);
 	else if (!strcmp(key, "team_vehicles"))

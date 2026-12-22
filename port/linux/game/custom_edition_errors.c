@@ -143,5 +143,15 @@ boolean custom_edition_main_load_failed(char const *name) /* AE hook */
 
 boolean custom_edition_main_network_load_failed(char const *name) /* AE hook */
 { /* AE hook */
+	/* (a dedicated server keeps its session, as for an MCC map: back to the lobby with its players, the entry left out
+	for a while. server_director_map_refused would leave it out for good, and stop the server at the last one) */
+	if (custom_edition_level_name(name) && server_director_load_failed(name)) /* AE hook */
+	{ /* AE hook */
+		error(_error_silent, "custom edition: refused '%s': %s; the server is back in its lobby", name, /* AE hook */
+			load_error ? load_error : "the level could not be prepared"); /* AE hook */
+		load_error = NULL; /* AE hook */
+		errors_clear(); /* AE hook */
+		return TRUE; /* AE hook */
+	} /* AE hook */
 	return custom_edition_load_failed(name, TRUE); /* AE hook */
 } /* AE hook */

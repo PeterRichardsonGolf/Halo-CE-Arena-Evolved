@@ -381,7 +381,7 @@ in either case, and is kept as the table spells it:
 | `server.afk_kick_full_minutes` | 2 to 60 |
 | `server.coop_bsp_switch` | `majority`, `anyone` |
 | `server.coop_bsp_switch_cooldown_seconds` | 0 to 300 |
-| `server.map_vote_choices` | 2 to 6 |
+| `server.map_vote_choices` | 2 to 5 (SAME AGAIN is one more) |
 | `server.map_vote_seconds` | 5 to 120 |
 | `server.chat_filter_slurs`, `server.chat_filter_swearing`, `server.chat_filter_insults` | `off`, `severe`, `strong`, `mild` |
 | `network.voice_mode` | `off`, `team_proximity`, `team_enemy_proximity`, `team_global`, `team_global_enemy_proximity` |
@@ -1274,14 +1274,6 @@ standing on a moving vehicle ride along with it; no rule means off.
 Stock gametypes and older saved ones have it off. In rotation entries its
 short name is `riding` (`bloodgulch:ctf+riding=true`). The dedicated
 override and a map's own choice take precedence ("Vehicle riding", above).
-
-`frag_grenades` and `plasma_grenades` under `[options]` are the grenades
-of each kind every player spawns with, 0 to 4 (Item Options' FRAG
-GRENADES and PLASMA GRENADES). They replace the game's usual count: up to
-four frags with four players or fewer, two with five to eight, one with
-nine or more, changed by the weapon set and the map. No rule keeps the
-usual count. With `infinite_grenades` the count never goes down. In a
-rotation entry: `bloodgulch:slayer+frag_grenades=2+plasma_grenades=0`.
 
 ## The listing
 

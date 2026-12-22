@@ -1,6 +1,8 @@
 /* The Steam connection's plaintext handshake (port/android/host/steam_cm.c), for tools/test_steam_client.py: a server
  * played over a socket pair. What such a server says before the channel is encrypted must never be read as a message of
  * the encrypted session, on that connection or on the next one. Nothing here reaches Steam. */
+/* (the clock is the test's: a wait that nothing ends passes at once) */
+#define steam_milliseconds test_milliseconds
 #include "../../port/android/host/steam_cm.c"
 #include "../../port/linux/src/update.h"
 
@@ -11,6 +13,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+static unsigned long test_clock;
+unsigned long test_milliseconds(void) { return test_clock; }
 void host_logf(int priority, const char *format, ...) { (void)priority; (void)format; }
 void platform_log(const char *format, ...) { (void)format; }
 int update_https_request(const char *method, const char *url, const char *headers, const void *body,
@@ -46,8 +50,15 @@ int posix_socket_select(int *read, int *read_count, int *write, int *write_count
 {
 	struct pollfd entry = { write ? write[0] : read[0], (short)(write ? POLLOUT : POLLIN), 0 };
 
-	(void)read_count; (void)write_count; (void)error; (void)error_count; (void)infinite;
-	return poll(&entry, 1, (int)(seconds * 1000 + microseconds / 1000));
+	(void)error; (void)error_count; (void)infinite;
+	if (poll(&entry, 1, 0) > 0)
+		return 1;
+	test_clock += (unsigned long)(seconds * 1000 + microseconds / 1000);
+	if (write)
+		*write_count = 0;
+	else
+		*read_count = 0;
+	return 0;
 }
 posix_ulong posix_resolve_ipv4(const char *host) { (void)host; return 0; }
 void posix_random_bytes(void *buffer, posix_ulong size)
@@ -167,8 +178,26 @@ int main(void)
 	result_packet(server, EMSG_CHANNEL_ENCRYPT_RESULT, STEAM_RESULT_OK);
 	check(cm_handshake(cm) && cm->encrypted, "a good server's channel is made");
 	check(!cm->queued && !cm->queued_count, "the encrypted session starts with no message waiting");
-	steam_cm_close(cm);
+	cm_drop_connection(cm);
 	close(server);
+
+	/* a packet cut short: no time to wait is "nothing yet", a header begun and not finished ends the connection */
+	{
+		unsigned char *data = NULL;
+		int pair[2];
+
+		if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) != 0)
+			abort();
+		cm->socket = pair[0];
+		cm->connected = 1;
+		cm->encrypted = 0;
+		check(cm_receive_packet(cm, 100, &data, &size) == 0 && cm->connected, "a quiet server keeps its connection");
+		if (send(pair[1], "\x04\0\0", 3, 0) != 3)
+			abort();
+		check(cm_receive_packet(cm, 100, &data, &size) == -1 && !cm->connected, "a header cut short ends the connection");
+		close(pair[1]);
+	}
+	steam_cm_close(cm);
 	puts(failed ? "failed" : "handshake ok");
 	return failed;
 }

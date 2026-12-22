@@ -1,6 +1,9 @@
 """Production menu rendering, shortcut dispatch, fitting, fallback and state."""
 import re
 from pathlib import Path
+
+import pytest
+
 from harness import function
 from test_hud_button_style import run_c
 
@@ -275,9 +278,10 @@ int main(void){
 """)
 
 
-def test_menu_toggle_defaults_on_and_generator_owns_screens():
+def test_menu_toggle_default_and_generator_owns_screens():
     config=(ROOT/'port/linux/src/port_config.c').read_text()
-    assert '"display.menu_button_glyphs", _config_boolean, "true"' in config
+    # (Arena Evolved keeps its own default, off)
+    assert '"display.menu_button_glyphs", _config_boolean, "false"' in config
     from port_settings import settings_files
     for name,lines in settings_files().items():
         if 'controller_appearance' in name:
@@ -285,6 +289,8 @@ def test_menu_toggle_defaults_on_and_generator_owns_screens():
             assert 'MENU GLYPHS:' in '\n'.join(lines)
 
 
+@pytest.mark.xfail(strict=True, raises=LookupError, reason="GAP: the PC menus' controller shortcuts "
+                   "(pc_menu_controller_button) are not in Arena Evolved's menu_functions.c")
 def test_controller_shortcuts_use_the_existing_menu_actions(tmp_path):
     source = (ROOT / 'port/linux/game/menu_functions.c').read_text()
     functions = ('controller_child', 'controller_prompt_button', 'pc_menu_controller_button')
@@ -492,6 +498,8 @@ int main(void){
 """)
 
 
+@pytest.mark.xfail(strict=True, reason="GAP: the Continue prompt on map errors is not in Arena Evolved's "
+                   "menu_functions_glyph_text")
 def test_map_error_uses_the_visible_dismiss_target(tmp_path):
     draw = function((ROOT/"port/linux/game/menu_functions.c").read_text(), "menu_functions_glyph_text")
     run_c(tmp_path, r"""

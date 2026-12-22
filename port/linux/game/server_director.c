@@ -665,6 +665,11 @@ static short server_entry_riding_rule(
 
 /* the lobby's map and gametype set to the entry's (the rotation's at index;
 NONE: the interposed one): TRUE, else FALSE (said) */
+/* the level server_apply_entry is setting, whose file is read as it is named, before server.current is the entry; and
+whether it could not be read (server_director_map_unreadable) */
+static char const *server_applying_level;
+static boolean server_applying_unreadable;
+
 static boolean server_apply_entry(
 	struct server_entry const *entry,
 	long index)
@@ -723,6 +728,8 @@ static boolean server_apply_entry(
 			server_log(_server_log_warning, "lobby", "%s cannot be played: %s", entry->text, reason);
 			return FALSE;
 		}
+		server_applying_level = entry->level;
+		server_applying_unreadable = FALSE;
 		main_set_multiplayer_map_name(entry->level);
 		/* (an MCC map by its full path, as Create Game's MCC list chooses it:
 		ui_widget_port_mcc_multiplayer_map_choose, less the player's last
@@ -730,6 +737,12 @@ static boolean server_apply_entry(
 		if (entry->map_kind == _server_map_mcc)
 			game_engine_override_map_name(entry->level);
 		network_game_server_change_map_name(network_server, entry->level);
+		server_applying_level = NULL;
+		if (server_applying_unreadable)
+		{
+			server_log(_server_log_warning, "lobby", "%s cannot be played: its map could not be read", entry->text);
+			return FALSE;
+		}
 		player_ui_set_game_variant(&variant);
 		ae_variant_ext_pending_apply(); /* AE hook */
 		ae_weapon_selection_pending_apply(); /* AE hook */
@@ -944,6 +957,66 @@ boolean server_director_load_failed(
 	game_connection_set(_game_connection_network_server);
 	server_load_failure_kept = TRUE;
 	return TRUE;
+}
+
+/* the lobby's map cannot be read (cache_files_give_time_to_precache: a damaged or refused file, found before any start):
+the entry is left out for a while and the lobby chooses the next. The game's own answer, the damaged disc screen, would
+end the server. FALSE: not a dedicated server's lobby: the caller's old way */
+static char server_unreadable_level[256];
+
+boolean server_director_map_unreadable(
+	char const *map_name)
+{
+	struct network_game *game = server_game();
+
+	if (!halo_server_mode() || !server.started ||
+		(server.state != _server_state_hosting && server.state != _server_state_lobby))
+		return FALSE;
+	if (server_applying_level && !_stricmp(map_name, server_applying_level))
+	{
+		server_applying_unreadable = TRUE;
+		csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+		return TRUE;
+	}
+	/* (the game is opened on the rotation's next, before the lobby has an entry: server_director_first_level) */
+	if (!server.current_set)
+	{
+		long next = server.has_interposed ? NONE : server_rotation_after(server.index);
+
+		if (!server_unreadable_level[0] || _stricmp(map_name, server_unreadable_level))
+		{
+			if (server.has_interposed && !_stricmp(map_name, server.interposed.level))
+				server.has_interposed = FALSE;
+			else if (next != NONE && !_stricmp(map_name, server.rotation.entries[next].level))
+				server_refuse_for_a_while(next, "its map could not be read");
+			else
+				return FALSE;
+		}
+		csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+		return TRUE;
+	}
+	if (_stricmp(map_name, server.current.level) && (!game || _stricmp(map_name, game->map.name)))
+		return FALSE;
+	csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+	server_unreadable_level[sizeof(server_unreadable_level) - 1] = 0;
+	if (!server.entry_applied)
+		return TRUE;
+	server_log(_server_log_warning, "lobby", "%s cannot be read (%s on %s): another entry is chosen", map_name,
+		server.current.gametype, server.current.map_name);
+	if (server.current_is_interposed)
+		server.has_interposed = FALSE;
+	server_note_failed_entry();
+	server.entry_applied = FALSE;
+	server.lobby_seconds = 0.0f;
+	return TRUE;
+}
+
+/* that map is still the lobby's, until an entry is applied: not read again each frame */
+boolean server_director_map_set_aside(
+	char const *map_name)
+{
+	return server_unreadable_level[0] && halo_server_mode() &&
+		(server.state == _server_state_hosting || server.state == _server_state_lobby) && !server.entry_applied && !_stricmp(map_name, server_unreadable_level);
 }
 
 /* the load failure was kept: the host's own client says its start went well (its connection stays) */
@@ -2223,6 +2296,7 @@ static void server_lobby(
 			ae_server_shuffle_pass_end(&server.rotation, &server.index, &server.current, &server.current_index); /* AE hook */
 		}
 		server.entry_applied = TRUE;
+		server_unreadable_level[0] = 0;
 		server.map_checked_seconds = server.lobby_seconds;
 		network_game_server_pause_countdown(network_server, TRUE);
 		return;
@@ -3039,6 +3113,16 @@ boolean server_director_load_failed(char const *map_name)
 }
 
 boolean server_director_load_failure_kept(void)
+{
+	return FALSE;
+}
+
+boolean server_director_map_unreadable(char const *map_name)
+{
+	return FALSE;
+}
+
+boolean server_director_map_set_aside(char const *map_name)
 {
 	return FALSE;
 }
