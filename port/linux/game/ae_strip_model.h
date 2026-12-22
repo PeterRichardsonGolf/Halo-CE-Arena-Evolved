@@ -53,6 +53,7 @@ struct ae_strip_snapshot {
 	enum ae_strip_mode mode;
 	boolean teams;              /* team game */
 	boolean timed;              /* scores are times (oddball/king/accumulation are timed whatever this says) */
+	boolean skulls;             /* king played as Headhunter: scores are skulls, never times */
 	long score_to_win;          /* 0 = no limit; seconds for timed modes */
 	long clock_seconds;         /* time left, or elapsed when counts_up */
 	boolean clock_counts_up;

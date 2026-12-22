@@ -27,6 +27,7 @@ The AE post-game's contact with the game (ae_glue_postgame.h).
 #include "ae_scoreboard.h"
 #include "ae_strip_model.h"
 #include "../src/ae_draw.h"
+#include "headhunter.h"
 
 void platform_log(char const *format, ...);
 /* game_engine.c's ranking (populate_statistic_buffer, _postgame_statistic_ranking 0): ae_scoreboard_stat's layout */
@@ -159,7 +160,10 @@ static void score_text(long score, char *text, int size)
 	struct game_variant *variant = game_engine_get_variant();
 	short index = variant ? variant->game_engine_index : NONE;
 
-	if (index == game_engine_oddball || index == game_engine_king)
+	/* (Headhunter: a skull is a second of King's score) */
+	if (index == game_engine_king && headhunter_enabled())
+		snprintf(text, size, "%ld", MAX(score, 0) / TICKS_PER_SECOND);
+	else if (index == game_engine_oddball || index == game_engine_king)
 	{
 		long seconds = MAX(score, 0) / TICKS_PER_SECOND;
 

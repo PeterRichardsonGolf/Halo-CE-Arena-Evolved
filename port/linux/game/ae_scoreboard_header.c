@@ -25,6 +25,7 @@ HUD STYLE AE's scoreboard header (ae_scoreboard_header.h).
 #include "ae_hud_text.h"
 #include "ae_score_strip.h"
 #include "ae_scoreboard_header.h"
+#include "headhunter.h"
 
 #define AE_HEADER_GAP 4.0f           /* the header's foot over the scoreboard (px) */
 #define AE_HEADER_QUARTER_SHIFT 18.0f /* quarter views: the header and the scoreboard move down (px at 1080) */
@@ -155,7 +156,16 @@ void ae_scoreboard_header_text(struct ae_header_lines *lines)
 	switch (variant->game_engine_index)
 	{
 	case game_engine_ctf: input.goal = _ae_goal_captures; break;
-	case game_engine_king: input.goal = _ae_goal_time; input.score_to_win *= 60; break;
+	case game_engine_king:
+		/* (Headhunter's limit is a count of skulls) */
+		if (headhunter_enabled())
+			input.goal = _ae_goal_points;
+		else
+		{
+			input.goal = _ae_goal_time;
+			input.score_to_win *= 60;
+		}
+		break;
 	case game_engine_oddball:
 		if (variant->game_engine_variant.oddball.oddball_ball_type == AE_ODDBALL_TERMINATOR)
 			input.goal = _ae_goal_points;

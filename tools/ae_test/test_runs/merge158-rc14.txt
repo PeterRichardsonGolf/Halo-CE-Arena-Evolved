@@ -1,0 +1,55 @@
+# rc14 = Content Evolved build-157 and build-158 merged. What the merge changed that only a player can judge, each test on its scene.
+# Not here (TEST RUN cannot join): a game on a server of the last release, for medals and marks between the two versions.
+list merge158-rc14
+revision 1
+title RC14: THE BUILD-157 / 158 MERGE
+
+group menus
+menus
+
+test host-vote
+title Hosting: the map vote, then the winner is next
+setup playlists demo
+setup menu hostvote now
+check The vote opens: 3 games on 3 maps, 20 s
+check A on a game, A again: YOUR VOTE; the vote closes early
+check The winner shows NEXT GAME; UP NEXT is that game
+expect 1 log map vote (host): opened
+
+test video-rows
+title Video settings: the HDR display rows are gone
+setup menu settings row display.coordinates
+check VIDEO > ADVANCED: HDR DISPLAY is not there
+check The rows round it read right, none cut off
+
+group headhunter
+map bloodgulch
+gametype headhunter
+
+test headhunter-skulls
+title Headhunter: skulls and the hills
+fresh
+# (hill 0, the first one, is round 67 -120; a kill on a hill drops no skull, so the bot stands short of it)
+setup goto 78 -119.7 1 facing 180
+# (twice: after one goto alone the bot was put beside the player, not ahead)
+setup goto 78 -119.7 1 facing 180
+setup dummy 1 4
+check Kill the bot ahead, walk over its skull: chat counts it
+check The score strip counts skulls: 0 TO 25, not a time
+check Walk on into the hill behind it: the score goes to 1
+
+group medals
+map bloodgulch
+gametype slayer
+
+test medals-feed
+title Medals, kill feed and marks
+fresh
+# (open ground: a random start may have no room for the three)
+setup goto 78 -119.7 1 facing 180
+setup goto 78 -119.7 1 facing 180
+setup give pistol
+setup dummy 3 6
+check Kill the three fast: Double Kill, Triple Kill medals
+check The kill feed has the right names and weapon
+check Mark a spot: your mark shows there, then fades

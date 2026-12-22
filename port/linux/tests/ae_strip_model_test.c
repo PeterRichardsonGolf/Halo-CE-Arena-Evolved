@@ -425,6 +425,13 @@ static void test_king_states_and_move(void)
 	s.score_to_win = 300; s.hill = _ae_hill_yours; s.me.place = 3;
 	ae_strip_model_build(&s, &m);
 	AE_CHECK(colored(&m.context, 5, 5, _ae_strip_color_me)); AE_CHECK_WSTR(m.left_sub.text, L"YOU 3RD");
+	/* (Headhunter: skulls are numbers, the hill's line stays) */
+	base(&s, _ae_strip_king, 0);
+	s.skulls = TRUE; s.score_to_win = 25; s.me.score = 7; s.other.score = 12; s.hill = _ae_hill_empty; s.hill_move_seconds = 23;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.left_score.text, L"7"); AE_CHECK_WSTR(m.right_score.text, L"12");
+	AE_CHECK_WSTR(m.goal.text, L"TO 25"); AE_CHECK(m.bars && !m.clock_small);
+	AE_CHECK_WSTR(m.context.text, L"HILL EMPTY  MOVES IN 0:23");
 }
 
 static void test_race_and_rally(void)

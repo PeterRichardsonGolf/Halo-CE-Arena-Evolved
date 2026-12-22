@@ -34,6 +34,7 @@ the flag's last owned time; a client's from when it saw the flag dropped).
 #include "units/units.h"
 
 #include "ae_h2_match.h"
+#include "headhunter.h"
 #include "ae_round.h"
 #include "ae_variant_ext.h"
 #include "ae_round_zone_rules.h"
@@ -393,8 +394,10 @@ static void read_king(long me_index, struct player_datum const *me, struct game_
 	long mine = 0, others = 0;
 
 	out->mode = _ae_strip_king;
-	out->timed = TRUE;
-	out->score_to_win = variant->universal_variant.score_to_win * 60;
+	/* (Headhunter: a skull is a second of King's score, and its limit is a count of skulls) */
+	out->skulls = headhunter_enabled();
+	out->timed = (boolean)!out->skulls;
+	out->score_to_win = variant->universal_variant.score_to_win * (out->skulls ? 1 : 60);
 	if (out->teams)
 		read_teams(me_index, me, TRUE, out);
 	else

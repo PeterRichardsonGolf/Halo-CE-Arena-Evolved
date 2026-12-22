@@ -378,8 +378,8 @@ void ae_strip_model_build(const struct ae_strip_snapshot *snapshot, struct ae_st
 
 	left = snapshot->teams ? team_color(snapshot->me.team_index) : _ae_strip_color_me;
 	right = snapshot->teams ? team_color(snapshot->other.team_index) : _ae_strip_color_white;
-	timed = (boolean)(snapshot->timed || snapshot->mode == _ae_strip_oddball || snapshot->mode == _ae_strip_king ||
-		snapshot->mode == _ae_strip_accumulation);
+	timed = (boolean)(!snapshot->skulls && (snapshot->timed || snapshot->mode == _ae_strip_oddball ||
+		snapshot->mode == _ae_strip_king || snapshot->mode == _ae_strip_accumulation));
 	race = (boolean)(snapshot->mode == _ae_strip_race || snapshot->mode == _ae_strip_rally);
 	model->marker_left = TRUE;
 

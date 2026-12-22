@@ -340,7 +340,7 @@ static const char *mode_name(struct ae_strip_snapshot const *snapshot)
 	case _ae_strip_slayer: return "Slayer";
 	case _ae_strip_ctf: return "Capture the Flag";
 	case _ae_strip_oddball: return "Oddball";
-	case _ae_strip_king: return "King of the Hill";
+	case _ae_strip_king: return snapshot->skulls ? "Headhunter" : "King of the Hill";
 	case _ae_strip_race: return "Race";
 	case _ae_strip_rally: return "Rally";
 	case _ae_strip_juggernaut: return "Juggernaut";
@@ -357,8 +357,8 @@ static void score_text(struct ae_strip_snapshot const *snapshot, struct ae_strip
 {
 	if (snapshot->mode == _ae_strip_rounds)
 		snprintf(text, size, "%ld", side->rounds_won);
-	else if (snapshot->timed || snapshot->mode == _ae_strip_oddball || snapshot->mode == _ae_strip_king ||
-		snapshot->mode == _ae_strip_accumulation)
+	else if (!snapshot->skulls && (snapshot->timed || snapshot->mode == _ae_strip_oddball ||
+		snapshot->mode == _ae_strip_king || snapshot->mode == _ae_strip_accumulation))
 		time_text(side->score, text, size);
 	else
 		snprintf(text, size, "%ld", side->score);
@@ -385,7 +385,7 @@ void ae_glue_pause_card(short local_player, struct ae_pause_card *card)
 	goal[0] = 0;
 	if (snapshot.mode == _ae_strip_rounds && snapshot.rounds_to_win > 0)
 		snprintf(goal, sizeof(goal), "first to %ld", snapshot.rounds_to_win);
-	else if (snapshot.score_to_win > 0 && (snapshot.timed || snapshot.mode == _ae_strip_oddball ||
+	else if (snapshot.score_to_win > 0 && !snapshot.skulls && (snapshot.timed || snapshot.mode == _ae_strip_oddball ||
 		snapshot.mode == _ae_strip_king || snapshot.mode == _ae_strip_accumulation))
 	{
 		char time[16];
