@@ -292,6 +292,8 @@ def generated(fault=None, faulty_function=None):
     # (listing_read's AE hook: the build-stamp stand-in reads no stamp; the map sources' last, p2p.h's)
     text = ("unsigned long ae_listing_build_find(const unsigned char *stamp)"
             " { (void)stamp; return 0; }\n"
+            "static int ae_listing_stamp_format(const unsigned char *stamp)"
+            " { (void)stamp; return 0; }\n"
             "#ifndef P2P_LISTING_MAP_SOURCE_MCC\n#define P2P_LISTING_MAP_SOURCE_MCC 3\n#endif\n")
     for path, names in SOURCES.items():
         source = read(path)

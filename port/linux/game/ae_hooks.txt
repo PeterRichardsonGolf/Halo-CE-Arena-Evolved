@@ -5908,7 +5908,6 @@ port/linux/src/modern_shadows_gl.c	int modern_shadows_renderer_available(void) {
 port/linux/game/discord_presence.c	#include "cev/custom_edition_maps.h" /* AE hook */
 port/linux/src/p2p_lobby.c	int ce_modded, ce_mod_version, map_source; /* AE hook */
 port/linux/src/p2p_lobby.c	bytes[size++] = lobby.modded ? AE_CE_HOST_LISTING_FORMAT : LISTING_FORMAT; /* AE hook */
-port/linux/src/p2p_lobby.c	ae_listing_build_write(bytes + size + (lobby.modded ? 3 : 2), updater_version()); /* AE hook */
 port/linux/src/p2p_lobby.c	listing->ce_modded = bytes[2] == AE_CE_HOST_LISTING_FORMAT; /* AE hook */
 port/linux/src/p2p_lobby.c	int older_modded = listing->ce_modded && first && second <= P2P_LISTING_MAP_SOURCE_MCC; /* AE hook */
 port/linux/src/p2p_lobby.c	int source = !listing->ce_modded || older_modded ? second : third; /* AE hook */
@@ -5937,3 +5936,34 @@ port/linux/src/d3d8_gl.c	#else /* AE hook */
 source/interface/hud_draw.c	#ifndef HALO_CUSTOM_EDITION /* AE hook */\nreal hud_bitmap_group_scale(long bitmap_group_index) { (void)bitmap_group_index; return 1.0f; } /* AE hook: a build with no Custom Edition maps (the web's): their 1.0 */\n#endif /* AE hook */
 source/interface/hud_draw.h	real hud_bitmap_group_scale(long bitmap_group_index); /* AE hook: every build's (hud_draw.c gives the web's) */
 port/web/tests/webrtc_native.mjs	[path.join(root, 'port/linux/game/ae_mcc_sha256_blocks.c'), []], /* AE hook: sha256.c's block rounds */
+port/android/host/steam_cm.c	static void cm_queue_clear(struct steam_cm *cm) /* AE hook */
+port/android/host/steam_cm.c	while (cm->queued) /* AE hook */
+port/android/host/steam_cm.c	struct cm_message *next = cm->queued->next; /* AE hook */
+port/android/host/steam_cm.c	message_free(cm->queued); /* AE hook */
+port/android/host/steam_cm.c	cm->queued = next; /* AE hook */
+port/android/host/steam_cm.c	cm->queued_tail = NULL; /* AE hook */
+port/android/host/steam_cm.c	cm->queued_count = 0; /* AE hook */
+port/android/host/steam_cm.c	cm_queue_clear(cm); /* AE hook */
+port/android/host/steam_cm.c	int accepted; /* AE hook */
+port/android/host/steam_cm.c	accepted = size >= 24 && read32(bytes) == EMSG_CHANNEL_ENCRYPT_RESULT && read32(bytes + 20) == STEAM_RESULT_OK; /* AE hook */
+port/android/host/steam_cm.c	free(bytes); /* AE hook */
+port/android/host/steam_cm.c	if (!accepted) /* AE hook */
+port/android/host/steam_cm.c	steam_cm_close(cm); /* AE hook */
+port/linux/src/p2p_lobby.c	ae_listing_build_write(bytes + size + ae_listing_stamp_source(bytes + size, lobby.modded ? HALO_PORT_MOD_NETWORK_VERSION : 0, /* AE hook */
+port/linux/src/p2p_lobby.c	lobby.map_source == 1 && lobby.player_count > lobby.maximum_player_count ? 0 : lobby.map_source), updater_version()); /* AE hook */
+port/android/host/steam_cm.c	{ /* AE hook */
+port/android/host/steam_cm.c	} /* AE hook */
+port/android/host/steam_cm.c	steam_wipe(session_key, sizeof(session_key)); /* AE hook */
+port/linux/src/p2p.h	void p2p_set_game_bot_count(int count); /* AE hook */
+port/linux/src/p2p_lobby.c	int bot_count; /* AE hook */
+port/linux/src/p2p_lobby.c	ae_listing_stamp_bots(bytes + size, lobby.bot_count, lobby.player_count, lobby.maximum_player_count); /* AE hook */
+port/linux/src/p2p_lobby.c	if (!listing->ce_modded && offset + STAMP_SIZE <= size && ae_listing_stamp_format(bytes + offset)) /* AE hook */
+port/linux/src/p2p_lobby.c	listing->map_source = ae_listing_stamp_format(bytes + offset); /* AE hook */
+port/linux/src/p2p_lobby.c	void p2p_set_game_bot_count(int count) /* AE hook */
+port/linux/src/p2p_lobby.c	if (count == lobby.bot_count) /* AE hook */
+port/linux/src/p2p_lobby.c	lobby.bot_count = count; /* AE hook */
+port/linux/src/p2p_lobby.c	if (lobby.listed) /* AE hook */
+port/linux/src/p2p_lobby.c	republish_soon(0); /* AE hook */
+source/networking/network_server_manager.c	void p2p_set_game_bot_count(int count); /* AE hook */
+source/networking/network_server_manager.c	p2p_set_game_bot_count((int)ae_server_bots_count(&server->game)); /* AE hook */
+source/networking/network_server_manager.c	p2p_set_game_bot_count(0); /* AE hook */

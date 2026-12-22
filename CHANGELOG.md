@@ -4,6 +4,22 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc13.1 - 2026-12-21
+
+### Security
+
+- Steam sign-in (Workshop and map downloads): someone in control of the network, such as an unsafe Wi-Fi, could slip
+  messages of their own into the start of a connection to Steam, and the game took them for Steam's. It could show a
+  sign-in code that was not the player's own, or sign the player out. We found no way to read a password through it.
+  Messages from before the connection is encrypted are no longer kept.
+
+### Fixed
+
+- Server browser: games on Xbox maps without mods show again in the lists of OpenCE 1.1.0 and of the builds based on it,
+  with their bots counted. Hosted by 1.0.0-rc13, they could be missing there.
+- Server browser: OpenCE 1.1.0 no longer marks your Custom Edition and MCC games as Xbox maps, and the map filters here
+  no longer take its hosts' games for Xbox ones when the host counts bots.
+
 ## 1.0.0-rc13 - 2026-12-19
 
 Content Evolved build-156 (Update 0.9.3, on OpenCE 1.0.9) merged.

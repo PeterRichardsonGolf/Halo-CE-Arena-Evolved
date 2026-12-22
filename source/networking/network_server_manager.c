@@ -532,6 +532,7 @@ void delta_peer_game_stop(int host);
 /* port: (where its map is from: 1 the game's own, 2 Custom Edition's, 3 MCC's,
 p2p.h's P2P_LISTING_MAP_SOURCE_*; the server browser's filters) */
 void p2p_set_game_listing_map_source(int source);
+void p2p_set_game_bot_count(int count); /* AE hook */
 boolean custom_edition_level_name(char const *level_name);
 boolean custom_edition_shared_level_name(char const *level_name);
 
@@ -1717,6 +1718,7 @@ void network_game_server_dispose(
 	network_game_server_memory_do_not_use_directly_in_use = FALSE;
 
 	p2p_set_game_player_counts(0, 0);
+	p2p_set_game_bot_count(0); /* AE hook */
 #ifdef HALO_GAME_BROWSER
 	delta_peer_game_stop(TRUE);
 #endif
@@ -2055,6 +2057,7 @@ boolean network_game_server_idle(
 	server browser's listing) */
 	p2p_set_game_player_counts((int)ae_server_bots_humans(&server->game), server->game.maximum_players); /* AE hook */
 	ae_server_listing_set_bots((int)ae_server_bots_count(&server->game)); /* AE hook */
+	p2p_set_game_bot_count((int)ae_server_bots_count(&server->game)); /* AE hook */
 	network_game_server_list(server);
 #ifdef HALO_GAME_BROWSER
 	network_game_server_delta_frame(server);

@@ -22,7 +22,7 @@ see [Campaign, co-op, Firefight and Forge](#campaign-co-op-firefight-and-forge-f
 It is inspired by the grassroots Halo CE community's competitive rules, with ideas of its own.
 [Halo 1: NHE](https://halo1nhe.com/)'s own maps and gametypes stay supported as an option.
 
-> **Status: in active development.** The current release is **1.0.0-rc12.1**, a release candidate on the way to 1.0:
+> **Status: in active development.** The current release is **1.0.0-rc13.1**, a release candidate on the way to 1.0:
 > release candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with
 > every release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship
 > untested: they may not work.

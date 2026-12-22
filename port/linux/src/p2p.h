@@ -297,6 +297,8 @@ enum
 };
 /* the hosted game's map source (P2P_LISTING_MAP_SOURCE_*) */
 void p2p_set_game_listing_map_source(int source);
+/* its bots, which its player count leaves out */
+void p2p_set_game_bot_count(int count); /* AE hook */
 enum
 {
 	P2P_LISTING_NETWORK_OPENCE,

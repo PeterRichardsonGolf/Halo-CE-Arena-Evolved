@@ -412,8 +412,8 @@ static void lobby_checks(void)
 	}
 	check(listing.map_source == P2P_LISTING_MAP_SOURCE_CUSTOM_EDITION && !listing.modded &&
 		published[2] == 1 && published[published_size - P2P_SIGNATURE_SIZE - 7] == P2P_LISTING_MAP_SOURCE_CUSTOM_EDITION &&
-		published[published_size - P2P_SIGNATURE_SIZE - 6] == 'A',
-		"the map's source is the stamp's second byte (upstream's place), the build after it");
+		published[published_size - P2P_SIGNATURE_SIZE - 6] == 0 && published[published_size - P2P_SIGNATURE_SIZE - 5] == 'A',
+		"the map's source is the stamp's second byte (upstream's place), a 0 and the build after it");
 	{
 		/* (whole stamps: an Arena Evolved host before rc13 (marker second), upstream's of a game not modded and of a
 		modded one, which carry no marker) */
@@ -423,6 +423,42 @@ static void lobby_checks(void)
 		check(ae_listing_build_find(before) == (1ul << 24 | 1ul << 16) && ae_listing_build_find(upstream) == 0 &&
 			ae_listing_build_find(upstream_modded) == 0 && ae_listing_build_find(ours_modded) == (1ul << 24 | 1ul << 16) &&
 			ae_listing_build_find(NULL) == 0, "the build is found wherever a host put it, and only there");
+		{
+			unsigned char own[8] = { 0x81 }, unknown[8] = { 0x81 }, mcc[8] = { 0x81 }, modded[8] = { 0 };
+
+			ae_listing_build_write(own + ae_listing_stamp_source(own, 0, P2P_LISTING_MAP_SOURCE_VANILLA), "1.0.0");
+			ae_listing_build_write(unknown + ae_listing_stamp_source(unknown, 0, P2P_LISTING_MAP_SOURCE_UNKNOWN), "1.0.0");
+			ae_listing_build_write(mcc + ae_listing_stamp_source(mcc, 0, P2P_LISTING_MAP_SOURCE_MCC), "1.0.0");
+			ae_listing_build_write(modded + ae_listing_stamp_source(modded, 113, P2P_LISTING_MAP_SOURCE_VANILLA), "1.0.0");
+			/* (OpenCE 1.1.0: a second byte of 1 is followed by a bot count) */
+			check(own[1] == P2P_LISTING_MAP_SOURCE_VANILLA && own[2] == 0 && own[3] == 'A' && own[7] == 0,
+				"a map of the game's own is said, with a bot count of 0 for OpenCE");
+			check(unknown[1] == 'A' && mcc[1] == P2P_LISTING_MAP_SOURCE_MCC && mcc[2] == 0 && mcc[3] == 'A' && modded[1] == 113 &&
+				modded[2] == P2P_LISTING_MAP_SOURCE_VANILLA, "no other stamp says that a bot count follows");
+			check(ae_listing_build_find(own) == (1ul << 24 | 1ul << 16) && ae_listing_build_find(unknown) == ae_listing_build_find(own) &&
+				ae_listing_build_find(mcc) == ae_listing_build_find(own) && ae_listing_build_find(modded) == ae_listing_build_find(own),
+				"the build is in each of them");
+			ae_listing_stamp_bots(own, 6, 2, 8);
+			ae_listing_stamp_bots(mcc, 6, 2, 8);
+			check(own[2] == 6 && mcc[2] == 0 && ae_listing_build_find(own) == (1ul << 24 | 1ul << 16),
+				"the bots are counted where OpenCE reads them, and nowhere else");
+			ae_listing_stamp_bots(own, 6, 6, 8);
+			check(own[2] == 2, "never more bots than the seats left: OpenCE drops such a listing");
+			ae_listing_stamp_bots(own, 3, 9, 8);
+			check(own[2] == 0, "a game over its limit counts none");
+			ae_listing_stamp_bots(own, 65, 0, 128);
+			check(own[2] == 64 && ae_listing_build_find(own) == (1ul << 24 | 1ul << 16), "a bot count is never the marker");
+			ae_listing_stamp_bots(own, 80, 1, 96);
+			check(own[2] == 80 && ae_listing_build_find(own) == (1ul << 24 | 1ul << 16), "a larger one is said whole");
+		}
+		{
+			/* (OpenCE 1.1.0's own: bots counted, the map's format fourth; without the bots; and one before it) */
+			static const unsigned char counted[8] = { 0x81, 1, 0, 3 }, uncounted[8] = { 0x81, 0, 0, 2 }, none[8] = { 0x81, 1 };
+
+			check(ae_listing_stamp_format(counted) == 3 && ae_listing_stamp_format(uncounted) == 2 &&
+				!ae_listing_stamp_format(none) && !ae_listing_stamp_format(ours_modded),
+				"an OpenCE host's map is its format's, not the byte that says bots are counted");
+		}
 	}
 	/* the next pass in the same millisecond as the probe's end (an even one) */
 	count = probe_count;

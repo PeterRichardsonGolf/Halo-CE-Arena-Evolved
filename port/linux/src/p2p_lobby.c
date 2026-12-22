@@ -234,6 +234,7 @@ static struct
 	int modded;
 	unsigned int version;
 	int map_source;
+	int bot_count; /* AE hook */
 	int player_count, maximum_player_count;
 	/* the counts the last publish was made with (a change publishes again) */
 	int published_player_count, published_maximum_player_count;
@@ -449,10 +450,12 @@ static int listing_make_token(unsigned char *bytes, int flags, const unsigned ch
 	size += put_text(bytes + size, lobby.gametype, P2P_LISTING_GAMETYPE_SIZE);
 	memset(bytes + size, 0, STAMP_SIZE);
 	bytes[size] = (unsigned char)lobby.kind;
-	bytes[size + 1] = lobby.modded ? (unsigned char)HALO_PORT_MOD_NETWORK_VERSION : (unsigned char)lobby.map_source;
-	if (lobby.modded)
-		bytes[size + 2] = (unsigned char)lobby.map_source;
-	ae_listing_build_write(bytes + size + (lobby.modded ? 3 : 2), updater_version()); /* AE hook */
+	/* (OpenCE 1.1.0 takes a second byte of 1 for a bot count that follows, and drops the listing when that is more than
+	the game holds, and the fourth byte for the map's format: the bots, then the build's marker, are there) */
+	ae_listing_build_write(bytes + size + ae_listing_stamp_source(bytes + size, lobby.modded ? HALO_PORT_MOD_NETWORK_VERSION : 0, /* AE hook */
+		/* (a game over its limit, lowered as it runs: OpenCE drops a listing that counts bots then) */
+		lobby.map_source == 1 && lobby.player_count > lobby.maximum_player_count ? 0 : lobby.map_source), updater_version()); /* AE hook */
+	ae_listing_stamp_bots(bytes + size, lobby.bot_count, lobby.player_count, lobby.maximum_player_count); /* AE hook */
 	size += STAMP_SIZE;
 	memcpy(data, signature_label, sizeof(signature_label) - 1);
 	memcpy(data + sizeof(signature_label) - 1, signed_part, (size_t)size);
@@ -544,6 +547,9 @@ static int listing_read(const unsigned char *bytes, int size, struct listing *li
 		listing->ce_mod_version = listing->kind = listing->map_source = 0; /* AE hook */
 	}
 	listing->ae_build = offset + STAMP_SIZE <= size ? ae_listing_build_find(bytes + offset) : 0; /* AE hook */
+	/* (an OpenCE 1.1.0 host's: its second byte says that bots are counted, its fourth is the map's) */
+	if (!listing->ce_modded && offset + STAMP_SIZE <= size && ae_listing_stamp_format(bytes + offset)) /* AE hook */
+		listing->map_source = ae_listing_stamp_format(bytes + offset); /* AE hook */
 	offset += STAMP_SIZE;
 	if (offset + P2P_SIGNATURE_SIZE != size)
 		return 0;
@@ -1421,6 +1427,17 @@ void p2p_set_game_listing(const char *name, const char *map, const char *gametyp
 	pthread_mutex_unlock(&p2p_lock);
 	server_master_changed();
 }
+
+void p2p_set_game_bot_count(int count) /* AE hook */
+{ /* AE hook */
+	if (count == lobby.bot_count) /* AE hook */
+		return; /* AE hook */
+	pthread_mutex_lock(&p2p_lock); /* AE hook */
+	lobby.bot_count = count; /* AE hook */
+	if (lobby.listed) /* AE hook */
+		republish_soon(0); /* AE hook */
+	pthread_mutex_unlock(&p2p_lock); /* AE hook */
+} /* AE hook */
 
 void p2p_set_game_listing_map_source(int source)
 {
