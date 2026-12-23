@@ -57,6 +57,9 @@ void ae_medals_flag_reset(long weapon_index);
 /* game_engine_update, each tick: the flags, the ball and the hill, which the game keeps in its statistics */
 void ae_medals_update(void);
 
+/* headhunter.c: a player delivered ten skulls or more at once */
+void ae_medals_skullamanjaro(long player_index);
+
 /* game_engine_race.c: a player touched a checkpoint */
 void ae_medals_race_checkpoint(long player_index);
 

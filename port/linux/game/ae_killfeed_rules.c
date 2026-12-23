@@ -701,6 +701,26 @@ boolean ae_kf_message_is_medal_line(long message)
 	return (boolean)(message == 7 || (message >= 9 && message <= 12) || (message >= 14 && message <= 18));
 }
 
+boolean ae_kf_text_is_medal_line(char const *text)
+{
+	static char const *const endings[] =
+	{
+		" got a Double Kill!", " got a Triple Kill!", " got a Killtacular!", " is on a Killing Spree!", " is Running Riot!"
+	};
+	size_t length = text ? strlen(text) : 0;
+	size_t index;
+
+	for (index = 0; index < sizeof(endings) / sizeof(endings[0]); index++)
+	{
+		size_t ending = strlen(endings[index]);
+
+		/* (the host cuts the name to 15 characters: a longer start is someone's sentence) */
+		if (length > ending && length - ending <= 15 && !strcmp(text + length - ending, endings[index]))
+			return TRUE;
+	}
+	return FALSE;
+}
+
 boolean ae_kf_pickup_text_shown(boolean feed_on)
 {
 	return (boolean)!feed_on;

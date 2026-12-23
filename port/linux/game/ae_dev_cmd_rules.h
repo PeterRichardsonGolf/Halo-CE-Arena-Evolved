@@ -274,7 +274,7 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               the ROUND WON / LOST card (ae_round_card.h) on every local view for 3 s with sample data
 	                               (RED 2, BLUE 1, MVP Kestrel with 3 kills, round 4 of 7); reason: red, blue, bomb, defused,
 	                               time, exterminat, standing or level picks the reason line (none: the verdict's usual one)
-	record_medals <0-118> [<seed>] (0.8.1) SERVICE RECORD opened on a made-up player with that many medal kinds earned,
+	record_medals <0-119> [<seed>] (0.8.1) SERVICE RECORD opened on a made-up player with that many medal kinds earned,
 	                               random counts from the seed (0-99999999, 0 by default): a record of its own,
 	                               never written; the record file is not touched. In the menus or a game.
 	                               [page 1-7]: 1-3 the record's pages, 4-7 the detail window's MODES, COMBAT,

@@ -43,6 +43,7 @@ Everyone starts with an assault rifle and a pistol (game_modes.c).
 #include "units/units.h"
 #include "game_modes.h"
 #include "headhunter.h"
+#include "ae_medals_glue.h" /* AE hook */
 #include "network_chat.h"
 
 #include <stdio.h>
@@ -389,6 +390,7 @@ static void headhunter_deliver_skulls(
 	{
 		headhunter_skullamanjaro_text(name, delivered, text, sizeof(text));
 		network_chat_host_say(text);
+		ae_medals_skullamanjaro(player_index); /* AE hook */
 	}
 	if (score_to_win > 0 && score >= score_to_win)
 		game_engine_end_game();

@@ -3630,6 +3630,8 @@ port/linux/game/network_chat.c	#include "ae_killfeed.h" /* AE hook */
 port/linux/game/network_chat.c	#include "ae_headhunter_hud.h" /* AE hook */
 port/linux/game/network_chat.c	short ae_hearers = chat_local_players(); /* AE hook */
 port/linux/game/network_chat.c	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
+# the host's multikill and spree lines are left out of the chat of the players whose medals say them (ae_killfeed.c)
+port/linux/game/network_chat.c	if (ae_killfeed_medal_notice(text, &ae_hearers)) { error(_error_log, "chat notice (a medal): %s", text); return; } /* AE hook */
 port/linux/game/network_chat.c	line->hearers = ae_hearers; /* AE hook */
 # (0.7.7) a dedicated server's own machine is local to its distributed netcode (its bots' damage was held for client reports)
 port/linux/game/network_distributed.c	if (machine_index != NONE && machine_index == network_game_client_get_local_machine_index()) return TRUE; /* AE hook */
@@ -6101,5 +6103,8 @@ source/cache/cache_files.c	if (status == 2 && server_director_map_unreadable(map
 source/cache/cache_files.c	cache_files_precache_map_end(); /* AE hook */
 source/cache/cache_files.c	else if (status == 2) /* AE hook */
 source/cache/cache_files.c	if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */
+# a Skullamanjaro is a medal too (ae_medals.c)
+port/linux/game/headhunter.c	#include "ae_medals_glue.h" /* AE hook */
+port/linux/game/headhunter.c	ae_medals_skullamanjaro(player_index); /* AE hook */
 # DEV MODE's carry_skulls command: what a player carries, set (ae_dev_cmd.c)
 port/linux/game/headhunter.c	boolean headhunter_dev_carry(long player_index, long skulls) { long *carried = headhunter_enabled() && player_try_and_get(player_index) ? headhunter_carried(player_index) : NULL; if (!carried) return FALSE; *carried = skulls; headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = skulls > 0 ? game_time_get() + HEADHUNTER_CARRIED_TELL_TICKS : NONE; return TRUE; } /* AE hook */

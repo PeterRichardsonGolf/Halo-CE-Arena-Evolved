@@ -24,6 +24,9 @@ void ae_killfeed_damage(long victim_player_index, long object_index, long defini
 void ae_killfeed_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
 /* game_engine.c's multiplayer_message: whether this game message is a kill line the feed replaces for that local player */
 boolean ae_killfeed_replaces_message(short local_player_index, long message);
+/* network_chat.c's notices: takes the local players whose medals say a multikill or spree line out of its hearers; TRUE when that
+leaves no one to show it to */
+boolean ae_killfeed_medal_notice(char const *text, short *hearers);
 /* hud.c's pickup text (ammo, grenade, weapon, powerup): whether this local player's KILL FEED hides it; the hold-to-pick-up prompt stays */
 boolean ae_killfeed_hides_pickup_text(short local_player_index);
 /* hud.c's turn, after the medals: the panel of a lone player's view */

@@ -36,6 +36,7 @@ setup goto 78 -119.7 1 facing 180
 setup carry_skulls me 12
 check The 12 is in your colour: DELIVER SKULLAMANJARO
 check Walk into the hill: +12 SKULLAMANJARO
+check The Skullamanjaro medal shows with your other medals
 
 test feed
 title A bot delivers: the kill feed says it

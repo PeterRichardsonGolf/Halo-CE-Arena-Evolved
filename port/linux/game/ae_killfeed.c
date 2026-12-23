@@ -342,6 +342,18 @@ boolean ae_killfeed_replaces_message(short local_player_index, long message)
 	return (boolean)(ae_kf_message_is_kill_line(message) && wanted(local_player_index));
 }
 
+boolean ae_killfeed_medal_notice(char const *text, short *hearers)
+{
+	short local;
+
+	if (!*hearers || !game_engine_running() || !ae_kf_text_is_medal_line(text))
+		return FALSE;
+	for (local = 0; local < MAXIMUM_LOCAL_PLAYERS; local++)
+		if (TEST_FLAG(*hearers, local) && ae_config_player_boolean(local, "display.medals"))
+			SET_FLAG(*hearers, local, FALSE);
+	return (boolean)(*hearers == 0);
+}
+
 boolean ae_killfeed_hides_pickup_text(short local_player_index)
 {
 	/* (only where the feed draws: a game engine's game; campaign and co-op keep their pickup lines) */

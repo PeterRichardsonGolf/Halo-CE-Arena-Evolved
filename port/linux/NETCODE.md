@@ -537,7 +537,9 @@ spree, multikills and headshot kills as 16 bits, the player killed most and the 
 none) with their counts, up to six weapons as the killing damage's tag (32 bits) and kills (16 bits), up to 32 medals as id and
 count, the eight players traded most kills with (version 2), then version 3's 26 bytes: the damage dealt and taken (32 bits
 each, a full shield and body being 100 points), the melee, power weapon, grenade, assassination, splatter and stick kills,
-kills as the flag carrier and the seconds carrying it (16 bits each), bomb plants and defuses (8 bits each)). The block is of
+kills as the flag carrier and the seconds carrying it (16 bits each), bomb plants and defuses (8 bits each)). A medal numbered
+`AE_PGCR_WIRE_FIRST_MEDALS` (118) or higher is not in the medals' list, as the builds that do not know it refuse a summary with
+one: it goes after those 26 bytes (a count, then id and count each), which they do not read. The block is of
 one size (175 bytes with the header). The host sends each player's summary twice: first as a version 2 form in the block of the
 builds before version 3 (121 bytes of data, three weapons, none of the rc2 counts), then as version 3. A build that knows version
 3 keeps the second in place of the first (a version 2 block never replaces a version 3 one); an older build takes the first by its

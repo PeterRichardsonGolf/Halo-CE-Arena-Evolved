@@ -372,7 +372,7 @@ static void rest_tests(void)
 	CHECK(ok("roundcard LOST bomb", 1) && cmd.id == AE_DEV_CMD_ROUNDCARD && cmd.words == 2 && !strcmp(cmd.word[1], "bomb"));
 	CHECK(ok("dev roundcard tied", 0) && cmd.id == AE_DEV_CMD_ROUNDCARD);
 	CHECK(refused("roundcard") && refused("roundcard maybe") && refused("roundcard won a b"));
-	/* (0.8.1) record_medals <0-118> [<seed>] */
+	/* (0.8.1) record_medals <0-119> [<seed>] */
 	CHECK(ok("record_medals 36", 1) && cmd.id == AE_DEV_CMD_RECORD_MEDALS && cmd.number == 36 && cmd.seed == 0);
 	CHECK(ok("dev record_medals 104 7", 0) && cmd.id == AE_DEV_CMD_RECORD_MEDALS && cmd.number == 104 && cmd.seed == 7);
 	/* (rc2: page <1-3> and counted <n>, after the seed or without one) */
@@ -607,7 +607,7 @@ static void rest_tests(void)
 	CHECK(ae_dev_cmd_during_replay(AE_DEV_CMD_GOTO) == AE_DEV_CMD_REPLAY_REFUSED);
 	CHECK(ae_dev_cmd_during_replay(AE_DEV_CMD_HITCH) == AE_DEV_CMD_REPLAY_REFUSED);
 	CHECK(strstr(ae_dev_cmd_replay_refusal(), "only replay commands") != NULL);
-	CHECK(refused("record_medals") && refused("record_medals 119") && refused("record_medals -1") &&
+	CHECK(refused("record_medals") && refused("record_medals 120") && refused("record_medals -1") &&
 		refused("record_medals many") && refused("record_medals 3 1000000000") && refused("record_medals 3 4 5"));
 	CHECK(ok("round live", 1) && ok("zone small", 1) && refused("zone") && refused("zone later"));
 	CHECK(ok("down mate here", 1) && cmd.id == AE_DEV_CMD_DOWN && !strcmp(cmd.word[0], "mate") && cmd.words == 2);

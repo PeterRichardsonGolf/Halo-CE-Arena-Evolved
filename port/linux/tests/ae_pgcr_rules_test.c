@@ -205,6 +205,43 @@ static void test_wire(void)
 	}
 }
 
+/* a medal the older builds do not know: not in the list they read, whole for this one */
+static void test_wire_later_medals(void)
+{
+	struct ae_pgcr_summary in, out;
+	unsigned char bytes[AE_PGCR_WIRE_MAXIMUM];
+	int index, length;
+
+	CHECK((int)AE_MEDAL_SKULLAMANJARO == (int)AE_PGCR_WIRE_FIRST_MEDALS);
+	fresh();
+	ae_pgcr_medal(&game, 1, 3);
+	ae_pgcr_medal(&game, 1, AE_MEDAL_SKULLAMANJARO);
+	ae_pgcr_medal(&game, 1, AE_MEDAL_SKULLAMANJARO);
+	ae_pgcr_summarize(&game, 1, &in);
+	CHECK(in.medal_count == 2 && in.medals[0].id == AE_MEDAL_SKULLAMANJARO);
+	for (index = 1; index <= 3; index++)
+	{
+		length = ae_pgcr_encode_version(&in, bytes, sizeof(bytes), index);
+		/* (no weapons: the first list's count is byte 13) */
+		CHECK(length > 0 && bytes[12] == 0 && bytes[13] == 1 && bytes[14] == 3 && bytes[15] == 1);
+		CHECK(ae_pgcr_decode(bytes, length, &out) == 1 && out.medal_count == (index == 3 ? 2 : 1));
+	}
+	CHECK(out.medals[1].id == AE_MEDAL_SKULLAMANJARO && out.medals[1].count == 2 && out.extended);
+	/* a newer host's medal is left out, the rest kept; a cut block is refused */
+	bytes[length - 2] = AE_MEDAL_COUNT;
+	CHECK(ae_pgcr_decode(bytes, length, &out) == 1 && out.medal_count == 1);
+	CHECK(ae_pgcr_decode(bytes, length - 1, &out) == 0);
+	/* the fullest summary keeps its size */
+	memset(&in, 0, sizeof(in));
+	in.valid = 1; in.extended = 1; in.killed_most = in.killed_by_most = AE_PGCR_NO_PLAYER;
+	in.weapon_count = AE_PGCR_SUMMARY_WEAPONS; in.medal_count = AE_PGCR_SUMMARY_MEDALS; in.versus_count = AE_PGCR_SUMMARY_VERSUS;
+	for (index = 0; index < AE_PGCR_SUMMARY_MEDALS; index++)
+		in.medals[index].id = (unsigned char)(index ? index : AE_MEDAL_SKULLAMANJARO);
+	length = ae_pgcr_encode(&in, bytes, sizeof(bytes));
+	CHECK(length > 0 && length <= AE_PGCR_WIRE_MAXIMUM && ae_pgcr_decode(bytes, length, &out) == 1);
+	CHECK(out.medal_count == AE_PGCR_SUMMARY_MEDALS - 1);
+}
+
 static void test_versus(void)
 {
 	struct ae_pgcr_summary in, out;
@@ -506,6 +543,7 @@ int main(void)
 	test_kills();
 	test_medals();
 	test_wire();
+	test_wire_later_medals();
 	test_versus();
 	test_data();
 	if (failures)

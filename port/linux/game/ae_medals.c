@@ -1363,6 +1363,16 @@ void ae_medals_race_checkpoint(long player_index)
 	grant_all();
 }
 
+void ae_medals_skullamanjaro(long player_index)
+{
+	int slot = slot_of(player_index);
+
+	if (!detecting() || slot < 0 || !game_engine_can_score())
+		return;
+	ensure_game();
+	grant(slot, AE_MEDAL_SKULLAMANJARO);
+}
+
 void ae_medals_game_end(void)
 {
 	struct ae_medal_end end;

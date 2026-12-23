@@ -55,6 +55,7 @@ def test_case(case):
      'pick_up'),
     ((' || !game_engine_king_player_on_hill(player_index))', ')'), 'deliver'),
     (('if (score_to_win > 0 && score >= score_to_win)', 'if (score >= score_to_win)'), 'deliver'),
+    (('\t\tae_medals_skullamanjaro(player_index); /* AE hook */\n', ''), 'deliver'),
     (('game_time_get() < headhunter.carried_tell_tick[slot])', 'FALSE)'), 'tell'),
     (('network_chat_host_say_to_player(player_index, text);', 'network_chat_host_say(text);'), 'tell'),
     (('if (headhunter.carrier[slot] != player_index)', 'if (FALSE)'), 'new_player'),

@@ -1,0 +1,25 @@
+# The Skullamanjaro's medal, and no multikill lines in the chat beside the medals. Hill 0 is round 67 -120 on Blood Gulch.
+list headhunter-2
+revision 1
+title HEADHUNTER: THE MEDAL AND THE YELLOW TEXT
+
+group skulls
+map bloodgulch
+gametype headhunter
+
+test medal
+title Twelve skulls: the Skullamanjaro medal
+fresh
+setup goto 78 -119.7 1 facing 180
+setup carry_skulls me 12
+check Walk into the hill: the Skullamanjaro medal shows
+check It looks right beside your other medals
+
+test yellow
+title Three dummies: a Double Kill with no yellow text
+fresh
+setup goto 78 -119.7 1 facing 180
+setup dummy 3 6
+setup give rocket_launcher
+check Kill two or three at once: the medal shows
+check No yellow "got a Double Kill!" line on the left

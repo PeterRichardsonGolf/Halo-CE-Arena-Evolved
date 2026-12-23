@@ -69,7 +69,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "call", "call ride | call horn | call tone enemy|item|place", 1 },
 	{ "roundcard", "roundcard won|lost|tied [reason]", 1 },
 	{ "flag", "flag ours|theirs here|ahead|stand|carry|home", 1 },
-	{ "record_medals", "record_medals <0-118> [<seed>] [page 1-7] [counted <n>] [kinds <1-7>] [ring <kind>]", 1 },
+	{ "record_medals", "record_medals <0-119> [<seed>] [page 1-7] [counted <n>] [kinds <1-7>] [ring <kind>]", 1 },
 	{ "lobby_fill", "lobby_fill <1-4>", 1 },
 	{ "motd_reset", "motd_reset", 1 },
 	{ "motd_offline", "motd_offline", 1 },
@@ -941,13 +941,13 @@ static void check(struct ae_dev_cmd *cmd)
 		long seed = 0, value = 0;
 		int each = 1;
 
-		/* (the kinds: AE_MEDAL_COUNT at most, ae_medal_ids.h's 118; then a seed, then page <1-3>, counted <n> and kinds <1-7> in any
+		/* (the kinds: AE_MEDAL_COUNT at most, ae_medal_ids.h's 119; then a seed, then page <1-3>, counted <n> and kinds <1-7> in any
 		order: position[0] the page (0-2, or 3-6 the detail window's page over the record), position[1] the games the made-up numbers
 		cover (-1: every one), position[2] the game kinds played (0: the usual three)) */
 		cmd->position[0] = 0.0f;
 		cmd->position[1] = -1.0f;
 		cmd->position[2] = 0.0f;
-		bad = n < 1 || !whole_number(cmd->word[0], 0, 118, &cmd->number);
+		bad = n < 1 || !whole_number(cmd->word[0], 0, 119, &cmd->number);
 		if (!bad && n >= 2 && !same_text(cmd->word[1], "page") && !same_text(cmd->word[1], "counted") &&
 			!same_text(cmd->word[1], "kinds") && !same_text(cmd->word[1], "ring"))
 		{

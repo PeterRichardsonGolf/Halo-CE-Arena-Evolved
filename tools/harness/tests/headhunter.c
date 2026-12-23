@@ -101,6 +101,8 @@ static long told_player[8];
 static int told_count;
 static void network_chat_host_say_to_player(long player_index,char const *text)
 {if(told_count<8){told_player[told_count]=player_index;snprintf(told[told_count++],sizeof(told[0]),"%s",text);}}
+static int medals[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+static void ae_medals_skullamanjaro(long player_index){medals[player_index]++;}
 #include "under_test.inc"
 
 static void world(void)
@@ -119,7 +121,7 @@ static void world(void)
  for(int index=0;index<HALO_PORT_MAXIMUM_NETWORK_PLAYERS;index++) player_ids[index]=index;
  memset(headhunter.carried_shown,0,sizeof(headhunter.carried_shown));
  headhunter.king.player_killed_player=king_player_killed_player;king_kills=0;distributed_client=FALSE;hunting=TRUE;
- objects_deleted=0;game_time=1000;ball_definition=BALL;teams=FALSE;game_ended=FALSE;said_count=0;told_count=0;
+ objects_deleted=0;game_time=1000;ball_definition=BALL;teams=FALSE;game_ended=FALSE;said_count=0;told_count=0;memset(medals,0,sizeof(medals));
  variant.universal_variant.score_to_win=25;
 }
 
@@ -260,10 +262,12 @@ int main(int argc,char **argv)
   CHECK(*headhunter_carried(0)==0&&team_score[0]==10*HEADHUNTER_SKULL_SCORE,"each a second of King's score");
   CHECK(said_count==2&&!strcmp(said[0],"Guven scored 10 skulls (10/25)")&&
    !strcmp(said[1],"Guven earned a Skullamanjaro! (10 at once)"),"%d: %s / %s",said_count,said[0],said[1]);
+  CHECK(medals[0]==1,"ten at once is a medal");
   CHECK(!game_ended,"short of the score to win");
   said_count=0;*headhunter_carried(0)=9;
   headhunter_deliver_skulls(0);
   CHECK(said_count==1&&!strcmp(said[0],"Guven scored 9 skulls (19/25)"),"no Skullamanjaro for nine: %s",said[0]);
+  CHECK(medals[0]==1,"nine is no medal");
   said_count=0;*headhunter_carried(0)=6;
   headhunter_deliver_skulls(0);
   CHECK(game_ended,"the score to win ends the game");

@@ -159,7 +159,8 @@ boolean ae_headhunter_notice(char const *text, short *hearers)
 
 		if (!TEST_FLAG(before, local))
 			continue;
-		if (line == AE_HH_LINE_START)
+		/* (a move too: the strip is away while its player is dead, and has the hills' next move when it is back) */
+		if (line == AE_HH_LINE_START || line == AE_HH_LINE_MOVED)
 			said = ae_hud_style_strip();
 		else if (player_index != NONE && player_index != local_player_get_player_index(local))
 			said = (boolean)(TEST_FLAG(feed, local) != 0);

@@ -369,10 +369,10 @@ static void ce_art_test(void)
 	CHECK(ae_medal_ce_art_name_from_key(NULL, name, sizeof(name)) == 0 && name[0] == 0);
 	CHECK(ae_medal_ce_art_name_from_key("medal_double_kill", name, 10) == 0 && name[0] == 0);
 	CHECK(ae_medal_ce_art_name_from_key("medal_double_kill", NULL, 40) == 0 && ae_medal_ce_art_name_from_key("medal_double_kill", name, 0) == 0);
-	/* the 35 of the 118 that are Content Evolved's: no more, no fewer, every pair's multiplayer key is a medal of the game */
+	/* the 35 of the 119 that are Content Evolved's: no more, no fewer, every pair's multiplayer key is a medal of the game */
 	for (index = 0; index < sizeof(all_keys) / sizeof(all_keys[0]); index++)
 		hits += ae_medal_ce_art_name_from_key(all_keys[index], name, sizeof(name)) > 0;
-	CHECK(sizeof(all_keys) / sizeof(all_keys[0]) == 118);
+	CHECK(sizeof(all_keys) / sizeof(all_keys[0]) == 119);
 	CHECK(hits == 35 && ae_medal_ce_art_pair_count() == 35);
 	for (pair = 0; pair < ae_medal_ce_art_pair_count(); pair++)
 	{

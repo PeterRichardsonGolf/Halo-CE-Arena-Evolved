@@ -1781,6 +1781,7 @@ static void chat_add_notice(
 {
 	short ae_hearers = chat_local_players(); /* AE hook */
 	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
+	if (ae_killfeed_medal_notice(text, &ae_hearers)) { error(_error_log, "chat notice (a medal): %s", text); return; } /* AE hook */
 	struct chat_line *line = chat_new_line(text);
 
 	line->color = _chat_color_notice;

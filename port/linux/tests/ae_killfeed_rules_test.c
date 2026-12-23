@@ -394,6 +394,13 @@ static void message_test(void)
 	MEDALS are off, as one with them on never has the line, ae_announcer_replaces) */
 	CHECK(ae_kf_message_is_medal_line(15) && ae_kf_message_is_medal_line(16) && ae_kf_message_is_medal_line(17));
 	CHECK(!ae_kf_message_is_medal_line(8) && !ae_kf_message_is_medal_line(13) && !ae_kf_message_is_medal_line(20));
+	/* the host's chat lines for the same, and what only looks like one */
+	CHECK(ae_kf_text_is_medal_line("haloae.com got a Double Kill!") && ae_kf_text_is_medal_line("A got a Triple Kill!"));
+	CHECK(ae_kf_text_is_medal_line("fifteen letters got a Killtacular!") && ae_kf_text_is_medal_line("Two Words is Running Riot!"));
+	CHECK(ae_kf_text_is_medal_line("Chips is on a Killing Spree!"));
+	CHECK(!ae_kf_text_is_medal_line(" got a Double Kill!") && !ae_kf_text_is_medal_line("Chips got a Double Kill! Nice"));
+	CHECK(!ae_kf_text_is_medal_line("Server rules: nobody got a Double Kill!") && !ae_kf_text_is_medal_line(""));
+	CHECK(!ae_kf_text_is_medal_line("Chips joined the game") && !ae_kf_text_is_medal_line(NULL));
 }
 
 static void pickup_text_test(void)

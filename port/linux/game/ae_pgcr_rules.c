@@ -334,11 +334,12 @@ static unsigned long get32(unsigned char const *in)
 /* version, slot, best spree (2), multikills (2), headshots (2), killed most + count, killed by + count, weapons (count,
 then tag 4 and kills 2 each; at most 3 up to version 2, 6 in version 3), medals (count, then id and count each), versus
 (count, then slot, killed, killed by each; version 2), then (version 3) damage dealt and taken (4 each), melee, power, grenade,
-assassinations, splatters, sticks (2 each), kills as the carrier (2), carrier seconds (2), plants, defuses (1 each). A version
+assassinations, splatters, sticks (2 each), kills as the carrier (2), carrier seconds (2), plants, defuses (1 each), then the later medals, if
+any (count, then id and count each: AE_PGCR_WIRE_FIRST_MEDALS and up, which are not in the first list). A version
 1 form ends after the medals, a version 2 form after the versus */
 int ae_pgcr_encode_version(struct ae_pgcr_summary const *summary, unsigned char *out, int size, int version)
 {
-	int at = 0, index, weapons = summary->weapon_count;
+	int at = 0, index, weapons = summary->weapon_count, medals_at, later;
 
 	if (!summary->valid || size < AE_PGCR_WIRE_MAXIMUM || version < 1 || version > AE_PGCR_WIRE_VERSION)
 		return 0;
@@ -359,9 +360,13 @@ int ae_pgcr_encode_version(struct ae_pgcr_summary const *summary, unsigned char 
 		put32(out + at, (unsigned long)summary->weapons[index].tag); at += 4;
 		put16(out + at, summary->weapons[index].kills); at += 2;
 	}
-	out[at++] = (unsigned char)summary->medal_count;
+	medals_at = at++;
+	out[medals_at] = 0;
 	for (index = 0; index < summary->medal_count; index++)
 	{
+		if (summary->medals[index].id >= AE_PGCR_WIRE_FIRST_MEDALS)
+			continue;
+		out[medals_at]++;
 		out[at++] = summary->medals[index].id;
 		out[at++] = summary->medals[index].count;
 	}
@@ -388,6 +393,17 @@ int ae_pgcr_encode_version(struct ae_pgcr_summary const *summary, unsigned char 
 	put16(out + at, summary->flag_carrier_seconds); at += 2;
 	out[at++] = summary->bomb_plants;
 	out[at++] = summary->bomb_defuses;
+	/* (the fullest summary has no room for the last of them: it goes without) */
+	for (index = 0, later = 0, medals_at = at; index < summary->medal_count; index++)
+	{
+		if (summary->medals[index].id < AE_PGCR_WIRE_FIRST_MEDALS || at + (later ? 2 : 3) > AE_PGCR_WIRE_MAXIMUM)
+			continue;
+		if (!later)
+			at++;
+		out[at++] = summary->medals[index].id;
+		out[at++] = summary->medals[index].count;
+		out[medals_at] = (unsigned char)++later;
+	}
 	return at;
 }
 
@@ -466,6 +482,22 @@ int ae_pgcr_decode(unsigned char const *data, int length, struct ae_pgcr_summary
 		summary->bomb_plants = data[at++];
 		summary->bomb_defuses = data[at++];
 		summary->extended = 1;
+		if (length > at)
+		{
+			int later = data[at++];
+
+			if (length < at + later * 2)
+				goto bad;
+			/* (one this build does not know is left out: a newer host's) */
+			for (index = 0; index < later; index++, at += 2)
+			{
+				if (data[at] >= AE_MEDAL_COUNT || summary->medal_count >= AE_PGCR_SUMMARY_MEDALS)
+					continue;
+				summary->medals[summary->medal_count].id = data[at];
+				summary->medals[summary->medal_count].count = data[at + 1];
+				summary->medal_count++;
+			}
+		}
 	}
 	summary->valid = 1;
 	return 1;

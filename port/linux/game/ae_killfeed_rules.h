@@ -329,6 +329,9 @@ sprees (7, 9 to 12, 14 to 19) stay */
 boolean ae_kf_message_is_kill_line(long message);
 /* the game's multikill and spree lines, plain and with a score */
 boolean ae_kf_message_is_medal_line(long message);
+/* the host's chat lines for the same (network_distributed.c's distributed_multiple_kills_line, _kills_in_a_row_line): a name, then
+the line's fixed words; tools/test_ae_units.py checks that it still has them */
+boolean ae_kf_text_is_medal_line(char const *text);
 
 /* ---------- the game's pickup lines */
 

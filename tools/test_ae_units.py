@@ -1927,6 +1927,17 @@ def test_headhunters_lines_are_the_ones_its_hud_reads():
         assert line in source, line
 
 
+def test_the_hosts_multikill_lines_are_the_ones_the_medals_replace():
+    """ae_killfeed_rules.c knows network_distributed.c's multikill and spree chat lines by their words: a changed or added line
+    would show beside its medal"""
+    source = (UI / "network_distributed.c").read_text(encoding="utf-8")
+    lines = source.split("distributed_multiple_kills_line(")[1].split("static void distributed_kills_text(")[0]
+    sent = set(re.findall(r'return "%s([^"]+)";', lines))
+    rules = (UI / "ae_killfeed_rules.c").read_text(encoding="utf-8")
+    known = rules.split("boolean ae_kf_text_is_medal_line(")[1].split("};")[0]
+    assert sent and sent == set(re.findall(r'"([^"]+)"', known))
+
+
 def test_pve_menus_do_nothing_in_a_multiplayer_game():
     """(rc8) The campaign's rule screens write settings that only a campaign level (or a co-op game this PC hosts) reads: the
     engine's guards are still in place, and no screen of the family writes a setting but through the allowed list."""
