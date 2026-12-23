@@ -2591,7 +2591,7 @@ static real ae_bots_fight_threat_score(struct bots_bot *bot, struct player_datum
 
 	ae_bots_vehicle_threat_view(player, other, player_index, distance, &view);
 	/* (FOCUS FIRE: an enemy a teammate hurt lately) */
-	return ae_bots_combat_threat_score(&view) + ae_bots_combat_focus_score(view.level,
+	return ae_bots_objective_bounty(other, player_index) + ae_bots_combat_threat_score(&view) + ae_bots_combat_focus_score(view.level,
 		ae_bots_focus_ticks_since(bot, player_index), game_time_get() - bot->hurt_tick < TICKS_PER_SECOND * 2,
 		ae_bots_falls_hurt_by((long)(bot - bots_globals.bots), player_index, TICKS_PER_SECOND * 2));
 }

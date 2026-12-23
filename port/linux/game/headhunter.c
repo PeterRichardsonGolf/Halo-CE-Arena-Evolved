@@ -239,6 +239,8 @@ static long *headhunter_carried(
 	return &headhunter.carried[slot];
 }
 
+boolean headhunter_dev_carry(long player_index, long skulls) { long *carried = headhunter_enabled() && player_try_and_get(player_index) ? headhunter_carried(player_index) : NULL; if (!carried) return FALSE; *carried = skulls; headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = skulls > 0 ? game_time_get() + HEADHUNTER_CARRIED_TELL_TICKS : NONE; return TRUE; } /* AE hook */
+
 static void headhunter_forget_skull(
 	struct headhunter_skull *skull)
 {

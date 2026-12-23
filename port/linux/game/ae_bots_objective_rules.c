@@ -167,11 +167,53 @@ void ae_bots_objective_utilities(struct ae_bots_situation const *s, float utilit
 		if (s->ally_carrier >= 0.0f)
 			utility[AE_BOTS_ESCORT] = s->defender ? 0.3f : 0.55f + 0.1f * near(s->ally_carrier, 10.0f);
 		break;
+	case AE_BOTS_MODE_HEADHUNTER:
+		/* (a skull beside its way first, then the hill, whatever it meets: what it carries is lost with it) */
+		if (s->delivering && s->hill >= 0.0f)
+			utility[AE_BOTS_SKULL_DELIVER] = 0.92f;
+		if (s->skull >= 0.0f && s->skull <= ae_bots_headhunter_reach(s->delivering, s->fighting))
+		{
+			utility[AE_BOTS_SKULL_TAKE] = s->delivering ? 0.96f : 0.68f + 0.2f * near(s->skull, 10.0f) +
+				0.02f * (float)(s->skull_value < 5 ? s->skull_value : 5) - 0.1f * hurt;
+		}
+		break;
 	default:
 		break;
 	}
 	for (index = 0; index < AE_BOTS_BEHAVIOURS; index++)
 		utility[index] = clamp01(utility[index]);
+}
+
+float ae_bots_headhunter_reach(int delivering, int fighting)
+{
+	return delivering ? AE_BOTS_HEADHUNTER_REACH_DELIVERING : fighting ? AE_BOTS_HEADHUNTER_REACH_FIGHTING :
+		AE_BOTS_HEADHUNTER_REACH;
+}
+
+int ae_bots_headhunter_fill(int bot_index)
+{
+	return 2 + ((bot_index < 0 ? 0 : bot_index) * 5 + 1) % 3;
+}
+
+int ae_bots_headhunter_delivers(int delivering, int carried, int fill, int to_win, float hill_distance, float health)
+{
+	if (carried <= 0 || hill_distance < 0.0f)
+		return 0;
+	return delivering || carried >= fill || (to_win >= 0 && carried >= to_win) ||
+		hill_distance < AE_BOTS_HEADHUNTER_HILL_NEAR + AE_BOTS_HEADHUNTER_HILL_A_SKULL * (float)carried || health < 0.35f;
+}
+
+float ae_bots_headhunter_skull_score(float distance, int value)
+{
+	return distance - 2.0f * (float)(value < 5 ? value : 5);
+}
+
+float ae_bots_headhunter_bounty(int carried, float hill_distance)
+{
+	if (carried <= 0)
+		return 0.0f;
+	return 6.0f + 2.0f * (float)(carried < 10 ? carried : 10) +
+		(hill_distance >= 0.0f && hill_distance < 10.0f ? 10.0f : 0.0f);
 }
 
 int ae_bots_objective_pick(float const utility[AE_BOTS_BEHAVIOURS], int current, long held_ticks,
@@ -228,6 +270,8 @@ int ae_bots_objective_runs_while_fighting(int behaviour, int bomb_snd)
 	case AE_BOTS_BOMB_TAKE:
 	case AE_BOTS_BOMB_CARRY:
 	case AE_BOTS_BOMB_SAVE:
+	case AE_BOTS_SKULL_TAKE:
+	case AE_BOTS_SKULL_DELIVER:
 		return 1;
 	default:
 		return 0;
@@ -423,7 +467,7 @@ char const *ae_bots_behaviour_name(int behaviour)
 	static char const *const names[AE_BOTS_BEHAVIOURS] =
 	{
 		"fight", "take", "carry", "return", "defend", "escort", "ball", "hold", "chase", "hill", "king", "hunt", "flee",
-		"race", "bomb", "plant", "guard", "save",
+		"race", "bomb", "plant", "guard", "save", "skull", "deliver",
 	};
 
 	return behaviour >= 0 && behaviour < AE_BOTS_BEHAVIOURS ? names[behaviour] : "?";
@@ -433,7 +477,7 @@ char const *ae_bots_mode_name(int mode)
 {
 	static char const *const names[AE_BOTS_MODES] =
 	{
-		"slayer", "ctf", "oddball", "reverse tag", "juggernaut", "king", "race", "bomb",
+		"slayer", "ctf", "oddball", "reverse tag", "juggernaut", "king", "race", "bomb", "headhunter",
 	};
 
 	return mode >= 0 && mode < AE_BOTS_MODES ? names[mode] : "?";

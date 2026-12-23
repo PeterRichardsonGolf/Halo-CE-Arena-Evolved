@@ -16,6 +16,7 @@ and the debug keyboard that the game's console reads.
 #include "ae_mcc.h" /* AE hook */
 #include "ae_gamepads.h" /* AE hook */
 #include "ae_ds5.h" /* AE hook */
+#include "ae_steam_pad.h" /* AE hook */
 #include "ae_dynamic_resolution_gl.h" /* AE hook */
 #include "ae_frame_pacer_gl.h" /* AE hook */
 #include "ae_swap_interval.h" /* AE hook */
@@ -3754,6 +3755,7 @@ void platform_pump_events(void)
 #endif
 	pthread_mutex_unlock(&input_lock);
 	ae_ds5_frame(); /* AE hook */
+	ae_steam_pad_frame(input_state.focused != FALSE); /* AE hook */
 	looked_at_clipboard = TRUE;
 	platform_invite_clipboard(look_at_clipboard);
 }

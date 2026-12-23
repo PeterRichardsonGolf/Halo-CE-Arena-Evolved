@@ -32,6 +32,7 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               times kills in all (2 when not given). A new game clears it
 	end round|game
 	score red|blue|me <0-9999>
+	carry_skulls me|bot|<name> <0-255>  (Headhunter) the skulls you, the nearest bot or that player carries
 	time <seconds>|<m:ss>          the round time left (0 to 9999 s)
 	goto <spot> [facing <spot>] | start <n> | <x> <y> <z> [facing <degrees>]
 	                               a spot or start faces as the map sets it, or toward the other spot; in a CTF game flag_ours
@@ -601,6 +602,7 @@ enum ae_dev_cmd_id
 	AE_DEV_CMD_FORGE, /* forge start <map> | mode monitor|play | status: a Forge session on a level, the Monitor entered, what is placed */
 	AE_DEV_CMD_PAUSE, /* pause: the pause menu opened as START opens it (the menus in use), a game running */
 	AE_DEV_CMD_JOIN_CLOSED, /* join_closed [<1-4>]: a join refused as closed (code 5, a host changing maps) staged that many tries running, in the menus */
+	AE_DEV_CMD_CARRY_SKULLS, /* carry_skulls me|bot|<name> <0-255>: the skulls that player carries in Headhunter, as picked up */
 	AE_DEV_CMD_COUNT
 };
 

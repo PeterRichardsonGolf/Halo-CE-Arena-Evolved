@@ -236,6 +236,61 @@ static void build_hill(const struct ae_strip_snapshot *snapshot, enum ae_strip_c
 	}
 }
 
+/* Headhunter: the skulls carried over the strip, and the line under them: what just happened, else what to do with them and
+when the hills move. No one holds a hill there */
+static void build_headhunter(const struct ae_strip_snapshot *snapshot, enum ae_strip_color mine,
+	struct ae_strip_model *model)
+{
+	struct ae_strip_text *line = &model->context;
+	boolean one_hill = (boolean)(snapshot->hills == 1);
+	boolean delivered = (boolean)(snapshot->event == _ae_skull_event_delivered && snapshot->delivered > 0);
+	long limit = snapshot->score_to_win;
+
+	if (limit > 0)
+	{
+		model->left_pending = fill(snapshot->me.score + snapshot->carried_side_me, limit);
+		model->right_pending = fill(snapshot->other.score + snapshot->carried_side_other, limit);
+	}
+	model->bank_alpha = 1.0f;
+	if (delivered)
+	{
+		put_long(&model->bank, snapshot->delivered, mine);
+		model->bank_plus = TRUE;
+		model->bank_alpha = snapshot->event_alpha;
+	}
+	else if (snapshot->carried > 0)
+		put_long(&model->bank, snapshot->carried,
+			snapshot->carried >= AE_STRIP_SKULLAMANJARO ? mine : _ae_strip_color_white);
+	if (delivered)
+	{
+		put(line, snapshot->delivered >= AE_STRIP_SKULLAMANJARO ? L"SKULLAMANJARO" : L"DELIVERED", mine);
+		return;
+	}
+	if (snapshot->event == _ae_skull_event_moved)
+	{
+		put(line, one_hill ? L"HILL MOVED" : L"HILLS MOVED", _ae_strip_color_white);
+		model->context_news = TRUE;
+		return;
+	}
+	/* (once some are carried, what to do with them says more) */
+	if (snapshot->event == _ae_skull_event_start && snapshot->carried <= 0)
+	{
+		put(line, L"BRING SKULLS TO A HILL", _ae_strip_color_white);
+		return;
+	}
+	if (snapshot->carried > 0)
+		put(line, limit > 0 && snapshot->me.score + snapshot->carried >= limit ? L"DELIVER TO WIN" :
+			snapshot->carried >= AE_STRIP_SKULLAMANJARO ? L"DELIVER SKULLAMANJARO" : L"DELIVER", mine);
+	if (snapshot->hill_move_seconds >= 0)
+	{
+		if (line->text[0])
+			put(line, L"  ", _ae_strip_color_grey);
+		put(line, one_hill ? L"HILL MOVES IN " : L"HILLS MOVE IN ", _ae_strip_color_grey);
+		put_time(line, snapshot->hill_move_seconds, _ae_strip_color_white);
+		model->context_hot = (boolean)(snapshot->hill_move_seconds <= AE_STRIP_HILL_HOT_SECONDS);
+	}
+}
+
 /* race and rally (11.10b R2): my place as the hero, the leader (the second when I lead) by name; no bars */
 static void build_race(const struct ae_strip_snapshot *snapshot, enum ae_strip_color left,
 	struct ae_strip_model *model)
@@ -375,6 +430,7 @@ void ae_strip_model_build(const struct ae_strip_snapshot *snapshot, struct ae_st
 	text_clear(&model->context); text_clear(&model->lead); text_clear(&model->goal);
 	text_clear(&model->left_sub); text_clear(&model->right_sub);
 	text_clear(&model->left_alive); text_clear(&model->right_alive); text_clear(&model->played);
+	text_clear(&model->bank);
 
 	left = snapshot->teams ? team_color(snapshot->me.team_index) : _ae_strip_color_me;
 	right = snapshot->teams ? team_color(snapshot->other.team_index) : _ae_strip_color_white;
@@ -475,7 +531,10 @@ void ae_strip_model_build(const struct ae_strip_snapshot *snapshot, struct ae_st
 		}
 		break;
 	case _ae_strip_king:
-		build_hill(snapshot, left, right, &model->context);
+		if (snapshot->skulls)
+			build_headhunter(snapshot, left, model);
+		else
+			build_hill(snapshot, left, right, &model->context);
 		break;
 	case _ae_strip_race:
 	case _ae_strip_rally:

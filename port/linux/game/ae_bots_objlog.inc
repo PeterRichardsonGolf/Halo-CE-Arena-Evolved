@@ -88,6 +88,10 @@ static char const *ae_bots_objlog_role(long bot_index, short mode, short behavio
 		return "hunter";
 	case AE_BOTS_HILL_GO:
 		return "goer";
+	case AE_BOTS_SKULL_TAKE:
+		return "taker";
+	case AE_BOTS_SKULL_DELIVER:
+		return "carrier";
 	case AE_BOTS_JUGG_FLEE:
 		return "juggernaut";
 	case AE_BOTS_RACE_NEXT:

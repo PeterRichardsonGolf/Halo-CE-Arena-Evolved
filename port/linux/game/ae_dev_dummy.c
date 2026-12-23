@@ -149,6 +149,10 @@ int ae_dev_dummy_add(long player_index, int count, boolean here, boolean away, f
 	}
 	object_get_origin(player->unit_index, &origin);
 	unit_get_aiming_vector(player->unit_index, &aim);
+	/* (a player of this machine: the way their view faces, which a goto sets at once; in a game's first second the unit's
+	aim stays on the spawn's for a tick after a goto, and the dummies went to the side: as ahead_of, ae_dev_cmd.c) */
+	if (player->local_player_index != NONE)
+		player_control_get_facing_direction(player->local_player_index, &aim);
 	/* (every spot must have room for a player before any dummy is made: a dummy with no room at its spot stays where the
 	game spawned it, and the scene is not the one asked for) */
 	for (index = 0; index < count && !here; index++)

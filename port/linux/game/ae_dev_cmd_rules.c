@@ -119,6 +119,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "forge", "forge ai <actor> <team> [goal [seconds]] | forge route <points> | forge start <map> | forge mode monitor|play | forge status | forge place <tag path> [x y z [yaw [team]]] | forge copy <n> | forge delete <n> | forge grab <n> | forge snap off|15|45|90 | forge list | forge volume gravity|kill|damage|hurt|oneway|patrol|trigger|seal|nospawn [value [x y z]] | forge settings biped|hands red|blue|ffa <name> | forge settings fog default|clear|light|heavy|flood | forge testspawn red|blue|ffa | forge ff infantry|vehicles|vehicle|ghost|heavy|zone|pad|player [all|1-5 [1-3]] | forge ff generator|rack|drop | forge ff ammo <0-100> | forge kill ai | forge move <n> <x> <y> <z> | forge save <name> | forge load <name> | forge maps | forge camera <x> <y> <z> [yaw [pitch]] | forge shot | forge dump [all] | forge clear | forge export <name> | forge import <name> | forge send <line> | forge host <map> [variant] | forge join <a.b.c.d:port> | forge ready | forge face | forge where <n>|last|all|ai", 1 },
 	{ "pause", "pause [classic]", 1 },
 	{ "join_closed", "join_closed [<1-4>]", 1 },
+	{ "carry_skulls", "carry_skulls me|bot|<name> <0-255>", 1 },
 };
 
 static const char *const skills[] = { "recruit", "easy", "normal", "heroic", "elite", "legendary", "demon", NULL };
@@ -989,6 +990,9 @@ static void check(struct ae_dev_cmd *cmd)
 		bad = n != 1 || !whole_number(cmd->word[0], 1, 4, &cmd->number);
 		break;
 	/* (join_closed [<1-4>]: the tries the staged host refuses; none given: 4, every try and the closed words after them) */
+	case AE_DEV_CMD_CARRY_SKULLS:
+		bad = n != 2 || !whole_number(cmd->word[1], 0, 255, &cmd->number);
+		break;
 	case AE_DEV_CMD_JOIN_CLOSED:
 		bad = n > 1 || (n == 1 && !whole_number(cmd->word[0], 1, 4, &cmd->number));
 		if (!bad && n == 0)

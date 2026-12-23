@@ -40,6 +40,8 @@ enum ae_bots_mode
 	AE_BOTS_MODE_RACE,
 	/* Bomb and Grifball (game_engine_bomb.c): the neutral bomb to the enemy goal */
 	AE_BOTS_MODE_BOMB,
+	/* Headhunter (headhunter.c, on King's engine): skulls of the dead walked over, delivered by stepping into a hill */
+	AE_BOTS_MODE_HEADHUNTER,
 	AE_BOTS_MODES
 };
 
@@ -76,6 +78,9 @@ enum ae_bots_behaviour
 	AE_BOTS_BOMB_CARRY,
 	AE_BOTS_BOMB_DEFEND,
 	AE_BOTS_BOMB_SAVE,
+	/* Headhunter: onto a skull on the ground; to a hill with the skulls it carries */
+	AE_BOTS_SKULL_TAKE,
+	AE_BOTS_SKULL_DELIVER,
 	AE_BOTS_BEHAVIOURS
 };
 
@@ -129,7 +134,35 @@ struct ae_bots_situation
 	down the lane to hold */
 	int snd_role;
 	int snd_forward_point;
+	/* Headhunter: to the skull on the ground it would go for (ae_bots_headhunter_skull_score) and what that is worth; to
+	the nearest hill (hill, above); on its way there with what it carries (ae_bots_headhunter_delivers) */
+	float skull;
+	int skull_value;
+	int delivering;
 };
+
+/* HEADHUNTER. A bot fights as in Slayer and besides picks up skulls near it, banks them before it has too many to lose,
+and goes for those who carry many. */
+/* how far a skull is gone for: across the room, less in a fight, and only one beside its way while it delivers */
+#define AE_BOTS_HEADHUNTER_REACH 30.0f
+#define AE_BOTS_HEADHUNTER_REACH_FIGHTING 10.0f
+#define AE_BOTS_HEADHUNTER_REACH_DELIVERING 2.0f
+/* a hill this near is stepped into with whatever it carries, and one this much farther for each skull of it */
+#define AE_BOTS_HEADHUNTER_HILL_NEAR 12.0f
+#define AE_BOTS_HEADHUNTER_HILL_A_SKULL 5.0f
+/* a skull not reached in this long is left be */
+#define AE_BOTS_HEADHUNTER_SKULL_TICKS 360
+float ae_bots_headhunter_reach(int delivering, int fighting);
+/* the skulls a bot carries before it delivers them however far: 2 to 4, its own */
+int ae_bots_headhunter_fill(int bot_index);
+/* whether it is to deliver now: its fill, enough to win (to_win negative: no score to win), a hill near (negative: none
+in play, never), badly hurt; once on its way, until it carries none */
+int ae_bots_headhunter_delivers(int delivering, int carried, int fill, int to_win, float hill_distance, float health);
+/* a skull's score, the lowest gone for first: the nearer and the more it is worth, the sooner */
+float ae_bots_headhunter_skull_score(float distance, int value);
+/* what a carrier's skulls add to it as a target (world units nearer, as bots_target_score counts), most of all as it
+comes to a hill (hill_distance negative: none) */
+float ae_bots_headhunter_bounty(int carried, float hill_distance);
 
 /* each behaviour's utility, 0 to 1 (0: not open to it now) */
 void ae_bots_objective_utilities(struct ae_bots_situation const *situation, float utility[AE_BOTS_BEHAVIOURS]);

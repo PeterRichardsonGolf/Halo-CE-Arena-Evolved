@@ -929,6 +929,9 @@ UNITS = {
     "ae_hud_hires_test.c": ([UI / "ae_hud_hires.c"], [], []),
     # (the score strip's model: what it says in every mode, its colours and bars; under the sanitizers, as the
     # names are players')
+    # (Headhunter's HUD: the host's lines read back, the strip's events; under the sanitizers: the lines come off the wire)
+    "ae_headhunter_rules_test.c": ([UI / "ae_headhunter_rules.c"], ["-fsanitize=address,undefined",
+                                                                     "-fno-sanitize-recover=all"], []),
     "ae_strip_model_test.c": ([UI / "ae_strip_model.c"], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"],
                               []),
     # (the objective log's format: levels, mode words, every event's keys pinned, the line builder)
@@ -1913,6 +1916,15 @@ def test_layout_stacking_check_sees_two_weapons_close_together():
     close = two + [{"index": 2, "kind": "weapon", "x": 1, "y": 0, "z": 0, "games": "all"}]
     assert stacking.stacked(["comp", "remove item 2", "end comp"], close) == []
     assert stacking.stacked(["remove item 1", "comp", "remove item 2", "end comp"], close)[0][:2] == ("map item 0", "map item 2")
+
+
+def test_headhunters_lines_are_the_ones_its_hud_reads():
+    """ae_headhunter_rules.c reads headhunter.c's chat lines back: a changed line would show twice, or never leave the chat"""
+    source = (UI / "headhunter.c").read_text()
+    for line in ('"You have 1 skull" : "You have %ld skulls"', '"%s scored %ld skull%s%s (%s)"', '" for %s"', '"%ld/%ld"',
+                 '"%s earned a Skullamanjaro! (%ld at once)"', '"Destination moved!"',
+                 '"Headhunter: bring the skulls of the dead to a hill"'):
+        assert line in source, line
 
 
 def test_pve_menus_do_nothing_in_a_multiplayer_game():

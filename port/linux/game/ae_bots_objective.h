@@ -38,6 +38,8 @@ boolean ae_bots_engine_played(long game_engine_index);
 
 #define AE_BOTS_OBJECTIVE_MAXIMUM_BALLS 16
 #define AE_BOTS_OBJECTIVE_MAXIMUM_RACE_FLAGS 32
+#define AE_BOTS_OBJECTIVE_MAXIMUM_SKULLS 64
+#define AE_BOTS_OBJECTIVE_MAXIMUM_HILLS 8
 
 struct ae_bots_objective_flag
 {
@@ -66,6 +68,13 @@ struct ae_bots_objective_snapshot
 	/* king: the hill (its centre on the ground, as the HUD's marker has it) */
 	boolean hill;
 	real_point3d hill_centre;
+	/* Headhunter: the skulls on the ground (their objects, what each is worth) and the hills in play, each its middle on
+	the ground (hill, above, stays FALSE: no hill is held) */
+	long skull_count;
+	long skull_objects[AE_BOTS_OBJECTIVE_MAXIMUM_SKULLS];
+	long skull_values[AE_BOTS_OBJECTIVE_MAXIMUM_SKULLS];
+	long headhunter_hill_count;
+	real_point3d headhunter_hills[AE_BOTS_OBJECTIVE_MAXIMUM_HILLS];
 	/* race: the track's flags (their order index, the netgame flag's team index) */
 	long race_flag_count;
 	long race_flag_orders[AE_BOTS_OBJECTIVE_MAXIMUM_RACE_FLAGS];
@@ -91,6 +100,9 @@ struct ae_bots_objective_snapshot const *ae_bots_objective_snapshot(void);
 
 /* whether the player holds the objective (the enemy flag, a ball, is "it" or the juggernaut, the bomb) */
 boolean ae_bots_objective_player_carries(struct ae_bots_objective_snapshot const *snapshot, long player_index);
+/* Headhunter: the nearest hill in play to a point and how far (negative: none) */
+real ae_bots_objective_headhunter_hill(struct ae_bots_objective_snapshot const *snapshot, real_point3d const *point,
+	real_point3d *hill);
 /* whether the player is in the hill (king) */
 boolean ae_bots_objective_player_in_hill(long player_index);
 /* race: whether the player may touch the flag of that order index next */
@@ -105,6 +117,8 @@ and its role; and the map data a role lacked */
 enum { AE_BOTS_SND_EVENT_NO_GOAL, AE_BOTS_SND_EVENT_NO_SPOT, AE_BOTS_SND_EVENT_LANE_MADE, AE_BOTS_SND_EVENT_LANE_FAILED };
 void ae_bots_objective_snd_note(boolean attacking, int zone, int role, boolean role_changed);
 void ae_bots_objective_snd_event(int kind);
+/* Headhunter: a bot's walk to a skull ended: taken after that many ticks, or given up (negative) */
+void ae_bots_objective_skull_note(long ticks);
 /* a carrier deliberately gave up its objective for a gun, or reclaimed that same objective */
 void ae_bots_objective_fight_drop_note(long bot_index, boolean picked_up);
 

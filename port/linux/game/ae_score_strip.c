@@ -25,6 +25,7 @@ second.
 
 #include "cseries/cseries.h"
 #include "math/real_math.h"
+#include "bitmaps/bitmap_color_conversion.h"
 #include "cutscene/cinematics.h"
 #include "game/game_engine.h"
 #include "game/players.h"
@@ -45,9 +46,13 @@ second.
 #include "ae_strip_engine.h"
 #include "ae_strip_layout.h"
 #include "ae_strip_model.h"
+#include "ae_waypoint_icons.h"
+#include "ae_waypoint_ink.h"
 
 unsigned long system_milliseconds(void);
 void platform_video_drawable_size(int *width, int *height);
+/* hud_item_timers.c's (an AE hook): one of ae_waypoint_glyphs.c's pictures */
+struct bitmap_data const *hud_item_timers_ae_glyph(short glyph);
 /* hud_item_timers.c's (an AE hook): the corner clock's place from the motion sensor's and the meters' (HUD units) */
 void hud_item_timers_ae_place(short *inset, long *baseline);
 
@@ -91,6 +96,14 @@ static struct strip_view
 	unsigned long clock_tick;
 	boolean defusing;           /* (Bomb) the attackers' "BOMB DEFUSING" last drawn */
 	unsigned long defusing_pop;
+	/* Headhunter: the bank's count last drawn and when it rose, the line's news and since when, the hills' last seconds */
+	long bank_count;
+	boolean bank_plus;
+	unsigned long bank_pop;
+	boolean news;
+	unsigned long news_since;
+	long hill_second;
+	unsigned long hill_tick;
 } views[MAXIMUM_LOCAL_PLAYERS];
 
 static boolean valid_view(short local_player_index)
@@ -397,9 +410,36 @@ static void outline4(real const points[4][2], real k, real alpha)
 		ae_hud_line(points[i][0], points[i][1], points[(i + 1) % 4][0], points[(i + 1) % 4][1], 1.6f * k, &color);
 }
 
+/* a part of a bar as stripes in the bar's own lean, over a thin wash of its colour: what is carried, not scored yet */
+static void draw_hatch(struct ae_strip_box const *box, boolean left, real from, real to, real k, enum ae_strip_color role,
+	struct ae_strip_rgb const *me, real alpha)
+{
+	real lean = AE_STRIP_LEAN * box->h * (left ? 1.0f : -1.0f);
+	real x0 = left ? box->x + box->w * from : box->x + box->w * (1.0f - to);
+	real x1 = left ? box->x + box->w * to : box->x + box->w * (1.0f - from);
+	real_argb_color color;
+	real points[4][2];
+	real x;
+
+	points[0][1] = points[1][1] = box->y;
+	points[2][1] = points[3][1] = box->y + box->h;
+	points[0][0] = x0 + lean; points[1][0] = x1 + lean; points[2][0] = x1; points[3][0] = x0;
+	role_color(role, me, AE_STRIP_HATCH_ALPHA * alpha, &color);
+	ae_hud_fill_quad_color(points, &color);
+	role_color(role, me, 0.95f * alpha, &color);
+	for (x = x0 + 1.5f * k; x < x1 - 0.8f * k; x += AE_STRIP_HATCH_PITCH * k)
+	{
+		real end = MIN(x1, x + AE_STRIP_HATCH_WIDTH * k);
+
+		points[0][0] = x + lean; points[1][0] = end + lean; points[2][0] = end; points[3][0] = x;
+		ae_hud_fill_quad_color(points, &color);
+	}
+}
+
 /* a bar (11.3): the lean parallelogram over the box's bottom span ('/' left, '\' right), the dark track, the
-side's fill from the outer end toward the clock, 5 cells, the outline; the fill's edge flashing white */
-static void draw_bar(struct ae_strip_box const *box, boolean left, real fill, real k, enum ae_strip_color role,
+side's fill from the outer end toward the clock, the hatch from there to `pending` (Headhunter: what the skulls carried would
+add), 5 cells, the outline; the fill's edge flashing white */
+static void draw_bar(struct ae_strip_box const *box, boolean left, real fill, real pending, real k, enum ae_strip_color role,
 	struct ae_strip_rgb const *me, real alpha, boolean flash)
 {
 	real lean = AE_STRIP_LEAN * box->h * (left ? 1.0f : -1.0f);
@@ -433,6 +473,8 @@ static void draw_bar(struct ae_strip_box const *box, boolean left, real fill, re
 			ae_hud_line(inner + lean, top - 2.0f * k, inner, bottom + 2.0f * k, 3.0f * k, &color);
 		}
 	}
+	if (pending > fill)
+		draw_hatch(box, left, fill, pending > 1.0f ? 1.0f : pending, k, role, me, alpha);
 	set_rgb(dark_rgb, 0.59f * alpha, &color);
 	for (cell = 1; cell < 5; cell++)
 	{
@@ -749,6 +791,111 @@ static void draw_bomb_bar(short view, struct ae_strip_geometry const *geometry, 
 		&color, TRUE);
 }
 
+static pixel32 premultiplied(real_argb_color const *ink, real alpha)
+{
+	real_argb_color color;
+
+	color.alpha = ink->alpha * alpha;
+	color.red = ink->red * color.alpha;
+	color.green = ink->green * color.alpha;
+	color.blue = ink->blue * color.alpha;
+	return real_argb_color_to_pixel32(&color);
+}
+
+/* Headhunter's bank: a skull and the count carried, or a delivery's plus sign and count, over the context line; its count pops
+as it rises */
+static void draw_bank(short view, struct strip_view *state, struct ae_strip_model const *model,
+	struct ae_strip_layout const *layout, real k, struct ae_strip_rgb const *me, real alpha, boolean still, unsigned long now)
+{
+	static real_rectangle2d const whole = { 0.0f, 1.0f, 0.0f, 1.0f };
+	struct ae_strip_box const *skull = &layout->bank_skull, *digits = &layout->bank;
+	struct bitmap_data const *fill, *outline;
+	real_argb_color color, dark;
+	real scale, texel, left, top, square, cap;
+	long count = 0, i;
+
+	for (i = 0; i < AE_STRIP_TEXT_LENGTH && model->bank.text[i] >= L'0' && model->bank.text[i] <= L'9'; i++)
+		count = count * 10 + (model->bank.text[i] - L'0');
+	if (count > state->bank_count || (model->bank_plus && !state->bank_plus))
+		state->bank_pop = stamp(now);
+	state->bank_count = count;
+	state->bank_plus = model->bank_plus;
+	alpha *= model->bank_alpha;
+	if (!digits->visible || alpha <= 0.0f)
+		return;
+	/* (over the backing's middle, a third of the way down the count) */
+	ae_hud_backing_draw(view, (skull->x + digits->x + digits->w) / 2.0f, digits->y + digits->h - 11.0f * k,
+		AE_STRIP_BANK_BACKING_RX * k, AE_STRIP_BANK_BACKING_RY * k, AE_STRIP_BACKING_ALPHA * alpha);
+	scale = still ? 1.0f : pop_scale(state->bank_pop, now, 1.2f);
+	role_color(model->bank.color, me, alpha, &color);
+	fill = hud_item_timers_ae_glyph(AE_WAYPOINT_GLYPH_SKULL);
+	outline = hud_item_timers_ae_glyph(AE_WAYPOINT_GLYPH_SKULL_OUTLINE);
+	texel = skull->w / (real)AE_WAYPOINT_SKULL_WIDTH;
+	square = texel * (real)AE_WAYPOINT_GLYPH_SIZE;
+	left = (real)floor(skull->x - texel * (real)AE_WAYPOINT_SKULL_LEFT + 0.5f);
+	top = (real)floor(skull->y - texel * (real)AE_WAYPOINT_SKULL_TOP + 0.5f);
+	if (outline)
+	{
+		set_rgb(dark_rgb, 0.7f * alpha, &dark);
+		ae_waypoint_sprite_draw_pixels(outline, &whole, left, top, left + square, top + square, premultiplied(&dark, 1.0f));
+	}
+	if (fill)
+		ae_waypoint_sprite_draw_pixels(fill, &whole, left, top, left + square, top + square, premultiplied(&color, 1.0f));
+	if (layout->bank_plus.visible)
+		ae_hud_text_draw(view, layout->bank_plus.x, layout->bank_plus.y + layout->bank_plus.h, L"+", layout->bank_plus.h,
+			&color, TRUE);
+	/* (the count grows about its middle, from its foot) */
+	cap = digits->h * scale;
+	ae_hud_digits_draw(view, digits->x + (digits->w - ae_hud_digits_measure(model->bank.text, cap)) / 2.0f,
+		digits->y + digits->h, model->bank.text, cap, &color, ae_hud_tinted() ? 0.0f : AE_STRIP_GLOW_ALPHA * alpha);
+}
+
+/* the context line of Headhunter: news flashes twice, the time pulses each second of the hills' last ten */
+static void draw_skull_line(short view, struct strip_view *state, struct ae_strip_snapshot const *snapshot,
+	struct ae_strip_model const *model, struct ae_strip_box const *box, struct ae_strip_rgb const *me, real alpha,
+	boolean still, unsigned long now)
+{
+	struct ae_strip_text line = model->context, time;
+	long length = 0, start, i;
+	real px = box->h, baseline = box->y + box->h, x = box->x;
+
+	if (model->context_news && !state->news)
+		state->news_since = stamp(now);
+	state->news = model->context_news;
+	if (model->context_hot && snapshot->hill_move_seconds != state->hill_second)
+		state->hill_tick = stamp(now);
+	state->hill_second = snapshot->hill_move_seconds;
+	if (!box->visible)
+		return;
+	/* (white words: grey between the flashes) */
+	if (model->context_news && !still && now - state->news_since < 600 && !flash_on(state->news_since, now))
+		memset(line.colors, _ae_strip_color_grey, sizeof(line.colors));
+	if (!model->context_hot || still)
+	{
+		draw_runs(view, &line, x, baseline, px, me, alpha, FALSE);
+		return;
+	}
+	while (length < AE_STRIP_TEXT_LENGTH && line.text[length])
+		length++;
+	for (start = length; start > 0 && line.colors[start - 1] == line.colors[length - 1]; start--)
+		;
+	memset(&time, 0, sizeof(time));
+	for (i = start; i < length; i++)
+	{
+		time.text[i - start] = line.text[i];
+		time.colors[i - start] = line.colors[i];
+	}
+	line.text[start] = 0;
+	draw_runs(view, &line, x, baseline, px, me, alpha, FALSE);
+	x += start ? ae_hud_text_measure(line.text, px) : 0.0f;
+	{
+		real big = px * pop_scale(state->hill_tick, now, 1.08f);
+
+		draw_runs(view, &time, x + (ae_hud_text_measure(time.text, px) - ae_hud_text_measure(time.text, big)) / 2.0f,
+			baseline, big, me, alpha, FALSE);
+	}
+}
+
 static void draw_strip(short view)
 {
 	struct strip_view *state = &views[view];
@@ -789,9 +936,9 @@ static void draw_strip(short view)
 		AE_STRIP_BACKING_ALPHA * alpha);
 	if (model.bars)
 	{
-		draw_bar(&layout.left_bar, TRUE, state->fill[0], k, model.left_score.color, &me, alpha,
+		draw_bar(&layout.left_bar, TRUE, state->fill[0], model.left_pending, k, model.left_score.color, &me, alpha,
 			(boolean)(state->score_pop[0] && now - state->score_pop[0] < 250));
-		draw_bar(&layout.right_bar, FALSE, state->fill[1], k, model.right_score.color, &me, alpha,
+		draw_bar(&layout.right_bar, FALSE, state->fill[1], model.right_pending, k, model.right_score.color, &me, alpha,
 			(boolean)(state->score_pop[1] && now - state->score_pop[1] < 250));
 	}
 	if (model.round_cells)
@@ -824,8 +971,16 @@ static void draw_strip(short view)
 	if (snapshot.bomb_defusing && !state->defusing)
 		state->defusing_pop = stamp(now);
 	state->defusing = snapshot.bomb_defusing;
-	draw_centred(view, &model.context, &layout.context, &me, alpha,
-		snapshot.bomb_defusing ? pop_scale(state->defusing_pop, now, 1.2f) : 1.0f);
+	if (snapshot.skulls)
+	{
+		boolean still = ae_panel_engine_reduced_motion();
+
+		draw_bank(view, state, &model, &layout, k, &me, alpha, still, now);
+		draw_skull_line(view, state, &snapshot, &model, &layout.context, &me, alpha, still, now);
+	}
+	else
+		draw_centred(view, &model.context, &layout.context, &me, alpha,
+			snapshot.bomb_defusing ? pop_scale(state->defusing_pop, now, 1.2f) : 1.0f);
 	draw_centred(view, &model.lead, &layout.lead, &me, alpha, pop_scale(state->lead_pop, now, 1.15f));
 	draw_centred(view, &model.goal, &layout.goal, &me, AE_STRIP_GOAL_ALPHA * alpha, 1.0f);
 	draw_centred(view, &model.played, &layout.played, &me, AE_STRIP_GOAL_ALPHA * alpha, 1.0f);
@@ -843,14 +998,16 @@ static void draw_strip(short view)
 	state->extent[3] = state->shared_line_y + 4.0f;
 	/* (the lines above the scores too, when shown: the context and lead line, the marker) */
 	{
-		struct ae_strip_box const *above[4];
+		struct ae_strip_box const *above[6];
 		short i;
 
 		above[0] = &layout.context;
 		above[1] = &layout.lead;
 		above[2] = &layout.marker;
 		above[3] = &layout.played;
-		for (i = 0; i < 4; i++)
+		above[4] = &layout.bank_skull;
+		above[5] = &layout.bank;
+		for (i = 0; i < 6; i++)
 			if (above[i]->visible && above[i]->w > 0.0f && above[i]->h > 0.0f)
 			{
 				state->extent[0] = MIN(state->extent[0], above[i]->x);

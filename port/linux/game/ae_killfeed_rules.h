@@ -54,6 +54,7 @@ HUD AREA puts the sensor at: its tick this far right of the column's left edge (
 #define AE_KF_ICON_WIDTH 72.0f
 #define AE_KF_ICON_HEIGHT 24.0f
 #define AE_KF_MARK_SIZE 18.0f
+#define AE_KF_SKULL_HEIGHT 17.0f
 #define AE_KF_GAP 8.0f
 #define AE_KF_INSET 12.0f
 #define AE_KF_PLATE_RADIUS 5.0f
@@ -120,6 +121,8 @@ enum ae_kf_weapon
 	AE_KF_WEAPON_ZONE,
 	/* (0.7.6: a revive: "<reviver> REVIVED <player>") */
 	AE_KF_WEAPON_REVIVE,
+	/* (Headhunter: a delivery: "<player> [skull] +4", in split screen "<player> DELIVERED 4") */
+	AE_KF_WEAPON_DELIVERY,
 	AE_KF_WEAPON_COUNT,
 	/* a weapon of the cache's registry that has no enumerator of its own (ids 15 and up): this plus its id. Its word and
 	whether it has a picture are the registry's feed columns (ae_weapon_registry.h) */
@@ -184,6 +187,8 @@ struct ae_kf_row
 	short victim_team;
 	wchar_t killer_name[AE_KF_NAME];
 	wchar_t victim_name[AE_KF_NAME];
+	/* a delivery's skulls (AE_KF_WEAPON_DELIVERY: no victim) */
+	long delivered;
 };
 
 struct ae_kf_list
@@ -311,6 +316,10 @@ struct ae_kf_split
 and HEADSHOT or PERFECT in grey, or in ice on a line of the player's own. A kill is "Killer WEAPON Victim" (the mark's word after
 the weapon), a suicide "Victim SUICIDE", an environment death "WORD Victim". Returns the length written, 0 when size has no room */
 int ae_kf_split_line(wchar_t *out, int size, struct ae_kf_split const *line);
+
+/* a delivery row's words after the skull: "+4", "+12 SKULLAMANJARO" */
+#define AE_KF_DELIVERY_SIZE 32
+void ae_kf_delivery_text(long skulls, wchar_t out[AE_KF_DELIVERY_SIZE]);
 
 /* ---------- the game's kill lines */
 

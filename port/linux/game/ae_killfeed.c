@@ -61,6 +61,8 @@ Everything drawn is the view's pixels (x from its left, y from its top) at the H
 
 void platform_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void platform_video_drawable_size(int *width, int *height);
+/* hud_item_timers.c's (an AE hook): one of ae_waypoint_glyphs.c's pictures */
+struct bitmap_data const *hud_item_timers_ae_glyph(short glyph);
 
 #define weapon_hud_interface_definition_get(index) \
 	((struct weapon_hud_interface_definition *)tag_get('wphi', (index)))
@@ -496,6 +498,57 @@ void ae_killfeed_revive(long reviver_slot, long revived_slot)
 	}
 }
 
+short ae_killfeed_delivery(long player_index, long skulls, boolean add)
+{
+	struct player_datum const *player = player_try_and_get(player_index);
+	struct ae_kf_row row;
+	short local, has = 0;
+
+	if (!player)
+		return 0;
+	memset(&row, 0, sizeof(row));
+	row.weapon_tag = NONE;
+	row.kind = AE_KF_KIND_KILL;
+	row.weapon = AE_KF_WEAPON_DELIVERY;
+	row.killer = player_index;
+	row.killer_team = (short)player->team_index;
+	copy_name(player, row.killer_name);
+	row.victim = NONE;
+	row.delivered = skulls;
+	for (local = 0; local < MAXIMUM_LOCAL_PLAYERS; local++)
+	{
+		long viewer = local_player_get_player_index(local);
+
+		/* (their own: over their score strip) */
+		if (!wanted(local) || viewer == player_index)
+			continue;
+		SET_FLAG(has, local, TRUE);
+		if (!add)
+			continue;
+		ae_kf_list_add(&lists[local], &row, game_time_get());
+		if (ae_split_layout_hud_small())
+		{
+			struct ae_kf_split line;
+			real_argb_color name_color;
+			wchar_t text[96], delivered[AE_KF_DELIVERY_SIZE];
+
+			ae_killfeed_name_color(local, viewer, row.killer, row.killer_team, FALSE, &name_color);
+			ae_kf_delivery_text(skulls, delivered);
+			memset(&line, 0, sizeof(line));
+			line.killer = row.killer_name;
+			line.victim = delivered + 1; /* (DELIVERED 4: no sign) */
+			line.kind = row.kind;
+			line.weapon = row.weapon;
+			line.killer_rgb = to_rgb(&name_color);
+			line.victim_rgb = ae_kf_white();
+			/* (no room among the messages: the chat says it) */
+			if (!ae_kf_split_line(text, (int)NUMBEROF(text), &line) || !hud_print_feed_message(local, text, 0))
+				SET_FLAG(has, local, FALSE);
+		}
+	}
+	return has;
+}
+
 /* ---------- pictures */
 
 struct picture
@@ -620,6 +673,21 @@ static boolean skull_picture(struct picture *out)
 	if (!name || _stricmp(name, SKULL_SHEET))
 		return FALSE;
 	return sheet_picture(group_index, SKULL_SEQUENCE, out);
+}
+
+/* our own skull, by its ink */
+static boolean delivery_picture(struct picture *out)
+{
+	out->bitmap = hud_item_timers_ae_glyph(AE_WAYPOINT_GLYPH_SKULL);
+	if (!out->bitmap)
+		return FALSE;
+	out->width = AE_WAYPOINT_SKULL_WIDTH;
+	out->height = AE_WAYPOINT_SKULL_HEIGHT;
+	out->clip.x0 = (real)AE_WAYPOINT_SKULL_LEFT / (real)AE_WAYPOINT_GLYPH_SIZE;
+	out->clip.x1 = (real)(AE_WAYPOINT_SKULL_LEFT + AE_WAYPOINT_SKULL_WIDTH) / (real)AE_WAYPOINT_GLYPH_SIZE;
+	out->clip.y0 = (real)AE_WAYPOINT_SKULL_TOP / (real)AE_WAYPOINT_GLYPH_SIZE;
+	out->clip.y1 = (real)(AE_WAYPOINT_SKULL_TOP + AE_WAYPOINT_SKULL_HEIGHT) / (real)AE_WAYPOINT_GLYPH_SIZE;
+	return TRUE;
 }
 
 /* ---------- drawing */
@@ -801,6 +869,16 @@ static void draw_row(short local_player_index, struct ae_kf_row const *row, real
 		ae_panel_draw_disc(left + layout->mark_x + size / 2.0f, middle, size * 0.16f, _ae_tone_blue, 1.0f, TRUE);
 		ae_panel_draw_set_fade(1.0f);
 	}
+	if (row->weapon == AE_KF_WEAPON_DELIVERY)
+	{
+		wchar_t delivered[AE_KF_DELIVERY_SIZE];
+
+		ae_kf_delivery_text(row->delivered, delivered);
+		argb(ae_kf_white(), alpha, &color);
+		ae_hud_text_draw(local_player_index, (real)floor(left + layout->victim_x + 0.5f), (real)floor(baseline + 0.5f), delivered,
+			px, &color, TRUE);
+		return;
+	}
 	ae_killfeed_name_color(local_player_index, viewer, row->victim, row->victim_team, row->betrayal, &color);
 	color.alpha *= alpha;
 	ae_hud_text_draw(local_player_index, (real)floor(left + layout->victim_x + 0.5f), (real)floor(baseline + 0.5f), row->victim_name, px,
@@ -883,13 +961,28 @@ void ae_killfeed_draw(short local_player_index)
 		parts.has_killer = (boolean)(row->kind == AE_KF_KIND_KILL);
 		parts.killer_width = parts.has_killer ? ae_hud_text_measure(row->killer_name, px) : 0.0f;
 		parts.victim_width = ae_hud_text_measure(row->victim_name, px);
+		if (row->weapon == AE_KF_WEAPON_DELIVERY)
+		{
+			wchar_t delivered[AE_KF_DELIVERY_SIZE];
+
+			ae_kf_delivery_text(row->delivered, delivered);
+			parts.victim_width = ae_hud_text_measure(delivered, px);
+		}
 		/* (the picture, and its size fitted into the icon box) */
 		if (row->kind == AE_KF_KIND_SUICIDE)
 			have_picture = skull_picture(&picture);
+		else if (row->weapon == AE_KF_WEAPON_DELIVERY)
+			have_picture = delivery_picture(&picture);
 		else if (row->weapon_tag != NONE && !ae_kf_weapon_has_no_picture(row->weapon))
 			have_picture = weapon_picture(row->weapon_tag, &picture);
 		if (have_picture && ae_kf_icon_fit((real)picture.width, (real)picture.height, scale, &icon_width, &icon_height))
 		{
+			/* (the skull is a mark in the line, not a weapon's length: about the text's height) */
+			if (row->weapon == AE_KF_WEAPON_DELIVERY)
+			{
+				icon_width *= AE_KF_SKULL_HEIGHT / AE_KF_ICON_HEIGHT;
+				icon_height *= AE_KF_SKULL_HEIGHT / AE_KF_ICON_HEIGHT;
+			}
 			parts.icon_width = icon_width;
 		}
 		else

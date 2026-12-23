@@ -34,6 +34,7 @@ the flag's last owned time; a client's from when it saw the flag dropped).
 #include "units/units.h"
 
 #include "ae_h2_match.h"
+#include "ae_headhunter_hud.h"
 #include "headhunter.h"
 #include "ae_round.h"
 #include "ae_variant_ext.h"
@@ -428,6 +429,8 @@ static void read_king(long me_index, struct player_datum const *me, struct game_
 
 		out->hill_move_seconds = ticks <= 0 ? 0 : (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
 	}
+	if (out->skulls)
+		ae_headhunter_hud_snapshot(me_index, out->teams ? NONE : other_ffa_player(me_index), out);
 }
 
 /* race and rally: my place, my lap (or points), the leader's (the second's when I lead) */
@@ -891,6 +894,7 @@ void ae_strip_engine_debug_log(void)
 
 	/* (the AE panels' test controls, in the game's tick: seating a player draws the game's random numbers) */
 	ae_panel_engine_debug_tick();
+	ae_headhunter_hud_step();
 
 	/* (a client's dropped-flag times, whether or not a strip is drawn: a flag dropped while every local player is
 	dead or watching starts its countdown when it drops, not when a strip first sees it) */
@@ -954,5 +958,10 @@ void ae_strip_engine_debug_log(void)
 			clock_box[1], clock_box[2], clock_box[3], score_box[0], score_box[1], score_box[2], score_box[3], (int)list,
 			list_foot, list_left, drawn ? ae_score_strip_last_line(local) : 0.0f, (int)!ae_power_list_hides_clock(local),
 			ascii(&model.played, played, sizeof(played)), played_box[0], played_box[1], played_box[2], played_box[3]);
+		if (snapshot.skulls)
+			platform_log("score strip: tick %d view %d skulls carried=%ld sides=%ld/%ld bank=\"%s%s\" pending=%.2f/%.2f",
+				(int)now, (int)local, snapshot.carried, snapshot.carried_side_me, snapshot.carried_side_other,
+				model.bank_plus ? "+" : "", ascii(&model.bank, played, sizeof(played)), model.left_pending,
+				model.right_pending);
 	}
 }

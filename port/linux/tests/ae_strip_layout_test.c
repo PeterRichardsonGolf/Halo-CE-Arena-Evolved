@@ -473,8 +473,56 @@ static void test_time_played_over_the_clock(void)
 		}
 }
 
+/* Headhunter's bank: over the context line at every scale, clear of the marker and the time played, centred, in the extents */
+static void test_headhunter_bank(void)
+{
+	static const real scales[] = { 0.75f, 0.85f, 1.0f, 2.0f };
+	int i, played, plus;
+
+	for (i = 0; i < 4; i++)
+		for (played = 0; played < 2; played++)
+			for (plus = 0; plus < 2; plus++)
+			{
+				struct ae_strip_snapshot s; struct ae_strip_model m; struct ae_strip_layout l;
+				real k = scales[i], middle;
+				struct ae_strip_geometry g = { 0, 0, 1920, 1080, k, 998.0f, 6000.0f, 960.0f };
+
+				memset(&s, 0, sizeof(s));
+				s.mode = _ae_strip_king; s.skulls = TRUE; s.score_to_win = 25; s.me.score = 8; s.other.score = 17;
+				s.me.team_index = s.other.team_index = -1; s.clock_seconds = 102; s.hills = 2; s.hill_move_seconds = 38;
+				s.carried = s.carried_side_me = 12; s.played_shown = (boolean)played; s.played_seconds = 200;
+				s.event = plus ? _ae_skull_event_delivered : _ae_skull_event_none; s.delivered = 12; s.event_alpha = 1.0f;
+				lay(&s, &g, &m, &l);
+				AE_CHECK(l.bank.visible && l.bank_skull.visible && l.context.visible && l.bank_plus.visible == plus);
+				AE_CHECK(NEAR(bottom(&l.bank), bottom(&l.context) - AE_STRIP_TEXT_CAP * l.context.h - AE_STRIP_BANK_RISE * k));
+				AE_CHECK(NEAR(l.bank.h, 36.0f * k));
+				AE_CHECK(bottom(&l.bank_skull) < bottom(&l.context) - AE_STRIP_TEXT_CAP * l.context.h);
+				AE_CHECK(bottom(&l.bank_skull) < l.marker.y);
+				if (played)
+					AE_CHECK(bottom(&l.context) < played_ink_top(&l));
+				middle = (l.bank_skull.x + right(&l.bank)) / 2.0f;
+				AE_CHECK(fabsf(middle - 960.0f) < 0.05f);
+				AE_CHECK(right(&l.bank_skull) < (plus ? l.bank_plus.x : l.bank.x));
+				if (plus)
+					AE_CHECK(right(&l.bank_plus) <= l.bank.x + 0.01f);
+				AE_CHECK(l.left_end_x <= l.bank_skull.x && l.right_end_x >= right(&l.bank));
+				/* the reticle's foot in a 1080 view, and a quarter view's own */
+				if (k <= 1.0f)
+					AE_CHECK(l.bank_skull.y > 998.0f - 170.0f * k);
+			}
+	{
+		struct ae_strip_snapshot s; struct ae_strip_model m; struct ae_strip_layout l;
+		struct ae_strip_geometry g = { 0, 0, 1920, 1080, 1.0f, 998.0f, 1600.0f, 960.0f };
+
+		team_slayer(&s);
+		lay(&s, &g, &m, &l);
+		AE_CHECK(!l.bank.visible && !l.bank_skull.visible && !l.bank_plus.visible);
+	}
+}
+
 int main(void)
 {
+	test_headhunter_bank();
 	test_me_color();
 	test_1p_team_slayer_on_shared_line();
 	test_4p_gap_shrinks_bars_then_scales();

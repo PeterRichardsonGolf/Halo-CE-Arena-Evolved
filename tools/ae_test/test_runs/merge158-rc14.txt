@@ -31,8 +31,6 @@ title Headhunter: skulls and the hills
 fresh
 # (hill 0, the first one, is round 67 -120; a kill on a hill drops no skull, so the bot stands short of it)
 setup goto 78 -119.7 1 facing 180
-# (twice: after one goto alone the bot was put beside the player, not ahead)
-setup goto 78 -119.7 1 facing 180
 setup dummy 1 4
 check Kill the bot ahead, walk over its skull: chat counts it
 check The score strip counts skulls: 0 TO 25, not a time
@@ -46,7 +44,6 @@ test medals-feed
 title Medals, kill feed and marks
 fresh
 # (open ground: a random start may have no room for the three)
-setup goto 78 -119.7 1 facing 180
 setup goto 78 -119.7 1 facing 180
 setup give pistol
 setup dummy 3 6

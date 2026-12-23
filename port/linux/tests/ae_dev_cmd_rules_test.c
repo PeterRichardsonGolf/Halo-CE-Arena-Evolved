@@ -423,6 +423,9 @@ static void rest_tests(void)
 	/* pause: no words */
 	CHECK(ok("pause", 1) && cmd.id == AE_DEV_CMD_PAUSE && cmd.words == 0 && ok("pause classic", 1) && cmd.words == 1 &&
 		!ok("pause now", 1) && !ok("pause classic x", 1));
+	/* carry_skulls <who> <n> */
+	CHECK(ok("carry_skulls me 9", 1) && cmd.id == AE_DEV_CMD_CARRY_SKULLS && cmd.number == 9 && ok("carry_skulls bot 0", 1));
+	CHECK(!ok("carry_skulls me", 1) && !ok("carry_skulls 9", 1) && !ok("carry_skulls me 256", 1) && !ok("carry_skulls me -1", 1));
 	/* join_closed [<1-4>]: the staged host refuses that many tries (none given: 4) */
 	CHECK(ok("join_closed", 1) && cmd.id == AE_DEV_CMD_JOIN_CLOSED && cmd.number == 4);
 	CHECK(ok("join_closed 2", 1) && cmd.number == 2 && !ok("join_closed 0", 1) && !ok("join_closed 5", 1) && !ok("join_closed 2 3", 1));

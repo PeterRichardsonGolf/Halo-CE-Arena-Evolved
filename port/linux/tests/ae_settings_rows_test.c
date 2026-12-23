@@ -409,7 +409,7 @@ int main(void)
 	}
 
 	/* VIDEO (rows.md: 33 with everything shown since 0.9.2 (DYNAMIC BLOOD), 32 since 0.9.0 (LOW LATENCY), 31 since 0.7.5 (PARTICLE LIMIT, DYNAMIC LIGHT LIMIT, REVERSED DEPTH, SHADER CACHE, STRUCTURE CULLING), the two LOADING SCREEN rows with them since 0.7.0): WINDOW SIZE in RESOLUTION's place when WINDOWED, POSITION with
-	PERFORMANCE on, the HDR rows with HDR on, HDR DISPLAY on an HDR display only */
+	PERFORMANCE on, no HDR row (hidden) */
 	{
 		struct ae_settings_facts hdr = { 0, 0, value, NULL, 1, 0, 0, 0, 0, 0, 0 };
 		struct ae_settings_row const *resolution = ae_settings_row(ae_settings_row_of("display.resolution"));
@@ -435,13 +435,16 @@ int main(void)
 		CHECK(ae_settings_row_of("display.full_model_detail") >= 0 &&
 			ae_settings_row(ae_settings_row_of("display.full_model_detail"))->group == AE_SETTINGS_VIDEO &&
 			ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.full_model_detail"))) == 2);
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 30); /* (rc12: FORCE HIGHEST MODEL DETAIL) */
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29); /* (rc12: FORCE HIGHEST MODEL DETAIL) */
 		CHECK(has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && !has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
 		set("display.mode", "windowed");
 		set("display.performance", "fps");
 		set("display.hdr", "true");
 		CHECK(!has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 32 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 33);
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 29);
+		/* (the HDR rows are hidden, with HDR on in config.toml and on an HDR display too) */
+		CHECK(!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR") && !has_label(AE_SETTINGS_VIDEO, &hdr, "HDR DISPLAY") &&
+			!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR BRIGHTNESS") && !has_label(AE_SETTINGS_VIDEO, &hdr, "TONE MAPPING"));
 		set("display.mode", "fullscreen");
 		CHECK(ae_settings_value_count(resolution) == 0);
 		CHECK(ae_settings_set_values("display.resolution", texts, values, 2) && ae_settings_value_count(resolution) == 2);

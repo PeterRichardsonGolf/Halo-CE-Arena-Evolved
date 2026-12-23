@@ -142,6 +142,7 @@ or whose line starts with it.
 #include "ae_server_playlist.h" /* AE hook */
 #include "ae_screen_server_lobby.h" /* AE hook */
 #include "ae_killfeed.h" /* AE hook */
+#include "ae_headhunter_hud.h" /* AE hook */
 #include "network_delta.h"
 #include "network_coop.h"
 #include "text_filter.h"
@@ -1778,11 +1779,13 @@ static void chat_lobby_add_line(
 static void chat_add_notice(
 	char const *text)
 {
+	short ae_hearers = chat_local_players(); /* AE hook */
+	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
 	struct chat_line *line = chat_new_line(text);
 
 	line->color = _chat_color_notice;
 	line->channel = _chat_channel_everyone;
-	line->hearers = chat_local_players();
+	line->hearers = ae_hearers; /* AE hook */
 	error(_error_log, "chat notice: %s", line->text);
 	/* port: and the fork's chat box (social_chat.c) */
 	social_chat_upstream_notice(line->text);

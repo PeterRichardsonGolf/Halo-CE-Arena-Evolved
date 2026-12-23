@@ -216,6 +216,9 @@ void ae_dev_slayer_score_set(long slot, boolean team, long score);
 void ae_dev_oddball_score_set(long slot, boolean team, long score);
 void ae_dev_ctf_score_set(long slot, boolean team, long score);
 void ae_dev_king_score_set(long slot, boolean team, long score);
+/* headhunter.c's: the skulls a player carries, set; FALSE for no such player */
+boolean headhunter_enabled(void);
+boolean headhunter_dev_carry(long player_index, long skulls);
 void ae_dev_bomb_score_set(long slot, boolean team, long score);
 /* (game_engine_oddball.c) a point of Oddball's score in its own units: a second of ball time in ticks, or 1 */
 long ae_dev_oddball_score_units(void);
@@ -2715,6 +2718,23 @@ static void command_score(struct ae_dev_cmd const *cmd, char const *line, int so
 	tell_players("DEV: the host set %s's score to %ld", cmd->word[0], cmd->number);
 }
 
+/* carry_skulls <who> <n>: what a player carries in Headhunter */
+static void command_carry_skulls(struct ae_dev_cmd const *cmd, char const *line, int source)
+{
+	boolean wait = FALSE;
+	long player_index = !strcmp(cmd->word[0], "me") ? me() : give_target(cmd->word[0], &wait);
+
+	if (!headhunter_enabled())
+		answer(source, line, FALSE, "carry_skulls: Headhunter only");
+	else if (player_index == NONE || !headhunter_dev_carry(player_index, cmd->number))
+		answer(source, line, FALSE, "carry_skulls: no player %s", cmd->word[0]);
+	else
+	{
+		answer(source, line, TRUE, "%s carries %ld", cmd->word[0], cmd->number);
+		tell_players("DEV: the host gave %s %ld skulls", cmd->word[0], cmd->number);
+	}
+}
+
 /* viewmodel: the weapon in hand's first-person placement, live (ae_view_model.h) */
 static void command_viewmodel(struct ae_dev_cmd const *cmd, char const *line, int source)
 {
@@ -4724,6 +4744,7 @@ static boolean in_tick(int id)
 	case AE_DEV_CMD_KILL:
 	case AE_DEV_CMD_END:
 	case AE_DEV_CMD_SCORE:
+	case AE_DEV_CMD_CARRY_SKULLS:
 	case AE_DEV_CMD_GOTO:
 	case AE_DEV_CMD_TIME:
 	case AE_DEV_CMD_RESET:
@@ -4791,6 +4812,9 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 		break;
 	case AE_DEV_CMD_SCORE:
 		command_score(cmd, line, source);
+		break;
+	case AE_DEV_CMD_CARRY_SKULLS:
+		command_carry_skulls(cmd, line, source);
 		break;
 	case AE_DEV_CMD_GOTO:
 		command_goto(cmd, line, source);

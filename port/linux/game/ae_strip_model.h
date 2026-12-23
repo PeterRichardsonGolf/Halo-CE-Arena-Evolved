@@ -35,6 +35,9 @@ enum ae_strip_side { _ae_strip_side_none, _ae_strip_side_me, _ae_strip_side_othe
 /* (0.3.9) rounds on Bomb with AE's rules: the viewer's side's job this round (sides swap) */
 enum ae_strip_bomb_role { _ae_bomb_role_none, _ae_bomb_role_attack, _ae_bomb_role_defend };
 
+/* Headhunter: what just happened to the viewer, over the steady line */
+enum ae_strip_skull_event { _ae_skull_event_none, _ae_skull_event_delivered, _ae_skull_event_moved, _ae_skull_event_start };
+
 #define AE_STRIP_NAME_LENGTH 16
 #define AE_STRIP_TEXT_LENGTH 48
 
@@ -89,6 +92,13 @@ struct ae_strip_snapshot {
 	int zone_clock;
 	long zone_seconds;
 	boolean no_lead;
+	/* Headhunter (skulls): what the viewer carries, and what the two sides shown carry (a team's players together); the hills
+	in play at once; what just happened, the skulls of a delivery, and the part of its fade left (1 until it goes) */
+	long carried, carried_side_me, carried_side_other;
+	long hills;
+	enum ae_strip_skull_event event;
+	long delivered;
+	real event_alpha;
 };
 struct ae_strip_text {
 	wchar_t text[AE_STRIP_TEXT_LENGTH];
@@ -115,7 +125,20 @@ struct ae_strip_model {
 	boolean flag_glyphs;
 	/* (addition) MATCH CLOCK BOTH: the time played, a small grey line over the clock ("3:12"); empty otherwise */
 	struct ae_strip_text played;
+	/* (addition) Headhunter: the bank over the context line, a skull and the count carried ("9"), or a delivery's ("+9",
+	bank_plus: the sign is drawn before the digits), at bank_alpha; empty when none is carried */
+	struct ae_strip_text bank;
+	boolean bank_plus;
+	real bank_alpha;
+	/* where each bar's hatch ends (what a delivery now would add to its fill), 0..1; no more than the fill: none */
+	real left_pending, right_pending;
+	/* the context line's last colour run is a time in its last seconds (it pulses), or the line is news (it flashes) */
+	boolean context_hot, context_news;
 };
+/* ten skulls delivered at once: a Skullamanjaro */
+#define AE_STRIP_SKULLAMANJARO 10
+/* the last seconds before the hills move */
+#define AE_STRIP_HILL_HOT_SECONDS 10
 void ae_strip_model_build(const struct ae_strip_snapshot *snapshot, struct ae_strip_model *model);
 void ae_strip_format_time(long seconds, wchar_t *out, long out_count);   /* "1:42", "12:05" */
 void ae_strip_format_place(long place, wchar_t *out, long out_count);    /* "1ST", "2ND", "3RD", "11TH" */

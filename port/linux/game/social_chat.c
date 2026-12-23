@@ -135,6 +135,7 @@ are kept in memory alone, gone with the game.
 #include "../src/server_json.h"
 #include "debug_report.h"
 #include "crash_notice.h"
+#include "ae_killfeed.h" /* AE hook */
 
 #include <stdio.h>
 #include <string.h>
@@ -3963,6 +3964,7 @@ static void social_chat_draw_in(
 	{
 		bottom = (short)(screen_height * SOCIAL_CHAT_BOTTOM_PERCENT / 100);
 		top = (short)(bottom - (rows_used + foot_rows) * line_height - 2 * SOCIAL_CHAT_PADDING);
+		if (!shown_open) { short height = (short)(bottom - top); ae_killfeed_chat_begin(0, TRUE, (real)bottom, 1.0f); bottom = ae_killfeed_chat_bottom(top, bottom); top = (short)(bottom - height); } /* AE hook */
 	}
 	if (shown_open && box)
 	{

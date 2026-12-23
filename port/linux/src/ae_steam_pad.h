@@ -51,6 +51,11 @@ void ae_steam_pad_info(struct SDL_Gamepad *gamepad, struct ae_pad_info *info);
 /* whether a Steam Controller (2026) is plugged in that Linux has not let the game open, and no pad of that kind is read
 by the game (always 0 off Linux); read again after a pad is added */
 int ae_steam_pad_no_access(void);
+/* (Linux; each frame) a Steam Controller the game reads directly also types on its own: Tab, Enter, Esc and the arrows for
+its buttons, and it moves the mouse, until something tells it not to, which not every kernel and connection lets SDL do.
+While the window has the focus those are taken from the system, so that a button does its one thing; without the focus,
+or the pad, they are the desktop's again */
+void ae_steam_pad_frame(int focused);
 /* whether any pad the game has open reports a gyroscope (a staged "no access" scene: none) */
 int ae_steam_pad_other_gyro(void);
 

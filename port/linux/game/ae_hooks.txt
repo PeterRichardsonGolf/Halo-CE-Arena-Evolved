@@ -638,8 +638,10 @@ port/linux/src/port_config.c	{ "input.trigger_strength", _config_string, "\"norm
 port/linux/src/port_config.c	{ "input.lightbar", _config_string, "\"player_color\"", "HALO_LIGHTBAR", _environment_value, /* AE hook */\n_platform_desktop,
 port/linux/src/port_config.c	{ "debug.ds5_log", _config_boolean, "false", "HALO_DEBUG_DS5_LOG", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/sdl_platform.c	#include "ae_ds5.h" /* AE hook */
+port/linux/src/sdl_platform.c	#include "ae_steam_pad.h" /* AE hook */
 port/linux/src/sdl_platform.c	ae_ds5_removed(gamepad); /* AE hook */
 port/linux/src/sdl_platform.c	ae_ds5_frame(); /* AE hook */
+port/linux/src/sdl_platform.c	ae_steam_pad_frame(input_state.focused != FALSE); /* AE hook */
 port/linux/src/xinput_sdl.c	#include "ae_ds5.h" /* AE hook */
 port/linux/src/xinput_sdl.c	ae_ds5_port(port, port_gamepad(gamepads, count, port), &feedback->Rumble.wLeftMotorSpeed, &feedback->Rumble.wRightMotorSpeed); /* AE hook */
 source/game/player_control.c	#include "ae_ds5_game.h" /* AE hook */
@@ -3619,7 +3621,16 @@ port/linux/game/chat.c	ae_screen_server_lobby_chat_box(line_height, &area.x0, &a
 port/linux/game/chat.c	#include "ae_killfeed.h" /* AE hook */
 port/linux/game/chat.c	top = (short)(ae_killfeed_chat_bottom(top, bottom) - line_count * line_height); /* AE hook */
 port/linux/game/chat.c	ae_killfeed_chat_begin(local_player_index, TRUE, anchor_y, CHAT_SCALE); /* AE hook */
+# the fork's chat box closed (its notices and new lines): out of the feed's room too, moved up whole
+port/linux/game/social_chat.c	#include "ae_killfeed.h" /* AE hook */
+port/linux/game/social_chat.c	if (!shown_open) { short height = (short)(bottom - top); ae_killfeed_chat_begin(0, TRUE, (real)bottom, 1.0f); bottom = ae_killfeed_chat_bottom(top, bottom); top = (short)(bottom - height); } /* AE hook */
 port/linux/game/network_chat.c	#include "ae_killfeed.h" /* AE hook */
+# Headhunter's lines that AE's HUD says itself (the skulls carried, a delivery, the hills' moves) are left out of the chat of the
+# views where it does (ae_headhunter_hud.c); the log keeps them
+port/linux/game/network_chat.c	#include "ae_headhunter_hud.h" /* AE hook */
+port/linux/game/network_chat.c	short ae_hearers = chat_local_players(); /* AE hook */
+port/linux/game/network_chat.c	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
+port/linux/game/network_chat.c	line->hearers = ae_hearers; /* AE hook */
 # (0.7.7) a dedicated server's own machine is local to its distributed netcode (its bots' damage was held for client reports)
 port/linux/game/network_distributed.c	if (machine_index != NONE && machine_index == network_game_client_get_local_machine_index()) return TRUE; /* AE hook */
 # (0.7.7-preview2.4.2, ae_net_flow.c) machines that share an address (two players behind one router, every player of a tunnel agent on the server): a datagram is matched to its machine by address and port (a bind datagram with the host's token says the port), a machine of another hardware id from the same address is another machine and not the old one come back (so is one whose hardware id is blank, and any from a tunnel's address: nobody is dropped for its join), and a tunnel agent's address (server.tunnel_addresses) is no one's identity: no ban, kick or per-address limit goes by it
@@ -6090,3 +6101,5 @@ source/cache/cache_files.c	if (status == 2 && server_director_map_unreadable(map
 source/cache/cache_files.c	cache_files_precache_map_end(); /* AE hook */
 source/cache/cache_files.c	else if (status == 2) /* AE hook */
 source/cache/cache_files.c	if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */
+# DEV MODE's carry_skulls command: what a player carries, set (ae_dev_cmd.c)
+port/linux/game/headhunter.c	boolean headhunter_dev_carry(long player_index, long skulls) { long *carried = headhunter_enabled() && player_try_and_get(player_index) ? headhunter_carried(player_index) : NULL; if (!carried) return FALSE; *carried = skulls; headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = skulls > 0 ? game_time_get() + HEADHUNTER_CARRIED_TELL_TICKS : NONE; return TRUE; } /* AE hook */

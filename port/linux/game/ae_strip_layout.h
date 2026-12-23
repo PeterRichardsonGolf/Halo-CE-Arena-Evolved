@@ -46,6 +46,7 @@ struct ae_strip_layout {
 	real right_end_x;                                   /* the strip's rightmost ink, for the gap check */
 	real left_end_x;
 	struct ae_strip_box played;                         /* MATCH CLOCK BOTH: the time played, over the clock */
+	struct ae_strip_box bank, bank_skull, bank_plus;    /* Headhunter: the digits, the skull (its ink), the plus sign */
 };
 
 /* the layout's constants (px at 1080p, s = 1): spec 11.5 and the mockups (mock4.py) */
@@ -93,6 +94,19 @@ struct ae_strip_layout {
 #define AE_STRIP_PLAYED_PX 13.0f          /* MATCH CLOCK BOTH's time played: the goal line's size */
 #define AE_STRIP_PLAYED_CLOCK_GAP 10.0f   /* its ink over the clock's top (8, and room for the last seconds' pulse) */
 #define AE_STRIP_PLAYED_CONTEXT_GAP 8.0f  /* the context / lead line's lowest ink over it */
+#define AE_STRIP_BANK_CAP 36.0f           /* Headhunter's bank: the count's capitals */
+#define AE_STRIP_BANK_SKULL 1.06f         /* the skull's height, x the count's */
+#define AE_STRIP_BANK_SKULL_ASPECT 1.217f  /* and its width, x its height (tools/ae_waypoint_glyphs.py's picture) */
+#define AE_STRIP_BANK_SKULL_DROP 0.03f    /* its foot under the count's baseline, x the count's height */
+#define AE_STRIP_BANK_GAP 9.0f            /* the skull from the count */
+#define AE_STRIP_BANK_RISE 11.0f          /* the count's baseline over the context line's capitals */
+#define AE_STRIP_BANK_PLUS_PX 34.0f
+#define AE_STRIP_BANK_PLUS_RISE 0.06f     /* the plus sign's baseline over the count's, x the count's height */
+#define AE_STRIP_BANK_BACKING_RX 100.0f
+#define AE_STRIP_BANK_BACKING_RY 44.0f
+#define AE_STRIP_HATCH_PITCH 5.5f         /* the bars' hatch: what is carried */
+#define AE_STRIP_HATCH_WIDTH 2.4f
+#define AE_STRIP_HATCH_ALPHA 0.30f
 #define AE_STRIP_TEXT_CAP 0.70f           /* Overpass's capital height, of its px (ae_hud_text.h AE_HUD_TEXT_CAP) */
 #define AE_STRIP_TEXT_DESCENT 0.22f       /* and its descenders' depth ("Player"'s y), of its px */
 

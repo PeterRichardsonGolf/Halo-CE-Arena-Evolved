@@ -886,15 +886,15 @@ static struct ae_settings_row const rows[] =
 		VALUES(light_texts, light_values), AE_SETTINGS_ALWAYS,
 		"The most muzzle flashes, plasma and explosions that light the level at once. Fewer is easier on the GPU.", 0 },
 #endif
-	{ AE_SETTINGS_VIDEO, "ADVANCED", "HDR", AE_SETTINGS_TOGGLE, "display.hdr", ON_OFF, AE_SETTINGS_ALWAYS,
+	{ AE_SETTINGS_VIDEO, "ADVANCED", "HDR", AE_SETTINGS_TOGGLE, "display.hdr", ON_OFF, AE_SETTINGS_HIDDEN,
 		"Brighter lights and deeper darks.", 0 },
 	{ AE_SETTINGS_VIDEO, "ADVANCED", "HDR DISPLAY", AE_SETTINGS_TOGGLE, "display.hdr_output", ON_OFF,
-		AE_SETTINGS_WHEN_HDR_DISPLAY, "With HDR, send real HDR to an HDR screen. The game restarts to change it.",
+		AE_SETTINGS_HIDDEN, "With HDR, send real HDR to an HDR screen. The game restarts to change it.",
 		AE_SETTINGS_RESTART },
 	{ AE_SETTINGS_VIDEO, "ADVANCED", "HDR BRIGHTNESS", AE_SETTINGS_SLIDER, "display.hdr_exposure",
-		VALUES(exposure_texts, exposure_values), AE_SETTINGS_WHEN_HDR, "The HDR picture's brightness.", 0 },
+		VALUES(exposure_texts, exposure_values), AE_SETTINGS_HIDDEN, "The HDR picture's brightness.", 0 },
 	{ AE_SETTINGS_VIDEO, "ADVANCED", "TONE MAPPING", AE_SETTINGS_SPINNER, "display.hdr_tone_mapping",
-		VALUES(tone_texts, tone_values), AE_SETTINGS_WHEN_HDR,
+		VALUES(tone_texts, tone_values), AE_SETTINGS_HIDDEN,
 		"How HDR's bright light is fitted to your screen.", 0 },
 	{ AE_SETTINGS_VIDEO, "ADVANCED", "SHOW COORDINATES", AE_SETTINGS_TOGGLE, "display.coordinates", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Your position on the map, for map makers and layouts.", 0 },
@@ -1566,8 +1566,7 @@ static int when_holds(short when, struct ae_settings_facts const *facts)
 	case AE_SETTINGS_WHEN_NINTENDO: return facts && facts->nintendo;
 	case AE_SETTINGS_WHEN_OVERLAY_LINE:
 		return !value_is(facts, "display.performance", "off") || !value_is(facts, "display.ping", "off");
-	case AE_SETTINGS_WHEN_HDR: return value_is(facts, "display.hdr", "true");
-	case AE_SETTINGS_WHEN_HDR_DISPLAY: return facts && facts->hdr_display;
+	case AE_SETTINGS_HIDDEN: return 0;
 	case AE_SETTINGS_WHEN_VOICE: return !value_is(facts, "audio.voice_chat", "off");
 	case AE_SETTINGS_WHEN_PUSH_TO_TALK: return value_is(facts, "audio.voice_chat", "push_to_talk");
 	case AE_SETTINGS_WHEN_MAP_DOWNLOAD: return value_is(facts, "network.map_download", "true");

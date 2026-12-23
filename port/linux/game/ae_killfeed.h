@@ -35,6 +35,9 @@ void ae_killfeed_name_color(short local_player_index, long viewer_player_index, 
 	boolean betrayal, union real_argb_color *color);
 /* ELIMINATION: a revive (every machine, from the round state): "<reviver> REVIVED <player>" in the feed, by absolute player slots */
 void ae_killfeed_revive(long reviver_slot, long revived_slot);
+/* Headhunter: a player's delivery, as "<name> [skull] +4" in the feed of every local player but their own (a line of the message
+list in split screen); add FALSE: nothing is added. The local players who have it, a bit each */
+short ae_killfeed_delivery(long player_index, long skulls, boolean add);
 /* a new map: nothing showing */
 void ae_killfeed_new_map(void);
 /* one local player's view's rows gone (a split-screen player who quit: ae_split_quit.c) */

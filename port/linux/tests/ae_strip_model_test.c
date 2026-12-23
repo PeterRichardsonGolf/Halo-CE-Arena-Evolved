@@ -425,13 +425,103 @@ static void test_king_states_and_move(void)
 	s.score_to_win = 300; s.hill = _ae_hill_yours; s.me.place = 3;
 	ae_strip_model_build(&s, &m);
 	AE_CHECK(colored(&m.context, 5, 5, _ae_strip_color_me)); AE_CHECK_WSTR(m.left_sub.text, L"YOU 3RD");
-	/* (Headhunter: skulls are numbers, the hill's line stays) */
+	/* (Headhunter: skulls are numbers, its own line) */
 	base(&s, _ae_strip_king, 0);
 	s.skulls = TRUE; s.score_to_win = 25; s.me.score = 7; s.other.score = 12; s.hill = _ae_hill_empty; s.hill_move_seconds = 23;
 	ae_strip_model_build(&s, &m);
 	AE_CHECK_WSTR(m.left_score.text, L"7"); AE_CHECK_WSTR(m.right_score.text, L"12");
 	AE_CHECK_WSTR(m.goal.text, L"TO 25"); AE_CHECK(m.bars && !m.clock_small);
-	AE_CHECK_WSTR(m.context.text, L"HILL EMPTY  MOVES IN 0:23");
+	AE_CHECK_WSTR(m.context.text, L"HILLS MOVE IN 0:23");
+}
+
+static void headhunter(struct ae_strip_snapshot *s, int teams)
+{
+	base(s, _ae_strip_king, teams);
+	s->skulls = TRUE; s->score_to_win = 25; s->me.score = 8; s->other.score = 17; s->hill = _ae_hill_empty;
+	s->hill_move_seconds = 44; s->hills = 2; s->event_alpha = 1.0f;
+}
+
+static void carry(struct ae_strip_snapshot *s, long mine, long other)
+{
+	s->carried = s->carried_side_me = mine; s->carried_side_other = other;
+}
+
+static void test_headhunter(void)
+{
+	struct ae_strip_snapshot s; struct ae_strip_model m;
+
+	/* none carried: no bank, no hatch */
+	headhunter(&s, 0);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK(!m.bank.text[0] && !m.bank_plus && !m.context_hot && !m.context_news);
+	AE_CHECK(m.left_pending == m.left_fill && m.right_pending == m.right_fill);
+	AE_CHECK_WSTR(m.context.text, L"HILLS MOVE IN 0:44");
+	AE_CHECK(m.context.colors[0] == _ae_strip_color_grey && m.context.colors[14] == _ae_strip_color_white);
+	/* carrying */
+	carry(&s, 9, 4);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.bank.text, L"9"); AE_CHECK(m.bank.color == _ae_strip_color_white && m.bank_alpha == 1.0f);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER  HILLS MOVE IN 0:44"); AE_CHECK(m.context.colors[0] == _ae_strip_color_me);
+	AE_CHECK(m.left_pending > 0.679f && m.left_pending < 0.681f && m.right_pending > 0.839f && m.right_pending < 0.841f);
+	/* ten: a Skullamanjaro waits */
+	carry(&s, 10, 30);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.bank.text, L"10"); AE_CHECK(m.bank.color == _ae_strip_color_me && m.right_pending == 1.0f);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER SKULLAMANJARO  HILLS MOVE IN 0:44");
+	/* enough to win says so first; the count keeps its own colour */
+	s.me.score = 16; carry(&s, 9, 0);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER TO WIN  HILLS MOVE IN 0:44");
+	AE_CHECK(m.bank.color == _ae_strip_color_white && m.left_pending == 1.0f);
+	/* no limit: never "to win", no bars, no hatch */
+	s.score_to_win = 0;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER  HILLS MOVE IN 0:44"); AE_CHECK(!m.bars && m.left_pending == 0.0f);
+	/* a delivery, over everything else, fading */
+	headhunter(&s, 0); carry(&s, 0, 0);
+	s.event = _ae_skull_event_delivered; s.delivered = 9; s.event_alpha = 0.5f;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.bank.text, L"9"); AE_CHECK(m.bank_plus && m.bank.color == _ae_strip_color_me && m.bank_alpha == 0.5f);
+	AE_CHECK_WSTR(m.context.text, L"DELIVERED");
+	s.delivered = 12;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"SKULLAMANJARO");
+	/* the hills moved: the bank stays as it was */
+	headhunter(&s, 0); carry(&s, 3, 0); s.event = _ae_skull_event_moved;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"HILLS MOVED"); AE_CHECK(m.context_news); AE_CHECK_WSTR(m.bank.text, L"3");
+	s.hills = 1;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"HILL MOVED");
+	s.event = _ae_skull_event_none; s.hill_move_seconds = 10;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER  HILL MOVES IN 0:10"); AE_CHECK(m.context_hot && !m.context_news);
+	s.hill_move_seconds = 11;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK(!m.context_hot);
+	/* the start */
+	headhunter(&s, 0); s.event = _ae_skull_event_start;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"BRING SKULLS TO A HILL"); AE_CHECK(!m.bank.text[0]);
+	carry(&s, 2, 0);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER  HILLS MOVE IN 0:44");
+	/* hills that never move: the lead shows, as in Slayer, until some are carried */
+	headhunter(&s, 0); s.hill_move_seconds = -1;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK(!m.context.text[0]); AE_CHECK_WSTR(m.lead.text, L"+9");
+	carry(&s, 1, 0);
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.context.text, L"DELIVER"); AE_CHECK(!m.lead.text[0]);
+	/* teams: my own count over the strip, my team's in the bar, my team's colour */
+	headhunter(&s, 1); carry(&s, 2, 5); s.carried_side_me = 7;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK_WSTR(m.bank.text, L"2"); AE_CHECK(m.context.colors[0] == _ae_strip_color_team_blue);
+	AE_CHECK(m.left_pending > 0.599f && m.left_pending < 0.601f);
+	/* King of the Hill has none of it */
+	base(&s, _ae_strip_king, 0); carry(&s, 5, 5); s.score_to_win = 300; s.hill_move_seconds = 5;
+	ae_strip_model_build(&s, &m);
+	AE_CHECK(!m.bank.text[0] && m.left_pending == 0.0f && !m.context_hot);
 }
 
 static void test_race_and_rally(void)
@@ -606,6 +696,7 @@ int main(void)
 	test_ctf_states();
 	test_oddball_team_and_ffa();
 	test_king_states_and_move();
+	test_headhunter();
 	test_race_and_rally();
 	test_juggernaut();
 	test_accumulation_and_reverse_tag();

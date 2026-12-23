@@ -1,0 +1,72 @@
+# Headhunter on AE's HUD (the skulls over the score, the bars' stripes, the feed's deliveries), the bots' new rules, a Steam
+# Controller's Select, and the HDR rows. Hill 0, the first one, is round 67 -120 on Blood Gulch.
+list headhunter-hud
+revision 1
+title HEADHUNTER HUD, BOTS AND TWO FIXES
+
+group skulls
+map bloodgulch
+gametype headhunter
+
+test carry
+title Nine skulls: the count over the score
+fresh
+setup goto 78 -119.7 1 facing 180
+setup score me 8
+setup carry_skulls me 9
+check A skull and 9 stand over the score line, easy to read
+check Your bar has stripes: what 9 more points would add
+check The line under it: DELIVER, and when the hills move
+expect 1 log chat notice (on the HUD): You have 9 skulls
+
+test deliver
+title Walk into the hill: the delivery
+fresh
+setup goto 78 -119.7 1 facing 180
+setup score me 8
+setup carry_skulls me 9
+check Walk on into the hill: +9 and DELIVERED, then both go
+check The bar fills up to where the stripes ended
+check No skull lines in the chat, nothing over the kill feed
+
+test skullamanjaro
+title Twelve skulls: a Skullamanjaro
+fresh
+setup goto 78 -119.7 1 facing 180
+setup carry_skulls me 12
+check The 12 is in your colour: DELIVER SKULLAMANJARO
+check Walk into the hill: +12 SKULLAMANJARO
+
+test feed
+title A bot delivers: the kill feed says it
+fresh
+setup goto 78 -119.7 1 facing 180
+setup bots 1
+setup carry_skulls bot 4
+setup goto bot 67 -120 1
+check The kill feed: the bot's name, a skull, +4
+check The other score goes to 4
+expect 1 log delivered 4 skulls
+
+test bots
+title Seven bots: play it for a few minutes
+fresh
+setup bots 7 heroic
+check Bots pick up skulls and run them to a hill
+check They are harder to beat than last time
+check The HUD and the kill feed never cover each other
+
+group fixes
+menus
+
+test select
+title Steam Controller: Select in a menu
+setup menu settings row display.coordinates
+check Press Select (View) a few times: the list does not scroll
+check The D-pad and the stick still move the list
+
+test video-rows
+title Video settings: no HDR rows
+setup menu settings row display.coordinates
+check VIDEO and its ADVANCED page have no HDR row
+check The rows round there read right, none cut off
