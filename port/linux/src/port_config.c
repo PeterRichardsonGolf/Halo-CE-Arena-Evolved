@@ -761,6 +761,12 @@ static const struct config_setting config_settings[] =
 		"ups) are not shown. In split screen a line in each player's messages.\n"
 		"Off: the game's kill messages and pickup lines. Only what this machine\n"
 		"draws changes." },
+	{ "display.call_lines", _config_string, "\"all\"", "HALO_CALL_LINES", _environment_value, _platform_all, /* AE hook */
+		"CALL LINES: your team's marks and wheel calls as lines in your view\n"
+		"(\"Jenkins: Rockets here\"): \"all\", \"people\" (none of the bots'; in a\n"
+		"game someone else hosts the bots cannot be told apart, and theirs\n"
+		"show) or \"off\". The marks themselves show either way. Only what this\n"
+		"machine draws changes." },
 	{ "display.medals", _config_boolean, "true", "HALO_MEDALS", _environment_value, _platform_all, /* AE hook */
 		"MEDALS: a medal you earn shows at the left of your view as its picture\n"
 		"from your MCC install (its name when there is none); in split screen\n"
@@ -6578,6 +6584,7 @@ static const struct
 	{ "display.pistol_trim", { "default", "white", "black", "red", "blue", "gray", "yellow", "green", "pink", /* AE hook */
 		"purple", "cyan", "cobalt", "orange", "teal", "sage", "brown", "tan", "maroon", "salmon", NULL }, NULL }, /* AE hook */
 	{ "audio.resampler", { "xbox", "sinc", "linear", NULL }, "\"xbox\"" }, /* AE hook */
+	{ "display.call_lines", { "all", "people", "off", NULL }, NULL }, /* AE hook */
 	{ "display.shield_look", { "classic", "classic_with_sprinkles", NULL }, NULL },
 	{ "audio.voice_chat", { "push_to_talk", "open_mic", "off", NULL }, NULL },
 	{ "display.scoreboard_platforms", { "auto", "on", "off", NULL }, "\"auto\"" },

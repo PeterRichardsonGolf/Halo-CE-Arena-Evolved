@@ -546,6 +546,13 @@ static void small_tests(void)
 
 /* ---- every library the roots list, and the one holding a named MCC folder */
 
+static const char *browse_there;
+
+static int browse_exists(const char *path)
+{
+	return browse_there && !strcmp(path, browse_there);
+}
+
 static void libraries_tests(void)
 {
 	char steam[AE_MCC_PATH_SIZE], other[AE_MCC_PATH_SIZE], third[AE_MCC_PATH_SIZE], root[AE_MCC_PATH_SIZE];
@@ -563,6 +570,24 @@ static void libraries_tests(void)
 		library_folders(steam, listed, lists, 3);
 	}
 	roots[0] = steam;
+	/* the folder window opens at the first root's games, never at a library it lists; none there: the system's choice */
+	{
+		const char *both[2];
+		char start[AE_MCC_PATH_SIZE], wanted[AE_MCC_PATH_SIZE];
+
+		both[0] = third;
+		both[1] = steam;
+		browse_there = NULL;
+		CHECK(!ae_mcc_browse_start(both, 2, browse_exists, start, sizeof(start)) && !start[0]);
+		CHECK(!ae_mcc_browse_start(NULL, 0, browse_exists, start, sizeof(start)) && !start[0]);
+		snprintf(wanted, sizeof(wanted), "%s/steamapps/common", steam);
+		browse_there = wanted;
+		CHECK(ae_mcc_browse_start(both, 2, browse_exists, start, sizeof(start)) && !strcmp(start, wanted));
+		snprintf(wanted, sizeof(wanted), "%s/SteamApps/common", third);
+		CHECK(ae_mcc_browse_start(both, 2, browse_exists, start, sizeof(start)) && !strcmp(start, wanted));
+		snprintf(wanted, sizeof(wanted), "%s/steamapps/common", other);
+		CHECK(!ae_mcc_browse_start(both, 2, browse_exists, start, sizeof(start)));
+	}
 	/* the root (once, though listed), the other (once, though listed twice) */
 	count = ae_mcc_libraries(roots, 1, NULL, paths, 8);
 	CHECK(count == 2 && !strcmp(paths[0], steam) && !strcmp(paths[1], other));

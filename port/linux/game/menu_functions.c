@@ -612,6 +612,10 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 		{
 			return FALSE;
 		}
+		/* Load Hard as the unchanged selection so OK preserves a saved Soft
+		   preference when the player edits another row. */
+		if (!strcmp(name, "display.modern_shadows") && !strcmp(text, "soft") && !modern_shadows_soft_available())
+			snprintf(text, size, "hard");
 		if (!strcmp(name, "display.shadow_resolution") && !default_value && config_integer(name) > 4096)
 			snprintf(text, size, "4096");
 		ae_mouse_menu_text(name, text, size, default_value); /* AE hook */
@@ -26111,6 +26115,10 @@ static boolean join4_set(short controller, unsigned char state)
 added (FALSE for another player's, whose quarter takes it) */
 static boolean join4_back(short controller)
 {
+	/* (Add Player assigns a lone pad to slot two beside the keyboard: its B
+	leaves for player one, once its own quarter has nothing to go back from) */
+	if (controller == 1 && !lobby_controller_playing(1) && join4.state[1] == _join4_away && halo_gamepad_count() == 1)
+		controller = 0;
 	if (controller != join4_owner())
 		return FALSE;
 	lobby_join_reset();

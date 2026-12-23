@@ -26,6 +26,7 @@ co-op's texts (ae_hud_style_draw.h; spec 12.4, 12.6).
 #include "ae_overlay_ping.h"
 #include "ae_hud_digits.h"
 #include "ae_hud_style.h"
+#include "../src/ae_config_players.h"
 #include "ae_hud_style_draw.h"
 #include "ae_hud_text.h"
 #include "ae_score_strip.h"
@@ -518,7 +519,7 @@ static boolean begins(const wchar_t *text, const wchar_t *prefix)
 }
 
 /* one line's parts: label words grey, a name or a count white */
-static void bottom_line(const wchar_t *line, long length, real centre, real baseline, real px)
+static void bottom_line(const wchar_t *line, long length, real centre, real baseline, real px, real alpha)
 {
 	wchar_t parts[4][96];
 	real const *colors[4];
@@ -569,7 +570,7 @@ static void bottom_line(const wchar_t *line, long length, real centre, real base
 	{
 		real_argb_color color;
 
-		set_color(colors[i], 1.0f, &color);
+		set_color(colors[i], alpha, &color);
 		ae_hud_text_draw(render.local_player_index, x, baseline, parts[i], px, &color, TRUE);
 		x += ae_hud_text_measure(parts[i], px);
 	}
@@ -578,6 +579,8 @@ static void bottom_line(const wchar_t *line, long length, real centre, real base
 #define SPECTATE_FIRST_PX 24.0f   /* "SPECTATING Player (A: NEXT)", px at 1080p, single view */
 #define SPECTATE_HINT_PX 20.0f    /* the hint under it */
 #define SPECTATE_PITCH 30.0f      /* baseline to baseline, px x s */
+#define SKIP_VOTE_PX 18.0f        /* the skip vote's line: it stays up for a whole cutscene, so it is quieter */
+#define SKIP_VOTE_ALPHA 0.75f
 #define SPECTATE_FLOOR_PX 16.0f   /* as the message lines' floor (ae_hud_message_flow.h) */
 
 static real spectate_px(real px)
@@ -621,6 +624,21 @@ boolean ae_hud_style_bottom_text(const wchar_t *text)
 	}
 	for (i = 0; i < lines; i++)
 		bottom_line(text + starts[i], lengths[i], centre, bottom - pitch * (real)(lines - 1 - i),
-			i == 0 ? first_px : hint_px);
+			i == 0 ? first_px : hint_px, 1.0f);
+	return TRUE;
+}
+
+boolean ae_hud_style_skip_vote(const wchar_t *text)
+{
+	real ppu = ae_hud_pixels_per_unit();
+	rectangle2d bounds = render.camera.window_bounds;
+	char style[16];
+
+	/* (HUD STYLE itself: the campaign has the game's own HUD under AE too, and the line is quiet there as well) */
+	ae_config_player_text(render.local_player_index, "display.hud_style", style, sizeof(style));
+	if (!strcmp(style, "classic"))
+		return FALSE;
+	bottom_line(text, (long)wcslen(text), ((real)bounds.x0 + (real)bounds.x1) / 2.0f * ppu, (real)(bounds.y1 - 8) * ppu,
+		spectate_px(SKIP_VOTE_PX * ae_score_strip_view_scale()), SKIP_VOTE_ALPHA);
 	return TRUE;
 }

@@ -3,8 +3,6 @@ import re
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import build, read, run, function, structure
 
@@ -27,7 +25,5 @@ def test_groups():
     lighting('groups')
 
 
-@pytest.mark.xfail(strict=True, reason="GAP: setting_text (port/linux/game/menu_functions.c:584) loads a saved Soft shadow "
-                   "mode as Soft on a GPU without it, where the spinner has no Soft row")
 def test_saved_soft_shadows_without_soft():
     lighting('amd')

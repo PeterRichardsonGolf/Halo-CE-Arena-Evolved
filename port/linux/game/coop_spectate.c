@@ -355,5 +355,6 @@ void coop_skip_vote_draw(
 	else
 		usnprintf(text, NUMBEROF(text) - 1, L"PRESS SPACE OR A TO VOTE TO SKIP   %d OF %d", votes, voters);
 	text[NUMBEROF(text) - 1] = 0;
+	if (ae_hud_style_skip_vote(text)) return; /* AE hook */
 	draw_bottom_text(text);
 }

@@ -62,6 +62,8 @@ The rules are ae_mark_rules.c's (unit tested).
 #include "ae_mark_prompt.h"
 #include "ae_mark_prompt_rules.h"
 #include "ae_mark_places.h"
+#include "ae_objective_log.h"
+#include "../src/ae_config_players.h"
 #include "ae_mark_rules.h"
 #include "ae_marker_draw.h"
 #include "ae_marker_rules.h"
@@ -1287,6 +1289,18 @@ static int mark_feed_call(struct mark const *mark, wchar_t const *noun, boolean 
 	return (int)(hash & 0x7fffffffu);
 }
 
+/* display.call_lines, a player's own: whether they see a call's line. Who is a bot is known where the bots run: on this
+machine's own games. In another's game every caller counts as a person */
+static boolean mark_feed_wanted(short local_player_index, long caller_player_index)
+{
+	char setting[16];
+
+	ae_config_player_text(local_player_index, "display.call_lines", setting, sizeof(setting));
+	if (!strcmp(setting, "off"))
+		return FALSE;
+	return strcmp(setting, "people") || !ae_obj_player_is_bot(caller_player_index);
+}
+
 /* a mark has come to this machine (made here, or sent by the team): each local player on its team gets the feed's line, "Jenkins:
 Rockets here", the same call from the same caller within 6 seconds counting on one line. None for a muted machine's, and none
 for a call made again at the same place (its tone says it). The list may have no room for it: the kills keep their rows */
@@ -1331,6 +1345,8 @@ void ae_marks_feed(long absolute, struct mark const *mark)
 		{
 			continue;
 		}
+		if (!mark_feed_wanted(local, distributed_player_from_byte((byte)absolute)))
+			continue;
 		/* (the merge moves on only when the line had a slot: else the next call is a first one, not an x2 of nothing) */
 		trial = feed_merges[local];
 		count = ae_feed_merge(&trial, (int)absolute, call, game_time_get());

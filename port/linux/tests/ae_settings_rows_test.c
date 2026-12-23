@@ -313,7 +313,7 @@ int main(void)
 		ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.vehicle_camera_recenter"))) == 2);
 	CHECK(rows_of(AE_SETTINGS_VIEW, &pad) == 19); /* (0.7.8: RAGDOLLS: PLAYERS and AI; rc8: SPLIT SCREEN FOV; rc12: VEHICLE CAMERA RECENTER) */
 	/* (0.4.0: ALLY RETICLE, DEAD ALLY MARKERS; MARK PROMPT; MEDALS; MEDAL STYLE; KILL FEED; 0.7.7: CROSSHAIR, EDIT CROSSHAIR, WEAPONS, RETICLE SIZE / SCALING / COLOR; FOV BASE, RETICLE MOTION; 0.7.8: ENEMY COLOR, ALLY COLOR) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 49); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD; rc12 CAMPAIGN HUD) */
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 50); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD; rc12 CAMPAIGN HUD; CALL LINES) */
 	/* a pad-only player: no MOUSE, no KEYBOARD, no DUALSENSE (no DualSense); ZOOM HOLD TIME only with BOTH */
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "MOUSE STYLE") && !has_label(AE_SETTINGS_CONTROLS, &pad, "KEY BINDINGS"));
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "ADAPTIVE TRIGGERS"));
@@ -350,7 +350,7 @@ int main(void)
 	CHECK(!has_label(AE_SETTINGS_VIEW, &pad, "GLOW INTENSITY") && !has_label(AE_SETTINGS_HUD, &pad, "CLOCK LABELS"));
 	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "PANEL COLOR") && !has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUT VOICE"));
 	/* (CALLOUTS on AUDIO since 0.3.9) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
 		has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUTS"));
 	/* MEDAL STYLE: under MEDALS, spinning MODERN and MCC, and shown only while MEDALS is on */
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE"));
@@ -364,9 +364,9 @@ int main(void)
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE"));
 	set("display.hud_style", "ae");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47);
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48);
 	set("display.hud_style", "classic");
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47);
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48);
 	clock = "down";
 	panel = "true";
 

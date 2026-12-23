@@ -593,6 +593,7 @@ source/interface/hud.c	if (ae_hud_style_name_color(ally, color)) /* AE hook */\n
 source/interface/hud.c	ae_hud_style_name_outline(font_index, &bounds, x, y, name, &color, hud_player_name_scale()); /* AE hook */
 port/linux/game/coop_spectate.c	#include "ae_hud_style_draw.h" /* AE hook */
 port/linux/game/coop_spectate.c	if (ae_hud_style_bottom_text(text)) /* AE hook */\nreturn;
+port/linux/game/coop_spectate.c	if (ae_hud_style_skip_vote(text)) return; /* AE hook */
 # debug.lone_pad_first (test launches): a lone gamepad stays player 1's in split screen, player 2 connected with no input
 port/linux/src/port_config.c	{ "debug.lone_pad_first", _config_boolean, "false", "HALO_DEBUG_LONE_PAD_FIRST", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/xinput_sdl.c	if (count == 1 && !ae_platform_lone_pad_first() && !ae_seats_active()) /* AE hook */
@@ -2324,6 +2325,9 @@ source/interface/hud.c	ae_item_prompt_draw(render.local_player_index); /* AE hoo
 port/linux/src/port_config.c	{ "display.medal_style", _config_string, "\"modern\"", "HALO_MEDAL_STYLE", _environment_value, /* AE hook */\n_platform_all,
 # display.kill_feed (HUD, each player's, ON): the kill feed shown in the view
 port/linux/src/port_config.c	{ "display.kill_feed", _config_boolean, "true", "HALO_KILL_FEED", _environment_value, _platform_all, /* AE hook */
+# display.call_lines (HUD, each player's, "all"): the lines of the team's marks and wheel calls (ae_marks_feed)
+port/linux/src/port_config.c	{ "display.call_lines", _config_string, "\"all\"", "HALO_CALL_LINES", _environment_value, _platform_all, /* AE hook */
+port/linux/src/port_config.c	{ "display.call_lines", { "all", "people", "off", NULL }, NULL }, /* AE hook */
 # display.medals (HUD, each player's, ON): the medals shown in the view (ae_medal_draw.c)
 port/linux/src/port_config.c	{ "display.medals", _config_boolean, "true", "HALO_MEDALS", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "display.wheel_calls_sent", _config_integer, "0", "HALO_WHEEL_CALLS_SENT", _environment_value, _platform_all, /* AE hook */

@@ -651,6 +651,26 @@ int ae_mcc_linux_steam_roots(const char *xdg_data_home, const char *home, char (
 	return count;
 }
 
+int ae_mcc_browse_start(const char *const *steam_roots, int root_count, int (*directory_exists)(const char *path),
+	char *path, size_t size)
+{
+	static const char *const below_root[] = { "steamapps/common", "SteamApps/common" };
+	int root;
+	size_t index;
+
+	for (root = 0; root < root_count; root++)
+	{
+		for (index = 0; index < sizeof(below_root) / sizeof(below_root[0]); index++)
+		{
+			join(path, size, steam_roots[root], below_root[index]);
+			if (path[0] && directory_exists(path))
+				return 1;
+		}
+	}
+	copy(path, size, "");
+	return 0;
+}
+
 /* ---------- the detection */
 
 int ae_mcc_state_flags_installed(long state_flags)

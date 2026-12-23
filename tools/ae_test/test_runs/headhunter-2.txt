@@ -1,7 +1,7 @@
 # The Skullamanjaro's medal, and no multikill lines in the chat beside the medals. Hill 0 is round 67 -120 on Blood Gulch.
 list headhunter-2
-revision 1
-title HEADHUNTER: THE MEDAL AND THE YELLOW TEXT
+revision 2
+title THE MEDAL, THE YELLOW TEXT, THE BOTS' CALL LINES
 
 group skulls
 map bloodgulch
@@ -23,3 +23,37 @@ setup dummy 3 6
 setup give rocket_launcher
 check Kill two or three at once: the medal shows
 check No yellow "got a Double Kill!" line on the left
+
+# CALL LINES (SETTINGS > HUD): a bot teammate calls DEFEND as the test opens; its line shows or not, its mark always does.
+group calls
+map bloodgulch
+gametype AE TEAM SLY
+
+test people
+title CALL LINES: PEOPLE ONLY. A bot has just called DEFEND
+fresh
+setup config display.call_lines people
+setup goto 78 -119.7 1 facing 180
+setup dummy 1 8 mate
+setup call bots
+check The bot's mark shows on the ground
+check No line with the bot's name and call on the HUD
+expect 1 log bot calls made
+
+test all
+title CALL LINES: ALL. The same call
+fresh
+setup config display.call_lines all
+setup goto 78 -119.7 1 facing 180
+setup dummy 1 8 mate
+setup call bots
+check The bot's call shows as a line, as before
+expect 1 log bot calls made
+
+group settings
+menus
+
+test row
+title The settings row
+setup menu settings row display.call_lines
+check CALL LINES stands under KILL FEED: ALL, PEOPLE ONLY, OFF

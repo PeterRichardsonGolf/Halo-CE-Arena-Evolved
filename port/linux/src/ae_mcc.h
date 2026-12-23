@@ -178,6 +178,11 @@ that is <library>/steamapps/common/<install dir> (NULL or "" for none), without 
 how many paths were written (at most maximum) */
 int ae_mcc_libraries(const char *const *steam_roots, int root_count, const char *mcc_root,
 	char (*paths)[AE_MCC_PATH_SIZE], int maximum);
+/* where the folder window opens when MCC was not found: the first Steam root's steamapps/common that is there (older
+Windows libraries: SteamApps), written into path (1); 0 with path empty for none. Only the roots are looked at, never the
+other libraries they list: one on a network share that does not answer would hold the start up */
+int ae_mcc_browse_start(const char *const *steam_roots, int root_count, int (*directory_exists)(const char *path),
+	char *path, size_t size);
 /* whether a manifest's StateFlags (Steam's bit field) say MCC's files are
 whole: fully installed (4) set, and none of the bits for files missing,
 corrupt or changing now (32, 128, an update running, paused or started 256,

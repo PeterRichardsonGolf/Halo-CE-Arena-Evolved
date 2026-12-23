@@ -66,7 +66,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "dummy", "dummy [<n>] [here|<distance>] [mate] | dummy walk here|<x> <y> <z> [to <x> <y> <z>] | dummy run <x> <y> <z> to <x> <y> <z> [loop] | dummy reach [<n>] | dummy clear", 1 },
 	{ "hud", "hud | hud <i> <dx> <dy> [<scale>] | hud <i> hide|show | hud reset [<i>] | hud save", 1 },
 	{ "tune", "tune | tune <key> <value> | tune save | tune reset", 1 },
-	{ "call", "call ride | call horn | call tone enemy|item|place", 1 },
+	{ "call", "call ride | call horn | call bots | call tone enemy|item|place", 1 },
 	{ "roundcard", "roundcard won|lost|tied [reason]", 1 },
 	{ "flag", "flag ours|theirs here|ahead|stand|carry|home", 1 },
 	{ "record_medals", "record_medals <0-119> [<seed>] [page 1-7] [counted <n>] [kinds <1-7>] [ring <kind>]", 1 },
@@ -921,10 +921,10 @@ static void check(struct ae_dev_cmd *cmd)
 	}
 	case AE_DEV_CMD_CALL:
 	{
-		static const char *const calls[] = { "ride", "horn", "tone", NULL };
+		static const char *const calls[] = { "ride", "horn", "bots", "tone", NULL };
 		static const char *const tones[] = { "enemy", "item", "place", NULL };
 
-		/* (rc12: call horn = the vehicle the host drives honks; call tone <kind> = a mark's tone, MARK PING SOUND's) */
+		/* (rc12: call horn = the vehicle the host drives honks; call bots = each bot on the host's team calls DEFEND where it stands; call tone <kind> = a mark's tone, MARK PING SOUND's) */
 		bad = n < 1 || n > 2 || !one_of(cmd->word[0], calls) || (same_text(cmd->word[0], "tone") ? n != 2 ||
 			!one_of(cmd->word[1], tones) : n != 1);
 		break;

@@ -330,6 +330,7 @@ static void rest_tests(void)
 	/* (rc12) call horn, call tone <kind> */
 	CHECK(ok("call horn", 1) && cmd.id == AE_DEV_CMD_CALL && !strcmp(cmd.word[0], "horn"));
 	CHECK(ok("call tone enemy", 1) && ok("call tone place", 1) && ok("call tone item", 1) && !strcmp(cmd.word[1], "item"));
+	CHECK(ok("call bots", 1) && !strcmp(cmd.word[0], "bots") && !ok("call bots 2", 1));
 	CHECK(!ok("call tone", 1) && !ok("call tone far", 1) && !ok("call horn now", 1) && !ok("call ride enemy", 1));
 	CHECK(refused("call") && refused("call taxi") && refused("call ride now") && !strncmp(cmd.error, "usage: call", 11));
 	/* (fireteam: the host player's squad takes an order, or a bot) */

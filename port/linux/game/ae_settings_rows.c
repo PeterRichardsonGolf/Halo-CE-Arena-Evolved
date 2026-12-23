@@ -271,6 +271,8 @@ static const char *const multiplayer_loading_values[] = { "0", "1", "2", "3", "5
 
 /* (phase B) CHAT AND STREAMING */
 static const char *const show_texts[] = { "SHOW", "HIDE" };
+static const char *const call_lines_texts[] = { "ALL", "PEOPLE ONLY", "OFF" };
+static const char *const call_lines_values[] = { "all", "people", "off" };
 static const char *const chat_style_texts[] = { "COLORS", "WHITE" };
 static const char *const chat_style_values[] = { "colors", "white" };
 static const char *const censor_texts[] = { "OFF", "SEVERE", "STRONG AND WORSE", "MILD AND WORSE" };
@@ -711,6 +713,10 @@ static struct ae_settings_row const rows[] =
 		"CLASSIC: medals on the left, the classic way. MODERN: medals by your crosshair with a Killed line.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "KILL FEED", AE_SETTINGS_TOGGLE, "display.kill_feed", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Multiplayer: everyone's kills, listed on your HUD, in place of the game's kill messages and pickup text.", 0 },
+	{ AE_SETTINGS_HUD, "HUD", "CALL LINES", AE_SETTINGS_SPINNER, "display.call_lines",
+		VALUES(call_lines_texts, call_lines_values), AE_SETTINGS_ALWAYS,
+		"Your team's calls as lines on your HUD. Their marks show either way. PEOPLE ONLY leaves out the bots' calls. In a game "
+		"someone else hosts, bots can't be told apart, so theirs show.", 0 },
 	{ AE_SETTINGS_HUD, "HUD", "BUTTON STYLE", AE_SETTINGS_SPINNER, "display.hud_button_style",
 		VALUES(button_texts, button_values), AE_SETTINGS_ALWAYS,
 		"Button pictures in the game's own HUD (campaign, co-op, Firefight, and multiplayer with HUD STYLE CLASSIC) for a "

@@ -61,6 +61,7 @@ last name (sniper_rifle, "sniper rifle" or SNIPER RIFLE alike), else by a part o
 #include "ae_horn.h"
 #include "ae_mark_calls.h"
 #include "ae_wheel_rules.h"
+#include "ae_objective_log.h"
 #include "ae_campaign_weapons.h"
 #include "ae_skip_training.h"
 #include "ae_campaign_rows_rules.h"
@@ -1627,6 +1628,28 @@ static void command_call(struct ae_dev_cmd const *cmd, char const *line, int sou
 		}
 		ae_horn_honk_heard(unit->object.parent_object_index, TRUE);
 		answer(source, line, TRUE, "the vehicle's horn pressed (a Covenant vehicle has none)");
+		return;
+	}
+	if (!strcmp(cmd->word[0], "bots"))
+	{
+		struct data_iterator iterator;
+		struct player_datum *player;
+		int calls = 0;
+
+		data_iterator_new(&iterator, player_data);
+		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+		{
+			long unit_index = living_unit(iterator.datum_index);
+
+			if (unit_index == NONE || player->team_index != player_get(player_index)->team_index ||
+				!ae_obj_player_is_bot(iterator.datum_index))
+			{
+				continue;
+			}
+			calls += ae_mark_calls_bot_call(DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), AE_WHEEL_DEFEND,
+				AE_MARK_KIND_PLACE, &object_get(unit_index)->object.position) ? 1 : 0;
+		}
+		answer(source, line, (boolean)(calls > 0), calls ? "%d bot calls made" : "no bot on your team could call (%d)", calls);
 		return;
 	}
 	if (!ae_bots_marks_ride(player_get(player_index)))
