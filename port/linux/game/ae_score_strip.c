@@ -807,7 +807,7 @@ as it rises */
 static void draw_bank(short view, struct strip_view *state, struct ae_strip_model const *model,
 	struct ae_strip_layout const *layout, real k, struct ae_strip_rgb const *me, real alpha, boolean still, unsigned long now)
 {
-	static real_rectangle2d const whole = { 0.0f, 1.0f, 0.0f, 1.0f };
+	static real_rectangle2d const whole = { { 0.0f, 1.0f, 0.0f, 1.0f } };
 	struct ae_strip_box const *skull = &layout->bank_skull, *digits = &layout->bank;
 	struct bitmap_data const *fill, *outline;
 	real_argb_color color, dark;
