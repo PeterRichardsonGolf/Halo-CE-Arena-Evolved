@@ -275,8 +275,7 @@ AE_GROUPS = [
              'For map makers: your position (X Y Z) and facing\nat the end of the performance line.'),
         ]),
         ('advanced', 'SPLIT SCREEN AND ADVANCED', "Split screen's graphics and layout, depth and\nshader cache.", [
-            ('HDR BRIGHTNESS:', 'display.hdr_exposure', [('0.25', '0.25'), ('0.5', '0.5'), ('0.75', '0.75'), ('1.0', '1'), ('1.25', '1.25'), ('1.5', '1.5'), ('2.0', '2'), ('2.5', '2.5'), ('3.0', '3'), ('4.0', '4')],
-             "With HDR on: the picture's brightness."),
+            # (no HDR BRIGHTNESS: the HDR controls are withdrawn, as upstream's, until HDR is fixed)
             ('REVERSED DEPTH:', 'display.reversed_depth', [('ON', 'true'), ('OFF', 'false')],
              'Precise depth far away, so close surfaces stop\nflickering. Takes effect after a restart.'),
             ('SHADER CACHE:', 'display.shader_cache', [('ON', 'true'), ('OFF', 'false')],

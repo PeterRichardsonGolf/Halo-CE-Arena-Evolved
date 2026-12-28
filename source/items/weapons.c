@@ -229,6 +229,7 @@ void firefight_objectives_weapon_fired(long weapon_index, long owner_unit_index)
 #include "infection.h" /* port: port/linux/game/infection.c */
 #include "ae_h2_traits.h" /* AE hook */
 #include "ae_bomb_assault.h" /* AE hook */
+#include "headhunter.h" /* port: port/linux/game/headhunter.c */
 #include "game/players.h"
 #include "physics/collisions.h"
 #include "game/aim_assist.h" /* port: the reticle's read-only shot direction */
@@ -1006,13 +1007,16 @@ void weapon_delete(
 		/* port: on the consoles a warning in debug.txt, and the game goes on:
 		a modded host's game that deleted the oddball stopped an Xbox here.
 		Nothing follows that the check protects (but an Infection zombie's
-		skull: infection.c) */
+		skull: infection.c, or a Headhunter skull on the ground: headhunter.c) */
 		match_warn("c:\\halo\\SOURCE\\items\\weapons.c", 234,
-			!weapon_is_flag(weapon_index) || infection_can_delete_skull(weapon_index));
+			!weapon_is_flag(weapon_index) || infection_can_delete_skull(weapon_index) ||
+			headhunter_can_delete_skull(weapon_index));
 #else
-		/* port: (but an Infection zombie's skull: infection.c) */
+		/* port: (but an Infection zombie's skull: infection.c, or a
+		Headhunter skull on the ground: headhunter.c) */
 		match_assert("c:\\halo\\SOURCE\\items\\weapons.c", 234,
-			!weapon_is_flag(weapon_index) || infection_can_delete_skull(weapon_index));
+			!weapon_is_flag(weapon_index) || infection_can_delete_skull(weapon_index) ||
+			headhunter_can_delete_skull(weapon_index));
 #endif
 	}
 

@@ -593,6 +593,7 @@ source/interface/hud.c	if (ae_hud_style_name_color(ally, color)) /* AE hook */\n
 source/interface/hud.c	ae_hud_style_name_outline(font_index, &bounds, x, y, name, &color, hud_player_name_scale()); /* AE hook */
 port/linux/game/coop_spectate.c	#include "ae_hud_style_draw.h" /* AE hook */
 port/linux/game/coop_spectate.c	if (ae_hud_style_bottom_text(text)) /* AE hook */\nreturn;
+port/linux/game/coop_spectate.c	if (ae_hud_style_skip_vote(text)) return; /* AE hook */
 # debug.lone_pad_first (test launches): a lone gamepad stays player 1's in split screen, player 2 connected with no input
 port/linux/src/port_config.c	{ "debug.lone_pad_first", _config_boolean, "false", "HALO_DEBUG_LONE_PAD_FIRST", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/xinput_sdl.c	if (count == 1 && !ae_platform_lone_pad_first() && !ae_seats_active()) /* AE hook */
@@ -638,8 +639,10 @@ port/linux/src/port_config.c	{ "input.trigger_strength", _config_string, "\"norm
 port/linux/src/port_config.c	{ "input.lightbar", _config_string, "\"player_color\"", "HALO_LIGHTBAR", _environment_value, /* AE hook */\n_platform_desktop,
 port/linux/src/port_config.c	{ "debug.ds5_log", _config_boolean, "false", "HALO_DEBUG_DS5_LOG", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/sdl_platform.c	#include "ae_ds5.h" /* AE hook */
+port/linux/src/sdl_platform.c	#include "ae_steam_pad.h" /* AE hook */
 port/linux/src/sdl_platform.c	ae_ds5_removed(gamepad); /* AE hook */
 port/linux/src/sdl_platform.c	ae_ds5_frame(); /* AE hook */
+port/linux/src/sdl_platform.c	ae_steam_pad_frame(input_state.focused != FALSE); /* AE hook */
 port/linux/src/xinput_sdl.c	#include "ae_ds5.h" /* AE hook */
 port/linux/src/xinput_sdl.c	ae_ds5_port(port, port_gamepad(gamepads, count, port), &feedback->Rumble.wLeftMotorSpeed, &feedback->Rumble.wRightMotorSpeed); /* AE hook */
 source/game/player_control.c	#include "ae_ds5_game.h" /* AE hook */
@@ -1201,7 +1204,6 @@ port/linux/game/mod_models.c	void rasterizer_triangle_buffer_delete(struct trian
 # OpenCE build-232: text chat's D-pad Up opens the chat only when player 1's layout does not bind it (input_abstraction_dpad_up_bound)
 source/input/input_abstraction.c	boolean input_abstraction_dpad_up_bound(long controller_index) { short control_index; for (control_index = 0; control_index < NUMBER_OF_GAME_CONTROLS; control_index++) if (input_abstraction_globals.player_control_preferences[controller_index].game_control_to_xbox_buttons[control_index] == _gamepad_binary_button_dpad_up) return TRUE; return FALSE; } /* AE hook */
 port/linux/game/network_chat.c	boolean input_abstraction_dpad_up_bound(long controller_index); /* AE hook */
-port/linux/game/network_chat.c	if ((pressed || requested_port != NONE || (TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_viewing())) && !console_is_active() && !overlay_menu_open()) /* AE hook */
 # the game setup spike: no text chat (D-pad Up's keyboard, the chat keys) while an AE screen is up (AE's lobby is a
 # network pregame with the game's widgets closed, so ui_widgets_active() was FALSE there)
 port/linux/game/network_chat.c	boolean ae_ui_takes_pointer(void); /* AE hook */
@@ -2181,7 +2183,7 @@ port/linux/game/latency_meter.c	#include "ae_overlay_ping.h" /* AE hook */
 port/linux/game/latency_meter.c	if (ae_overlay_ping_wanted()) return; /* AE hook */
 # (0.5.x) macOS (OpenGL 4.1) has no glCreateQueries (4.5): optional, glGenQueries in its place (whose names are no
 # queries before their first glBeginQuery, so glIsQuery is asked only of glCreateQueries' names)
-port/linux/src/gl_functions.c	!strcmp(#name, "glBindTextures") || !strcmp(#name, "glCreateQueries") || \\n!strcmp(#name, "glTexStorage2DMultisample") || !strcmp(#name, "glTextureView") || \\n!strcmp(#name, "glClearNamedBufferSubData") || !strcmp(#name, "glCopyNamedBufferSubData")) /* AE hook */
+port/linux/src/gl_functions.c	!strcmp(#name, "glBindTextures") || !strcmp(#name, "glCreateQueries") || \\n!strcmp(#name, "glTexStorage2D") || !strcmp(#name, "glTexStorage2DMultisample") || !strcmp(#name, "glTextureView") || \\n!strcmp(#name, "glClearNamedBufferSubData") || !strcmp(#name, "glCopyNamedBufferSubData")) /* AE hook */
 port/linux/src/d3d8_gl.c	if (glCreateQueries) glCreateQueries(VISIBILITY_QUERY, (GLsizei)count, queries); else glGenQueries((GLsizei)count, queries); /* AE hook */
 port/linux/src/d3d8_gl.c	invalid += queries[i] && glCreateQueries && !glIsQuery(queries[i]); /* AE hook */
 # (0.5.x) macOS (OpenGL 4.1): no query buffers (glBufferStorage 4.4, glGetQueryBufferObjectuiv 4.5): the visibility
@@ -2238,7 +2240,6 @@ source/camera/dead_camera.c	!ae_follow_camera_holds_body(camera)) /* AE hook */
 # finds the map by its item id and the name's start (browser_screen.c's hook)
 source/networking/network_server_manager.c	#include "ae_glue_mcc_maps.h" /* AE hook */
 source/networking/network_server_manager.c	char const *map_label = ae_mcc_listing_map(tag_name_strip_path(game->map.name)); /* AE hook */
-source/networking/network_server_manager.c	p2p_set_game_listing(listed_name, map_label, gametype, game->variant.game_engine_index, /* AE hook */
 source/networking/network_server_manager.c	ae_mcc_listing_map(game->map.name), /* AE hook */
 port/linux/game/browser_screen.c	#include "ae_glue_mcc_maps.h" /* AE hook */
 port/linux/game/browser_screen.c	#include "ae_map_kind.h" /* AE hook */
@@ -2324,15 +2325,18 @@ source/interface/hud.c	ae_item_prompt_draw(render.local_player_index); /* AE hoo
 port/linux/src/port_config.c	{ "display.medal_style", _config_string, "\"modern\"", "HALO_MEDAL_STYLE", _environment_value, /* AE hook */\n_platform_all,
 # display.kill_feed (HUD, each player's, ON): the kill feed shown in the view
 port/linux/src/port_config.c	{ "display.kill_feed", _config_boolean, "true", "HALO_KILL_FEED", _environment_value, _platform_all, /* AE hook */
+# display.call_lines (HUD, each player's, "all"): the lines of the team's marks and wheel calls (ae_marks_feed)
+port/linux/src/port_config.c	{ "display.call_lines", _config_string, "\"all\"", "HALO_CALL_LINES", _environment_value, _platform_all, /* AE hook */
+port/linux/src/port_config.c	{ "display.call_lines", { "all", "people", "off", NULL }, NULL }, /* AE hook */
 # display.medals (HUD, each player's, ON): the medals shown in the view (ae_medal_draw.c)
 port/linux/src/port_config.c	{ "display.medals", _config_boolean, "true", "HALO_MEDALS", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "display.wheel_calls_sent", _config_integer, "0", "HALO_WHEEL_CALLS_SENT", _environment_value, _platform_all, /* AE hook */
 source/game/game_engine.c	#include "ae_marks.h" /* AE hook */
 source/game/game_engine.c	ae_marks_update(); /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_mark_up = 108, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_mark_down = 109, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_call_up = 110, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_call_down = 111, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_mark_up = 200, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_mark_down = 201, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_call_up = 202, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_call_down = 203, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_marks.h" /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_mark_up: case _distributed_message_mark_down: entry_size = ae_marks_entry_size(); break; /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_call_up: case _distributed_message_call_down: entry_size = ae_mark_calls_entry_size(); break; /* AE hook */
@@ -2369,7 +2373,6 @@ source/interface/ui_widget.c	if (ae_mcc_prompt_button(icon, cursor_bounds, TEST_
 # (0.7.3) every weapon a map has (owner 11-01): a Halo PC, Custom Edition or MCC map keeps its flamethrower; an Xbox
 # map's stays a rocket launcher, as upstream (ae_map_weapons.c)
 source/game/game_engine.c	#include "ae_map_weapons.h" /* AE hook */
-source/game/game_engine.c	if ((weapon_list_index == _weapon_list_flamethrower && !ae_map_keeps_flamethrower()) ||\n		(weapon_list_index == _weapon_list_gravity_rifle && !ae_map_keeps_gravity_rifle())) /* AE hook */
 # (0.7.3) MCC maps: a HUD message's picture (the weapon of "Hold X to swap for") flows in AE's message line at text
 # height, as on CE maps, not at MCC's own placement (ae_key_prompts.c ae_mcc_message_picture)
 source/interface/hud_messaging.c	if (ae_mcc_message_picture(bitmap, clip, TEST_FLAG(icon->flags, _hud_icon_use_color_bit) ? icon->color : color, TEST_FLAG(icon->flags, _hud_icon_use_color_bit))) return; /* AE hook */
@@ -2478,7 +2481,7 @@ source/game/game_engine.c	ae_medals_game_end(); /* AE hook */
 source/game/game_engine.c	ae_medals_new_map(); /* AE hook */
 source/game/game_engine_race.c	#include "ae_medals_glue.h" /* AE hook */
 source/game/game_engine_race.c	ae_medals_race_checkpoint(player_index); /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_medal = 112, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_medal = 204, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_medals_glue.h" /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_medal: entry_size = ae_medals_entry_size(); break; /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_medal: /* AE hook */
@@ -2542,13 +2545,13 @@ port/linux/game/invite_prompt.c	ae_invite_banner_text() ? ae_invite_banner_text(
 port/linux/game/invite_prompt.c	void invite_prompt_forget(void) /* AE hook */\n{ /* AE hook */\ninvite_prompt.active = invite_prompt.pending = FALSE; /* AE hook */\n} /* AE hook */
 # (0.7.5) the second-generation gametype settings (ae_variant_ext.c): message 105, the host's to every client; the 'AEXV'
 # block every save carries over
-port/linux/game/network_distributed.h	_distributed_message_ae_variant = 113, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_variant = 205, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_variant_ext.h" /* AE hook */
 port/linux/game/network_distributed.c	if (ae_variant_ext_handles_message(message, size)) { ae_variant_ext_handle_message(machine_index, message, size); return; } /* AE hook */
 port/linux/game/network_distributed.c	ae_variant_ext_reset(); /* AE hook */
 port/linux/game/network_distributed.c	ae_variant_ext_send(machine_index); /* AE hook */
 # (0.7.6) the post-game report's summaries (ae_pgcr_stats.c): message 107, the host's to every client at the game's end
-port/linux/game/network_distributed.h	_distributed_message_ae_pgcr = 115, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_pgcr = 207, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_pgcr_stats.h" /* AE hook */
 port/linux/game/network_distributed.c	if (ae_pgcr_stats_handles_message(message, size)) { ae_pgcr_stats_handle_message(machine_index, message, size); return; } /* AE hook */
 source/main/main.c	{ void ae_variant_ext_update(void); ae_variant_ext_update(); } /* AE hook */
@@ -2771,10 +2774,7 @@ source/cache/xbox_texture_cache.c	if (hardware_format && bitmap->base_address &&
 source/cache/xbox_texture_cache.c	ae_bitmap_dump(bitmap, xbox_pointer(bitmap->base_address), bitmap->pixels_size, "ce-uncached"); /* AE hook */
 port/linux/game/game_modes.c	options->weapon_pack_high = 0; /* AE hook */\noptions->pack_start[0] = options->pack_start[1] = 0; /* AE hook */
 # (0.7.5) TERRITORIES: each territory's waypoint arrow in its owner's colour (ae_h2_king.c)
-source/game/game_engine_king.c	game_engine_set_goal_position(0, &position, 0.0f, ae_h2_territories_icon(0), NONE, NONE, NONE); /* AE hook */
-source/game/game_engine_king.c	game_engine_set_goal_position(hill_index, &position, 0.0f, ae_h2_territories_icon(hill_index), NONE, NONE, NONE); /* AE hook */
 source/game/game_engine.c	#include "ae_h2_king.h" /* AE hook */
-source/game/game_engine.c	(global_variant.universal_variant.goal_radar == _radar_nav_point || ae_h2_territories_on()) && /* AE hook */
 source/interface/hud_nav_points.c	#include "ae_h2_king.h" /* AE hook */
 source/interface/hud_nav_points.c	ae_h2_territories_nav_tint(&rgb_temp); /* AE hook */
 source/game/game_engine.c	ae_h2_territories_nav_begin(goal_index); /* AE hook */
@@ -2849,7 +2849,7 @@ source/game/players.c	ae_fireteam_player_left(player_index); /* AE hook */
 # the round wins); the round's spawns are the teams' starts (switched from the halfway round), a revive's is the spot;
 # the action button held is the revive's hold, which takes no weapon; the follow camera follows a teammate while the
 # round holds the spawns; DEV MODE's debug line. Every one is a no-op unless the gametype's mode is ELIMINATION.
-port/linux/game/network_distributed.h	_distributed_message_ae_round = 114, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_round = 206, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_round.h" /* AE hook */
 port/linux/game/network_distributed.c	ae_round_net_reset(); /* AE hook */
 port/linux/game/network_distributed.c	if (ae_round_handles_message(message, size)) { ae_round_handle_message(machine_index, message, size); return; } /* AE hook */
@@ -2893,8 +2893,8 @@ source/interface/hud.c	if (ae_hud_style_is_ae() && (game_engine_running() || net
 source/interface/hud.c	if (!ae_hud_style_is_ae() && (game_engine_running() || network_coop_active()) && !cinematic_in_progress()) /* AE hook */
 source/interface/hud.c	#include "ae_hud_style.h" /* AE hook */
 # (0.7.6) the weapon cache's selection in play (ae_weapon_selection_game.c): the host's AECW block taken with the gametype, messages 109 / 110
-port/linux/game/network_distributed.h	_distributed_message_ae_cache = 117, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_cache_echo = 118, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_cache = 209, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_cache_echo = 210, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_weapon_selection_game.h" /* AE hook */
 port/linux/game/network_distributed.c	ae_weapon_selection_net_reset(); /* AE hook */
 port/linux/game/network_distributed.c	if (ae_weapon_selection_net_handles_message(message, size)) { ae_weapon_selection_net_handle_message(machine_index, message, size, machine_index != NONE ? distributed_handling_stream_message : !network_connection_last_read_was_unreliable()); return; } /* AE hook */
@@ -2972,7 +2972,7 @@ port/linux/game/network_objects.c	ae_grenades_network_host_tick(); /* AE hook */
 port/linux/game/network_objects.c	ae_grenades_network_client_tick(); /* AE hook */
 port/linux/game/network_objects.c	ae_grenades_network_new_game(); /* AE hook */
 port/linux/game/network_objects.c	if (ae_grenades_prediction_ignored(state->object_index)) continue; /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_grenades = 116, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_grenades = 208, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_grenades.h" /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_ae_grenades: entry_size = ae_grenades_network_entry_size(); break; /* AE hook */
 port/linux/game/network_distributed.c	case _distributed_message_ae_grenades: if (machine_index == NONE && !network_connection_last_read_was_unreliable()) ae_grenades_network_handle(entries, header.count); break; /* AE hook */
@@ -3001,10 +3001,6 @@ port/linux/src/port_config.c	{ "debug.network_test_grenade_types", _config_integ
 port/linux/src/port_config.c	{ "debug.grenade_test_me", _config_integer, "0", "HALO_GRENADE_TEST_ME", _environment_value, _platform_all, /* AE hook */
 port/linux/game/network_objects.c	if (ae_grenades_prediction_ignored(state->object_index)) continue; /* AE hook */
 source/units/units.c	ae_grenades_new_map(); /* AE hook */
-port/linux/game/network_chat.c	static unsigned long long vote_keys_held; /* AE hook */
-port/linux/game/network_chat.c	unsigned long long vote_keys = 0; /* AE hook */
-port/linux/game/network_chat.c	vote_keys = halo_keyboard_actions(0) & ((1ULL << HALO_KEYBOARD_VOTE_YES) | (1ULL << HALO_KEYBOARD_VOTE_NO)); /* AE hook */
-port/linux/game/network_chat.c	network_vote_choose((boolean)(((vote_keys & ~vote_keys_held) >> HALO_KEYBOARD_VOTE_YES) & 1)); /* AE hook */
 source/networking/network_server_manager.c	#include "ae_grenades.h" /* AE hook */
 source/networking/network_server_manager.c	ae_grenades_host_options(options); /* AE hook */
 port/linux/game/game_modes.c	/* AE hook: the one reserved byte left is the weapon cache's grenade mask (ae_weapon_selection.h, byte 0x2B), which is kept */
@@ -3349,8 +3345,8 @@ port/linux/src/delta_wire.h	_delta_moderation_action_ae_say = 10, /* AE hook */
 port/linux/src/delta_wire.h	_delta_moderation_action_ae_restart = 11, /* AE hook */
 # (0.7.7 running a server from inside the game) the server's admin message 113 to a signed-in player with a role; the
 # client's handling and reset; the server's sv_team (a player to a team), which the player card's MOVE runs.
-port/linux/game/network_distributed.h	_distributed_message_ae_server_admin = 121, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_server_offer = 122, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_server_admin = 213, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_server_offer = 214, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_server_ingame.h" /* AE hook */
 port/linux/game/network_distributed.c	if (ae_server_ingame_handles_message(message, size)) { ae_server_ingame_handle_message(machine_index, message, size); return; } /* AE hook */
 port/linux/game/network_distributed.c	ae_server_ingame_reset(); /* AE hook */
@@ -3532,7 +3528,6 @@ port/linux/src/p2p_lobby.c	if (!game->probing && ae_browser_probe_refresh_due(ga
 port/linux/src/p2p_signal.c	void p2p_direct_endpoint_set_locked(unsigned long address, unsigned short port) /* AE hook */
 port/linux/src/p2p_signal.c	p2p_direct_endpoint_set_locked(address, port); /* AE hook */
 # (0.7.7) the people of a game a server lists, its bots in the AE block
-source/networking/network_server_manager.c	p2p_set_game_player_counts((int)ae_server_bots_humans(&server->game), server->game.maximum_players); /* AE hook */
 source/networking/network_server_manager.c	ae_server_listing_set_bots((int)ae_server_bots_count(&server->game)); /* AE hook */
 source/networking/network_server_manager.c	(short)ae_server_bots_humans(game), /* AE hook: the people (a bot gives its seat to a person), as the LAN and master listings say */
 source/networking/network_server_manager.c	#include "ae_server_listing.h" /* AE hook */
@@ -3577,8 +3572,8 @@ port/linux/game/server_director.c	if (entry && index != NONE && ae_server_playli
 port/linux/game/server_director.c	ae_server_playlist_game_started(&server.current); /* AE hook */
 port/linux/game/server_director.c	boolean server_director_entry_can_change(void) /* AE hook */
 # (0.7.7, ae_map_check.c) the dedicated server's map check: messages 111 (answer) and 112 (ask)
-port/linux/game/network_distributed.h	_distributed_message_ae_map_answer = 119, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_map_ask = 120, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_map_answer = 211, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_map_ask = 212, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_map_check.h" /* AE hook */
 port/linux/game/network_distributed.c	ae_map_check_reset(); /* AE hook */
 port/linux/game/network_distributed.c	if (ae_map_check_handles_message(message, size)) { ae_map_check_handle_message(machine_index, message, size, machine_index != NONE ? distributed_handling_stream_message : !network_connection_last_read_was_unreliable()); return; } /* AE hook */
@@ -3614,7 +3609,7 @@ port/linux/game/server_director.c	return 0; /* AE hook */
 port/linux/game/server_director.c	{ /* AE hook */
 port/linux/game/server_director.c	} /* AE hook */
 port/linux/game/server_director.h	long server_director_vote_entries(long *entries, long maximum); /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_server_lobby = 123, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_server_lobby = 215, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_server_lobby.h" /* AE hook */
 port/linux/game/network_distributed.c	if (ae_server_lobby_handles_message(message, size)) { ae_server_lobby_handle_message(machine_index, message, size); return; } /* AE hook */
 source/networking/network_server_message_handler.c	int ae_server_lobby_team_refused(struct network_game const *game, long player_list_index, short wanted_team); /* AE hook */
@@ -3630,9 +3625,18 @@ port/linux/game/chat.c	ae_screen_server_lobby_chat_box(line_height, &area.x0, &a
 port/linux/game/chat.c	#include "ae_killfeed.h" /* AE hook */
 port/linux/game/chat.c	top = (short)(ae_killfeed_chat_bottom(top, bottom) - line_count * line_height); /* AE hook */
 port/linux/game/chat.c	ae_killfeed_chat_begin(local_player_index, TRUE, anchor_y, CHAT_SCALE); /* AE hook */
+# the fork's chat box closed (its notices and new lines): out of the feed's room too, moved up whole
+port/linux/game/social_chat.c	#include "ae_killfeed.h" /* AE hook */
+port/linux/game/social_chat.c	if (!shown_open) { short height = (short)(bottom - top); ae_killfeed_chat_begin(0, TRUE, (real)bottom, 1.0f); bottom = ae_killfeed_chat_bottom(top, bottom); top = (short)(bottom - height); } /* AE hook */
 port/linux/game/network_chat.c	#include "ae_killfeed.h" /* AE hook */
-port/linux/game/network_chat.c	ae_killfeed_chat_begin(local_player_index, (boolean)!touch, (real)anchor, scale); /* AE hook */
-port/linux/game/network_chat.c	if (!touch) edge = ae_killfeed_chat_bottom((short)(edge - layout.rows * line_height), edge); /* AE hook */
+# Headhunter's lines that AE's HUD says itself (the skulls carried, a delivery, the hills' moves) are left out of the chat of the
+# views where it does (ae_headhunter_hud.c); the log keeps them
+port/linux/game/network_chat.c	#include "ae_headhunter_hud.h" /* AE hook */
+port/linux/game/network_chat.c	short ae_hearers = chat_local_players(); /* AE hook */
+port/linux/game/network_chat.c	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
+# the host's multikill and spree lines are left out of the chat of the players whose medals say them (ae_killfeed.c)
+port/linux/game/network_chat.c	if (ae_killfeed_medal_notice(text, &ae_hearers)) { error(_error_log, "chat notice (a medal): %s", text); return; } /* AE hook */
+port/linux/game/network_chat.c	line->hearers = ae_hearers; /* AE hook */
 # (0.7.7) a dedicated server's own machine is local to its distributed netcode (its bots' damage was held for client reports)
 port/linux/game/network_distributed.c	if (machine_index != NONE && machine_index == network_game_client_get_local_machine_index()) return TRUE; /* AE hook */
 # (0.7.7-preview2.4.2, ae_net_flow.c) machines that share an address (two players behind one router, every player of a tunnel agent on the server): a datagram is matched to its machine by address and port (a bind datagram with the host's token says the port), a machine of another hardware id from the same address is another machine and not the old one come back (so is one whose hardware id is blank, and any from a tunnel's address: nobody is dropped for its join), and a tunnel agent's address (server.tunnel_addresses) is no one's identity: no ban, kick or per-address limit goes by it
@@ -3644,7 +3648,7 @@ port/linux/game/network_distributed.c	case _distributed_message_ae_flow: entry_s
 port/linux/game/network_distributed.c	case _distributed_message_ae_flow: /* AE hook */
 port/linux/game/network_distributed.c	ae_net_flow_client_token(entries, header.count); /* AE hook */
 port/linux/game/network_distributed.c	break; /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_flow = 124, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_flow = 216, /* AE hook */
 port/linux/game/network_link.c	if (!real_address) /* AE hook */
 port/linux/game/network_link.c	{ /* AE hook */
 port/linux/game/network_link.c	char const *own_id = network_game_server_machine_hardware_id(machine_index); /* AE hook */
@@ -3903,7 +3907,7 @@ port/linux/game/network_distributed.c	case _distributed_message_ae_script_sleep:
 port/linux/game/network_distributed.c	case _distributed_message_ae_script_sleep: /* AE hook */
 port/linux/game/network_distributed.c	ae_script_sleep_network_receive(entries, header.count); /* AE hook */
 port/linux/game/network_distributed.c	break; /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_script_sleep = 127, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_script_sleep = 219, /* AE hook */
 port/linux/game/network_objects.c	#include "ae_script_sleep_network.h" /* AE hook */
 port/linux/game/network_objects.c	ae_script_sleep_network_new_game(); /* AE hook */
 # (0.7.9) the AUTO MAP PICTURE (ae_map_auto_picture.c): the shot's frame has no HUD (interface.c), no first-person weapon
@@ -3954,8 +3958,8 @@ port/linux/game/network_distributed.c	bound->speed = MAX(bound->speed, ae_melee_
 source/items/projectiles.c	#include "ae_grenade_shot.h" /* AE hook */
 source/items/projectiles.c	if (projectile->projectile.action == _projectile_action_none) ae_grenade_shot(projectile_index, &projectile->object.position, &new_position); /* AE hook */
 source/items/projectiles.c	void ae_projectile_detonate(long projectile_index) { projectile_set_action(projectile_index, _projectile_action_detonate); } /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_grenade_shot_report = 125, /* AE hook */
-port/linux/game/network_distributed.h	_distributed_message_ae_grenade_shot_blast = 126, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_grenade_shot_report = 217, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_grenade_shot_blast = 218, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_grenade_shot.h" /* AE hook */
 port/linux/game/network_distributed.c	ae_grenade_shot_reset(); /* AE hook */
 port/linux/game/network_distributed.c	if (ae_grenade_shot_handles_message(message, size)) { ae_grenade_shot_handle_message(machine_index, message, size, machine_index != NONE ? distributed_handling_stream_message : !network_connection_last_read_was_unreliable()); return; } /* AE hook */
@@ -4664,7 +4668,6 @@ port/linux/game/mcc_cache.c	void *mcc_cache_file_open(char const *name, struct m
 port/linux/game/mcc_cache.c	void mcc_cache_file_close(void *file) { if (file) fclose((FILE *)file); } /* AE hook */
 source/cache/xbox_texture_cache.c	{ extern boolean tag_injector_tag_injected(long tag_index); any_pitch = any_pitch || tag_injector_tag_injected(bitmap->tag_index); } /* AE hook */
 source/game/game.c	{ extern void tag_injector_tick(void); tag_injector_tick(); } /* AE hook */
-source/models/models.c	_render_model_menu_bit, /* AE hook */
 source/models/models.c	if (TEST_FLAG(flags, _render_model_menu_bit)) model_parameters.geometry_flags = FLAG(_rasterizer_geometry_no_sort_bit) | FLAG(_rasterizer_geometry_no_queue_bit) | FLAG(_rasterizer_geometry_no_fog_bit); /* AE hook */
 # (campaign randomizer: port/linux/game/randomizer.c) a level played alone swaps its actors, the weapons lying in it
 # and those the actors carry, and the players' starting weapons, by game.randomizer*; a saved game keeps a number of the copied tags
@@ -4794,7 +4797,7 @@ source/game/players.c	#include "ae_spawners.h" /* AE hook */
 source/game/players.c	!ae_spawners_refuses_ammo(item_index) && /* AE hook */
 source/game/players.c	ae_spawners_ammo_taken(item_index); /* AE hook */
 # the spawners' state to guests: distributed message 128, sent with the round's on a join, reset with it
-port/linux/game/network_distributed.h	_distributed_message_ae_spawners = 128, /* AE hook */
+port/linux/game/network_distributed.h	_distributed_message_ae_spawners = 220, /* AE hook */
 port/linux/game/network_distributed.c	#include "ae_spawners.h" /* AE hook */
 port/linux/game/network_distributed.c	if (ae_spawners_handles_message(message, size)) { ae_spawners_handle_message(machine_index, message, size); return; } /* AE hook */
 port/linux/game/network_distributed.c	ae_spawners_send(machine_index); /* AE hook */
@@ -5174,6 +5177,8 @@ port/linux/game/tag_rebuild.c	if (!ae_community_files_entry_ok(size, files_fetch
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !game_takes(game)) /* AE hook */
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on() || !network_game_distributed_client() || !game_takes(game) || network_replay_playing() || playing()) /* AE hook */
 port/linux/game/tag_multiplayer.c	if (!tag_share2_on()) /* AE hook */\n{
+port/linux/game/tag_multiplayer.c	boolean ae_net_extensions_machine_is_ae(long machine_index); /* AE hook */
+port/linux/game/tag_multiplayer.c	host_tell_no_share();
 port/linux/game/tag_multiplayer.c	if (tag_share2_on()) /* AE hook */
 port/linux/game/tag_multiplayer.c	return tag_share2_on() && hosting() && tag_multiplayer.game_profile[0] && tag_multiplayer.game_kind == _played_campaign && /* AE hook */
 port/linux/game/tag_multiplayer.c	return tag_share2_on() && tag_multiplayer_game_randomizer_profile() != NONE; /* AE hook */
@@ -5502,10 +5507,7 @@ port/linux/game/network_distributed.c	#include "halo_skulls.h" /* AE hook */
 port/linux/game/skulls.c	#include "ae_ce_host.h" /* AE hook */
 # (rc10) the network versions this build plays with: a join request says the host's older version, a host advertises network.advertise_version (an MCC map's game at least 44)
 port/linux/src/port_config.c	{ "network.advertise_version", _config_integer, "0", "HALO_NET_ADVERTISE_VERSION", _environment_value, /* AE hook */\n_platform_all,
-source/networking/network_client_manager.c	static word network_game_client_join_version = HALO_PORT_NETWORK_VERSION; /* AE hook */
 source/networking/network_client_manager.c	unsigned int ae_net_door_join_version(unsigned int advertised); /* AE hook */
-source/networking/network_client_manager.c	if (!network_game_client_joining_with_link) network_game_client_join_version = (word)ae_net_door_join_version(game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES ? network_game_client_advertised_versions[game - client->available_games].version : 0); /* AE hook */
-source/networking/network_client_manager.c	join_game_request.network_version = network_game_client_join_version; /* port: explicit shared agreement */ /* AE hook */
 source/networking/network_server_message_handler.c	boolean mcc_level_name(char const *name); unsigned int network_version_advertised(int mcc); /* AE hook */
 # (rc10) a game with a password refuses a join from the internet's address straight to its port (ae_net_door_rules.h)
 source/networking/network_server_manager.c	int ae_net_door_password_refused(unsigned long address, unsigned long real_address, short *code); /* AE hook */
@@ -5666,7 +5668,6 @@ port/linux/src/port_config.c	{ "network.ipv6", _config_boolean, "false", "HALO_N
 # Delta's client state starts with its socket closed: the initializer gives `started` its FALSE, so INVALID_SOCKET lands in
 # `socket`. Without it the socket was 0, and network_delta_stop (every join) closed descriptor 0: a dedicated server's
 # standard input, which ended its console.
-port/linux/game/network_delta.c	} delta = { { 0 }, { 0 }, FALSE, FALSE, FALSE, INVALID_SOCKET }; /* AE hook */
 # A replay's records store (port/android/host/host_replay.c, built into network_replay_playback.c where there is no host):
 # its addresses are HOST_REPLAY_ADDRESS, a guest's 32-bit address on the Android / Switch / PS5 hosts and a pointer in the
 # desktop builds. The 64-bit builds cut the records' and the window's pointers to 32 bits, and playing a recording
@@ -5888,14 +5889,7 @@ source/items/weapons.c	handled = TRUE; /* AE hook */
 source/items/weapons.c	} /* AE hook */
 port/linux/include/halo_port_limits.h	#define HALO_PORT_ADVERTISED_CAPABILITIES_FLAG_SENT 1 /* AE hook */
 port/linux/include/halo_port_limits.h	#define HALO_PORT_CAPABILITIES_OLDEST_VERSION 45 /* AE hook */
-port/linux/include/halo_port_limits.h	#define HALO_PORT_CAPABILITIES_ADVERTISED(version, flags) ((unsigned int)(version) >= HALO_PORT_CAPABILITIES_OLDEST_VERSION && (unsigned int)(version) < HALO_PORT_FORGE_VERSIONS && ((flags) & HALO_PORT_ADVERTISED_CAPABILITIES_FLAG) != 0) /* AE hook */
-source/networking/network_server_message_handler.c	if (version >= HALO_PORT_CAPABILITIES_OLDEST_VERSION && version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
-source/networking/network_server_message_handler.c	advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] |= HALO_PORT_ADVERTISED_CAPABILITIES_FLAG; /* AE hook */
 source/networking/network_server_message_handler.c	ae_net_door_version_heard(HALO_PORT_JOIN_VERSION(join_game_request.network_version)); /* AE hook */
-source/networking/network_client_manager.c	if (!network_game_client_joining_with_link) /* AE hook */
-source/networking/network_client_manager.c	network_game_client_join_extensions = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG_SENT && (global_network_game_server_get() != NULL || (game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES && HALO_PORT_CAPABILITIES_ADVERTISED(network_game_client_advertised_versions[game - client->available_games].version, network_game_client_advertised_versions[game - client->available_games].flags))); /* AE hook */
-source/networking/network_client_manager.c	if (network_game_client_join_extensions && network_game_client_join_version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
-source/networking/network_client_manager.c	join_game_request.network_version = (word)(HALO_PORT_NETWORK_VERSION | HALO_PORT_JOIN_FEATURES); /* AE hook */
 port/linux/src/sha256.c	#if !defined(__has_include) || __has_include("../game/ae_mcc_sha256_blocks.h") /* AE hook: a copy of this file on its own (the tests' harness) runs the portable rounds */
 port/linux/src/sha256.c	#else /* AE hook */
 port/linux/src/sha256.c	#define ae_mcc_sha256_blocks(state, data, blocks) 0 /* AE hook */
@@ -5906,17 +5900,8 @@ port/linux/src/d3d8_gl.c	if (!glClearNamedBufferSubData || !glCopyNamedBufferSub
 port/linux/src/plasma_occlusion_gl.c	if (!glBindTextures) return; /* AE hook: none on macOS's OpenGL 4.1 */
 port/linux/src/modern_shadows_gl.c	int modern_shadows_renderer_available(void) { return glCreateQueries && glClipControl && glCopyImageSubData && glBindTextures && glTexStorage2DMultisample && glTextureView ? MODERN_SHADOWS_LIGHTS | MODERN_SHADOWS_ENVIRONMENT : 0; } /* AE hook: none on macOS's OpenGL 4.1 */
 port/linux/game/discord_presence.c	#include "cev/custom_edition_maps.h" /* AE hook */
-port/linux/src/p2p_lobby.c	int ce_modded, ce_mod_version, map_source; /* AE hook */
 port/linux/src/p2p_lobby.c	bytes[size++] = lobby.modded ? AE_CE_HOST_LISTING_FORMAT : LISTING_FORMAT; /* AE hook */
 port/linux/src/p2p_lobby.c	listing->ce_modded = bytes[2] == AE_CE_HOST_LISTING_FORMAT; /* AE hook */
-port/linux/src/p2p_lobby.c	int older_modded = listing->ce_modded && first && second <= P2P_LISTING_MAP_SOURCE_MCC; /* AE hook */
-port/linux/src/p2p_lobby.c	int source = !listing->ce_modded || older_modded ? second : third; /* AE hook */
-port/linux/src/p2p_lobby.c	listing->ce_mod_version = !listing->ce_modded ? 0 : older_modded ? first : second; /* AE hook */
-port/linux/src/p2p_lobby.c	listing->kind = listing->ce_modded && older_modded ? 0 : first; /* AE hook */
-port/linux/src/p2p_lobby.c	listing->map_source = source <= P2P_LISTING_MAP_SOURCE_MCC ? source : 0; /* AE hook */
-port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->kind = listing->map_source = 0; /* AE hook */
-port/linux/src/p2p_lobby.c	listing->ae_build = offset + STAMP_SIZE <= size ? ae_listing_build_find(bytes + offset) : 0; /* AE hook */
-port/linux/src/p2p_lobby.c	shown->map_source = (unsigned char)listing->map_source; /* AE hook */
 port/linux/src/p2p_lobby.c	shown->modded = listing->ce_modded ? 1 : 0; /* AE hook */
 port/linux/src/p2p_lobby.c	shown->randomized = (listing->flags & _listing_randomizer) != 0; /* AE hook */
 port/linux/src/p2p_lobby.c	(randomized ? _listing_randomizer : 0); /* AE hook */
@@ -5936,6 +5921,123 @@ port/linux/src/d3d8_gl.c	#else /* AE hook */
 source/interface/hud_draw.c	#ifndef HALO_CUSTOM_EDITION /* AE hook */\nreal hud_bitmap_group_scale(long bitmap_group_index) { (void)bitmap_group_index; return 1.0f; } /* AE hook: a build with no Custom Edition maps (the web's): their 1.0 */\n#endif /* AE hook */
 source/interface/hud_draw.h	real hud_bitmap_group_scale(long bitmap_group_index); /* AE hook: every build's (hud_draw.c gives the web's) */
 port/web/tests/webrtc_native.mjs	[path.join(root, 'port/linux/game/ae_mcc_sha256_blocks.c'), []], /* AE hook: sha256.c's block rounds */
+# Content Evolved build-157 merge (network version 46, AE kinds 200-220, OpenCE 1.1.0's listing stamp)
+source/camera/director.c	long watched_unit_index = coop ? coop_spectate_unit(local_player_index) : follow_camera_unit(local_player_index); /* AE hook */
+source/camera/director.c	((coop || watched_unit_index != NONE) && ((struct dead_camera *)director->camera_data)->unit_index != target_unit_index)) /* AE hook */
+source/game/game_engine.c	global_variant.universal_variant.goal_radar == _radar_nav_point_in_view || ae_h2_territories_on()) && /* AE hook */
+source/game/game_engine.c	if (set_keeps && (weapon_list_index == _weapon_list_flamethrower ? ae_map_keeps_flamethrower() : ae_map_keeps_gravity_rifle())) /* AE hook */
+source/game/game_engine_king.c	game_engine_set_goal_position(0, &position, 0.0f, headhunter_enabled() ? headhunter_hill_nav_point() : ae_h2_territories_icon(0), NONE, NONE, NONE); /* AE hook */
+source/game/game_engine_king.c	game_engine_set_goal_position(hill_index, &position, 0.0f, headhunter_enabled() ? headhunter_hill_nav_point() : ae_h2_territories_icon(hill_index), NONE, NONE, NONE); /* AE hook */
+source/interface/hud_nav_points.c	static boolean hud_nav_point_only_in_view; /* AE hook */
+source/interface/hud_nav_points.c	static char const *hud_nav_point_fallback_name; /* AE hook */
+source/interface/hud_nav_points.c	hud_nav_point_only_in_view = in_view_only; /* AE hook */
+source/interface/hud_nav_points.c	hud_nav_point_fallback_name = fallback_name; /* AE hook */
+source/interface/hud_nav_points.c	hud_nav_point_only_in_view = FALSE; /* AE hook */
+source/interface/hud_nav_points.c	hud_nav_point_fallback_name = NULL; /* AE hook */
+source/interface/hud_nav_points.c	if (hud_nav_point_only_in_view) return; /* AE hook */
+source/interface/hud_nav_points.c	nav_index, waypoint_type, hud_nav_point_fallback_name, &bitmap, &clip); /* AE hook */
+source/networking/network_game_globals.c	void ae_net_kinds_message_out(void *message, unsigned short size, int legacy); int ae_net_kinds_legacy(long machine_index); /* AE hook */
+source/networking/network_game_globals.c	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(NONE)); /* AE hook */
+source/networking/network_server_manager.c	p2p_set_game_listing(listed_name, map_label, map_format, gametype, game->variant.game_engine_index, /* AE hook */
+source/networking/network_server_message_handler.c	void ae_net_kinds_message_out(void *message, unsigned short size, int legacy); int ae_net_kinds_legacy(long machine_index); /* AE hook */
+source/networking/network_server_message_handler.c	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(machine_index)); /* AE hook */
+source/networking/network_server_message_handler.c	if (version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
+source/networking/network_server_message_handler.c	advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] |= HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG; /* AE hook */
+source/networking/network_client_manager.c	static word network_game_client_door_version = HALO_PORT_NETWORK_VERSION; /* AE hook */
+source/networking/network_client_manager.c	if (!network_game_client_joining_with_link) network_game_client_door_version = (word)ae_net_door_join_version(game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES ? network_game_client_advertised_versions[game - client->available_games].version : 0); /* AE hook */
+source/networking/network_client_manager.c	network_game_client_join_extensions = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG_SENT && HALO_PORT_CAPABILITIES_ADVERTISED(advertised, flags); /* AE hook */
+source/networking/network_client_manager.c	join_game_request.network_version = network_game_client_door_version; /* AE hook */
+port/linux/game/network_delta.c	} delta = { .joining = FALSE, .joining_chupathingy = FALSE, .started = FALSE, .socket = INVALID_SOCKET }; /* AE hook */
+port/linux/game/server_director.c	char map_names[NETWORK_MAP_VOTE_BALLOT_CHOICES][NETWORK_MAP_VOTE_MAP_SIZE]; /* AE hook */
+port/linux/game/server_director.c	struct server_entry const *again = &server.rotation.entries[server.map_vote_entries[server.map_vote_count - 1]]; /* AE hook */
+port/linux/game/server_director.c	levels[server.map_vote_count - 1] = again->map_kind == _server_map_custom || again->map_kind == _server_map_mcc ? again->level : again->map_name; /* AE hook */
+port/linux/game/server_director.c	server_refusals_expire(); /* AE hook */
+port/linux/game/network_chat.c	static unsigned long long keys_held; /* AE hook */
+port/linux/game/network_chat.c	unsigned long long keys = halo_keyboard_actions(0) & ((1ULL << HALO_KEYBOARD_VOTE_YES) | (1ULL << HALO_KEYBOARD_VOTE_NO)); /* AE hook */
+port/linux/game/network_chat.c	unsigned long long keys_pressed = keys & ~keys_held; /* AE hook */
+port/linux/game/network_chat.c	network_vote_choose((boolean)((keys_pressed >> HALO_KEYBOARD_VOTE_YES) & 1)); /* AE hook */
+port/linux/game/network_chat.c	(TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_viewing())) && /* AE hook */
+port/linux/game/network_chat.c	ae_killfeed_chat_begin(local_player_index, (boolean)!down, (real)anchor, scale); /* AE hook */
+port/linux/game/network_chat.c	if (!lobby && !down) edge = ae_killfeed_chat_bottom((short)(edge - visible * line_height), edge); /* AE hook */
+port/linux/game/network_map_vote.c	map_vote_copy(status->map_names[index], map_vote.levels.names[index], NETWORK_MAP_VOTE_LEVEL_SIZE); /* AE hook */
+port/linux/game/network_lobby.c	#include "cev/custom_edition_cache.h" /* AE hook */
+port/linux/game/network_distributed.c	#include "ae_net_kinds.h" /* AE hook */
+port/linux/game/network_distributed.c	header.type = ae_net_kind_out(header.type, sender == HOST_SENDER ? ae_net_kinds_legacy(NONE) : sender != DISTRIBUTED_RECORDER_MACHINE && ae_net_kinds_legacy(sender)); /* AE hook */
+port/linux/game/network_distributed.c	static word ae_kinds_buffer[0x1000 / sizeof(word)]; /* AE hook: a message's most, HALO_PORT_MAXIMUM_NETWORK_MESSAGE_SIZE */
+port/linux/game/network_replay_playback.c	#include "ae_net_kinds.h" /* AE hook */
+port/linux/game/network_replay_playback.c	ae_net_kinds_replay(playback.network_version < AE_NET_KINDS_VERSION); /* AE hook */
+port/linux/game/network_replay_playback.c	ae_net_kinds_replay(-1); /* AE hook */
+port/linux/include/halo_port_limits.h	#define HALO_PORT_CAPABILITIES_ADVERTISED(version, flags) (((unsigned int)(version) >= HALO_PORT_CAPABILITIES_OLDEST_VERSION || ((flags) & HALO_PORT_ADVERTISED_PREVIEW_FLAG) != 0) && (unsigned int)(version) < HALO_PORT_FORGE_VERSIONS && ((flags) & HALO_PORT_ADVERTISED_CAPABILITIES_FLAG) != 0) /* AE hook */
+port/linux/src/p2p_lobby.c	int ce_modded, ce_mod_version; /* AE hook */
+port/linux/src/p2p_lobby.c	else /* AE hook */
+port/linux/src/p2p_lobby.c	ae_listing_build_write(bytes + size + STAMP_MOD_VERSION, updater_version()); /* AE hook */
+port/linux/src/p2p_lobby.c	listing->ae_build = ae_listing_build_find(bytes + offset); /* AE hook */
+port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->ce_modded ? bytes[offset + STAMP_MOD_VERSION] : 0; /* AE hook */
+port/linux/src/p2p_lobby.c	if (ae_listing_build_older_source(bytes + offset) >= 0) /* AE hook */
+port/linux/src/p2p_lobby.c	listing->map_format = ae_listing_build_older_source(bytes + offset); /* AE hook */
+port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->ce_modded && bytes[offset + 1] > P2P_MAP_MCC ? bytes[offset + 1] : 0; /* AE hook */
+port/linux/src/xinput_sdl.c	static unsigned long long keyboard_menu_chat_held; /* AE hook */
+port/linux/src/xinput_sdl.c	held & ((1ULL << HALO_KEYBOARD_CHAT) | (1ULL << HALO_KEYBOARD_TEAM_CHAT)) : 0; /* AE hook */
+port/linux/src/hud_hires.c	#include <stdint.h> /* AE hook */
+port/android/host/steam_cm.c	{ /* AE hook */
+port/android/host/steam_cm.c	} /* AE hook */
+port/android/host/steam_downloads.c	steam_log("steam: sign-in answered %d, trying another server", result); /* AE hook */
+port/android/host/steam_downloads.c	steam_log("steam: depot %u: key result %d", (unsigned)depot, result); /* AE hook */
+port/linux/game/network_distributed.c	message = (word const *)ae_net_kinds_message_in(machine_index, message, size, ae_kinds_buffer, sizeof(ae_kinds_buffer)); entries = (byte const *)message + sizeof(header); /* AE hook: ae_net_kinds.c */
+port/linux/game/network_distributed.h	NUMBER_OF_DISTRIBUTED_MESSAGES = 221 /* AE hook: one past Arena Evolved's last kind, _distributed_message_ae_spawners */
+port/linux/game/server_director.c	long wanted = PIN(config_integer("server.map_vote_choices"), 2, NETWORK_MAP_VOTE_BALLOT_CHOICES - 1); /* AE hook: room for SAME AGAIN */
+port/linux/game/server_director.c	if (server.map_vote_count > 0) /* AE hook: SAME AGAIN's level, as the others' */
+port/linux/src/hud_hires.c	return mod_bitmaps_hires_file_at((unsigned long)(uintptr_t)pixels); /* AE hook: 64-bit */
+source/game/game_engine.c	_starting_grenades_game, /* AE hook: Arena Evolved's options keep no starting grenades */
+source/networking/network_client_manager.c	unsigned int ae_network_game_client_join_version(void) { return network_game_client_join_version; } /* AE hook: ae_net_kinds.c */
+port/linux/src/xbox_textures.c	if (glTexStorage2D && target == GL_TEXTURE_2D && !description->compressed && /* AE hook: none on macOS's OpenGL 4.1 */
+port/linux/game/network_map_vote.c	char const *levels[NETWORK_MAP_VOTE_MAXIMUM_CHOICES]; /* AE hook */
+port/linux/game/network_map_vote.c	for (index = 0; index < count && index < NETWORK_MAP_VOTE_MAXIMUM_CHOICES; index++) /* AE hook */
+port/linux/game/network_map_vote.c	network_map_vote_begin(levels, gametypes, (short)MIN(count, NETWORK_MAP_VOTE_MAXIMUM_CHOICES), seconds); /* AE hook */
+port/linux/game/network_map_vote.c	levels[index] = map_names[index]; /* AE hook: network_map_vote_begin takes the names' pointers */
+source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c	real_rgb_color chosen; /* AE hook: shield_color.c */
+port/linux/game/custom_edition_errors.c	#include "cev/custom_edition_cache.h" /* AE hook: Arena Evolved's Custom Edition copy */
+port/linux/game/mcc_checkpoint.c	struct encounter_definition const *encounters = xbox_pointer(block->address); /* AE hook: 64-bit tag addresses */
+source/cache/cache_files.c	boolean cache_file_tag_cache_contains( /* AE hook: shield_look.c's */
+source/cache/cache_files.c	void const *address, /* AE hook */
+source/cache/cache_files.c	long size) /* AE hook */
+source/cache/cache_files.c	unsigned long tag_cache_size; /* AE hook */
+source/cache/cache_files.c	byte const *tag_cache = cache_files_tag_cache(&tag_cache_size); /* AE hook */
+source/cache/cache_files.c	if (mcc_cache_tags_loaded()) /* AE hook */
+source/cache/cache_files.c	return mcc_cache_contains(address, size); /* AE hook */
+source/cache/cache_files.c	return tag_cache && address && size > 0 && (byte const *)address >= tag_cache && /* AE hook */
+source/cache/cache_files.c	(unsigned long)size <= tag_cache_size && /* AE hook */
+source/cache/cache_files.c	(unsigned long)((byte const *)address - tag_cache) <= tag_cache_size - (unsigned long)size; /* AE hook */
+source/cache/cache_files.h	boolean cache_file_tag_cache_contains(void const *address, long size); /* AE hook: shield_look.c's */
+port/linux/game/shield_arcs.inl	} *shield_arcs_tags; /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_arcs (shield_arcs_tags->group) /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_sequence (shield_arcs_tags->sequence) /* AE hook */
+port/linux/game/shield_arcs.inl	#define shield_frames (shield_arcs_tags->frames) /* AE hook */
+port/linux/game/shield_arcs.inl	if (shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	bitmap_delete(xbox_pointer(shield_arcs.bitmaps.address)); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.bitmaps.address = 0; /* AE hook */
+port/linux/game/shield_arcs.inl	return shield_arcs_tags && xbox_pointer(shield_arcs.bitmaps.address) != NULL; /* AE hook */
+port/linux/game/shield_arcs.inl	if (!shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs_tags = malloc(sizeof(*shield_arcs_tags)); /* AE hook */
+port/linux/game/shield_arcs.inl	if (!shield_arcs_tags) /* AE hook */
+port/linux/game/shield_arcs.inl	return FALSE; /* AE hook */
+port/linux/game/shield_arcs.inl	memset(shield_arcs_tags, 0, sizeof(*shield_arcs_tags)); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_sequence.sprites.address = XBOX_ADDRESS(shield_frames); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.sequences.address = XBOX_ADDRESS(&shield_sequence); /* AE hook */
+port/linux/game/shield_arcs.inl	shield_arcs.bitmaps.address = XBOX_ADDRESS(bitmap); /* AE hook */
+port/linux/game/shield_arcs.inl	pixels = xbox_pointer(bitmap->base_address); /* AE hook */
+port/linux/game/custom_edition_errors.c	boolean custom_edition_main_load_failed(char const *name) /* AE hook */
+port/linux/game/custom_edition_errors.c	boolean custom_edition_main_network_load_failed(char const *name) /* AE hook */
+port/linux/game/custom_edition_errors.c	return custom_edition_load_failed(name, FALSE); /* AE hook */
+port/linux/game/custom_edition_errors.c	return custom_edition_load_failed(name, TRUE); /* AE hook */
+source/cache/cache_files.c	{ /* AE hook */
+source/cache/cache_files.c	} /* AE hook */
+port/android/host/steam_cm.c	steam_log("steam: %s: trying the %d servers this build knows", why, count); /* AE hook */
+port/android/host/steam_cm.c	return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
+port/linux/game/custom_edition_errors.c	{ /* AE hook */
+port/linux/game/custom_edition_errors.c	} /* AE hook */
+port/linux/game/menu_functions.c	short mcc_controller; /* AE hook */
+port/linux/game/menu_functions.c	mcc_controller = mcc_ui_settings_controller(); /* AE hook */
 port/android/host/steam_cm.c	static void cm_queue_clear(struct steam_cm *cm) /* AE hook */
 port/android/host/steam_cm.c	while (cm->queued) /* AE hook */
 port/android/host/steam_cm.c	struct cm_message *next = cm->queued->next; /* AE hook */
@@ -5948,22 +6050,67 @@ port/android/host/steam_cm.c	int accepted; /* AE hook */
 port/android/host/steam_cm.c	accepted = size >= 24 && read32(bytes) == EMSG_CHANNEL_ENCRYPT_RESULT && read32(bytes + 20) == STEAM_RESULT_OK; /* AE hook */
 port/android/host/steam_cm.c	free(bytes); /* AE hook */
 port/android/host/steam_cm.c	if (!accepted) /* AE hook */
+port/android/host/steam_cm.c	static struct steam_cm *cm_open_from(int skip, char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	server = websockets[(websocket_made++ + skip) % websocket_count]; /* AE hook */
+port/android/host/steam_cm.c	server = servers[(tcp_made++ + skip) % count]; /* AE hook */
 port/android/host/steam_cm.c	steam_cm_close(cm); /* AE hook */
-port/linux/src/p2p_lobby.c	ae_listing_build_write(bytes + size + ae_listing_stamp_source(bytes + size, lobby.modded ? HALO_PORT_MOD_NETWORK_VERSION : 0, /* AE hook */
-port/linux/src/p2p_lobby.c	lobby.map_source == 1 && lobby.player_count > lobby.maximum_player_count ? 0 : lobby.map_source), updater_version()); /* AE hook */
-port/android/host/steam_cm.c	{ /* AE hook */
-port/android/host/steam_cm.c	} /* AE hook */
+port/android/host/steam_cm.c	struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	return cm_open_from(0, error, error_size, abort_check, budget_ms); /* AE hook */
+port/android/host/steam_cm.c	struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms) /* AE hook */
+port/android/host/steam_cm.c	return cm_open_from(skip > 0 ? skip : 0, error, error_size, NULL, budget_ms); /* AE hook */
+port/android/host/steam_cm.h	struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms); /* AE hook */
+port/android/host/steam_downloads.c	#define SESSION_BUDGET_MILLISECONDS 30000ul /* AE hook */
+port/android/host/steam_downloads.c	for (attempt = 0; attempt < (ignore_busy_once ? 1 : LOGON_ATTEMPTS); attempt++) /* AE hook */
+port/android/host/steam_downloads.c	steam.cm = steam_cm_open_past(attempt, error, error_size, SESSION_BUDGET_MILLISECONDS); /* AE hook */
+port/android/host/steam_downloads.c	if (attempt) /* AE hook: Steam was busy just now: the wait begins all the same */
+port/android/host/steam_downloads.c	busy_wait_begin(error, (size_t)error_size); /* AE hook */
+port/android/host/steam_downloads.c	steam_cm_set_budget(steam.cm, 0); /* AE hook */
+port/android/host/steam_downloads.c	if (attempt + 1 == LOGON_ATTEMPTS || (shown && download_cancelled(NULL))) /* AE hook */
+port/android/host/steam_downloads.c	break; /* AE hook */
+port/linux/src/p2p_lobby.c	if (listing->ce_modded && !listing->ce_mod_version) /* AE hook */
+port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->kind; /* AE hook */
+port/linux/src/p2p_lobby.c	listing->kind = 0; /* AE hook */
+source/networking/network_server_manager.c	ae_lan_bots_network_player(&server->game.players[slot])) /* AE hook */
+port/linux/game/tag_share2.c	unsigned long offered_at; /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].offered_at = system_milliseconds(); /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].made = FALSE; /* AE hook */
+port/linux/game/tag_share2.c	if (host.deltas[machine_index].made && !host.asks[machine_index].waiting && host.length && /* AE hook */
+port/linux/game/tag_share2.c	system_milliseconds() - host.deltas[machine_index].offered_at < DELTA_ASK_AGAIN_MILLISECONDS && /* AE hook */
+port/linux/game/tag_share2.c	host.deltas[machine_index].address == network_game_server_machine_address(machine_index) && /* AE hook */
+port/linux/game/tag_share2.c	request->count == host.asks[machine_index].count && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->tags, host.asks[machine_index].tags, request->count * sizeof(request->tags[0])) && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->share_hash, host.asks[machine_index].share_hash, sizeof(host.asks[machine_index].share_hash)) && /* AE hook */
+port/linux/game/tag_share2.c	!csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash))) /* AE hook */
+port/linux/game/tag_share2.c	{ /* AE hook */
+port/linux/game/tag_share2.c	struct delta_offer_message offer; /* AE hook */
+port/linux/game/tag_share2.c	csmemset(&offer, 0, sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash)); /* AE hook */
+port/linux/game/tag_share2.c	csmemcpy(offer.delta_hash, host.deltas[machine_index].hash, sizeof(offer.delta_hash)); /* AE hook */
+port/linux/game/tag_share2.c	offer.size = host.deltas[machine_index].size; /* AE hook */
+port/linux/game/tag_share2.c	offer.made = 1; /* AE hook */
+port/linux/game/tag_share2.c	share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer)); /* AE hook */
+port/linux/game/tag_share2.c	return; /* AE hook */
+port/linux/game/tag_share2.c	} /* AE hook */
 port/android/host/steam_cm.c	steam_wipe(session_key, sizeof(session_key)); /* AE hook */
-port/linux/src/p2p.h	void p2p_set_game_bot_count(int count); /* AE hook */
-port/linux/src/p2p_lobby.c	int bot_count; /* AE hook */
-port/linux/src/p2p_lobby.c	ae_listing_stamp_bots(bytes + size, lobby.bot_count, lobby.player_count, lobby.maximum_player_count); /* AE hook */
-port/linux/src/p2p_lobby.c	if (!listing->ce_modded && offset + STAMP_SIZE <= size && ae_listing_stamp_format(bytes + offset)) /* AE hook */
-port/linux/src/p2p_lobby.c	listing->map_source = ae_listing_stamp_format(bytes + offset); /* AE hook */
-port/linux/src/p2p_lobby.c	void p2p_set_game_bot_count(int count) /* AE hook */
-port/linux/src/p2p_lobby.c	if (count == lobby.bot_count) /* AE hook */
-port/linux/src/p2p_lobby.c	lobby.bot_count = count; /* AE hook */
-port/linux/src/p2p_lobby.c	if (lobby.listed) /* AE hook */
-port/linux/src/p2p_lobby.c	republish_soon(0); /* AE hook */
-source/networking/network_server_manager.c	void p2p_set_game_bot_count(int count); /* AE hook */
-source/networking/network_server_manager.c	p2p_set_game_bot_count((int)ae_server_bots_count(&server->game)); /* AE hook */
-source/networking/network_server_manager.c	p2p_set_game_bot_count(0); /* AE hook */
+port/linux/src/p2p_lobby.c	if (lobby.bot_count >= 0 && lobby.player_count <= lobby.maximum_player_count && !(flags & _listing_closed)) /* AE hook */
+port/linux/src/p2p_lobby.c	int seats = lobby.maximum_player_count - lobby.player_count; /* AE hook */
+port/linux/src/p2p_lobby.c	bytes[size + 2] = (unsigned char)(lobby.bot_count > seats ? seats : lobby.bot_count); /* AE hook */
+port/linux/game/custom_edition_errors.c	if (custom_edition_level_name(name) && server_director_load_failed(name)) /* AE hook */
+port/linux/game/custom_edition_errors.c	error(_error_silent, "custom edition: refused '%s': %s; the server is back in its lobby", name, /* AE hook */
+port/linux/game/custom_edition_errors.c	load_error ? load_error : "the level could not be prepared"); /* AE hook */
+port/linux/game/custom_edition_errors.c	load_error = NULL; /* AE hook */
+port/linux/game/custom_edition_errors.c	errors_clear(); /* AE hook */
+port/linux/game/custom_edition_errors.c	return TRUE; /* AE hook */
+source/cache/cache_files.c	#include "server_director.h" /* AE hook */
+source/cache/cache_files.c	if (server_director_map_set_aside(map_name)) /* AE hook: a server's unreadable map, until its lobby has another */
+source/cache/cache_files.c	return FALSE; /* AE hook */
+source/cache/cache_files.c	if (status == 2 && server_director_map_unreadable(map_name)) /* AE hook */
+source/cache/cache_files.c	cache_files_precache_map_end(); /* AE hook */
+source/cache/cache_files.c	else if (status == 2) /* AE hook */
+source/cache/cache_files.c	if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */
+# a Skullamanjaro is a medal too (ae_medals.c)
+port/linux/game/headhunter.c	#include "ae_medals_glue.h" /* AE hook */
+port/linux/game/headhunter.c	ae_medals_skullamanjaro(player_index); /* AE hook */
+# DEV MODE's carry_skulls command: what a player carries, set (ae_dev_cmd.c)
+port/linux/game/headhunter.c	boolean headhunter_dev_carry(long player_index, long skulls) { long *carried = headhunter_enabled() && player_try_and_get(player_index) ? headhunter_carried(player_index) : NULL; if (!carried) return FALSE; *carried = skulls; headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = skulls > 0 ? game_time_get() + HEADHUNTER_CARRIED_TELL_TICKS : NONE; return TRUE; } /* AE hook */

@@ -15,6 +15,7 @@ SHELL.C
 #include "integer_math.h"
 #include "input.h"
 #include "sound_manager.h"
+#include "crash_notice.h" /* port: port/linux/game/crash_notice.c */
 
 /* ---------- globals */
 
@@ -36,6 +37,9 @@ boolean shell_initialize(
 		boolean rasterizer_initialized;
 		
 		errors_initialize();
+		/* port: how the last session ended, and this one's record begun
+		(port/linux/game/crash_notice.c) */
+		crash_notice_begin();
 		tag_files_open();
 		/* port: Custom Edition maps live in custom_maps, beside maps.
 		Make that folder when this launch does not already have it. */

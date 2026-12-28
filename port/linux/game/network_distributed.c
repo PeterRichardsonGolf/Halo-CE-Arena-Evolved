@@ -53,6 +53,7 @@ Players are named by their absolute index, which is the same on every
 machine (their datum identifiers need not be).
 */
 
+#include "ae_net_kinds.h" /* AE hook */
 #include "cseries.h"
 #include "mcc_cache.h"
 #include "cseries/errors.h"
@@ -119,6 +120,7 @@ machine (their datum identifiers need not be).
 #include "mcc_load_network.h"
 #include "network_afk.h"
 #include "network_map_vote.h"
+#include "network_lobby.h"
 #include "latency_meter.h"
 #include "ae_overlay_ping.h" /* AE hook */
 #include "ae_clock_slew.h" /* AE hook */
@@ -1206,6 +1208,7 @@ static void distributed_batch_add(
 	if (size < sizeof(header))
 		return;
 	csmemcpy(&header, message, sizeof(header));
+	header.type = ae_net_kind_out(header.type, sender == HOST_SENDER ? ae_net_kinds_legacy(NONE) : sender != DISTRIBUTED_RECORDER_MACHINE && ae_net_kinds_legacy(sender)); /* AE hook */
 	entries_size = (word)(size - sizeof(header));
 	count = header.count;
 	if (!entry_size || !count || entries_size != count * entry_size)
@@ -1901,6 +1904,15 @@ static void distributed_refresh_pings(
 				distributed_own_round_trip, problem ? ", connection problem" : "");
 		}
 	}
+}
+
+/* before joining, the client has no simulation player indices */
+long distributed_machine_measured_ping(long machine_index)
+{
+	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
+		!distributed_round_trips[machine_index].milliseconds_valid)
+		return NONE;
+	return (long)(distributed_round_trips[machine_index].milliseconds + 0.5f);
 }
 
 long distributed_player_measured_ping(
@@ -5451,6 +5463,7 @@ void network_distributed_new_game(
 	network_afk_new_game();
 	network_map_vote_reset();
 	network_tag_table_reset();
+	network_lobby_reset();
 }
 
 /* every 10 seconds of a network game, each player's network health in the
@@ -7000,7 +7013,9 @@ void network_distributed_handle_message(
 	void const *entries = (byte const *)message + sizeof(header);
 	short index;
 	word entry_size;
+	static word ae_kinds_buffer[0x1000 / sizeof(word)]; /* AE hook: a message's most, HALO_PORT_MAXIMUM_NETWORK_MESSAGE_SIZE */
 
+	message = (word const *)ae_net_kinds_message_in(machine_index, message, size, ae_kinds_buffer, sizeof(ae_kinds_buffer)); entries = (byte const *)message + sizeof(header); /* AE hook: ae_net_kinds.c */
 	/* (voice chat's, in the lobby too: network_voice.c) */
 	if (network_host_policy_handles_message(message, size))
 	{
@@ -7101,11 +7116,26 @@ void network_distributed_handle_message(
 			distributed_handling_stream_message : !network_connection_last_read_was_unreliable());
 		return;
 	}
+	if (network_lobby_handles_message(message, size))
+	{
+		if (!distributed_handling_batch && (machine_index != NONE ?
+			distributed_handling_stream_message : !network_connection_last_read_was_unreliable()))
+			network_lobby_handle_message(machine_index, message, size);
+		return;
+	}
 	/* (a dedicated server's map vote's, in the lobby too, over the host's
 	connection alone: network_map_vote.c) */
 	if (network_map_vote_handles_message(message, size))
 	{
 		network_map_vote_handle_message(machine_index, message, size, machine_index != NONE ?
+			distributed_handling_stream_message : !network_connection_last_read_was_unreliable());
+		return;
+	}
+	/* (the text chat's in the lobby, over the host's connection alone:
+	network_chat.c) */
+	if (network_chat_handles_lobby_message(message, size))
+	{
+		network_chat_handle_lobby_message(machine_index, message, size, machine_index != NONE ?
 			distributed_handling_stream_message : !network_connection_last_read_was_unreliable());
 		return;
 	}

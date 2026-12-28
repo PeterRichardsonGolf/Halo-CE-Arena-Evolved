@@ -138,9 +138,27 @@ static real side_extent(const struct measures *m, const struct side_widths *side
 
 struct extents { real inner, clock, left, right, half; struct side_widths l, r; };
 
+/* Headhunter's bank at a scale: the skull, a gap, the plus sign and the count */
+struct bank_widths { real cap, skull, skull_height, gap, plus, count, whole; };
+
+static void measure_bank(const struct measures *m, real k, struct bank_widths *b)
+{
+	memset(b, 0, sizeof(*b));
+	if (!has_text(&m->model->bank))
+		return;
+	b->cap = ae_strip_digits_px(AE_STRIP_BANK_CAP, k);
+	b->skull_height = AE_STRIP_BANK_SKULL * b->cap;
+	b->skull = AE_STRIP_BANK_SKULL_ASPECT * b->skull_height;
+	b->gap = AE_STRIP_BANK_GAP * k;
+	b->plus = m->model->bank_plus ? m->text(L"+", ae_strip_text_px(AE_STRIP_BANK_PLUS_PX, k, m->s)) + k : 0.0f;
+	b->count = m->digits(m->model->bank.text, b->cap);
+	b->whole = b->skull + b->gap + b->plus + b->count;
+}
+
 static void measure_all(const struct measures *m, real bar, real k, struct extents *e)
 {
 	const struct ae_strip_model *model = m->model;
+	struct bank_widths bank;
 	real centred;
 
 	e->clock = measure_clock(m, k);
@@ -168,6 +186,8 @@ static void measure_all(const struct measures *m, real bar, real k, struct exten
 	centred = maximum(maximum(measure_text(m, &model->context, AE_STRIP_CONTEXT_PX, k),
 		measure_text(m, &model->lead, AE_STRIP_CONTEXT_PX, k)), measure_text(m, &model->goal, AE_STRIP_GOAL_PX, k));
 	centred = maximum(centred, measure_text(m, &model->played, AE_STRIP_PLAYED_PX, k));
+	measure_bank(m, k, &bank);
+	centred = maximum(centred, bank.whole);
 	centred = maximum(centred, e->clock) / 2.0f;
 	e->left = maximum(e->left, centred);
 	e->right = maximum(e->right, centred);
@@ -364,6 +384,22 @@ void ae_strip_layout_compute(const struct ae_strip_model *model, const struct ae
 	stay 40 above the baseline) */
 	lift_over_marker(&layout->context, &layout->marker, k);
 	lift_over_marker(&layout->lead, &layout->marker, k);
+
+	/* Headhunter's bank, over the context line wherever that ended (over its place when it says nothing) */
+	if (has_text(&model->bank))
+	{
+		struct bank_widths b;
+		struct ae_strip_box const *line = layout->context.visible ? &layout->context : &layout->lead;
+		real baseline = line->y + line->h - AE_STRIP_TEXT_CAP * line->h - AE_STRIP_BANK_RISE * k, x;
+
+		measure_bank(&m, k, &b);
+		x = centre - b.whole / 2.0f;
+		span_box(&layout->bank_skull, x, baseline + AE_STRIP_BANK_SKULL_DROP * b.cap, b.skull, b.skull_height, TRUE);
+		x += b.skull + b.gap;
+		text_box(&layout->bank_plus, x, baseline - AE_STRIP_BANK_PLUS_RISE * b.cap, b.plus,
+			ae_strip_text_px(AE_STRIP_BANK_PLUS_PX, k, m.s), model->bank_plus);
+		text_box(&layout->bank, x + b.plus, baseline, b.count, b.cap, TRUE);
+	}
 
 	/* pips: rounds to win, centred under each score */
 	w = pips ? (AE_STRIP_PIP_PITCH * (real)(model->pips_total - 1) + AE_STRIP_PIP_WIDTH) * k : 0.0f;

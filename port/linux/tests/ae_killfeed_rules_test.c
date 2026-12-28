@@ -394,6 +394,13 @@ static void message_test(void)
 	MEDALS are off, as one with them on never has the line, ae_announcer_replaces) */
 	CHECK(ae_kf_message_is_medal_line(15) && ae_kf_message_is_medal_line(16) && ae_kf_message_is_medal_line(17));
 	CHECK(!ae_kf_message_is_medal_line(8) && !ae_kf_message_is_medal_line(13) && !ae_kf_message_is_medal_line(20));
+	/* the host's chat lines for the same, and what only looks like one */
+	CHECK(ae_kf_text_is_medal_line("haloae.com got a Double Kill!") && ae_kf_text_is_medal_line("A got a Triple Kill!"));
+	CHECK(ae_kf_text_is_medal_line("fifteen letters got a Killtacular!") && ae_kf_text_is_medal_line("Two Words is Running Riot!"));
+	CHECK(ae_kf_text_is_medal_line("Chips is on a Killing Spree!"));
+	CHECK(!ae_kf_text_is_medal_line(" got a Double Kill!") && !ae_kf_text_is_medal_line("Chips got a Double Kill! Nice"));
+	CHECK(!ae_kf_text_is_medal_line("Server rules: nobody got a Double Kill!") && !ae_kf_text_is_medal_line(""));
+	CHECK(!ae_kf_text_is_medal_line("Chips joined the game") && !ae_kf_text_is_medal_line(NULL));
 }
 
 static void pickup_text_test(void)
@@ -490,8 +497,31 @@ static void chat_room_test(void)
 	}
 }
 
+static void test_delivery(void)
+{
+	wchar_t text[AE_KF_DELIVERY_SIZE], out[96];
+	struct ae_kf_split line;
+
+	ae_kf_delivery_text(4, text);
+	CHECK(!wcscmp(text, L"+4"));
+	ae_kf_delivery_text(9, text);
+	CHECK(!wcscmp(text, L"+9"));
+	ae_kf_delivery_text(10, text);
+	CHECK(!wcscmp(text, L"+10 SKULLAMANJARO"));
+	ae_kf_delivery_text(100000, text);
+	CHECK(!wcscmp(text, L"+999 SKULLAMANJARO"));
+	ae_kf_delivery_text(-3, text);
+	CHECK(!wcscmp(text, L"+0"));
+	CHECK(!strcmp(ae_kf_weapon_word(AE_KF_WEAPON_DELIVERY), "DELIVERED") && ae_kf_weapon_has_no_picture(AE_KF_WEAPON_DELIVERY));
+	CHECK(!strcmp(ae_kf_weapon_word(AE_KF_WEAPON_REVIVE), "REVIVED"));
+	memset(&line, 0, sizeof(line));
+	line.killer = L"bot3"; line.victim = L"4"; line.kind = AE_KF_KIND_KILL; line.weapon = AE_KF_WEAPON_DELIVERY;
+	CHECK(ae_kf_split_line(out, 96, &line) > 0 && wcsstr(out, L"DELIVERED"));
+}
+
 int main(void)
 {
+	test_delivery();
 	weapon_test();
 	life_test();
 	overflow_test();

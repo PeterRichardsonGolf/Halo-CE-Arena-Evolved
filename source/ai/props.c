@@ -78,6 +78,17 @@ symbols in this file:
 #include "units/unit_definitions.h"
 #include "units/units.h"
 
+#include "opence_features.h" /* port: OPENCE_ENABLE_FORGE */
+/* port: a Forge AI spawn set PASSIVE takes no one for an enemy till it is
+attacked; INOFFENSIVE, never (port/forge/src/forge_ai.c) */
+#if OPENCE_ENABLE_FORGE
+extern boolean forge_ai_actor_holds_fire(long actor_index);
+extern boolean forge_ai_actor_attacked(long actor_index);
+#else
+#define forge_ai_actor_holds_fire(actor_index) FALSE
+#define forge_ai_actor_attacked(actor_index) FALSE
+#endif
+
 /* ---------- constants */
 
 /* ---------- macros */
@@ -184,7 +195,8 @@ static void prop_add(
 				prop_unit->object.type == _object_type_biped);
 
 			prop->team_index = prop_unit->object.owner_team_index;
-			prop->enemy = game_team_is_enemy(actor->meta.team_index, prop->team_index);
+			prop->enemy = game_team_is_enemy(actor->meta.team_index, prop->team_index) &&
+				!forge_ai_actor_holds_fire(actor_index); /* port */
 			prop->ally = game_team_is_ally(actor->meta.team_index, prop->team_index);
 			prop->ally_status_changed =
 				game_team_ally_status_changed(actor->meta.team_index, prop->team_index);
@@ -450,6 +462,11 @@ static void prop_setup_orphan(
 	preserved_parent_prop_index = prop->parent_prop_index;
 
 	memcpy(prop, source_prop, sizeof(*prop));
+	/* port: a friend's knowledge (prop_orphan_from_friend), its enemy flag
+	with it: none for a Forge spawn still holding fire, whose own props have
+	none (prop_add). Firefight's waves, its allies, passed theirs on */
+	if (prop->enemy && forge_ai_actor_holds_fire(actor_index))
+		prop->enemy = FALSE;
 	prop->owner_actor_index = owner_actor_index;
 	prop->next_prop_index = next_prop_index;
 	prop->identifier = identifier;

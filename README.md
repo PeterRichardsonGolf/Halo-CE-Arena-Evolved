@@ -22,7 +22,7 @@ see [Campaign, co-op, Firefight and Forge](#campaign-co-op-firefight-and-forge-f
 It is inspired by the grassroots Halo CE community's competitive rules, with ideas of its own.
 [Halo 1: NHE](https://halo1nhe.com/)'s own maps and gametypes stay supported as an option.
 
-> **Status: in active development.** The current release is **1.0.0-rc13.1**, a release candidate on the way to 1.0:
+> **Status: in active development.** The current release is **1.0.0-rc14**, a release candidate on the way to 1.0:
 > release candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with
 > every release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship
 > untested: they may not work.
@@ -100,8 +100,8 @@ Every option in detail: [features.md](docs/features.md). What changed in each re
 ## Campaign, co-op, Firefight and Forge, from Content Evolved
 
 Arena Evolved's player-versus-enemy side is [Halo Content Evolved](https://github.com/Watanoge/halo-content-evolved), by
-**Watanoge and the Content Evolved team**, merged whole from its releases (1.0.0-rc11 carries its build-154, "Hotfix
-0.9.1b"). Huge thanks to them: the campaign upgrades, Firefight, Forge, the Tag Injector and Theater below are their work.
+**Watanoge and the Content Evolved team**, merged whole from its releases (1.0.0-rc14 carries its build-158, "Hotfix
+0.9.4b"). Huge thanks to them: the campaign upgrades, Firefight, Forge, the Tag Injector and Theater below are their work.
 Arena Evolved puts its own menus in front of it and keeps Content Evolved's classic menus and HUD as they ship.
 
 - **Campaign upgrades:** an enemy and weapon randomizer with saved presets, 40 skulls, Halo 3-style scoring and

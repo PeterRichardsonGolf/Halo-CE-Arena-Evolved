@@ -447,6 +447,7 @@ symbols in this file:
 #include "custom_edition_menu.h" /* port: CE-owned widget and session boundaries */
 #include "cseries.h"
 #include "game_modes.h" /* port: port/linux/game/game_modes.c */
+#include "network_lobby.h" /* port: port/linux/game/network_lobby.c */
 #include "bungie_net/common/message_header.h"
 #include "bungie_net/network/transport.h"
 #include "bungie_net/network/transport_address_constants.h"
@@ -513,12 +514,10 @@ long bots_bot_team_asked(long bot_index); /* port: port/linux/game/bots.c */
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
 #include "network_extensions.h" /* port: port/linux/game/network_extensions.c */
 
+#include "../src/p2p.h" /* port: port/linux/src/p2p_lobby.c */
 /* port: internet play's Discord presence (port/linux/src/p2p.c), and the
 server browser's listing of a public game (p2p_lobby.c) */
 unsigned int network_version_advertised(int mcc);
-void p2p_set_game_player_counts(int count, int maximum);
-void p2p_set_game_listing(const char *name, const char *map, const char *gametype, int engine_type, int kind,
-	int open, int in_progress, int has_teams, int randomized, int modded, unsigned int version);
 #ifdef HALO_GAME_BROWSER
 /* port: Delta Peer (port/linux/src/delta_peer.h), beside the game's
 protocol, which it leaves as it is: the hosted game's machines and players
@@ -529,10 +528,6 @@ static boolean network_game_server_bomb_ready(struct network_game_server *server
 int delta_peer_game_machine_pending(int machine_index);
 void delta_peer_game_stop(int host);
 #endif
-/* port: (where its map is from: 1 the game's own, 2 Custom Edition's, 3 MCC's,
-p2p.h's P2P_LISTING_MAP_SOURCE_*; the server browser's filters) */
-void p2p_set_game_listing_map_source(int source);
-void p2p_set_game_bot_count(int count); /* AE hook */
 boolean custom_edition_level_name(char const *level_name);
 boolean custom_edition_shared_level_name(char const *level_name);
 
@@ -747,6 +742,8 @@ struct network_game_server
 	and drops any other that arrives meanwhile) */
 	struct network_player waiting_players[MAXIMUM_NETWORK_PLAYER_COUNT];
 	long waiting_player_count;
+	/* port: real clients can use the same machine indices in a network game */
+	boolean bot_players[MAXIMUM_NETWORK_PLAYER_COUNT];
 };
 
 /* the layout follows the session limits (port/linux/include/halo_port_limits.h) */
@@ -904,12 +901,6 @@ int ae_net_door_password_refused(unsigned long address, unsigned long real_addre
 int ae_net_door_version_refused_now(long machine_index, short *code); /* AE hook */
 /* port/linux/game/network_voice.c's (voice chat: each machine's key) */
 void network_voice_machine_joined(long machine_index);
-/* port/linux/src/p2p.c's */
-enum
-{
-	P2P_HARDWARE_ID_SIZE = 33,
-};
-void p2p_hardware_id_sanitize(char *destination, int size, const char *source);
 /* console.c's */
 void console_warning(const char *format, ...);
 
@@ -1083,6 +1074,11 @@ void network_game_server_player_presence(
 	struct network_game_server *server = global_network_game_server_get();
 	char name[NETWORK_GAME_SERVER_NAME_TEXT_SIZE];
 	char notice[64];
+
+	/* port: release the slot even when the lobby suppresses leave notices */
+	if (!joined && server && game == &server->game &&
+		VALID_INDEX((long)player->player_list_index, MAXIMUM_NETWORK_PLAYER_COUNT))
+		server->bot_players[(long)player->player_list_index] = FALSE;
 
 	if (!server || game != &server->game || server->state != _network_game_server_state_ingame ||
 		network_game_is_splitscreen_local() || !VALID_INDEX((long)player->machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) ||
@@ -1717,8 +1713,7 @@ void network_game_server_dispose(
 		network_game_server_memory_do_not_use_directly_in_use);
 	network_game_server_memory_do_not_use_directly_in_use = FALSE;
 
-	p2p_set_game_player_counts(0, 0);
-	p2p_set_game_bot_count(0); /* AE hook */
+	p2p_set_game_player_counts(0, 0, -1); /* port: stop reporting this host's population */
 #ifdef HALO_GAME_BROWSER
 	delta_peer_game_stop(TRUE);
 #endif
@@ -1820,10 +1815,19 @@ unsigned int network_game_server_advertised_version(
 {
 	/* (a Forge game's is its own: this unit is not built with forge_net_override.h) */
 	extern long forge_get_network_version(void);
+	unsigned int version = network_version_advertised(mcc_level_name(server->game.map.name));
 
 	if (network_game_server_requires_enemy_entry(server))
-		return (unsigned int)forge_get_network_version();
-	return network_version_advertised(mcc_level_name(server->game.map.name));
+	{
+		long forge_version = forge_get_network_version();
+
+		if (forge_version >= HALO_PORT_FORGE_VERSIONS)
+			return (unsigned int)forge_version;
+		/* port: version 45 already negotiates this rule */
+		if (version < 45)
+			return 45;
+	}
+	return version;
 }
 
 /* port: the server browser's listing of the game (shown only if hosted
@@ -1839,6 +1843,8 @@ static void network_game_server_list(
 	char listed_name[33]; /* AE hook */
 	/* port: MCC metadata supplies only the browser's 32-character display label. */
 	char map_title[33];
+	/* port: two map formats can publish the same title */
+	int map_format = network_lobby_map_format(game->map.name);
 	char const *map_label = ae_mcc_listing_map(tag_name_strip_path(game->map.name)); /* AE hook */
 	wchar_t const *mcc_title = mcc_server_map_title(game->map.name);
 	boolean in_progress = state != _network_game_server_state_pregame || network_game_server_game_is_loading(server);
@@ -1870,10 +1876,8 @@ static void network_game_server_list(
 		extern int randomizer_show_prefix(void);
 		extern boolean tag_multiplayer_hosted(void);
 
-		p2p_set_game_listing_map_source(mcc_level_name(game->map.name) ? 3 :
-			custom_edition_shared_level_name(game->map.name) ? 2 : 1);
 		/* (a modded game, listed only to builds with the mod: p2p_lobby.c) */
-		p2p_set_game_listing(listed_name, map_label, gametype, game->variant.game_engine_index, /* AE hook */
+		p2p_set_game_listing(listed_name, map_label, map_format, gametype, game->variant.game_engine_index, /* AE hook */
 			game_modes_kind(&game->variant, &game->variant_options), open, in_progress,
 			game->variant.universal_variant.teams, randomizer_show_prefix(),
 			randomizer_show_prefix() || skulls_hosted() || tag_multiplayer_hosted() ||
@@ -2014,6 +2018,7 @@ static void network_game_server_port_bots(
 			joining.player_list_index = NONE;
 			if (!network_game_add_player(&server->game, &joining))
 				break;
+			server->bot_players[(long)joining.player_list_index] = TRUE;
 			network_event("bots: bot %ld joined the lobby (team %ld)", bot_index + 1, team_index);
 			changed = TRUE;
 		}
@@ -2030,6 +2035,30 @@ static void network_game_server_port_bots(
 
 long ae_lan_bots_server_playerless_machines(struct network_game_server *server) { long count = 0, index; for (index = 0; server && index < MAXIMUM_NETWORK_MACHINE_COUNT; index++) if (server->client_machines[index].connection && server->client_machines[index].machine_index != NONE && !network_game_server_client_machine_is_local(server, &server->client_machines[index]) && !network_game_server_machine_has_players(server, server->client_machines[index].machine_index)) count++; return count; } /* AE hook */
 boolean ae_lan_bots_server_slot_free(struct network_game_server *server, long machine_index) { return server && VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) && server->client_machines[machine_index].machine_index == NONE && !network_machine_is_valid(&server->game.machines[machine_index]); } /* AE hook */
+
+/* port: the browser counts each local controller and only the bots
+admitted to the roster, which can be fewer than the host requested */
+static void network_game_server_report_population(
+	struct network_game_server *server)
+{
+	long slot;
+	int humans = 0;
+	int bots = 0;
+
+	for (slot = 0; slot < MAXIMUM_NETWORK_PLAYER_COUNT; slot++)
+	{
+		if (!network_player_is_valid(&server->game.players[slot]))
+			continue;
+		/* (this fork's bots join elsewhere too, the console's and the Host
+		Server's: their machines say so, bots_machine_is_bot) */
+		if (server->bot_players[slot] || bots_machine_is_bot(server->game.players[slot].machine_index) ||
+			ae_lan_bots_network_player(&server->game.players[slot])) /* AE hook */
+			bots++;
+		else
+			humans++;
+	}
+	p2p_set_game_player_counts(humans, server->game.maximum_players, bots);
+}
 
 boolean network_game_server_idle(
 	struct network_game_server *server)
@@ -2055,9 +2084,8 @@ boolean network_game_server_idle(
 	ae_bots_lobby_check(network_game_is_splitscreen_local() && server->state == _network_game_server_state_pregame && !server->sent_start_game_message, server->game.variant.game_engine_index, server->game.variant.human_readable_game_description); /* AE hook */
 	/* (what Discord shows of a game hosted for internet play, and the
 	server browser's listing) */
-	p2p_set_game_player_counts((int)ae_server_bots_humans(&server->game), server->game.maximum_players); /* AE hook */
+	network_game_server_report_population(server);
 	ae_server_listing_set_bots((int)ae_server_bots_count(&server->game)); /* AE hook */
-	p2p_set_game_bot_count((int)ae_server_bots_count(&server->game)); /* AE hook */
 	network_game_server_list(server);
 #ifdef HALO_GAME_BROWSER
 	network_game_server_delta_frame(server);
@@ -6244,6 +6272,8 @@ static boolean network_game_server_idle_pregame_tasks(
 
 		/* send the lobby changes collected since the last settings update */
 		network_game_server_flush_game_data_pregame(server);
+		/* port: measure round trips only until the start is sent */
+		network_lobby_host_update(server->game.variant.game_engine_index == game_engine_none);
 
 		for (itr = 0; itr < MAXIMUM_NETWORK_MACHINE_COUNT; itr++)
 		{

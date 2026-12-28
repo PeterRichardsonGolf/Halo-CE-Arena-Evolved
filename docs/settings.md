@@ -311,7 +311,7 @@ For finding problems and measuring the game. You should not need these to play.
 | `debug.screenshot_every` | `0` | All | Save every this many frames to screenshot_directory; 0 none. |
 | `debug.texture_dump_directory` | `""` | All | A folder to write every texture to as it is uploaded; empty none. |
 | `debug.log_files` | `true` | All | Write the game's log to debug.txt, beside the data. false writes none, which spares the storage a write for each line; nothing is kept to say what went wrong. Changes at once. |
-| `debug.halo_log` | `true` | All | Write the program's log to halo.log too, begun again each start: beside the data on Android (logcat's lines of tag "halo"), beside the program on the Switch (nxlink's), in /data/halo on the PS5 (the kernel log's). false writes none. Takes effect the next start. |
+| `debug.halo_log` | `true` | All | Write the program's log to halo.log too, begun again each start (the last session's kept as halo.old.log): beside the data on Android (logcat's lines of tag "halo"), beside the program on the Switch (nxlink's), in /data/halo on the PS5 (the kernel log's). false writes none. Takes effect the next start. |
 | `debug.texture_log` | `false` | All | Log texture uploads. |
 | `debug.texture_no_cache` | `false` | All | Upload textures again every time they are used. |
 | `debug.sample_seconds` | `0.0` | All | Log where every game thread is this often, in seconds; 0 never. |

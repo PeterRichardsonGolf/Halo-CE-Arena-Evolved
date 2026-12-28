@@ -466,7 +466,8 @@ short bots_teams(void)
 
 int bots_machine_is_bot(long machine_index)
 {
-	return machine_index >= BOTS_FIRST_MACHINE && machine_index < BOTS_FIRST_MACHINE + BOTS_MAXIMUM;
+	return machine_index >= BOTS_FIRST_MACHINE && machine_index < BOTS_FIRST_MACHINE + BOTS_MAXIMUM &&
+		!network_game_server_port_machine_joined(machine_index);
 }
 
 void bots_network_player(long bot_index, struct network_player *player)

@@ -42,8 +42,10 @@ void ae_hud_style_name_outline(long font_index, const union rectangle2d *bounds,
 	const wchar_t *name, const union real_argb_color *color, real scale);
 /* the voice speakers' list: names as over players at 14 px with the outline, the speaker's icon dimmed */
 boolean ae_hud_style_voice_speakers(void);
-/* co-op's bottom text: "SPECTATING" grey, the name white, "A NEXT" grey; the hint grey 14 px; the skip vote's
-words grey, its count white */
+/* co-op's bottom text: "SPECTATING" grey, the name white, "A NEXT" grey; the hint grey 14 px */
 boolean ae_hud_style_bottom_text(const wchar_t *text);
+/* co-op's vote to skip a cutscene, one line at the bottom: words grey, its count white, smaller and fainter
+than the texts above. FALSE: not drawn (HUD STYLE CLASSIC) */
+boolean ae_hud_style_skip_vote(const wchar_t *text);
 
 #endif /* __AE_HUD_STYLE_DRAW_H */

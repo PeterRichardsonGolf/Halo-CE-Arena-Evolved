@@ -58,7 +58,13 @@ static void windows_startup(void)
 
 		if (platform_logs_folder_early(path, sizeof(path)) && strlen(path) + sizeof("/halo.log") <= sizeof(path))
 		{
+			char previous[MAX_PATH + 16];
+
+			/* (the last session's log is kept beside it, for a report of
+			how that one ended: port/linux/game/debug_report.c) */
+			snprintf(previous, sizeof(previous), "%s/halo.old.log", path);
 			strcat(path, "/halo.log");
+			MoveFileExA(path, previous, MOVEFILE_REPLACE_EXISTING);
 			if (freopen(path, "w", stderr))
 				setvbuf(stderr, NULL, _IONBF, 0);
 		}
@@ -117,6 +123,28 @@ __attribute__((noinline)) int backtrace(void **frames, int count)
 	return win32_unwind(&context, frames, count);
 }
 #endif
+
+/* port/linux/src/session_process.c's, here: this process's number, and
+whether another still runs */
+long platform_process_number(void)
+{
+	return (long)GetCurrentProcessId();
+}
+
+int platform_process_running(long process)
+{
+	HANDLE handle;
+	int running;
+
+	if (process <= 0 || process == (long)GetCurrentProcessId())
+		return 0;
+	handle = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)process);
+	if (!handle)
+		return 0;
+	running = WaitForSingleObject(handle, 0) == WAIT_TIMEOUT;
+	CloseHandle(handle);
+	return running;
+}
 
 static int errno_from_windows_error(DWORD error)
 {

@@ -1105,8 +1105,8 @@ long port_tag_profiles_create(const char *name)
 }
 
 /* copies a file, a chunk at a time (a profile's pack is large), beside its
-copy first; 0 if it cannot be */
-static int file_copy(const char *from, const char *to)
+copy first, through `buffer`; 0 if it cannot be */
+static int file_copy_through(const char *from, const char *to, unsigned char *buffer, size_t buffer_size)
 {
 	char temporary[MAXIMUM_PATH_LENGTH];
 	FILE *source;
@@ -1126,20 +1126,25 @@ static int file_copy(const char *from, const char *to)
 	}
 	while (copied)
 	{
-		size_t count = fread(port_tag_profiles.bounce, 1, sizeof(port_tag_profiles.bounce), source);
+		size_t count = fread(buffer, 1, buffer_size, source);
 
 		if (!count)
 		{
 			copied = !ferror(source);
 			break;
 		}
-		copied = fwrite(port_tag_profiles.bounce, 1, count, destination) == count;
+		copied = fwrite(buffer, 1, count, destination) == count;
 	}
 	fclose(source);
 	copied = fclose(destination) == 0 && copied && file_replace(temporary, to);
 	if (!copied)
 		remove(temporary);
 	return copied;
+}
+
+static int file_copy(const char *from, const char *to)
+{
+	return file_copy_through(from, to, port_tag_profiles.bounce, sizeof(port_tag_profiles.bounce));
 }
 
 long port_tag_profiles_duplicate(long profile, const char *name)
@@ -2054,7 +2059,8 @@ static int archive_entries_compare(const void *first, const void *second)
 
 /* writes an archive of the entries (by name: the same files are the same
 archive) to a file beside `archive`, then in its place; 0 if it cannot be */
-static int archive_write(struct archive_entry *entries, long count, const char *archive)
+static int archive_write_through(struct archive_entry *entries, long count, const char *archive,
+	unsigned char *buffer, size_t buffer_size)
 {
 	char temporary[MAXIMUM_PATH_LENGTH];
 	unsigned char header[8];
@@ -2096,10 +2102,9 @@ static int archive_write(struct archive_entry *entries, long count, const char *
 		written = source != NULL;
 		while (written && left)
 		{
-			size_t chunk = left < sizeof(port_tag_profiles.bounce) ? (size_t)left : sizeof(port_tag_profiles.bounce);
+			size_t chunk = left < buffer_size ? (size_t)left : buffer_size;
 
-			written = fread(port_tag_profiles.bounce, 1, chunk, source) == chunk &&
-				fwrite(port_tag_profiles.bounce, 1, chunk, stream) == chunk;
+			written = fread(buffer, 1, chunk, source) == chunk && fwrite(buffer, 1, chunk, stream) == chunk;
 			left -= (unsigned long)chunk;
 		}
 		if (source)
@@ -2114,6 +2119,11 @@ static int archive_write(struct archive_entry *entries, long count, const char *
 		platform_log("tag injector: the archive %s cannot be written", archive);
 	}
 	return written;
+}
+
+static int archive_write(struct archive_entry *entries, long count, const char *archive)
+{
+	return archive_write_through(entries, count, archive, port_tag_profiles.bounce, sizeof(port_tag_profiles.bounce));
 }
 
 /* an entry for a file, named `name` in the archive, if it is there */
@@ -3414,6 +3424,7 @@ long port_tag_profiles_share_delta_build(const char *share_folder, const long *t
 	char building[MAXIMUM_PATH_LENGTH];
 	struct tag_profile shared;
 	struct archive_entry *entries;
+	unsigned char *bounce;
 	long entry_count = 0;
 	long bundles = 0;
 	long index;
@@ -3426,9 +3437,14 @@ long port_tag_profiles_share_delta_build(const char *share_folder, const long *t
 	snprintf(folder_path, sizeof(folder_path), "%s/%s", root, folder);
 	if (!profile_read(&shared, root, folder))
 		return -1;
+	/* (its own buffer, not port_tag_profiles.bounce: tag_share2.c builds a
+delta on a thread of its own) */
 	entries = calloc((size_t)count + 4, sizeof(*entries));
-	if (!entries)
+	bounce = malloc(READ_BOUNCE_SIZE);
+	if (!entries || !bounce)
 	{
+		free(entries);
+		free(bounce);
 		profile_dispose(&shared);
 		return -1;
 	}
@@ -3458,11 +3474,10 @@ long port_tag_profiles_share_delta_build(const char *share_folder, const long *t
 			written = out != NULL;
 			for (offset = 0; written && offset < size;)
 			{
-				unsigned long part = size - offset < sizeof(port_tag_profiles.bounce) ? size - offset :
-					(unsigned long)sizeof(port_tag_profiles.bounce);
+				unsigned long part = size - offset < READ_BOUNCE_SIZE ? size - offset :
+					(unsigned long)READ_BOUNCE_SIZE;
 
-				written = port_tag_store_read(handle, offset, port_tag_profiles.bounce, part) &&
-					fwrite(port_tag_profiles.bounce, 1, part, out) == part;
+				written = port_tag_store_read(handle, offset, bounce, part) && fwrite(bounce, 1, part, out) == part;
 				offset += part;
 			}
 			if (out)
@@ -3475,7 +3490,7 @@ long port_tag_profiles_share_delta_build(const char *share_folder, const long *t
 			char from[MAXIMUM_PATH_LENGTH];
 
 			snprintf(from, sizeof(from), "%s/%s", folder_path, shared.tags[tag].file);
-			written = file_copy(from, path);
+			written = file_copy_through(from, path, bounce, READ_BOUNCE_SIZE);
 		}
 		(void)digits;
 		if (written && archive_entry_path(&entries[entry_count], name, path))
@@ -3496,9 +3511,10 @@ long port_tag_profiles_share_delta_build(const char *share_folder, const long *t
 		snprintf(path, sizeof(path), "%s/%s", folder_path, SHARED_CAMPAIGN_FILE);
 		entry_count += archive_entry_path(&entries[entry_count], SHARED_CAMPAIGN_FILE, path);
 	}
-	written = written && archive_write(entries, entry_count, archive);
+	written = written && archive_write_through(entries, entry_count, archive, bounce, READ_BOUNCE_SIZE);
 	folder_delete(building);
 	free(entries);
+	free(bounce);
 	profile_dispose(&shared);
 	return written ? bundles : -1;
 }

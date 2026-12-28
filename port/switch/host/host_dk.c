@@ -875,6 +875,7 @@ static int queue_faulted(void)
 	if (!dk.queue || !dkQueueIsInErrorState(dk.queue))
 		return 0;
 	dk.faulted = 1;
+	host_session_fault();
 	trace.dump_pending = 1;
 	host_logf(HOST_LOG_ERROR, "deko3d: the GPU faulted (the queue is in an error state) by submission %u, frame %lu; "
 		"nothing more is drawn or presented", (unsigned)dk.serial, dk.frames_presented);

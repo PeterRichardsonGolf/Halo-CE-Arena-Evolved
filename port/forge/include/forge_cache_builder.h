@@ -190,7 +190,14 @@ struct forge_ai_spawn_entry
 	"" the PILOT's actor, FORGE_AI_GUNNER_NONE none (unmanned), else an
 	'actv' tag path (saved as |gu=) */
 	char gunner_path[FORGE_TAG_PATH_MAX];
+	/* PASSIVE: its units take no one for an enemy till one of them is
+	attacked (FORGE_AI_PASSIVE_ON); INOFFENSIVE, not even then
+	(FORGE_AI_PASSIVE_INOFFENSIVE): fauna, background sentinels. Saved as |pv= */
+	uint8_t passive;
 };
+#define FORGE_AI_PASSIVE_OFF 0
+#define FORGE_AI_PASSIVE_ON 1
+#define FORGE_AI_PASSIVE_INOFFENSIVE 2
 #define FORGE_AI_GUNNER_NONE "-"
 
 /* an AI spawn's RESPAWN (forge_ai_spawn_entry.respawn_mode) */

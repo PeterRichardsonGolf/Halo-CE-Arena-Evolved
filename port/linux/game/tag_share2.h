@@ -48,6 +48,9 @@ void tag_share2_reset(void);
 
 /* (the host) its share made, of this profile, with that hash (none: NONE) */
 void tag_share2_hosted(long profile, byte const *share_hash);
+/* (the host) each frame: a client's delta, built on a thread of its own,
+offered to it when it is */
+void tag_share2_update(void);
 /* (the host) the manifest to a client, before the share is told it */
 void tag_share2_manifest_send(long machine_index);
 /* (the host) the file map sharing sends a client for the share: its delta,

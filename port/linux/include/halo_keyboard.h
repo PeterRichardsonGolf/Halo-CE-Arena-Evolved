@@ -91,6 +91,16 @@ int halo_keyboard_typed_last(void);
 /* whether, in a replay's playback, the keyboard or the mouse was used after
 the first controller (xinput_sdl.c): its hints name their keys */
 int halo_replay_keyboard_last(void);
+/* ... and in the menus (the carnage report's among them), the text chat's
+keys alone (HALO_KEYBOARD_CHAT and HALO_KEYBOARD_TEAM_CHAT): none while a
+text field or the on-screen keyboard types, the console is up, or a chat
+line is typed (port/linux/game/network_chat.c, between a network game's
+rounds) */
+unsigned long halo_keyboard_menu_chat_actions(void);
+/* whether a menu's text field or the game's on-screen keyboard types (the
+keys go to it): the text chat hides meanwhile between a network game's
+rounds */
+int halo_menu_text_typing(void);
 /* Current binding label, slot 0/1; zero and empty for unbound or invalid inputs. */
 int halo_keyboard_binding_label(int action, int slot, char *shown, unsigned int size);
 /* whether voice chat's push to talk is held (controls.push_to_talk), in the

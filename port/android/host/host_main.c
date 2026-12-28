@@ -216,12 +216,17 @@ static void log_to_logcat_and_files(int priority, const char *line)
 		log_to_file(data_log, prefix, line);
 }
 
-/* the data folder's halo.log, begun again (debug.halo_log) */
+/* the data folder's halo.log, begun again (debug.halo_log), the last
+session's kept as halo.old.log */
 static void data_log_begin(const char *data_root_path)
 {
 	char path[600];
+	char previous[600];
 
 	snprintf(path, sizeof(path), "%s/halo.log", data_root_path);
+	/* (the last session's kept, for a report: port/linux/game/debug_report.c) */
+	snprintf(previous, sizeof(previous), "%s/halo.old.log", data_root_path);
+	rename(path, previous);
 	data_log = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
 	if (data_log < 0)
 	{
@@ -594,6 +599,59 @@ static int activity_call(const char *name, const char *signature, jobject *resul
 	return called;
 }
 
+/* the last session's end, settled for the game's question about it
+(port/linux/game/crash_notice.c): when its file is still there, the system is
+asked how the app ended (HaloActivity.lastExit: "crash TIME" or "closed
+TIME", then what the system recorded of it). A crash is written into the file
+(and what was recorded after that session's log, when one is kept); the app
+closed by its player or by the system while it was not used, the file
+removed. Without an answer (Android 10 and before), or with one from before
+that session, it is left as the game wrote it */
+static void last_session_settle(const char *data_root_path, int log_kept)
+{
+	JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+	char path[600], state[16] = "", verdict[16] = "";
+	long long process = 0, began = 0, ended = 0;
+	const char *text;
+	jobject answer;
+	FILE *file;
+	int read_fields;
+
+	host_session_begin(data_root_path, 0);
+	snprintf(path, sizeof(path), "%s/last_session.txt", data_root_path);
+	file = fopen(path, "rb");
+	if (!file)
+		return;
+	read_fields = fscanf(file, "%15s %lld %lld", state, &process, &began);
+	fclose(file);
+	if (read_fields < 1 || !activity_call("lastExit", "()Ljava/lang/String;", &answer) || !answer)
+		return;
+	text = (*env)->GetStringUTFChars(env, (jstring)answer, NULL);
+	if (text && sscanf(text, "%15s %lld", verdict, &ended) == 2 && ended >= began)
+	{
+		const char *details = strchr(text, '\n');
+
+		host_logf(HOST_LOG_INFO, "the last session: the system says \"%s\" (the game's file \"%s\")", verdict, state);
+		if (!strcmp(verdict, "crash"))
+			host_session_fault();
+		else if (strcmp(state, "fault"))
+			unlink(path);
+		if (log_kept && details)
+		{
+			snprintf(path, sizeof(path), "%s/halo.old.log", data_root_path);
+			file = fopen(path, "ab");
+			if (file)
+			{
+				fprintf(file, "\n---------- how Android says the app ended%s\n", details);
+				fclose(file);
+			}
+		}
+	}
+	if (text)
+		(*env)->ReleaseStringUTFChars(env, (jstring)answer, text);
+	(*env)->DeleteLocalRef(env, answer);
+}
+
 int host_folder_pick_begin(void)
 {
 	return activity_call("pickCustomMapsFolder", "()V", NULL);
@@ -916,6 +974,7 @@ static void *game_main(void *unused)
 	config_read(path, &settings);
 	if (settings.halo_log)
 		data_log_begin(data_root);
+	last_session_settle(data_root, settings.halo_log);
 	/* the game's maps, where game.maps.path says (as port/linux/src/xbox_files.c
 	reads it) */
 	{

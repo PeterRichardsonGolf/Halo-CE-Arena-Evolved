@@ -911,6 +911,30 @@ def test_config_has_each_section_once(tmp_path):
         run("write", key, "false")
         assert run("get", key)[0] == "false"
 
+    # (Arena Evolved keeps its own prompt settings: upstream's one-time switch of its menu prompts is not taken)
+
+    # Upgrade both HDR switches on the first load, keeping calibration and later manual edits.
+    config.write_bytes(b"[display]\r\nhdr_output=true# keep this\r\nhdr = true\r\n"
+                       b"hdr_exposure = 1.5\r\nvsync = false\r\n")
+    assert run("get", "display.hdr")[0] == "false"
+    upgraded = config.read_bytes()
+    assert b"hdr_output=false# keep this\r\nhdr = false\r\n" in upgraded
+    assert b"hdr_exposure = 1.5\r\nvsync = false\r\n" in upgraded
+    assert run("get", "display.hdr_output")[0] == "false"
+    assert config.read_bytes() == upgraded
+    edited = b"# custom settings\r\n" + upgraded.replace(b"hdr = false", b"hdr = true").replace(
+        b"hdr_output=false", b"hdr_output=true")
+    config.write_bytes(edited)
+    assert run("get", "display.hdr")[0] == "true"
+    assert run("get", "display.hdr_output")[0] == "true"
+    assert config.read_bytes() == edited
+
+    # A damaged file starts in SDR too, without saving over the player's edits.
+    damaged = b"[display]\nhdr = true\nvsync = invalid\n"
+    config.write_bytes(damaged)
+    assert run("get", "display.hdr")[0] == "false"
+    assert config.read_bytes() == damaged
+
     # an older version's
     config.write_text("[display]\nvsync = false\n\n[game]\nconsole_log = \"all\"\n\n"
                       "[display]\nfirst_person_legs = false\n")
@@ -1154,12 +1178,12 @@ def riding_function(text, name):
 
 
 def riding_version_check(text):
-    assert re.search(r"#define HALO_PORT_NETWORK_VERSION 45\b", text["limits"])
+    assert re.search(r"#define HALO_PORT_NETWORK_VERSION 46\b", text["limits"])
 
 
 RIDING_CHECKS["version"] = riding_version_check
-RIDING_CONTROLS["version-lowered"] = ("limits", None, "#define HALO_PORT_NETWORK_VERSION 45",
-                                      "#define HALO_PORT_NETWORK_VERSION 44", "version")
+RIDING_CONTROLS["version-lowered"] = ("limits", None, "#define HALO_PORT_NETWORK_VERSION 46",
+                                      "#define HALO_PORT_NETWORK_VERSION 45", "version")
 
 RIDING_MCC_GUARD = "\tif (mcc_script_effects_host_movement())\n\t\treturn;\n"
 

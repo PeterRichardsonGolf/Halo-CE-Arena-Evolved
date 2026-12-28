@@ -19,7 +19,7 @@ its version's:
   machine's messages to it go without the 4 bytes (a batch's and each one's
   in it), and the host's are taken as of the one world it has.
 
-A version is joined only when its facts are known (the built-in 11 to 45,
+A version is joined only when its facts are known (the built-in 11 to 46,
 or past them a signed table's: delta_table.c) and each fact is one of
 those this unit plays. A Delta host is joined by the number it announces
 too: its HELLO lowers only the record it sends, which at this build's 44 is
@@ -64,7 +64,7 @@ static struct
 it has them */
 static int legacy_layout(unsigned version, struct delta_layout *layout)
 {
-	/* (11 to 45 built in; past them, up to one past the newest version a
+	/* (11 to 46 built in; past them, up to one past the newest version a
 	signed table's facts name) */
 	return delta_table_layout_of(version, layout);
 }

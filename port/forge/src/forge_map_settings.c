@@ -1065,7 +1065,7 @@ void forge_map_settings_set_monitor_speed(float speed)
 extern double config_real(const char *name);
 extern int config_write(const char *name, const char *value);
 
-static float const s_fine_move_steps[] = { 0.01f, 0.025f, 0.05f, 0.1f, 0.25f, 0.5f, 1.0f };
+static float const s_fine_move_steps[] = { 0.001f, 0.0025f, 0.005f, 0.01f, 0.025f, 0.05f, 0.1f, 0.25f, 0.5f, 1.0f };
 static float const s_fine_rotate_steps[] = { 0.1f, 0.25f, 0.5f, 1.0f, 2.5f, 5.0f, 15.0f, 45.0f };
 
 /* the choice nearest a setting's value */

@@ -711,6 +711,9 @@ enum forge_ai_spawn_row
 	_forge_ai_row_vehicle,
 	/* (UNIT's GUNNER, a vehicle with a gunner seat's: SAME AS PILOT, NONE or an actor) */
 	_forge_ai_row_gunner,
+	/* (UNIT's PASSIVE: OFF or ON; and ON's INOFFENSIVE) */
+	_forge_ai_row_passive,
+	_forge_ai_row_inoffensive,
 	NUMBER_OF_FORGE_AI_ROWS
 };
 
@@ -835,6 +838,9 @@ peer from before them reads the effect alone) */
 does no harm, a spawn with a vehicle being no flyer's) */
 #define FORGE_AI_PACKED_VEHICLE_SHIFT 12
 #define FORGE_AI_PACKED_VEHICLE_MASK 0x0F
+/* (PASSIVE, past the vehicle: old peers mask it away) */
+#define FORGE_AI_PACKED_PASSIVE_SHIFT 16
+#define FORGE_AI_PACKED_PASSIVE_MASK 0x03
 int forge_ai_spawn_effect_packed(struct forge_ai_spawn_entry const *entry);
 /* a spawn's units past its first as they start: how many it has laid out (0: one
 at its point), and where unit `index` stands. Forge's preview draws them */

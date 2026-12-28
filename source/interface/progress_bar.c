@@ -173,6 +173,7 @@ symbols in this file:
 
 #include "interface/progress_bar.h"
 #include "loading_widescreen.h" /* port: port/linux/src/loading_widescreen.c */
+#include "map_loading.h" /* port: port/linux/game/map_loading.c */
 #include "cache/cache_files.h"
 #include "cseries/errors.h" /* port: error, for the loading screen with no memory */
 /* The January object retains out-of-line copies of the D3D and D3DX inline
@@ -2104,8 +2105,12 @@ static void progress_bar_render(
 	if (!loading_screen_step_due())
 		return;
 	if (progress_bar_quiet) { loading_screen_draw_black(); return; } /* AE hook */
-	wobble_phase+= 0.01f;
-	progress= (real)((sin(wobble_phase)*0.05 + progress - last_t)*0.2 + last_t);
+	/* port: the initial map's sweep follows elapsed time and completed work */
+	if (!map_loading_advance_sweep(&progress))
+	{
+		wobble_phase+= 0.01f;
+		progress= (real)((sin(wobble_phase)*0.05 + progress - last_t)*0.2 + last_t);
+	}
 	if (progress>1.0)
 		progress= 1.f;
 	last_t= progress;

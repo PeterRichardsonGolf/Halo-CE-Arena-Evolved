@@ -124,10 +124,10 @@ def test_the_version_and_the_wire():
     OpenCE's breaking raises, and its range is the wire alone: port/linux/src/ae_delta_wire.c)"""
     limits = (ROOT / "port/linux/include/halo_port_limits.h").read_text(encoding="utf-8")
     delta = (ROOT / "port/linux/include/delta.h").read_text(encoding="utf-8")
-    assert "#define HALO_PORT_NETWORK_VERSION 45\n" in limits
+    assert "#define HALO_PORT_NETWORK_VERSION 46\n" in limits
     assert "#define HALO_PORT_NETWORK_VERSION_OLDEST 43\n" in limits
     assert "#define HALO_PORT_NETWORK_VERSION_MINIMUM HALO_PORT_NETWORK_VERSION_OLDEST\n" in limits
-    assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 45\n" in limits
+    assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 46\n" in limits
     assert '#define DELTA_WIRE "chupa-38z"' in delta
     for number in (30, 31, 32, 34, 35, 36, 38, 39, 40, 41, 42, 43):
         assert re.search(rf'X\({number}, "build-\d+", breaking\)', delta)

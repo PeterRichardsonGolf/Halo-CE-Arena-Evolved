@@ -31,6 +31,10 @@ are presumed additive (played with the newest's facts) */
 #define DELTA_LAYOUT_OLDEST 11
 #define DELTA_LAYOUT_NEWEST 44
 #define DELTA_LAYOUT_PRESUMED 1
+/* the newest version whose facts are built in as the newest's: 45's, and
+46's (OpenCE's 46 adds optional messages only: its record, join request
+and headers are 45's) */
+#define DELTA_LAYOUT_BUILT_IN_LAST 46
 
 /* the record's parts */
 #define DELTA_LAYOUT_HEAD_SIZE 0x3320
@@ -128,9 +132,9 @@ struct delta_layout_fact
 };
 
 /* the built-in facts of a version, 11 to DELTA_LAYOUT_NEWEST +
-DELTA_LAYOUT_PRESUMED (45; 45 has 44's). Returns 0, the layout all zeros,
+DELTA_LAYOUT_BUILT_IN_LAST (46; 45 and 46 have 44's). Returns 0, the layout all zeros,
 for any other version: one before 11 no reader of these facts joins, and
-one past 45 has facts only from a signed table (delta_layout_of). */
+one past 46 has facts only from a signed table (delta_layout_of). */
 int delta_layout_built_in(unsigned version, struct delta_layout *layout);
 
 /* a table's facts (count of them, oldest first) applied to a version's
@@ -146,7 +150,7 @@ limits or the version word outside the request's bytes. */
 int delta_layout_apply(struct delta_layout *layout, struct delta_layout_fact const *facts, int count);
 
 /* a version's layout: built in, and a table's facts (count of them, oldest
-first; may be none) applied. A version past 45 starts from 44's facts and
+first; may be none) applied. A version past 46 starts from 44's facts and
 is played only up to one past the newest fact's version. Returns 0 for a
 version outside that range or before 11; *refused (may be NULL) gets how
 many fact fields were past a limit and not taken */

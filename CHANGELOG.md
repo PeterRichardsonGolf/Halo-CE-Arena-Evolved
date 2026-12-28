@@ -4,6 +4,54 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc14 - 2026-12-27
+
+Content Evolved build-157 and build-158 (Update 0.9.4 and its hotfix, on OpenCE 1.1.0d) merged.
+
+### Added
+
+- Headhunter and Team Headhunter, from Content Evolved and OpenCE: the dead drop skulls, and a skull counts once it is
+  brought to a hill. The hills move every minute. Arena Evolved's HUD shows the skulls you carry, what a delivery would
+  add and when the hills move; the kill feed shows deliveries; bots play it; ten skulls or more in one delivery give the
+  Skullamanjaro medal.
+- HUD: CALL LINES chooses whose marks and wheel calls also show as a line of text: ALL, PEOPLE ONLY or OFF. The marks
+  themselves always show.
+- From Content Evolved and OpenCE: text chat in the lobby and at the carnage report.
+- From Content Evolved and OpenCE, for server owners: `network.allow_shield_look` lets players use the enhanced shield
+  effect of their own choice (off by default).
+- Network version 46. Games still announce version 44, so older builds see and join them.
+
+### Changed
+
+- From Content Evolved and OpenCE: MODERN shadows cost less and fade with active camouflage. On AMD graphics cards the
+  MODERN SOFT filter draws as MODERN HARD for now.
+- The HDR rows are gone from the settings, as Content Evolved and OpenCE withdrew HDR for now.
+- Map vote: at most five maps and SAME AGAIN on a ballot (it was eight). A server's `server.map_vote_choices` of 6 or
+  more counts as 5.
+- Votes to kick: a vote takes no answers in its first two seconds, so a key already held down does not count.
+- The co-op vote to skip a cutscene is one small line at the bottom of the screen, except with HUD STYLE CLASSIC.
+- With MEDALS on, the chat no longer repeats a multikill or a spree that a medal already shows.
+- When the game does not find the Master Chief Collection, CHOOSE FOLDER opens at Steam's games.
+
+### Fixed
+
+- Dedicated servers: a damaged map file, or a Custom Edition map that fails to load, no longer stops the server. The
+  server leaves that map out for a while and plays the next one.
+- From Content Evolved and OpenCE: a Custom Edition map that cannot load takes you back to the menu with the reason, and
+  more damaged or unusual Custom Edition maps load.
+- From Content Evolved and OpenCE: large MCC maps keep all their squads and platoons, and several drawing faults on MCC
+  maps are fixed.
+- From Content Evolved and OpenCE, co-op: the camera stays on your body for four seconds before it moves to another
+  player.
+- Steam Controller on Linux: keys the controller types by itself no longer reach the game (Select moved the menus down).
+- A controller alone on the join screen can leave it again.
+- Hosts: in large games, people are no longer counted as bots in the lobby and the server browser.
+- Picking up active camouflage no longer crashes the game when your own legs are shown in first person (#27).
+- Content Evolved players who join your game or server get their player at once. They waited up to eight seconds, and got
+  none when the match started within them.
+- The chat box no longer covers the newest kill feed rows.
+- Steam sign-in: a cut-off packet or a server that hangs up early now ends the attempt cleanly.
+
 ## 1.0.0-rc13.1 - 2026-12-21
 
 ### Security

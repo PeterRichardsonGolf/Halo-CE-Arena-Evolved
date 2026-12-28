@@ -70,6 +70,7 @@ long halo_screen_ui_offset_current(void);
 #include "../src/server_json.h"
 #include "../src/steam_downloads.h"
 #include "debug_report.h"
+#include "crash_notice.h"
 #include "tag_files_upload.h"
 #include "halo_overlay_menu.h"
 #include "halo_upload_popup.h"
@@ -6215,7 +6216,13 @@ panel in the middle of the screen, the screen dimmed behind it, as a join's
 (social_menu_join_draw), with how far it is (a report's requests run their
 bar) and how it ended. While it is up it takes the input
 (halo_upload_popup.h): B or Escape cancels; ended, A, B, Enter, Escape or a
-click on its button closes it. */
+click on its button closes it.
+
+The same panel asks, at the main menu, about a last session that did not end
+by itself (crash_notice.c): whether to report it; then, if so, whether to
+write what happened first (in the chat's box, opened with /crash typed, as
+/bug is) or to send the logs as they are. Not answered (the box closed, the
+menu left), it asks again when the main menu is back; after a no, not again. */
 
 enum
 {
@@ -6228,6 +6235,25 @@ enum
 	_social_upload_report,
 	_social_upload_files,
 	_social_upload_download,
+	_social_upload_crash,
+};
+
+/* the question's answers */
+enum
+{
+	_social_crash_yes,
+	_social_crash_no,
+	_social_crash_write,
+	_social_crash_send,
+	_social_crash_cancel,
+	SOCIAL_CRASH_ANSWERS_MAXIMUM = 3,
+};
+
+enum
+{
+	SOCIAL_CRASH_BUTTON_WIDTH = 240,
+	SOCIAL_CRASH_BUTTON_HEIGHT = 24,
+	SOCIAL_CRASH_BUTTON_STEP = 30,
 };
 
 /* (where its button was drawn, in the menus' 480 lines, for a click) */
@@ -6237,6 +6263,97 @@ static struct
 	boolean drawn;
 	unsigned long pad_held[4];
 } social_upload;
+
+static struct
+{
+	/* (yes was answered: how to send it is asked) */
+	boolean reporting;
+	short picked;
+	/* (why it could not be sent) */
+	char why[160];
+	/* (where its answers were drawn, as social_upload's button) */
+	real x0, x1;
+	real y0[SOCIAL_CRASH_ANSWERS_MAXIMUM];
+	boolean drawn;
+} social_crash;
+
+/* whether the question is asked now: at the main menu, its own screen on top,
+once the account a report goes by is known, with nothing typed or open over
+it */
+static boolean social_crash_asking(
+	void)
+{
+	return crash_notice_pending() && main_menu_is_active() && main_menu_screen_is_active() && social_menu_online() &&
+		!social_chat_busy() && !overlay_menu_open() && social_menu.typing == _typing_none;
+}
+
+/* the answers offered: their number */
+static short social_crash_answers(
+	short answers[SOCIAL_CRASH_ANSWERS_MAXIMUM])
+{
+	short count = 0;
+
+	if (!social_crash.reporting)
+	{
+		answers[count++] = _social_crash_yes;
+		answers[count++] = _social_crash_no;
+		return count;
+	}
+	/* (no chat, no box to write in) */
+	if (social_chat_dock_shown())
+		answers[count++] = _social_crash_write;
+	answers[count++] = _social_crash_send;
+	answers[count++] = _social_crash_cancel;
+	return count;
+}
+
+static void social_crash_answer(
+	short answer)
+{
+	switch (answer)
+	{
+	case _social_crash_yes:
+		social_crash.reporting = TRUE;
+		social_crash.picked = 0;
+		social_crash.why[0] = 0;
+		break;
+	case _social_crash_write:
+		social_chat_open_typed("/crash ");
+		break;
+	case _social_crash_send:
+		if (debug_report_send("Crash: (sent as is)", social_crash.why, sizeof(social_crash.why)))
+			crash_notice_answered();
+		break;
+	case _social_crash_no:
+	case _social_crash_cancel:
+		crash_notice_answered();
+		break;
+	}
+	ui_play_audio_feedback_sound(answer == _social_crash_no || answer == _social_crash_cancel ? 3 /* back */ :
+		2 /* forward */);
+}
+
+static void social_crash_move(
+	short by)
+{
+	short answers[SOCIAL_CRASH_ANSWERS_MAXIMUM];
+	short count = social_crash_answers(answers);
+	short picked = (short)(social_crash.picked + by);
+
+	if (picked < 0 || picked >= count)
+		return;
+	social_crash.picked = picked;
+	ui_play_audio_feedback_sound(1 /* cursor */);
+}
+
+static void social_crash_accept(
+	void)
+{
+	short answers[SOCIAL_CRASH_ANSWERS_MAXIMUM];
+	short count = social_crash_answers(answers);
+
+	social_crash_answer(answers[PIN(social_crash.picked, 0, count - 1)]);
+}
 
 /* the transfer shown: its kind, heading, line, how far, and its state
 (working, done, failed: the *_status enums are alike) */
@@ -6272,6 +6389,14 @@ static short social_upload_of(
 			*state == _tag_rebuild_files_failed ? "NOT DOWNLOADED:" : "DOWNLOADED:", name);
 		return _social_upload_download;
 	}
+	if (social_crash_asking())
+	{
+		snprintf(heading, (size_t)heading_size, "%s", social_crash.reporting ? "REPORT THE CRASH" :
+			"THE GAME CLOSED UNEXPECTEDLY");
+		snprintf(line, (size_t)line_size, "%s", !social_crash.reporting ? "Report it to the developers?" :
+			social_crash.why[0] ? social_crash.why : "Your last session's logs are sent with it.");
+		return _social_upload_crash;
+	}
 	return _social_upload_none;
 }
 
@@ -6303,6 +6428,9 @@ static void social_upload_press(
 		return;
 	switch (kind)
 	{
+	case _social_upload_crash:
+		social_crash_answer(_social_crash_no);
+		return;
 	case _social_upload_report:
 		if (working)
 			debug_report_cancel();
@@ -6325,6 +6453,19 @@ static void social_upload_press(
 	ui_play_audio_feedback_sound(working ? 3 /* back */ : 2 /* forward */);
 }
 
+/* whether the panel up is the question (a transfer's comes before it) */
+static boolean social_crash_shown(
+	void)
+{
+	char heading[96];
+	char line[200];
+	real done;
+	short state;
+
+	return social_crash_asking() &&
+		social_upload_of(heading, sizeof(heading), line, sizeof(line), &done, &state) == _social_upload_crash;
+}
+
 unsigned char social_menu_upload_take_pad(
 	short port,
 	unsigned long buttons)
@@ -6340,6 +6481,18 @@ unsigned char social_menu_upload_take_pad(
 	}
 	pressed = buttons & ~social_upload.pad_held[port];
 	social_upload.pad_held[port] = buttons;
+	if (social_crash_shown())
+	{
+		if (pressed & (1UL << HALO_OVERLAY_PAD_B))
+			social_crash_answer(_social_crash_no);
+		else if (pressed & ((1UL << HALO_OVERLAY_PAD_A) | (1UL << HALO_OVERLAY_PAD_START)))
+			social_crash_accept();
+		else if (pressed & (1UL << HALO_OVERLAY_PAD_UP))
+			social_crash_move(-1);
+		else if (pressed & (1UL << HALO_OVERLAY_PAD_DOWN))
+			social_crash_move(1);
+		return TRUE;
+	}
 	if (pressed & (1UL << HALO_OVERLAY_PAD_B))
 		social_upload_press(TRUE);
 	else if (pressed & ((1UL << HALO_OVERLAY_PAD_A) | (1UL << HALO_OVERLAY_PAD_START)))
@@ -6350,6 +6503,18 @@ unsigned char social_menu_upload_take_pad(
 void social_menu_upload_key(
 	int virtual_key)
 {
+	if (social_crash_shown())
+	{
+		if (virtual_key == 0x1B /* escape */)
+			social_crash_answer(_social_crash_no);
+		else if (virtual_key == 0x0D /* return */ || virtual_key == ' ')
+			social_crash_accept();
+		else if (virtual_key == 0x26 /* up */ || virtual_key == 'W')
+			social_crash_move(-1);
+		else if (virtual_key == 0x28 /* down */ || virtual_key == 'S')
+			social_crash_move(1);
+		return;
+	}
 	if (virtual_key == 0x1B /* escape */)
 		social_upload_press(TRUE);
 	else if (virtual_key == 0x0D /* return */ || virtual_key == ' ')
@@ -6362,6 +6527,26 @@ void social_menu_upload_pointer(
 	real x;
 	real y;
 
+	if (social_crash_shown())
+	{
+		short answers[SOCIAL_CRASH_ANSWERS_MAXIMUM];
+		short count = social_crash_answers(answers);
+		short index;
+
+		x = (real)(pointer->click_x + (long)(halo_screen_width() - 640) / 2);
+		y = (real)pointer->click_y;
+		for (index = 0; pointer->left_clicks && social_crash.drawn && index < count; index++)
+		{
+			if (x >= social_crash.x0 && x <= social_crash.x1 && y >= social_crash.y0[index] &&
+				y <= social_crash.y0[index] + SOCIAL_CRASH_BUTTON_HEIGHT)
+			{
+				social_crash.picked = index;
+				social_crash_answer(answers[index]);
+				return;
+			}
+		}
+		return;
+	}
 	if (!pointer->left_clicks || !social_upload.drawn)
 		return;
 	x = (real)(pointer->click_x + (long)(halo_screen_width() - 640) / 2);
@@ -6387,11 +6572,14 @@ void social_menu_upload_draw(
 	short kind = social_upload_of(heading, sizeof(heading), line, sizeof(line), &done, &state);
 	boolean working = state == _debug_report_working;
 	boolean failed = state == _debug_report_failed;
+	short answers[SOCIAL_CRASH_ANSWERS_MAXIMUM];
+	short answer_count = kind == _social_upload_crash ? social_crash_answers(answers) : 0;
 	real scale;
 	real height;
 	real y;
 
 	social_upload.drawn = FALSE;
+	social_crash.drawn = FALSE;
 	if (kind == _social_upload_none || screen_width <= 0 || screen_height <= 0 || !card_font("ui\\small_ui", &text) ||
 		!card_font("ui\\large_ui", &title))
 	{
@@ -6409,6 +6597,11 @@ void social_menu_upload_draw(
 	/* (the panel, in the middle, in the screen's 480 lines) */
 	scale = (real)screen_height / 480.0f;
 	height = 14.0f + title.line_height + 10.0f + 2.0f * text.line_height + 14.0f + 26.0f + 12.0f;
+	if (kind == _social_upload_crash)
+	{
+		height = 14.0f + title.line_height + 10.0f + text.line_height + 14.0f +
+			answer_count * (real)SOCIAL_CRASH_BUTTON_STEP + 8.0f;
+	}
 	text.scale = title.scale = scale;
 	text.width = title.width = SOCIAL_UPLOAD_PANEL_WIDTH;
 	text.left = title.left = (screen_width - SOCIAL_UPLOAD_PANEL_WIDTH * scale) / 2.0f;
@@ -6420,7 +6613,33 @@ void social_menu_upload_draw(
 		_campaign_score_text_center, &white);
 	y += title.line_height + 10.0f;
 	campaign_score_panel_text(&text, line, NULL, 16.0f, SOCIAL_UPLOAD_PANEL_WIDTH - 16.0f, y, 1.0f,
-		_campaign_score_text_center, failed ? &red : &blue);
+		_campaign_score_text_center, failed || (kind == _social_upload_crash && social_crash.reporting &&
+		social_crash.why[0]) ? &red : &blue);
+	if (kind == _social_upload_crash)
+	{
+		static char const *const words[] = { "REPORT", "DON'T REPORT", "WRITE WHAT HAPPENED", "SEND AS IS", "CANCEL" };
+		real const x0 = (real)(SOCIAL_UPLOAD_PANEL_WIDTH - SOCIAL_CRASH_BUTTON_WIDTH) / 2.0f;
+		real const x1 = x0 + SOCIAL_CRASH_BUTTON_WIDTH;
+		short picked = (short)PIN(social_crash.picked, 0, answer_count - 1);
+		short index;
+
+		y += text.line_height + 14.0f;
+		for (index = 0; index < answer_count; index++)
+		{
+			campaign_score_panel_quad(&text, x0, y, x1, y + SOCIAL_CRASH_BUTTON_HEIGHT,
+				index == picked ? 0xFF24609A : 0xFF16324F);
+			campaign_score_panel_frame(&text, x0, y, x1, y + SOCIAL_CRASH_BUTTON_HEIGHT, CAMPAIGN_SCORE_PANEL_EDGE);
+			campaign_score_panel_text(&text, words[answers[index]], NULL, x0, x1, y + 4.0f, 1.0f,
+				_campaign_score_text_center, index == picked ? &white : &grey);
+			/* (in the menus' 480 lines, for a click) */
+			social_crash.y0[index] = text.top / scale + y;
+			y += SOCIAL_CRASH_BUTTON_STEP;
+		}
+		social_crash.x0 = text.left / scale + x0;
+		social_crash.x1 = text.left / scale + x1;
+		social_crash.drawn = TRUE;
+		return;
+	}
 	/* (how far along; one not known, a stripe running along it) */
 	{
 		real const bar_left = 40.0f;

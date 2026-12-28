@@ -35,7 +35,7 @@ newest VC/Tools/MSVC version).
 It runs ninja switch, windows, web and android_apk first, so that nothing
 older than build.ninja's build number ships (an up-to-date tree builds
 nothing), and refuses a build.ninja without HALO_BUILD_NUMBER, whose builds
-would never update. The zips carry what tools/ci_build.py's dist/ folders
+would never update, or whose Switch build has no shader compiler (UAM). The zips carry what tools/ci_build.py's dist/ folders
 carry (its OUTPUTS, and the licences and brokers.txt of copy_notices), flat,
 so that a zip unpacks into the game's folder. Android's updater downloads the zip, not the APK, and
 installs the .apk it finds in it (port/android/.../Updater.java). The
@@ -55,7 +55,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from ci_build import ANDROID_GAME_NAME, APKS, BRIDGE_APKS, GAME_DATA_FILES, OUTPUTS, ROOT, copy_notices
+from ci_build import ANDROID_GAME_NAME, APKS, BRIDGE_APKS, GAME_DATA_FILES, OUTPUTS, ROOT, copy_notices, switch_compiles_shaders
 
 RELEASE = ROOT / "release"
 MACOS_APP = ROOT / "build/macos/Halo Content Evolved.app"
@@ -191,6 +191,8 @@ def main() -> int:
         print("build.ninja has no build number, so the release's builds would never update: "
               "HALO_BUILD_NUMBER=<n> python3 configure.py ...", file=sys.stderr)
         return 1
+    if not switch_compiles_shaders():
+        return 1
     # (what is not built for this number yet; ninja -n cannot say, as Android's
     # commit stamp runs at every build and is only known unchanged after it)
     linux = builds_linux()
@@ -203,6 +205,9 @@ def main() -> int:
         print("no macOS build: build.ninja's `all` has none (only on an Apple silicon Mac)")
     if subprocess.run(["ninja", *targets], cwd=ROOT).returncode != 0:
         print(f"ninja {' '.join(targets)} failed: no release", file=sys.stderr)
+        return 1
+    # (again: ninja configures again by itself when configure.py's inputs changed)
+    if not switch_compiles_shaders():
         return 1
 
     apk = ROOT / APKS["debug"]  # (ninja android_apk's, release or not)

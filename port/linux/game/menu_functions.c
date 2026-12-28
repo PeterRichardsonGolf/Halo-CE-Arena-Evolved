@@ -612,6 +612,10 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 		{
 			return FALSE;
 		}
+		/* Load Hard as the unchanged selection so OK preserves a saved Soft
+		   preference when the player edits another row. */
+		if (!strcmp(name, "display.modern_shadows") && !strcmp(text, "soft") && !modern_shadows_soft_available())
+			snprintf(text, size, "hard");
 		if (!strcmp(name, "display.shadow_resolution") && !default_value && config_integer(name) > 4096)
 			snprintf(text, size, "4096");
 		ae_mouse_menu_text(name, text, size, default_value); /* AE hook */
@@ -20838,8 +20842,8 @@ static int lobby_browser_map_source(struct p2p_listing const *game)
 	char const *const *names;
 	short index, count;
 
-	if (game->map_source != P2P_LISTING_MAP_SOURCE_UNKNOWN)
-		return game->map_source;
+	if (game->map_format != P2P_LISTING_MAP_SOURCE_UNKNOWN)
+		return game->map_format;
 	if (campaign_level_of(game->map) != NONE)
 		return P2P_LISTING_MAP_SOURCE_VANILLA;
 	count = ui_widget_port_xbox_multiplayer_maps(&names);
@@ -23451,6 +23455,7 @@ static boolean profile_settings_save(struct widget_instance *widget)
 {
 	long index = player_ui_get_edit_profile_index();
 	short local_player = controller_of(widget);
+	short mcc_controller; /* AE hook */
 
 	settings_each(screen_of(widget), setting_changed_save);
 	/* (port: a player's settings without their profile: the edit, if any, is
@@ -23462,14 +23467,15 @@ static boolean profile_settings_save(struct widget_instance *widget)
 	}
 	if (!player_ui_get_edit_player_profile() || !player_ui_edit_profile_is_dirty())
 		return TRUE;
+	/* (saving ends the edit and releases the controller that opened MCC Settings: kept to give it back) */
+	mcc_controller = mcc_ui_settings_controller(); /* AE hook */
 	if (!player_ui_save_profile())
 	{
 		platform_log("menus: could not save the profile's changes");
 		return campaign_fail();
 	}
-	/* Preserve MCC pause ownership when saving and reopening its profile. */
-	if (!mcc_ui_settings_profile_reopen(index))
-		player_ui_begin_editing_profile(index);
+	player_ui_begin_editing_profile(index);
+	mcc_ui_settings_profile_reopen(mcc_controller, index); /* AE hook: MCC Settings keeps its controller */
 	return TRUE;
 }
 
@@ -26109,6 +26115,10 @@ static boolean join4_set(short controller, unsigned char state)
 added (FALSE for another player's, whose quarter takes it) */
 static boolean join4_back(short controller)
 {
+	/* (Add Player assigns a lone pad to slot two beside the keyboard: its B
+	leaves for player one, once its own quarter has nothing to go back from) */
+	if (controller == 1 && !lobby_controller_playing(1) && join4.state[1] == _join4_away && halo_gamepad_count() == 1)
+		controller = 0;
 	if (controller != join4_owner())
 		return FALSE;
 	lobby_join_reset();
@@ -26155,6 +26165,16 @@ static boolean join4_done(struct widget_instance *widget, boolean *widget_delete
 }
 
 /* the keyboard's SPACE: player 1 alone, freeing the gamepad it shared */
+/* the four-player join screen's hint line: the keys to join, select and go back, or only to join where the
+menus' prompts show the keys (Arena Evolved's) */
+static wchar_t const *ae_join4_hint(boolean can_join, short port)
+{
+	if (menu_button_glyph_keyboard_active(port))
+		return can_join ? L"SPACE: join" : L"";
+	return can_join ? L"SPACE: join    ENTER: select    ESC: back" :
+		L"ENTER: select    ESC: back";
+}
+
 static void join4_keyboard(void)
 {
 	boolean down = halo_keyboard_join_held() != 0;
@@ -26182,7 +26202,7 @@ static void join4_update(struct widget_instance *widget)
 	join4_keyboard();
 	text_set(named(screen, "join4_hint", 0),
 		system_milliseconds() < join4.notice_until ? join4.notice :
-		menu_button_glyph_join_hint(halo_keyboard_shares_gamepad() &&
+		ae_join4_hint(halo_keyboard_shares_gamepad() &&
 			halo_gamepad_count() < MAXIMUM_LOCAL_PLAYERS, controller_of(screen)));
 }
 

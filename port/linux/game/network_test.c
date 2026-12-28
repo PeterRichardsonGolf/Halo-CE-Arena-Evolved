@@ -128,6 +128,7 @@ boolean ae_network_test_join_address(void); boolean ae_network_test_join_address
 
 #include "../src/p2p.h" /* port: port/linux/src/p2p.c, p2p_lobby.c */
 #include "network_chat.h"
+#include "mcc_cache.h"
 #include "network_voice.h"
 #include "halo_keyboard.h"
 #include "ae_variant_ext.h" /* AE hook */
@@ -277,9 +278,12 @@ static struct
 	/* (debug.network_test_gametype: a custom gametype's stored name, empty
 	for the built-in one) */
 	char saved_gametype[64];
-	/* debug.network_test_chat's, and the lines said this game */
+	/* debug.network_test_chat's, and the lines said this game; the line
+said at the carnage report, and the seconds since in the lobby */
 	real chat_time;
 	short chat_lines_said;
+	boolean report_chat_said;
+	real lobby_chat_seconds;
 	long score_to_win;
 	long time_limit;	/* (debug.network_test_time_limit: minutes, 0 the variant's) */
 	/* (debug.network_test_loadout: a custom loadout's weapons, game_engine.h's
@@ -2288,6 +2292,34 @@ void network_test_update(
 			later one, the server holding it behind the queued player */
 			network_game_server_port_clear_queued_players(global_network_game_server_get());
 			platform_log("network test: the next game");
+		}
+	}
+
+	/* debug.network_test_chat: each machine's player says a line at the
+	carnage report, and another in the lobby after it, two seconds in: the
+	chat between rounds (network_chat.c) */
+	if (network_test.chat_time > 0.0f)
+	{
+		char const *machine = network_test.mode == _network_test_host ? "the host" : "a client";
+		char text[64];
+
+		if (!main_menu_loaded && game_engine_running() && game_engine_force_single_screen() &&
+			!network_test.report_chat_said)
+		{
+			snprintf(text, sizeof(text), "gg from %s at the carnage report", machine);
+			network_chat_say(_chat_channel_everyone, text);
+			network_test.report_chat_said = TRUE;
+			network_test.lobby_chat_seconds = 0.0f;
+		}
+		if (main_menu_loaded && network_test.report_chat_said)
+		{
+			network_test.lobby_chat_seconds += seconds;
+			if (network_test.lobby_chat_seconds >= 2.0f)
+			{
+				snprintf(text, sizeof(text), "and from %s in the lobby, long enough to wrap the column", machine);
+				network_chat_say(_chat_channel_everyone, text);
+				network_test.report_chat_said = FALSE;
+			}
 		}
 	}
 

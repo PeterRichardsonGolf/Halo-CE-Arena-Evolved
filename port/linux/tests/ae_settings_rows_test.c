@@ -313,7 +313,7 @@ int main(void)
 		ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.vehicle_camera_recenter"))) == 2);
 	CHECK(rows_of(AE_SETTINGS_VIEW, &pad) == 19); /* (0.7.8: RAGDOLLS: PLAYERS and AI; rc8: SPLIT SCREEN FOV; rc12: VEHICLE CAMERA RECENTER) */
 	/* (0.4.0: ALLY RETICLE, DEAD ALLY MARKERS; MARK PROMPT; MEDALS; MEDAL STYLE; KILL FEED; 0.7.7: CROSSHAIR, EDIT CROSSHAIR, WEAPONS, RETICLE SIZE / SCALING / COLOR; FOV BASE, RETICLE MOTION; 0.7.8: ENEMY COLOR, ALLY COLOR) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 49); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD; rc12 CAMPAIGN HUD) */
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 50); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD; rc12 CAMPAIGN HUD; CALL LINES) */
 	/* a pad-only player: no MOUSE, no KEYBOARD, no DUALSENSE (no DualSense); ZOOM HOLD TIME only with BOTH */
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "MOUSE STYLE") && !has_label(AE_SETTINGS_CONTROLS, &pad, "KEY BINDINGS"));
 	CHECK(!has_label(AE_SETTINGS_CONTROLS, &pad, "ADAPTIVE TRIGGERS"));
@@ -350,7 +350,7 @@ int main(void)
 	CHECK(!has_label(AE_SETTINGS_VIEW, &pad, "GLOW INTENSITY") && !has_label(AE_SETTINGS_HUD, &pad, "CLOCK LABELS"));
 	CHECK(!has_label(AE_SETTINGS_HUD, &pad, "PANEL COLOR") && !has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUT VOICE"));
 	/* (CALLOUTS on AUDIO since 0.3.9) */
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48 && !has_label(AE_SETTINGS_HUD, &pad, "CALLOUTS") &&
 		has_label(AE_SETTINGS_AUDIO, &pad, "CALLOUTS"));
 	/* MEDAL STYLE: under MEDALS, spinning MODERN and MCC, and shown only while MEDALS is on */
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "MEDAL STYLE"));
@@ -364,9 +364,9 @@ int main(void)
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE"));
 	set("display.hud_style", "ae");
 	CHECK(has_label(AE_SETTINGS_HUD, &pad, "BUTTON STYLE") && has_label(AE_SETTINGS_HUD, &pad, "HUD STYLE"));
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47);
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48);
 	set("display.hud_style", "classic");
-	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 47);
+	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 48);
 	clock = "down";
 	panel = "true";
 
@@ -409,7 +409,7 @@ int main(void)
 	}
 
 	/* VIDEO (rows.md: 33 with everything shown since 0.9.2 (DYNAMIC BLOOD), 32 since 0.9.0 (LOW LATENCY), 31 since 0.7.5 (PARTICLE LIMIT, DYNAMIC LIGHT LIMIT, REVERSED DEPTH, SHADER CACHE, STRUCTURE CULLING), the two LOADING SCREEN rows with them since 0.7.0): WINDOW SIZE in RESOLUTION's place when WINDOWED, POSITION with
-	PERFORMANCE on, the HDR rows with HDR on, HDR DISPLAY on an HDR display only */
+	PERFORMANCE on, no HDR row (hidden) */
 	{
 		struct ae_settings_facts hdr = { 0, 0, value, NULL, 1, 0, 0, 0, 0, 0, 0 };
 		struct ae_settings_row const *resolution = ae_settings_row(ae_settings_row_of("display.resolution"));
@@ -435,13 +435,16 @@ int main(void)
 		CHECK(ae_settings_row_of("display.full_model_detail") >= 0 &&
 			ae_settings_row(ae_settings_row_of("display.full_model_detail"))->group == AE_SETTINGS_VIDEO &&
 			ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.full_model_detail"))) == 2);
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 30); /* (rc12: FORCE HIGHEST MODEL DETAIL) */
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29); /* (rc12: FORCE HIGHEST MODEL DETAIL) */
 		CHECK(has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && !has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
 		set("display.mode", "windowed");
 		set("display.performance", "fps");
 		set("display.hdr", "true");
 		CHECK(!has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 32 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 33);
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 29);
+		/* (the HDR rows are hidden, with HDR on in config.toml and on an HDR display too) */
+		CHECK(!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR") && !has_label(AE_SETTINGS_VIDEO, &hdr, "HDR DISPLAY") &&
+			!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR BRIGHTNESS") && !has_label(AE_SETTINGS_VIDEO, &hdr, "TONE MAPPING"));
 		set("display.mode", "fullscreen");
 		CHECK(ae_settings_value_count(resolution) == 0);
 		CHECK(ae_settings_set_values("display.resolution", texts, values, 2) && ae_settings_value_count(resolution) == 2);

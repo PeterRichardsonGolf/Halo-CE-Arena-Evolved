@@ -1248,6 +1248,28 @@ static void browse_take_locked(const char *chosen)
 }
 
 #ifdef AE_MCC_FOLDER_DIALOG
+/* where a folder window opens when MCC was not found: Steam's own folder of games, else the system's choice (NULL).
+Kept after the call: a window's own thread may still read it */
+static const char *dialog_start_folder(void)
+{
+	static char folder[AE_MCC_PATH_SIZE];
+	char (*roots)[AE_MCC_PATH_SIZE] = malloc(sizeof(*roots) * AE_MCC_MAXIMUM_ROOTS);
+	const char *root_pointers[AE_MCC_MAXIMUM_ROOTS];
+	int count = roots ? steam_roots(roots) : 0, index, found;
+
+	for (index = 0; index < count; index++)
+		root_pointers[index] = roots[index];
+	found = ae_mcc_browse_start(root_pointers, count, folder_exists, folder, sizeof(folder));
+	free(roots);
+#ifdef _WIN32
+	/* (Windows' folder window takes no '/') */
+	for (index = 0; folder[index]; index++)
+		folder[index] = folder[index] == '/' ? '\\' : folder[index];
+#endif
+	platform_log("mcc: the folder window opens at %s", found ? folder : "the system's choice");
+	return found ? folder : NULL;
+}
+
 static void SDLCALL dialog_done(void *userdata, const char *const *files, int filter)
 {
 	(void)userdata;
@@ -1299,7 +1321,7 @@ void ae_mcc_browse(void)
 	pthread_mutex_unlock(&mcc_lock);
 	platform_log("mcc: BROWSE: the folder dialog opened");
 	SDL_ShowOpenFolderDialog(dialog_done, NULL, SDL_GetKeyboardFocus(),
-		mcc.result.state == AE_MCC_FOUND ? mcc.result.root : NULL, false);
+		mcc.result.state == AE_MCC_FOUND ? mcc.result.root : dialog_start_folder(), false);
 #else
 	snprintf(mcc.browse_message, sizeof(mcc.browse_message), "THIS BUILD HAS NO FOLDER DIALOG:\nSET game.mcc_path.");
 	pthread_mutex_unlock(&mcc_lock);
@@ -1365,7 +1387,7 @@ static int first_start_pick(char *chosen, size_t size)
 	first_pick.done = 0;
 	pthread_mutex_unlock(&mcc_lock);
 	platform_log("first start: the folder dialog opened");
-	SDL_ShowOpenFolderDialog(first_pick_done, NULL, NULL, NULL, false);
+	SDL_ShowOpenFolderDialog(first_pick_done, NULL, NULL, dialog_start_folder(), false);
 	while (!done)
 	{
 		SDL_PumpEvents();

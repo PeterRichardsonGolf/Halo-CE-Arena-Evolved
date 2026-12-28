@@ -92,6 +92,7 @@ one, as chosen, so a game listed for every build stays so.
 #include <string.h>
 
 void platform_log(char const *format, ...);
+boolean ae_net_extensions_machine_is_ae(long machine_index); /* AE hook */
 
 /* (the C library's allocator, as map_share.c's) */
 #undef malloc
@@ -468,6 +469,7 @@ static boolean share_hash(
 {
 	FILE *stream = platform_fopen_host(host_path, "rb");
 	byte *piece = NULL;
+	long end;
 	long count;
 	long index;
 	boolean hashed;
@@ -477,7 +479,9 @@ static boolean share_hash(
 	if (!stream)
 		return FALSE;
 	hashed = fseek(stream, 0, SEEK_END) == 0;
-	*size = hashed ? (unsigned long)ftell(stream) : 0;
+	/* (an archive past 2 GB: ftell fails on Windows, -1 read as 4 GB) */
+	end = hashed ? ftell(stream) : -1;
+	*size = end > 0 ? (unsigned long)end : 0;
 	hashed = hashed && *size > 0 && fseek(stream, 0, SEEK_SET) == 0;
 	count = hashed ? map_share_piece_count(*size) : 0;
 	piece = hashed ? malloc(MAP_SHARE_PIECE_BYTES) : NULL;
@@ -842,6 +846,9 @@ static void host_update(
 
 	boolean takes = host_takes(game);
 
+	/* (a client's delta, built on its own thread, offered when it is) */
+	tag_share2_update();
+
 	/* (what it is made of looked at again when a setting changed, or a game
 	is hosted anew) */
 	if (tag_multiplayer.checked_changes != config_changes() || tag_multiplayer.look_again || !tag_multiplayer.checked)
@@ -983,6 +990,41 @@ static void client_update(
 	{
 		client_leave("The host's game plays tags of its Tag Injector profile. Downloading them needs map "
 			"downloads (network.map_download) and Custom Edition maps (game.custom_edition) on.");
+	}
+}
+
+/* (the host, network.tag_share off) each client machine that is not an Arena Evolved is told that no share is played: a
+Content Evolved client that heard this host's capabilities holds its players until it is told, for eight seconds */
+static void host_tell_no_share(
+	void)
+{
+	long index;
+
+	for (index = 0; index < TAG_SHARE_MACHINES; index++)
+	{
+		unsigned long address = network_game_server_machine_address(index);
+		unsigned long now = system_milliseconds();
+		struct
+		{
+			struct distributed_message_header header;
+			struct distributed_tag_share share;
+		} message;
+
+		if (!address || index == network_game_client_get_local_machine_index() || ae_net_extensions_machine_is_ae(index))
+		{
+			tag_multiplayer.told_address[index] = 0;
+			continue;
+		}
+		if (tag_multiplayer.told_address[index] == address &&
+			!elapsed(tag_multiplayer.told_at[index], now, TAG_SHARE_RETELL_MILLISECONDS))
+			continue;
+		csmemset(&message, 0, sizeof(message));
+		share_fill_header(&message.header, (word)sizeof(message));
+		if (!network_distributed_server_send_to_machine_reliably(index, &message, (word)sizeof(message)))
+			continue;
+		tag_multiplayer.told_address[index] = address;
+		tag_multiplayer.told_serial[index] = 0;
+		tag_multiplayer.told_at[index] = now;
 	}
 }
 
@@ -1340,7 +1382,9 @@ void tag_multiplayer_update(
 	}
 	if (!tag_share2_on()) /* AE hook */
 	{
-		if (!hosting() && network_game_distributed_client())
+		if (hosting())
+			host_tell_no_share();
+		else if (network_game_distributed_client())
 			client_share_refused(game);
 		return;
 	}

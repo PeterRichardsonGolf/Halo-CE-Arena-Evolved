@@ -961,8 +961,12 @@ long long host_syscall(long long number, long long a, long long b, long long c, 
 	case GUEST_SYS_tkill:
 	case GUEST_SYS_tgkill:
 	{
-		/* (the guest signals only itself: abort's SIGABRT, 6 on both) */
+		/* (the guest signals only itself: abort's SIGABRT, 6 on both; signal
+		0 asks whether a process runs, port/linux/src/session_process.c) */
 		int signal_number = (int)(number == GUEST_SYS_tgkill ? c : b);
+
+		if (number == GUEST_SYS_kill && signal_number == 0)
+			return result_of(kill((pid_t)a, 0));
 
 		if (signal_number == 6)
 			host_abort("the guest raised SIGABRT");

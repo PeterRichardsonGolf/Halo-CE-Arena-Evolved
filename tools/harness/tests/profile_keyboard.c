@@ -5,6 +5,7 @@ typedef unsigned short word;
 typedef int BOOL;
 typedef unsigned char BYTE;
 typedef short SHORT;
+typedef struct { short y0, x0, y1, x1; } rectangle2d;
 #include "config.inc"
 
 struct platform_input_state { unsigned char keys[TEST_SCANCODE_COUNT], mouse_buttons[8]; BOOL mouse_released, menus; };
@@ -15,6 +16,8 @@ struct platform_input_state { unsigned char keys[TEST_SCANCODE_COUNT], mouse_but
 #define ae_test_run_typing() FALSE
 /* Arena Evolved: the overlay menu's typing (halo_overlay_menu.h): none here */
 #define overlay_menu_typing() FALSE
+static boolean choosing_map;
+#define ui_widget_map_selection_active() choosing_map
 #define platform_screen_keyboard(show, password) ((void)0)
 typedef struct { unsigned short wButtons; BYTE bAnalogButtons[8]; SHORT sThumbLX, sThumbLY; } XINPUT_GAMEPAD;
 #define SDL_BUTTON_X1 4
@@ -39,7 +42,9 @@ static struct { boolean active, shift_active, caps_active, symbols_active;
 } virtual_keyboard_globals;
 /* a menu's free text (virtual_keyboard_launch_text): none here, so that Done
 keeps a profile's rules */
-static struct { boolean active, masked; wchar_t caption[64]; } virtual_keyboard_free_text;
+static struct { boolean active, masked; wchar_t caption[64]; int keys; } virtual_keyboard_free_text;
+#define onscreen_keyboard_pick_at(keys, x, y) FALSE
+#define virtual_keyboard_free_press() ((void)0)
 static boolean virtual_keyboard_free_name; /* (AE: a launch for a free name) */
 /* (AE: a launch's own caption and its empty-text rule, the caller's: none here) */
 #define csmemcpy memcpy
@@ -125,7 +130,16 @@ int main(int argc, char **argv)
     const char *case_name = argc > 1 ? argv[1] : "";
     wchar_t name[12] = L"Probe";
     launch(name);
-    CASE("done") { virtual_keyboard_select(); CHECK(virtual_keyboard_globals.last_exit_saved_text, "Done lost the name"); }
+    CASE("original-keyboard")
+    {
+        rectangle2d keys[64];
+        keyboard_available = FALSE; /* No PC header bitmap in this menu. */
+        CHECK(virtual_keyboard_target_rectangles(keys, 64) == NUMBER_OF_VIRTUAL_KEYS + 2,
+            "PC shortcuts exposed without the PC menu art");
+        CHECK(virtual_keyboard_click(400, 425, NULL) && !virtual_keyboard_globals.last_exit_saved_text,
+            "original Back legend did not cancel");
+    }
+    else CASE("done") { virtual_keyboard_select(); CHECK(virtual_keyboard_globals.last_exit_saved_text, "Done lost the name"); }
     else CASE("cancel") { wcscpy(name, L"Changed"); virtual_keyboard_cancel(); CHECK(!wcscmp(name,L"Probe"), "cancel did not restore name"); }
     else CASE("external-close") { virtual_keyboard_close(); }
     else CASE("dispose") { virtual_keyboard_dispose(); }
@@ -147,6 +161,32 @@ int main(int argc, char **argv)
     {
         virtual_keyboard_dispose(); keyboard_available=FALSE; virtual_keyboard_initialize();
         CHECK(!virtual_keyboard_launch(name,sizeof(name),8), "missing keyboard launched");
+    }
+    else CASE("map-tabs")
+    {
+        struct platform_input_state input = { .menus = TRUE };
+        XINPUT_GAMEPAD pad = {0};
+        int keys[] = { SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_Z, SDL_SCANCODE_C };
+        int buttons[] = { XINPUT_GAMEPAD_WHITE, XINPUT_GAMEPAD_BLACK, XINPUT_GAMEPAD_LEFT_TRIGGER,
+            XINPUT_GAMEPAD_RIGHT_TRIGGER };
+        int i;
+
+        virtual_keyboard_cancel();
+        choosing_map = TRUE;
+        for (i = 0; i < 4; i++)
+        {
+            input.keys[keys[i]] = 1;
+            keyboard_gamepad(&input, &pad);
+            CHECK(pad.bAnalogButtons[buttons[i]] && !pad.bAnalogButtons[XINPUT_GAMEPAD_X],
+                "key %d did not operate its tab", i);
+            input.keys[keys[i]] = 0;
+            memset(&pad, 0, sizeof(pad));
+        }
+        choosing_map = FALSE;
+        input.keys[SDL_SCANCODE_E] = 1;
+        keyboard_gamepad(&input, &pad);
+        CHECK(pad.bAnalogButtons[XINPUT_GAMEPAD_X] && !pad.bAnalogButtons[XINPUT_GAMEPAD_BLACK],
+            "E stopped pressing X outside map selection");
     }
     else CASE("held-enter")
     {

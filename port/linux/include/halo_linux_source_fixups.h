@@ -10,6 +10,9 @@ The port's functions that the game's sources call, declared for them.
 /* port: port/linux/game/modern_shadows.c */
 #include "modern_shadows.h"
 
+/* port: port/linux/game/network_objects.c */
+void network_objects_preserve_scenery_permutations(short scenery_index, long object_index);
+
 /* Discard measured listener motion at camera cuts and lifecycle boundaries
 (source/sound/sound_manager.c). NONE resets every local listener. */
 void sound_listener_motion_reset(short local_player_index);
@@ -61,6 +64,8 @@ struct bitmap_data;
 struct D3DBaseTexture;
 unsigned char custom_edition_cache_tags_loaded(void);
 unsigned char custom_edition_bitmap_hardware_format(struct bitmap_data *bitmap, struct D3DBaseTexture *texture);
+/* Scope mod pictures to this view's HUD draws (port/linux/src/d3d8_gl.c). */
+void halo_mod_hud_draw(int active);
 
 /* the width of the screen the game draws, 480 lines tall: the device's or
 the display's shape, or 640 (port/linux/src/d3d8_gl.c) */
@@ -113,6 +118,12 @@ own controller's alone */
 struct widget_instance;
 unsigned char pc_menu_screen_reads_every_controller(struct widget_instance const *widget);
 unsigned char pc_menu_screen_routes_by_controller(struct widget_instance const *widget);
+/* a join can replace the screen before the widget tree is walked */
+unsigned char pc_menu_join_update(struct widget_instance *screen);
+/* the roster and ballot handle scrolling before the menu tabs between buttons */
+unsigned char pc_menu_browser_star_click(struct widget_instance *widget, short x);
+unsigned char pc_menu_lobby_scroll(struct widget_instance *screen, short x, short y, short steps);
+unsigned char pc_menu_map_vote_scroll(struct widget_instance *widget, long steps);
 /* names a model lighting vertex program, whose draws can be lit for each
 pixel (port/linux/src/d3d8_gl.c, display.per_pixel_lighting) */
 void halo_vertex_shader_lighting(unsigned long handle);

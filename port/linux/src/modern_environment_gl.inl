@@ -20,6 +20,7 @@ static struct
     GLint caster_frame, caster_radius, caster_alpha_map, caster_bones, caster_uv, caster_alpha;
     GLuint opaque_caster;
     GLint opaque_frame, opaque_radius, opaque_bones;
+    int order[SUN_DRAWS];
     struct environment_receiver_uniforms uniforms;
     GLuint destination, verified_copy_source, checked_handoff_target;
     int viewport[4], multisampled_depth;
@@ -39,7 +40,7 @@ static struct
     GLuint static_depth, object_depth, object_fbo, receiver, static_caster, checked_receiver_target;
     const unsigned char *surface_sky[SHADOW_DRAWS];
     unsigned char surface_tiles[SHADOW_DRAWS];
-    int order[SHADOW_DRAWS], opaque_count;
+    int opaque_count;
     struct environment_receiver_uniforms uniforms;
     GLuint far_bsp, far_objects, far_fbo;
     int far_available, drawing_far;
@@ -272,10 +273,6 @@ static int environment_resources_for(int projector)
         "vec3 q=transpose(mat3(frame))*(p-frame[3].xyz)/radius;\n"
         "gl_Position=radius<0.0?frame*vec4(p,1):vec4(q.xy,0.5-0.5*q.z,1);\n"
         "texcoord=vec2(dot(vec4(uv,0,1),uv_transform[0]),dot(vec4(uv,0,1),uv_transform[1]));}\n";
-    static const char caster_fragment[] =
-        "#version 330 core\n"
-        "in vec2 texcoord; uniform sampler2D alpha_map; uniform int alpha_test;\n"
-        "void main(){if(alpha_test!=0 && texture(alpha_map,texcoord).a<=127.0/255.0) discard;}\n";
     /* Rasterize the exit faces of the swept caster bounds. A visible receiver
        must lie between the camera and an exit face. This also holds when the
        camera is inside the volume, and each pixel is covered at most once. */
@@ -344,7 +341,7 @@ static int environment_resources_for(int projector)
     if ((!projector && environment.failed_size) || !create_resources()) return 0;
     if (!environment.caster)
     {
-        environment.caster = environment_program(caster_vertex, caster_fragment);
+        environment.caster = environment_program(caster_vertex, shadow_caster_fragment);
         if (environment.caster)
         {
             environment.caster_frame = glGetUniformLocation(environment.caster, "frame");
@@ -352,7 +349,7 @@ static int environment_resources_for(int projector)
             environment.caster_alpha_map = glGetUniformLocation(environment.caster, "alpha_map");
             environment.caster_bones = glGetUniformLocation(environment.caster, "bones");
             environment.caster_uv = glGetUniformLocation(environment.caster, "uv_transform");
-            environment.caster_alpha = glGetUniformLocation(environment.caster, "alpha_test");
+            environment.caster_alpha = glGetUniformLocation(environment.caster, "coverage");
             environment.opaque_caster = environment_program(caster_vertex, "#version 330 core\nvoid main(){}");
             if (environment.opaque_caster)
             {
@@ -382,8 +379,8 @@ static int environment_resources_for(int projector)
         /* The sign records sky ownership. Both signs block model receivers. */
         static const char sun_fragment[] =
             "#version 330 core\n"
-            "in vec2 texcoord; uniform sampler2D alpha_map; uniform int alpha_test, eligible; out float visibility;\n"
-            "void main(){if(alpha_test!=0 && texture(alpha_map,texcoord).a<=127.0/255.0) discard;"
+            "in vec2 texcoord; uniform sampler2D alpha_map; uniform vec2 coverage; uniform int eligible; out float visibility;\n"
+            "void main(){if(coverage.x!=0.0 && texture(alpha_map,texcoord).a<=127.0/255.0) discard;"
             "visibility=eligible!=0?gl_FragCoord.z:-gl_FragCoord.z;}\n";
         sun.static_caster = environment_program(caster_vertex,sun_fragment);
         if (!sun.static_caster) return 0;
@@ -670,9 +667,24 @@ static void environment_scissor(const float camera[16], const float projection[1
 enum { POSED_WIDE = 1, POSED_DETAIL = 2, POSED_CLOSE = 4, POSED_FAR = 8, POSED_CONTACT = 16,
     POSED_ALL = POSED_WIDE | POSED_DETAIL | POSED_CLOSE | POSED_FAR | POSED_CONTACT };
 
+/* Keep the posed tiles together so that each is visited once. Static
+   surfaces have separate per-draw metadata and retain their original limit. */
+static int sun_object_batch(void)
+{
+    return sun.projecting && !sun.writing;
+}
+
+/* Depth alone is independent of draw order. Static sun surfaces also
+   write sky eligibility, so equal depths must keep their original order. */
+static int environment_order_casters(void)
+{
+    if (sun.writing || !environment.opaque_caster) return 0;
+    return shadow_draw_order(environment.order, xgpu_texture_lookup_serial());
+}
+
 static int environment_draw_depth(GLuint target)
 {
-    int opaque_count = sun.projecting && !sun.writing ? sun.opaque_count : 0, i;
+    int opaque_count, i;
     const float *caster_frame;
     float caster_radius;
     GLuint p = sun.writing ? sun.static_caster : environment.caster;
@@ -682,7 +694,7 @@ static int environment_draw_depth(GLuint target)
     {
         frame=glGetUniformLocation(p,"frame"); radius=glGetUniformLocation(p,"radius");
         alpha_map=glGetUniformLocation(p,"alpha_map"); bones=glGetUniformLocation(p,"bones");
-        uv=glGetUniformLocation(p,"uv_transform"); alpha=glGetUniformLocation(p,"alpha_test");
+        uv=glGetUniformLocation(p,"uv_transform"); alpha=glGetUniformLocation(p,"coverage");
         eligible=glGetUniformLocation(p,"eligible");
     }
     int previous = -1;
@@ -746,6 +758,7 @@ static int environment_draw_depth(GLuint target)
             sun.drawing_detail==8 ? sun.contact_radius : sun.drawing_detail==2 ? sun.close_radius :
             sun.drawing_detail ? sun.detail_radius : environment.radius;
         glBindVertexArray(vao);
+        opaque_count = sun.projecting ? sun.opaque_count : environment_order_casters();
         if (opaque_count)
         {
             glUseProgram(environment.opaque_caster);
@@ -764,7 +777,7 @@ static int environment_draw_depth(GLuint target)
                 glUniform1i(alpha_map,9);
                 glActiveTexture(GL_TEXTURE9); glBindSampler(9,alpha_sampler);
             }
-            draw = opaque_count ? sun.order[i] : i;
+            draw = opaque_count ? environment.order[i] : i;
             mesh = draws[draw].mesh;
             if (sun.writing && !(sun.surface_tiles[draw] & (sun.drawing_far ? SUN_TILE_FAR : sun.drawing_detail ? SUN_TILE_DETAIL : SUN_TILE_NEAR))) continue;
             if (!sun.writing && sun.drawing_detail && !(draws[draw].sun_detail & sun.drawing_detail)) continue;
@@ -1139,7 +1152,7 @@ fail:
 
 void modern_environment_sun_surfaces(const unsigned char *owners, int tiles)
 {
-    if (draw_count>0)
+    if (sun.writing && draw_count>0 && draw_count<=SHADOW_DRAWS)
     {
         sun.surface_sky[draw_count-1]=owners;
         sun.surface_tiles[draw_count-1]=(unsigned char)tiles;
@@ -1183,11 +1196,9 @@ static int sun_draw_batch(void)
     if (!sun.projecting || !environment_drawing) return 0;
     if (!sun.partial) sun.detail_covers_near = !sun.writing && sun_detail_covers_near();
     if (empty && sun.object_maps_clear) return 1;
-    /* The posed tiles share one queue until the batch is flushed. Static
-       surfaces also write sky eligibility, so equal depths need their original order. */
-    sun.opaque_count = !sun.writing && environment.opaque_caster ?
-        shadow_draw_order(sun.order, xgpu_texture_lookup_serial()) : 0;
-    if (sun.opaque_count > 1) order_sun_casters(sun.order, sun.opaque_count, environment.frame);
+    /* All posed tiles share one queue until the batch is flushed. */
+    sun.opaque_count = environment_order_casters();
+    if (sun.opaque_count > 1) order_sun_casters(environment.order, sun.opaque_count, environment.frame);
     if (sun.writing & SUN_TILE_NEAR)
     {
         glBindFramebuffer(GL_FRAMEBUFFER,environment.depth_fbo);
@@ -1211,6 +1222,16 @@ static int sun_draw_batch(void)
         output = GL_NONE;
         glDrawBuffers(1,&output);
     }
+    /* Finish the wide atlas before switching to the far and contact atlas.
+       The first draw on each attachment clears all its tiles. */
+    if (!sun.writing) for (int tile=1; ok && tile<sun.atlas_tiles; tile++)
+    {
+        if (!(sun_detail_in_batch & tile) || (tile==2 && sun.close_radius<=0.f)) continue;
+        sun.drawing_detail = tile;
+        ok = environment_draw_depth(sun.object_fbo);
+        sun.drawing_detail = 0;
+        sun.detail_drawn |= tile;
+    }
     if (ok && sun.far_available && (!sun.writing || (sun.writing & SUN_TILE_FAR)))
     {
         sun.drawing_far = 1;
@@ -1229,16 +1250,6 @@ static int sun_draw_batch(void)
             glDrawBuffers(1,&target);
         }
         sun.drawing_far = 0;
-    }
-    /* The wide clear covers the entire atlas once. Each extra draw reuses
-       this batch's poses and only visits casters overlapping its light rays. */
-    if (!sun.writing) for (int tile=1; ok && tile<sun.atlas_tiles; tile++)
-    {
-        if (!(sun_detail_in_batch & tile) || (tile==2 && sun.close_radius<=0.f)) continue;
-        sun.drawing_detail = tile;
-        ok = environment_draw_depth(sun.object_fbo);
-        sun.drawing_detail = 0;
-        sun.detail_drawn |= tile;
     }
     if (!sun.writing && ok && sun.contact[2]>0.f && (sun_detail_in_batch & 8))
     {
@@ -1305,7 +1316,8 @@ static unsigned int sun_unchanged_object_tiles(void)
         int detail = draws[i].sun_detail;
         int tiles = POSED_FAR | ((detail & 4) ? 0 : POSED_WIDE) | ((detail & 3) << 1) |
             ((detail & 8) ? POSED_CONTACT : 0);
-        int opaque = !draws[i].alpha || (draws[i].opacity_serial && draws[i].opacity_serial == serial);
+        int opaque = draws[i].camouflage == 0.f &&
+            (!draws[i].alpha || (draws[i].opacity_serial && draws[i].opacity_serial == serial));
         size_t bytes = draws[i].nodes * 16 * sizeof(float);
         /* A GL name cannot establish that a cutout's texels are unchanged. */
         if (i >= last_count || !opaque || !pose->opaque || pose->mesh != draws[i].mesh ||
@@ -1329,7 +1341,8 @@ static unsigned int sun_unchanged_object_tiles(void)
 int modern_environment_sun_finish(int complete, const float color[3], float untinted_strength)
 {
     int required = SUN_TILE_NEAR | (sun.far_available ? SUN_TILE_FAR : 0) | (sun.static_detail ? SUN_TILE_DETAIL : 0);
-    int single_batch = !sun.partial;
+    /* The retained pose list only covers the original queue. */
+    int single_batch = !sun.partial && draw_count <= SHADOW_DRAWS;
     if (complete && single_batch) sun.retained_tiles = sun_unchanged_object_tiles();
     sun.ready = complete && sun.valid == required && sun_draw_batch();
     sun.retained_tiles = 0;
@@ -1361,6 +1374,10 @@ int modern_environment_sun_finish(int complete, const float color[3], float unti
         if (sun.far_available || sun.contact_side) { glBindTextures(5,1,&sun.far_objects); glBindSampler(5,0); }
         glBindTextures(14,1,&sun.static_depth); glBindSampler(14,0);
         glBindTextures(15,1,&sun.object_depth); glBindSampler(15,0);
+        /* The last depth snapshot tells us whether to expect an MSAA
+           resolve. Start the sun draws before its error check can stall
+           the CPU. Single-sample copies normally skip that check. */
+        if (environment.sample_count > 1) glFlush();
     }
     return sun.ready;
 }

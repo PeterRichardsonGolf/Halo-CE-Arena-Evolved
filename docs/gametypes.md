@@ -24,6 +24,10 @@ They are in the gametype list the first time you play. Back to the [README](../R
   juggernaut with extra damage at normal speed, only the juggernaut's kills
   score, his killer takes the role, and a random player gets it when he kills
   himself or there is none.
+- **Headhunter and Team Headhunter** (from Content Evolved and OpenCE; 1.0.0-rc14): a player killed drops skulls, and
+  a skull counts once you bring it to a hill. Two hills are in play and move every minute where the map has others; a
+  player killed on a hill drops none. The first to 25 skulls wins, 50 for a team. The strip over the HUD shows the skulls you
+  carry and what a delivery would add. Bots play it too. Ten skulls or more in one delivery give the Skullamanjaro medal.
 - **Arena Evolved special modes** (team slayer to 50): SNIPERS (sniper rifle and
   pistol, the sniping weapon set, no motion sensor), SHOTTY SNIPERS (shotgun
   and sniper rifle, no weapons on the map), SWAT (pistols, no shields, classic

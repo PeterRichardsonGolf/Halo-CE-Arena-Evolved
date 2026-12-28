@@ -53,6 +53,11 @@ void host_logf(int priority, const char *format, ...)
 	host_log(priority, line);
 }
 
+/* (the crash handler marks the session faulted first: host_common.c's, not linked here) */
+void host_session_fault(void)
+{
+}
+
 /* ---------- helpers */
 
 #define READ_WRITE (PROT_READ | PROT_WRITE)

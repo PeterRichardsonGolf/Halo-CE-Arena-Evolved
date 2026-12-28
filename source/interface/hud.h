@@ -124,6 +124,7 @@ boolean hud_nav_point_color(
 #endif
 short find_nav_point(
 	char const *name);
+/* port: find_nav_point's search, NONE with no error */
 short hud_nav_point_index(
 	char const *name);
 short hud_get_nav_point_render_type(
@@ -180,6 +181,15 @@ void custom_render_nav_point_placed(
 	real size,
 	boolean distance_shown,	/* (FALSE: the arrow alone, no distance by it) */
 	struct hud_nav_point_placement *placement);
+/* port: goals can suppress edge arrows and supply a fallback for a
+missing sprite in the current view */
+void hud_render_nav_point(
+	short local_player_index,
+	union real_point3d const *position,
+	short nav_index,
+	short waypoint_type,
+	boolean in_view_only,
+	char const *fallback_name);
 
 /* ---------- prototypes/HUD_SOUNDS.C */
 

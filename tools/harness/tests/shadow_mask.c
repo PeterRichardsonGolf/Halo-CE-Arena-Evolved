@@ -51,6 +51,10 @@ static int mcc_texture_bridge_source(const DWORD *resource, const void **pixels,
 	*hud_asset = NONE;
 	return TRUE;
 }
+#define xgpu_texture_lookups_changed() ((void)0)
+#define xgpu_mcc_texture_unbind(...) ((void)0)
+static int decode_disposed __attribute__((unused));
+static void xgpu_mcc_decode_dispose(void) { decode_disposed++; }
 #include "under_test.inc"
 
 int main(void)

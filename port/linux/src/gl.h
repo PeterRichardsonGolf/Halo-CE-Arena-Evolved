@@ -157,6 +157,7 @@ the desktop guest builds' desktop renderer (tools/linux_guest_build.py) */
 	X(glGetIntegerv) \
 	X(glGetTexImage) \
 	X(glGetMultisamplefv) \
+	X(glTexStorage2D) \
 	X(glTexStorage2DMultisample) \
 	X(glTextureView) \
 	X(glReadBuffer) \
@@ -423,6 +424,7 @@ pointers, sees the declarations without these aliases */
 #define glGetIntegerv halo_glGetIntegerv
 #define glGetTexImage halo_glGetTexImage
 #define glGetMultisamplefv halo_glGetMultisamplefv
+#define glTexStorage2D halo_glTexStorage2D
 #define glTexStorage2DMultisample halo_glTexStorage2DMultisample
 #define glTextureView halo_glTextureView
 #define glReadBuffer halo_glReadBuffer

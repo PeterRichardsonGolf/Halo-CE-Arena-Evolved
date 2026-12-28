@@ -481,13 +481,15 @@ enum
 };
 
 /* port: OpenCE's gametypes (port/linux/game/game_modes.c): a mode's rules
-over its game engine's (Slayer's), and Hardcore's over any */
+over its game engine's (Slayer's; Headhunter's King's), and Hardcore's over
+any */
 enum
 {
 	_game_mode_none = 0,
 	_game_mode_swat,
 	_game_mode_infection,
 	_game_mode_gun_game,
+	_game_mode_headhunter,
 	NUMBER_OF_GAME_MODES
 };
 
@@ -511,6 +513,16 @@ enum
 	_game_mode_variant_floodfection,
 	_game_mode_variant_tag_gun_game,
 	NUMBER_OF_GAME_MODE_VARIANTS
+};
+
+/* port: a gametype's starting grenades of a kind (game_variant_options):
+the game's own, else one more than the count, so that the zero an older
+build leaves in that byte is the game's own */
+enum
+{
+	_starting_grenades_game = 0,
+	MAXIMUM_STARTING_GRENADES = 4,
+	NUMBER_OF_STARTING_GRENADES_VALUES = MAXIMUM_STARTING_GRENADES + 2
 };
 
 /* (the starting equipment, generic or the map's, is the variant's own:
@@ -1538,6 +1550,12 @@ boolean game_engine_king_hill(real_point3d *points, long maximum, long *point_co
 	real_point3d *center, long *hill_id);
 /* port: whether a point is on the hill, as a player's middle is counted */
 boolean game_engine_king_point_on_hill(real_point3d const *position);
+/* port: (game_engine_king.c, the bots') the hills in play (Multi-Hill's several, else one; none: 0), one of
+them as game_engine_king_hill gives the first, and the hill a point is on (NONE for none) */
+long game_engine_king_hill_count(void);
+boolean game_engine_king_hill_at(long hill_index, real_point3d *points, long maximum, long *point_count, real *bottom,
+	real *top, real_point3d *center, long *hill_id);
+long game_engine_king_point_hill_index(real_point3d const *position);
 
 /* port: (game_engine_oddball.c, for the Proving Grounds bots) a ball's object, NONE for none: the balls are the
 weapons weapon_is_flag says are, their owner team index the ball's; and the player holding it, NONE for none */

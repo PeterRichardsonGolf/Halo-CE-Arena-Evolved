@@ -5,8 +5,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import build, enum_with, function, read, run
 
 
-def test_joining_controller_can_back_out_of_its_quarter():
+def join4(case):
     source = read('port/linux/game/menu_functions.c')
     generated = (('states.inc', enum_with(source, '_join4_away')), ('back.inc', function(source, 'join4_owner') + '\n' + function(source, 'join4_back')))
-    status, output = run(build('join4_back', generated), 'back')
+    status, output = run(build('join4_back', generated), case)
     assert status == 0, output
+
+
+def test_joining_controller_can_back_out_of_its_quarter():
+    join4('back')
+
+
+def test_lone_gamepad_can_leave():
+    join4('lone-pad')

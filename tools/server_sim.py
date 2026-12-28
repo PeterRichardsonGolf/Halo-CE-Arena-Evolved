@@ -76,7 +76,7 @@ COMMAND_LINE = 511
 ROTATION_TEXT = 16384
 ENTRY_TEXT = 255
 NOTICE_SIZE = 128
-NETWORK_VERSION = 45
+NETWORK_VERSION = 46
 # the RCON's hello's capabilities, and the status's (server_http.c's server_http_capabilities)
 CAPABILITIES = ["events", "status", "rotation", "settings", "bans", "owner_web", "ban_address", "stop",
                 "event_addresses", "identity", "vpn", "link", "ops"]
@@ -198,6 +198,7 @@ BUILTINS = {
     "hardcore": ("slayer", True, "Hardcore"), "hardcore_ctf": ("ctf", True, "HC CTF"),
     "hardcore_oddball": ("oddball", True, "HC Oddball"), "hardcore_king": ("king", True, "HC King"),
     "floodfection": ("slayer", True, "Flood"), "tag_gun_game": ("slayer", False, "Tag GunGame"),
+    "headhunter": ("king", False, "Headhunter"), "team_headhunter": ("king", True, "Team Hunter"),
 }
 
 # a few of Arena Evolved's built-in gametypes, as /api/gametypes's ae_builtin
@@ -263,7 +264,7 @@ SCHEMA = [
     _field("universal", "vehicle_set", "choice", "The vehicles on the map", alias="vehicles",
            choices=["default", "none", "warthog", "ghost", "scorpion"]),
     _field("universal", "goal_radar", "choice", "How the flag, the ball or the hill is shown",
-           choices=["motion_tracker", "nav_point", "none"]),
+           choices=["motion_tracker", "nav_point", "none", "nav_point_in_view"]),
     _field("universal", "ae_pickups", "boolean",
            "AE's weapons lie on the map (assault rifles, snipers; a Halo 2 map's magnums and brute shots), with the weapon cache"),
     _field("options", "time_limit", "integer", "The game's minutes; 0 for no limit", alias="time", low=0, high=1440),
@@ -312,6 +313,8 @@ SCHEMA = [
     _field("slayer", "no_kill_penalty", "boolean", "No point taken for a suicide", engine="slayer"),
     _field("slayer", "kill_in_order", "boolean", "Players must be killed in order", engine="slayer"),
     _field("king", "moving_hill", "boolean", "The hill moves", engine="king"),
+    _field("king", "multi_hill", "integer", "Hills in play at once, 2 to 5; 0 or 1 for one", engine="king",
+           low=0, high=5, alias="hills"),
     _field("oddball", "random_start", "boolean", "The ball starts at a random place", engine="oddball"),
     _field("oddball", "ball_spawn_delay", "boolean", "The ball respawns after a delay", engine="oddball"),
     _field("oddball", "speed_with_ball", "integer", "The ball carrier's speed", engine="oddball", low=0, high=3),
@@ -344,10 +347,11 @@ def default_settings():
     port_config.c's order), as GET /api/settings sends them: typed values,
     and choices, min and max where they are known (null otherwise)"""
     return [
-        _setting("network.shield_effects", "string", "stock", "Host: the shield effects every player of a network "
-                 "game sees, whatever their own.", "HALO_NET_SHIELD_EFFECTS",
+        _setting("network.shield_effects", "string", "stock", "Glow and overshield effects for everyone.", "HALO_NET_SHIELD_EFFECTS",
                  choices=["stock", "glow", "light_show", "overshield", "glow_overshield", "light_show_overshield",
                           "players"]),
+        _setting("network.allow_shield_look", "boolean", False, "Allow each player to choose their shield look.",
+                 "HALO_NET_ALLOW_SHIELD_LOOK"),
         _setting("network.voice_lobby", "boolean", True, "Hosting: voice chat in the lobby, before and after a game.",
                  "HALO_NET_VOICE_LOBBY"),
         _setting("network.voice_mode", "string", "team_global_enemy_proximity", "Hosting: voice chat in a game.",
@@ -507,7 +511,7 @@ def default_settings():
         _setting("server.map_vote", "boolean", False, "The players vote for the next game in the lobby.",
                  "HALO_SERVER_MAP_VOTE"),
         _setting("server.map_vote_choices", "integer", 4, "The entries a map vote offers.",
-                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=8),
+                 "HALO_SERVER_MAP_VOTE_CHOICES", low=2, high=5),
         _setting("server.map_vote_seconds", "integer", 20, "How long a map vote runs.", "HALO_SERVER_MAP_VOTE_SECONDS",
                  low=5, high=120),
         # (0.7.7: the warned stop, the backups, the whitelist and the reserved slots)

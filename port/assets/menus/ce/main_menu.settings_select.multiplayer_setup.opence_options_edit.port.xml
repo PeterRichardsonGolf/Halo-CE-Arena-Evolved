@@ -50,6 +50,7 @@
 		<string text="GUN GAME"/>
 		<string text="FLOODFECTION"/>
 		<string text="TAG GUN GAME"/>
+		<string text="HEADHUNTER"/>
 	</strings>
 	<widget name="main_menu/settings_select/multiplayer_setup/opence_options_edit/op_oce_hardcore" width="512" height="25" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
 		<child widget="main_menu/settings_select/multiplayer_setup/opence_options_edit/oce_hardcore_label"/>
@@ -205,6 +206,7 @@
 		<string text="Each kill gives the next weapon; a kill with the\nlast wins. Free for all Slayer only."/>
 		<string text="Infection with green zombies, every map under\nthe Flood's fog. Team Slayer only."/>
 		<string text="Gun Game with weapons drawn each game, a Tag\nInjector profile's too. Free for all Slayer only."/>
+		<string text="The dead drop skulls; bring them to a hill to\nscore. King of the Hill only."/>
 		<string text="The motion sensor and aim assist as the game\ntype has them."/>
 		<string text="No motion sensor, no aim assist, and a kill\nrestores the killer's health and shields."/>
 		<string text="The zombies chosen when the round starts\n(a human is always left)."/>
@@ -242,9 +244,9 @@
 		<string text="A melee kill takes nothing from the victim."/>
 		<string text="A melee kill takes the victim back a weapon."/>
 	</strings>
-	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/playlist_edit_opence_item" type="text" left="51" top="309" width="232" height="32" bitmap="bitmaps/list_item_bkd" text="OPENCE OPTIONS" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="5">
-		<on event="a" open="main_menu/settings_select/multiplayer_setup/opence_options_edit/opence_screen"/>
-		<on event="start" open="main_menu/settings_select/multiplayer_setup/opence_options_edit/opence_screen"/>
+	<widget name="main_menu/settings_select/multiplayer_setup/playlist_edit/playlist_edit_opence_item" type="text" left="51" top="309" width="232" height="32" bitmap="bitmaps/list_item_bkd" text="TAG PROFILE" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="5">
+		<on event="a" run="mp gametype tag profile"/>
+		<on event="start" run="mp gametype tag profile"/>
 		<on event="left_mouse" run="mouse emit accept event"/>
 	</widget>
 </menus>

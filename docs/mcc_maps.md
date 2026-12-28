@@ -1,8 +1,7 @@
 # Halo 1 MCC custom maps
 
 The companion MCC implementation adds an independent loader for modern Halo 1
-MCC version-13 caches and **MCC SINGLEPLAYER** / **MCC MULTIPLAYER** choices in the map
-menus. It is an experimental
+MCC version-13 caches and an **MCC** tab in the map menus. It is an experimental
 runtime adapter, with explicit format limits below. A successful menu
 probe or file audit is not proof that a map plays correctly.
 
@@ -212,13 +211,10 @@ diagnostic naming the package title, entry count and supported limit. The
 combined catalog still holds at most 1,024 maps across all packages. Campaign
 progression retains its independent 64-mission limit.
 
-`tools/test_steam_workshop.py` exercises 64/65/75/1,024-entry manifests,
-unrelated package identities, late malformed paths, catalog saturation and
-disable/re-enable/rescan behavior through the real reader and discovery code.
-Local menu metadata and previews use the same multiplayer bound, including
-Android/web packages; `tools/test_mcc_previews.py` checks titles and images
-from entries beyond the old limit. Discovery does not establish that every
-map's gameplay content is supported.
+Local menu metadata and previews use the same multiplayer limit on every
+platform. `tools/test_mcc_local_package.py` checks how the menu reads package
+metadata and chooses folder artwork. Discovery alone cannot establish whether
+a map plays correctly.
 
 Discovery defaults to off. Android and web use installed `mcc_maps` packages;
 they do not search for Steam. Local package folders take precedence regardless
@@ -380,23 +376,23 @@ A rescan restores selections by identity, and returns to the root if a package
 has disappeared. `_shared`, resources and empty/unsupported-only folders are not
 selectable packages.
 
-Folder grouping lives in `mcc_maps.c`. The existing MCC menu callbacks bind its
-rows to the shared widgets. MCC Back handlers on the enclosing screens and
-lists are needed because screens consume Back before their children; two
-MCC-only description widgets show folder and empty-category text. The common description update
-hides those widgets when leaving MCC. Xbox/CE lists, map identities, loading,
-resource selection, checkpoints and network messages are unchanged.
+`mcc_maps.c` groups maps into folders. The screen handles Back first, so
+both the screen and the list handle leaving a folder. The selection panel
+shows the folder title and instructions, or a message for an empty category.
 
-Open the map-kind chooser and select **MCC SINGLEPLAYER** for campaign
-maps or **MCC MULTIPLAYER** for multiplayer maps. The cache header's scenario
-type determines the category, independently of the filename; both lists
-read `mcc_maps` and its immediate package folders. New Game's campaign maps proceed to difficulty
-selection, and multiplayer maps can be explored alone. The network host
-map screen routes campaign maps to cooperative setup and multiplayer maps
-to gametypes. Split-screen multiplayer skips **MCC SINGLEPLAYER**, just as
-it skips the existing singleplayer categories. These
-are menu routes in the implementation; multiplayer interoperability and
-complete campaigns require gameplay testing.
+Select **MCC** in **Load Level** for campaign missions. In **Select Map**,
+hosts can switch between **Campaign** for co-op and **Multiplayer** for
+competitive games. Local split screen offers multiplayer maps only.
+The cache header's scenario type determines the category. Both lists
+read `mcc_maps` and its immediate package folders.
+
+Use the bumpers or Q and E to switch formats. In **Select Map**, use
+the triggers or Z and C to switch categories. Open a folder to browse
+its maps. The folder preview uses the first mission or map in the
+package's list for that category. It tries the large image, then the
+thumbnail, under the package's `assets` folder. If neither loads, the
+menu shows a question mark.
+
 Without campaign metadata enabled, each selected MCC campaign map remains an
 independent scenario. **Campaign Missions** under Settings > Network Setup >
 Map Sharing > MCC Packages (`game.mcc_campaigns`) is enabled by default to discover Workshop
@@ -1138,6 +1134,16 @@ effects; thread stacks are not a new network message. This adds no client
 command or permission to execute scripts on the host. Malformed or insufficient
 storage is refused rather than truncated.
 
+MCC maps with more than 1,024 squads or 256 platoons keep the larger array
+immediately below the script threads. Each array that fits stays in place.
+The loader counts the validated encounters once and refuses the map if there
+is too little room. Unload restores both native bounds and the borrowed bytes.
+
+These maps require a new checkpoint. Earlier saves lack the AI state for
+the entries the engine discarded. Only maps using this space write an MCCS
+version 4 footer, whose payload checksum includes both capacities and the
+relocated data. Other maps retain their existing checkpoint format.
+
 Halo Kart C34 also exposed passenger AI entering the native danger-avoidance
 action, whose firing-position selector asserts that the actor is not a
 passenger. `mcc_seat_blocks_avoidance` prevents that action for MCC passengers
@@ -1644,10 +1650,19 @@ Several data corrections are confined to MCC conversion:
 - An animation graph's unused root sibling is cleared only after validating
   the reachable child tree and parent relationships. Orphans and child cycles
   still fail validation. This handles DP's brute graph.
-- Invalid model tangent frames can be reconstructed from valid geometry and
-  UV derivatives. Degenerate UVs use a deterministic perpendicular basis.
-  Invalid positions, normals, UVs, or indices still fail; valid frames are
-  retained. This repairs ML's pelican data without modifying the source map.
+- Models and BSP materials keep valid tangent frames. For non-finite or
+  out-of-range tangents or binormals, the converter checks the vertex data
+  and triangle indices before rebuilding the frame from the normal and
+  texture coordinates. BSPs use the material's own surface range. If no
+  triangle supplies a usable texture direction, a perpendicular basis
+  gives a consistent fallback, though bump lighting may differ. The repair
+  leaves the map file, vertex counts and lightmap data unchanged.
+- Some model strips end with a separate run of triangles whose vertices
+  are missing. OpenCE keeps the original strip through its last complete
+  triangle if the join repeats both end indices and the missing vertices
+  run consecutively from the vertex count. It logs the omitted triangles
+  and missing vertex range. That face can be absent in game. Other invalid
+  model indices still fail the geometry check.
 - Shared-resource lookup can resolve a relocated payload by a unique full
   resource name and exact size in the supplied cache's validated directory.
   Duplicate names, size mismatches, and invalid ranges are refused. This is

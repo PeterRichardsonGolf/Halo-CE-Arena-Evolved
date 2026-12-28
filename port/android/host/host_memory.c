@@ -1134,6 +1134,7 @@ static void report_crash(int signal_number, siginfo_t *information, void *contex
 	uint64_t returns[24];
 	int count, index;
 
+	host_session_fault();
 	host_arch_context(context, &pc, &sp, &fp, &lr);
 	snprintf(line, sizeof(line), "signal %d at address %p: pc %016llx lr %016llx sp %016llx fp %016llx",
 		signal_number, information->si_addr, (unsigned long long)pc, (unsigned long long)lr,

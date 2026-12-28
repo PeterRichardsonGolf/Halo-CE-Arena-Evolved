@@ -31,7 +31,7 @@ NEWER = {
     "glVertexAttribFormat": "4.3", "glVertexAttribIFormat": "4.3", "glVertexAttribBinding": "4.3",
     "glBindVertexBuffer": "4.3", "glBufferStorage": "4.4", "glBindTextures": "4.4", "glClipControl": "4.5",
     "glCreateQueries": "4.5", "glGetQueryBufferObjectuiv": "4.5",
-    "glTexStorage2DMultisample": "4.3", "glTextureView": "4.3", "glClearNamedBufferSubData": "4.5",
+    "glTexStorage2D": "4.2", "glTexStorage2DMultisample": "4.3", "glTextureView": "4.3", "glClearNamedBufferSubData": "4.5",
     "glCopyNamedBufferSubData": "4.5",
 }
 # the ones in OpenGL 4.1 core or older (macOS has them)

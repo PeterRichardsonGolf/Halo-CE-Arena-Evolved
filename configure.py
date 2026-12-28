@@ -123,6 +123,12 @@ parser.add_argument(
     help="profile-guided optimisation from this profile instead",
 )
 parser.add_argument(
+    "--android",
+    choices=("auto", "on", "off"),
+    default="auto",
+    help="detect the Android NDK automatically, require the Android build or skip it",
+)
+parser.add_argument(
     "--android-ndk",
     type=str,
     help="Android NDK for `ninja android` (default: ANDROID_NDK_HOME, or the newest under the Android SDK)",

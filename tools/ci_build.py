@@ -66,6 +66,7 @@ both with the release.
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -115,6 +116,24 @@ UNSIGNED_APK = "port/android/app/build/outputs/apk/release/app-release-unsigned.
 def run(command, cwd=ROOT):
     print("+", " ".join(str(part) for part in command), flush=True)
     subprocess.run([str(part) for part in command], cwd=cwd, check=True)
+
+
+def switch_compiles_shaders() -> bool:
+    """whether build.ninja's Switch build has UAM, said if it does not:
+    tools/switch_build.py links a stub in its place where it cannot be built,
+    and a Switch with no shaders on its card would then draw nothing"""
+    try:
+        ninja = (ROOT / "build.ninja").read_text(encoding="utf-8")
+    except OSError as error:
+        print(f"build.ninja cannot be read ({error})", file=sys.stderr)
+        return False
+    if "/host_dk_compiler_stub.c.o" not in ninja:
+        return True
+    # (ninja_syntax wraps a long comment onto further "# " lines)
+    reason = re.search(r"^# Switch build: no UAM \((.*?)\)$", ninja, re.MULTILINE | re.DOTALL)
+    print("the Switch build has no shader compiler, so it is not packed: "
+          f"{reason.group(1).replace(chr(10) + '# ', ' ') if reason else 'no UAM'}; then configure again", file=sys.stderr)
+    return False
 
 
 def write_sums(folder: Path) -> int:
@@ -190,7 +209,8 @@ def main() -> int:
             parser.error("--alpine builds the servers only")
         return alpine_build(args.platform, args.config)
 
-    configure = [sys.executable, "configure.py", "--portable"]
+    android = "on" if args.platform == "android" else "off"
+    configure = [sys.executable, "configure.py", "--portable", f"--android={android}"]
     if server:
         # (the profiles are the 32-bit game's, which the servers' clang may
         # not read; a server's work is light)
@@ -248,6 +268,8 @@ def main() -> int:
         apk_names[apk] = name
     else:
         run(["ninja", "-k", "0", args.platform])
+        if args.platform == "switch" and not switch_compiles_shaders():
+            return 1
         outputs = OUTPUTS[args.platform]
 
     if server:

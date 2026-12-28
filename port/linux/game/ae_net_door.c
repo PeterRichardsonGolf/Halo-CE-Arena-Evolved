@@ -74,6 +74,12 @@ static unsigned short machine_versions[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 /* the version of the join request being handled, for the accept that follows it */
 static unsigned short pending_version;
 
+/* the version machine_index's join request said (0: not told, or the host's own machine): ae_net_kinds.c */
+unsigned int ae_net_door_machine_version(long machine_index)
+{
+	return machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES ? machine_versions[machine_index] : 0;
+}
+
 void ae_net_door_version_heard(unsigned int version)
 {
 	pending_version = (unsigned short)version;

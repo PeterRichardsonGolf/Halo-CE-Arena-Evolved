@@ -41,6 +41,7 @@ struct network_game_server {
 	struct network_game_server_client_machine client_machines[4];
 	long state, next_update_number, time_of_first_client_loading_completion;
 	boolean sent_start_game_message;
+	boolean bot_players[MAXIMUM_NETWORK_PLAYER_COUNT];
 };
 struct message_server_remove_player_ingame { struct network_player player; long reason; };
 static struct network_game_server host;
@@ -138,12 +139,17 @@ struct network_game_client {
 	long connect_process, connection_attempt_time, state;
 	void *connection;
 };
-static struct { word version; byte flags; byte setup[8]; byte crazy; byte skulls; } network_game_client_advertised_versions[2];
+static struct { word version; byte flags; byte setup[8]; byte crazy; byte skulls; byte reserved[8]; } network_game_client_advertised_versions[2];
+/* (ae_delta_wire.c's: no Delta wire advertised) */
+static int ae_delta_wire_advertised(const unsigned char *reserved, int size) { (void)reserved; (void)size; return 0; }
 static boolean network_game_client_join_extensions;
 static long network_game_client_randomizer_game;
 static long randomizer_game_read(void) { return network_game_client_randomizer_game; }
 static boolean network_game_client_joining_with_link;
+static boolean network_game_client_join_dedicated;
 static word network_game_client_join_version;
+static word network_game_client_door_version;
+static boolean network_game_client_join_preview;
 #define MAXIMUM_NETWORK_ADVERTISED_GAMES 2
 #include "../../../port/linux/include/halo_port_limits.h"
 #define player_link_join_reset() ((void)0)
@@ -170,6 +176,15 @@ void randomizer_set_remote(int on, unsigned char const *setup, unsigned char cra
 static void skulls_set_remote(unsigned int flags, unsigned char skulls) { (void)flags; (void)skulls; }
 #include "under_test.inc"
 
+/* (the join word network_game_client_idle sends: the door's version, or with the host's features taken the one of 46 or 45) */
+static word join_word(void)
+{
+	if (network_game_client_join_extensions && network_game_client_door_version < HALO_PORT_FORGE_VERSIONS)
+		return network_game_client_join_preview ? (word)(46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY) :
+			(word)(45 | HALO_PORT_JOIN_FEATURES);
+	return network_game_client_door_version;
+}
+
 int main(int argc, char **argv)
 {
 	const char *case_name = argc > 1 ? argv[1] : "";
@@ -182,28 +197,46 @@ int main(int argc, char **argv)
 		struct network_advertised_game direct = {0};
 		struct network_join_parameters parameters = {0};
 		struct transport_address address = {0};
-		word versions[] = {43, 44, 45};
+		word versions[] = {43, 44, 45, 46};
 		/* (Arena Evolved: the join word keeps the host's advertised version; a host advertising the capabilities flag at 45 and
 		up is said the features, which the retry keeps as the first join had them; a local host has no advertisement) */
 		local_host = FALSE;
 		for (i = 0; i < (long)NUMBEROF(versions); i++)
 		{
 			network_game_client_advertised_versions[0].version = versions[i];
+			network_game_client_advertised_versions[0].flags = HALO_PORT_ADVERTISED_DEDICATED_FLAG;
 			network_game_client_joining_with_link = FALSE;
 			network_game_client_initiate_join_game(&client, &client.available_games[0], &parameters, &address);
 			network_game_client_joining_with_link = TRUE;
 			network_game_client_initiate_join_game(&client, &direct, &parameters, &address);
-			CHECK(network_game_client_join_version == versions[i] && !network_game_client_join_extensions,
-				"retry lost advertised version");
+			CHECK(network_game_client_door_version == versions[i], "retry lost advertised version");
+			CHECK(network_game_client_joined_dedicated(), "retry lost server type");
 			network_game_client_advertised_versions[0].flags = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG;
 			network_game_client_joining_with_link = FALSE;
 			network_game_client_initiate_join_game(&client, &client.available_games[0], &parameters, &address);
+			CHECK(!network_game_client_joined_dedicated(), "carried dedicated flag to another game");
 			network_game_client_advertised_versions[0].flags = 0;
 			network_game_client_joining_with_link = TRUE;
 			network_game_client_initiate_join_game(&client, &direct, &parameters, &address);
-			CHECK(network_game_client_join_version == versions[i], "retry lost advertised version with features");
-			CHECK(network_game_client_join_extensions == (versions[i] >= 45), "retry lost features");
+			CHECK(join_word() == (versions[i] == 46 ?
+				(46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY) : versions[i] >= 45 ? (45 | HALO_PORT_JOIN_FEATURES) : versions[i]),
+				"retry lost features"); /* (AE: the capabilities flag taken from 45 up, or with the preview flag) */
+			network_game_client_joining_with_link = FALSE;
+			network_game_client_advertised_versions[0].flags = HALO_PORT_ADVERTISED_PREVIEW_FLAG;
+			network_game_client_initiate_join_game(&client, &client.available_games[0], &parameters, &address);
+			CHECK(join_word() == versions[i], "extensions without capabilities flag");
+			network_game_client_advertised_versions[0].flags |= HALO_PORT_ADVERTISED_CAPABILITIES_FLAG;
+			network_game_client_initiate_join_game(&client, &client.available_games[0], &parameters, &address);
+			network_game_client_joining_with_link = TRUE;
+			network_game_client_initiate_join_game(&client, &direct, &parameters, &address);
+			CHECK(join_word() == (46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY),
+				"lost preview behind a compatible advertisement");
 		}
+		local_host = TRUE;
+		network_game_client_joining_with_link = FALSE;
+		network_game_client_initiate_join_game(&client, &direct, &parameters, &address);
+		CHECK(join_word() == (46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY),
+			"local host without advertisement lost features");
 		return 0;
 	}
 	for (i = 0; i < 8; i++)

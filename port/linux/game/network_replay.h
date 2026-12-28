@@ -50,6 +50,9 @@ and the count and fingerprint of the level's tags every machine had alike
 /* the skulls' bit in the file, whatever the advertisement's is now
 (HALO_PORT_ADVERTISED_SKULLS_FLAG, which moved: network_replay.c) */
 #define NETWORK_REPLAY_SKULLS_FLAG 0x08
+/* ... and the enemies drop skulls (the advertisement's flag of before mod
+version 114; it is the high bit of the skulls' bytes since) */
+#define NETWORK_REPLAY_SKULL_DROPS_FLAG 0x10
 
 struct network_replay_level_setup
 {

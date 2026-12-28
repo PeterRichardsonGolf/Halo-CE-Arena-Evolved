@@ -16,6 +16,7 @@ writes with neither locks nor stdio.
 
 #include <SDL3/SDL.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,6 +69,44 @@ void host_logf(int priority, const char *format, ...)
 	log_sink(priority, line);
 }
 
+/* ---------- the session's end (port/linux/game/crash_notice.c) */
+
+static char session_path[600];
+
+void host_session_begin(const char *data_root, int faults_alone)
+{
+	char state[8] = "";
+	int file;
+
+	snprintf(session_path, sizeof(session_path), "%s/last_session.txt", data_root);
+	if (!faults_alone)
+		return;
+	file = open(session_path, O_RDONLY | O_CLOEXEC);
+	if (file < 0)
+		return;
+	if (read(file, state, sizeof(state) - 1) < 0)
+		state[0] = 0;
+	close(file);
+	if (strncmp(state, "fault", 5))
+		unlink(session_path);
+}
+
+void host_session_fault(void)
+{
+	int file;
+
+	if (!session_path[0])
+		return;
+	file = open(session_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+	if (file < 0)
+		return;
+	if (write(file, "fault 0 0\n", 10) < 0)
+	{
+		/* (nothing more can be done) */
+	}
+	close(file);
+}
+
 void host_fatal(const char *format, ...)
 {
 	char message[1024];
@@ -84,6 +123,7 @@ void host_fatal(const char *format, ...)
 void host_abort(const char *reason)
 {
 	host_logf(HOST_LOG_FATAL, "guest abort: %s", reason ? reason : "");
+	host_session_fault();
 	abort();
 }
 

@@ -32,6 +32,8 @@ shows its flag, ball, hill or juggernaut on the HUD), never more.
 #include "ae_bomb_assault.h"
 #include "ae_bots_combat.h"
 #include "ae_objective_log.h"
+#include "headhunter.h"
+#include "math/real_math.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -86,6 +88,8 @@ static struct
 	/* the bots' events */
 	long grabs, captures, returns, ball_pickups, hill_entries, laps, race_touches, plants, detonations;
 	long fight_drops, fight_pickups;
+	/* Headhunter: skull walks that ended with skulls in hand, their ticks, and those given up */
+	long skull_takes, skull_take_ticks, skull_misses;
 	long wingman_carried_ticks, wingman_ticks;
 	long snd_defender_ticks, snd_hold_ticks;
 	/* SEARCH AND DESTROY: bot ticks by side (0 attackers, 1 defenders) and where (home, mid, the enemy site), by role, the
@@ -128,7 +132,7 @@ static short ae_bots_objective_mode(void)
 			return AE_BOTS_MODE_JUGGERNAUT;
 		return AE_BOTS_MODE_ODDBALL;
 	case game_engine_king:
-		return AE_BOTS_MODE_KING;
+		return headhunter_enabled() ? AE_BOTS_MODE_HEADHUNTER : AE_BOTS_MODE_KING;
 	case game_engine_race:
 		return AE_BOTS_MODE_RACE;
 #ifdef HALO_GAME_BROWSER
@@ -138,6 +142,46 @@ static short ae_bots_objective_mode(void)
 	default:
 		return AE_BOTS_MODE_SLAYER;
 	}
+}
+
+static void ae_bots_objective_read_headhunter(void)
+{
+	long index, hills = game_engine_king_hill_count();
+
+	snapshot.skull_count = headhunter_skulls_on_ground(snapshot.skull_objects, snapshot.skull_values,
+		AE_BOTS_OBJECTIVE_MAXIMUM_SKULLS);
+	for (index = 0; index < hills && snapshot.headhunter_hill_count < AE_BOTS_OBJECTIVE_MAXIMUM_HILLS; index++)
+	{
+		real_point3d points[12];
+		long point_count, hill_id;
+		real bottom, top;
+
+		if (game_engine_king_hill_at(index, points, 12, &point_count, &bottom, &top,
+			&snapshot.headhunter_hills[snapshot.headhunter_hill_count], &hill_id) && point_count > 0)
+		{
+			snapshot.headhunter_hill_count++;
+		}
+	}
+}
+
+real ae_bots_objective_headhunter_hill(struct ae_bots_objective_snapshot const *state, real_point3d const *point,
+	real_point3d *hill)
+{
+	real best = -1.0f;
+	long index;
+
+	for (index = 0; state && index < state->headhunter_hill_count; index++)
+	{
+		real distance = (real)sqrt(distance_squared3d(point, &state->headhunter_hills[index]));
+
+		if (best < 0.0f || distance < best)
+		{
+			best = distance;
+			if (hill)
+				*hill = state->headhunter_hills[index];
+		}
+	}
+	return best;
 }
 
 static void ae_bots_objective_read_ctf(void)
@@ -356,6 +400,21 @@ static void ae_bots_objective_report(void)
 			totals.ticks ? totals.held_ticks * 100 / totals.ticks : 0L,
 			totals.ticks ? totals.bot_held_ticks * 100 / totals.ticks : 0L);
 		break;
+	case AE_BOTS_MODE_HEADHUNTER:
+	{
+		struct data_iterator iterator;
+		long index, ground = 0, carried = 0;
+
+		for (index = 0; index < snapshot.skull_count; index++)
+			ground += snapshot.skull_values[index];
+		data_iterator_new(&iterator, player_data);
+		while (data_iterator_next(&iterator))
+			carried += headhunter_player_skulls(iterator.datum_index);
+		length += snprintf(line + length, sizeof(line) - (size_t)length, "skulls on the ground %ld, carried %ld, hills %ld; bots took %ld (%.1f s each), gave up %ld",
+			ground, carried, snapshot.headhunter_hill_count, totals.skull_takes,
+			totals.skull_takes ? (double)totals.skull_take_ticks / totals.skull_takes / TICKS_PER_SECOND : 0.0, totals.skull_misses);
+		break;
+	}
 	case AE_BOTS_MODE_RACE:
 		length += snprintf(line + length, sizeof(line) - (size_t)length, "flags touched %ld, laps %ld", totals.race_touches,
 			totals.laps);
@@ -418,6 +477,18 @@ static void ae_bots_objective_report(void)
 	}
 }
 
+/* Headhunter: a bot's walk to a skull ended: taken after that many ticks, or given up (ticks negative) */
+void ae_bots_objective_skull_note(long ticks)
+{
+	if (ticks < 0)
+		totals.skull_misses++;
+	else
+	{
+		totals.skull_takes++;
+		totals.skull_take_ticks += ticks;
+	}
+}
+
 void ae_bots_objective_fight_drop_note(long bot_index, boolean picked_up)
 {
 	char const *name;
@@ -472,6 +543,7 @@ struct ae_bots_objective_snapshot const *ae_bots_objective_snapshot(void)
 	snapshot.ball_count = 0;
 	snapshot.race_flag_count = 0;
 	snapshot.hill = FALSE;
+	snapshot.skull_count = snapshot.headhunter_hill_count = 0;
 	snapshot.bomb_weapon_index = NONE;
 	snapshot.bomb_takeable = FALSE;
 	snapshot.bomb_attacking_team = NONE;
@@ -499,6 +571,9 @@ struct ae_bots_objective_snapshot const *ae_bots_objective_snapshot(void)
 			snapshot.hill = TRUE;
 		}
 		break;
+	case AE_BOTS_MODE_HEADHUNTER:
+		ae_bots_objective_read_headhunter();
+		break;
 	case AE_BOTS_MODE_RACE:
 		ae_bots_objective_read_race();
 		break;
@@ -509,7 +584,8 @@ struct ae_bots_objective_snapshot const *ae_bots_objective_snapshot(void)
 		break;
 	}
 	/* (the share of the time someone held the ball or the hill) */
-	if (snapshot.mode != AE_BOTS_MODE_SLAYER && snapshot.mode != AE_BOTS_MODE_CTF && snapshot.mode != AE_BOTS_MODE_RACE)
+	if (snapshot.mode != AE_BOTS_MODE_SLAYER && snapshot.mode != AE_BOTS_MODE_CTF && snapshot.mode != AE_BOTS_MODE_RACE &&
+		snapshot.mode != AE_BOTS_MODE_HEADHUNTER)
 	{
 		struct data_iterator iterator;
 		struct player_datum *player;

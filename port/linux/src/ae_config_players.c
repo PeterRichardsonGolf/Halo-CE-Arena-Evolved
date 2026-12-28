@@ -34,7 +34,7 @@ static const char *const names[] =
 	"display.enemy_name_color", "display.dead_ally_markers", "display.scoreboard_team_layout", "display.scoreboard_background",
 	"display.scoreboard_fade", "display.show_quit_players", "display.scoreboard_background_color",
 	"display.waypoint_style", "display.waypoint_size", "display.power_list", "display.shotgun_power",
-	"display.spawn_heat", "display.mark_prompt", "display.mark_prompt_look", "display.mark_prompt_place", "display.medals", "display.medal_style", "display.kill_feed", "display.wheel_calls_sent",
+	"display.spawn_heat", "display.mark_prompt", "display.mark_prompt_look", "display.mark_prompt_place", "display.medals", "display.medal_style", "display.kill_feed", "display.call_lines", "display.wheel_calls_sent",
 	/* SERVER BROWSER / JOIN LAN GAMES: the chips left on */
 	"display.server_filter", "display.server_empty", "display.server_full", "display.server_ae_games",
 	"display.server_saved_folded", "display.server_recent_folded", "display.server_all_folded",
@@ -66,7 +66,7 @@ static const char *const names[] =
 static const char types[] =
 	"iissrsbsrssbsssrrrrrbbbs" "ss"
 	"rrbbbbbbbsbsbss"
-	"sssssbsbbbbbsbsrsbsbsbssrsbs" "bssbsbi" "sbbb" "bbb" "ssssssssss" "i" "s" "s" "ss" "ss" "s" "ss" "sss" "i" "rs";
+	"sssssbsbbbbbsbsrsbsbsbssrsbs" "bssbsbsi" "sbbb" "bbb" "ssssssssss" "i" "s" "s" "ss" "ss" "s" "ss" "sss" "i" "rs";
 typedef char ae_config_players_types_match[sizeof(types) - 1 == sizeof(names) / sizeof(names[0]) ? 1 : -1];
 
 struct player_value

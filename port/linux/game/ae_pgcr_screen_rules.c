@@ -90,6 +90,7 @@ enum ae_pgr_family ae_pgr_medal_family(int medal)
 	case AE_MEDAL_STOPPED_SHORT:
 	case AE_MEDAL_STRAIGHT_BALLING:
 	case AE_MEDAL_HILL_GUARDIAN:
+	case AE_MEDAL_SKULLAMANJARO:
 		return AE_PGR_FAMILY_OBJECTIVE;
 	}
 	return AE_PGR_FAMILY_SKILL;

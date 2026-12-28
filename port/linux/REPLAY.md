@@ -179,7 +179,7 @@ client's what it heard from its host (`randomizer_remote_get`,
 | 0 | 1 | 1 |
 | 1 | 1 | The randomizer is on |
 | 2 | 1 | The randomizer's crazy byte (`HALO_PORT_ADVERTISED_RANDOMIZER_CRAZY_OFFSET`'s) |
-| 3 | 1 | The skulls' flags: 0x08 skulls on (`NETWORK_REPLAY_SKULLS_FLAG`), 0x10 the enemies drop them (`HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG`) |
+| 3 | 1 | The skulls' flags: 0x08 skulls on (`NETWORK_REPLAY_SKULLS_FLAG`), 0x10 the enemies drop them (`NETWORK_REPLAY_SKULL_DROPS_FLAG`; in the advertisement the high bit of the skulls' last byte) |
 | 4 | 12 | The randomizer's setup and roll, as advertised |
 | 16 | 8 | The skulls on, as advertised |
 | 24 | 1 | The level played a Tag Injector share (`tag_multiplayer.c`) |

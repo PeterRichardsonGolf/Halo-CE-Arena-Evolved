@@ -33,6 +33,12 @@ enum
 	STEAM_RESULT_ACCESS_DENIED = 15,
 	STEAM_RESULT_EXPIRED = 27,
 	STEAM_RESULT_FILE_NOT_FOUND = 9,
+	STEAM_RESULT_NO_CONNECTION = 3,
+	STEAM_RESULT_BUSY = 10,
+	STEAM_RESULT_TIMEOUT = 16,
+	STEAM_RESULT_SERVICE_UNAVAILABLE = 20,
+	STEAM_RESULT_TRY_ANOTHER_CM = 48,
+	STEAM_RESULT_RATE_LIMITED = 84,
 	STEAM_TOKEN_SIZE = 1024,
 	STEAM_ACCOUNT_SIZE = 64,
 	STEAM_URL_SIZE = 256
@@ -56,6 +62,12 @@ void steam_cm_set_abort(struct steam_cm *cm, int (*abort_check)(void));
 void steam_cm_set_budget(struct steam_cm *cm, unsigned long milliseconds);
 /* why a wait ended without an answer: 0 not stopped, 1 the abort check, 2 the budget */
 int steam_cm_stopped(struct steam_cm const *cm);
+/* the same without an abort, past the first skip servers of Steam's list (one that answered
+busy is passed over on the next try), going round; the budget holds until steam_cm_set_budget(cm, 0) */
+struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms); /* AE hook */
+/* an EResult of Steam's side that a while later, or another server, may
+not give again (busy, unavailable, timed out, unreachable, no answer) */
+int steam_result_transient(int result);
 void steam_cm_close(struct steam_cm *cm);
 /* whether the connection still stands */
 int steam_cm_connected(struct steam_cm const *cm);

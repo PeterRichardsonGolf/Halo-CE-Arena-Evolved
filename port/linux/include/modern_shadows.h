@@ -4,6 +4,10 @@
 #define MODERN_SHADOWS_H
 
 void modern_shadows_map_loaded(int gameplay);
+#ifndef HALO_GLES
+void modern_shadows_set_renderer(const char *vendor, const char *renderer);
+#endif
+int modern_shadows_soft_available(void);
 int modern_shadows_requested_mode(void);
 int modern_shadows_prepare_loaded_map(void);
 void modern_shadows_prepare(int primary);
@@ -28,7 +32,7 @@ void modern_spot_publish(int slot, const float frame[16], const float origin[3],
 void modern_spot_camera(const float camera[16], const float projection[16]);
 void modern_spot_bsp(void);
 struct xgpu_text;
-void modern_spot_emit(struct xgpu_text *text);
+void modern_spot_emit(struct xgpu_text *text, int early_coverage);
 int modern_shadows_sun_casters(void);
 enum { SUN_TILE_NEAR = 1, SUN_TILE_FAR = 2, SUN_TILE_DETAIL = 4, SUN_TILES_CACHED = 8 };
 /* The filter border is part of the projection and its world-space texel grid. */
@@ -91,14 +95,14 @@ void modern_environment_dispose(void);
 /* Read the already-interpolated pose through the first-person owner's
    private remapping tables. 0 means absent, -1 means unsupported. */
 int modern_shadows_viewmodel(int hands, long *model, long *owner,
-    struct real_matrix4x3 *nodes);
+    struct real_matrix4x3 *nodes, float *camouflage);
 
 /* Meshes are immutable until reset. Matrices are column-major world poses;
    each draw copies them, so no borrowed object state survives the frame. */
 int modern_shadow_mesh_create(const struct modern_shadow_vertex *vertices, int vertex_count,
 	const unsigned short *indices, int index_count, int model);
 int modern_shadow_draw(int mesh, const float *matrices, int node_count,
-	const void *alpha_texture, const float uv_transform[8], int views);
+	const void *alpha_texture, const float uv_transform[8], int views, float camouflage);
 int modern_shadow_begin(int slot, const float position[3], float radius, int soft);
 int modern_shadow_end(int view_receiver);
 /* what of Modern Dynamic Shadows this image's renderer draws: the lights'
@@ -125,7 +129,7 @@ struct modern_shadow_uniforms
     int sun_frame, sun_color_radius, sun_untinted_strength, sun_soft, sun_detail, sun_region, sun_eye, sun_close, sun_contact;
     int environment_frames, environment_radius, environment_mask, environment_filter;
 };
-void modern_shadow_emit(struct xgpu_text *text, int beam_only);
+void modern_shadow_emit(struct xgpu_text *text, int receiver, int probe_filter, int early_coverage);
 void modern_shadow_uniforms_initialize(unsigned long program, struct modern_shadow_uniforms *uniforms);
 void modern_shadow_bind(struct modern_shadow_uniforms *uniforms);
 

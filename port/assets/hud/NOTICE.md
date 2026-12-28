@@ -43,3 +43,11 @@ rasterized (64 by 64, its coverage as alpha), which
 glyph and the game draws recoloured to the wheel's inks. This icon is not
 under the code's licence: it is Delapouite's, and anyone reusing it must
 credit him and state the recolour.
+
+## The Headhunter skull
+
+`skull-coverage.png` is the skull of `hud_waypoints__0.png` (the cell at
+0,128) as a filled shape: its inside filled, its eyes, nose and teeth left
+open, 64 by 64 with its coverage as alpha. `tools/ae_waypoint_glyphs.py`
+reads it as the skull over the score strip and in the kill feed. It is the
+same art as that file, under the same terms.

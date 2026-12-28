@@ -48,7 +48,7 @@ def test_android_build_links_feature_modules_into_vulkan_image(monkeypatch, tmp_
     assert stub in android and stub not in web
     # Stock lighting, surface animation and network policy are still compiled.
     for source in ['source/objects/object_lights.c', 'port/linux/game/overshield_effect.c',
-                   'port/linux/game/network_host_policy.c']:
+                   'port/linux/game/shield_look.c', 'port/linux/game/network_host_policy.c']:
         assert source in android
 
 
@@ -60,6 +60,7 @@ typedef float real;
 #define NONE (-1)
 ''')
     (tmp_path / 'real_math.h').write_text('''
+typedef struct real_matrix4x3 real_matrix4x3;
 typedef union real_point3d { struct { float x, y, z; }; } real_point3d;
 typedef union real_vector3d { struct { float i, j, k; }; } real_vector3d;
 typedef struct { float red, green, blue; } real_rgb_color;
@@ -73,7 +74,8 @@ typedef struct { float red, green, blue; } real_rgb_color;
     production = (ROOT / 'port/android/guest/dynamic_lighting_disabled.c').read_text()
     source.write_text(production + r'''
 #include <string.h>
-static int resets;
+static int resets, look_resets;
+void shield_look_reset(void) { look_resets++; }
 void overshield_effect_reset(void) { resets++; }
 int main(void)
 {
@@ -140,7 +142,7 @@ int main(void)
         object_emitter_lighting_frame_end(); shield_glow_frame_end();
         plasma_falloff_end(); plasma_falloff_dispose();
     }
-    return resets == 3 ? 0 : 7;
+    return resets == 3 && look_resets == 3 ? 0 : 7;
 }
 ''')
     # Unused hook arguments are intentional on the unsupported platform.
@@ -205,7 +207,7 @@ def test_dynamic_lighting_menu_and_config_on_every_platform():
                                 if 'android' in c.get('platform', 'android').split()]
                 # (Android has the whole page, as the desktop does, since build-156: bloom first, the bar last)
                 assert android_rows[0] == 'op_bloom' and android_rows[-1] == 'button_bar' and 'op_plasma_lighting' in android_rows
-                assert r'Default is the recommended choice for Bloom\nin SDR and HDR.' in [
+                assert 'Default is the recommended choice for Bloom.' in [
                     item.get('text') for item in widgets.iter('string')]
                 spinner = next(w for w in widgets.iter('widget') if w.get('setting') == 'display.bloom')
                 assert list(zip(spinner.get('strings').split('|'), spinner.get('values').split('|'))) == [

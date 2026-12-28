@@ -155,6 +155,7 @@ symbols in this file:
 #include "ae_mcc_boot.h" /* AE hook */
 #include "ae_join_fetch.h" /* AE hook */
 #include "ae_menus_swap.h" /* AE hook */
+#include "server_director.h" /* AE hook */
 #include "ae_pack_versions.h" /* AE hook */
 #include "ae_forge_maps.h" /* AE hook */
 #include "ae_weapon_pack.h" /* AE hook */
@@ -643,6 +644,21 @@ void *cache_files_tag_cache(
 
 	return physical_memory_get_tag_cache_base_address();
 }
+
+/* port: whether size bytes at address lie in the loaded map's tag cache (an MCC map's in its own window) */
+boolean cache_file_tag_cache_contains( /* AE hook: shield_look.c's */
+	void const *address, /* AE hook */
+	long size) /* AE hook */
+{ /* AE hook */
+	unsigned long tag_cache_size; /* AE hook */
+	byte const *tag_cache = cache_files_tag_cache(&tag_cache_size); /* AE hook */
+
+	if (mcc_cache_tags_loaded()) /* AE hook */
+		return mcc_cache_contains(address, size); /* AE hook */
+	return tag_cache && address && size > 0 && (byte const *)address >= tag_cache && /* AE hook */
+		(unsigned long)size <= tag_cache_size && /* AE hook */
+		(unsigned long)((byte const *)address - tag_cache) <= tag_cache_size - (unsigned long)size; /* AE hook */
+} /* AE hook */
 
 /* port (Arena Evolved): whether the map loaded is the main menu's, ui.map
 (by its header's name, which the game finds a map by: cache_files_windows.c) */
@@ -1813,6 +1829,8 @@ boolean cache_files_give_time_to_precache(
 	there yet: precached once it is */
 	if (map_share_downloading(map_name))
 		return FALSE;
+	if (server_director_map_set_aside(map_name)) /* AE hook: a server's unreadable map, until its lobby has another */
+		return FALSE; /* AE hook */
 	if (cache_files_precache_map_loaded(map_name))
 	{
 		result = TRUE;
@@ -1830,7 +1848,9 @@ boolean cache_files_give_time_to_precache(
 			real progress;
 			short status = cache_files_precache_map_status(&progress);
 
-			if (status == 2)
+			if (status == 2 && server_director_map_unreadable(map_name)) /* AE hook */
+				cache_files_precache_map_end(); /* AE hook */
+			else if (status == 2) /* AE hook */
 				display_error_damaged_media();
 			else if (status == 1)
 				cache_files_precache_map_end();
@@ -1838,7 +1858,7 @@ boolean cache_files_give_time_to_precache(
 		else
 		{
 			cache_files_precache_set_priority(0);
-			if (!cache_files_precache_map_begin(map_name, FALSE))
+			if (!cache_files_precache_map_begin(map_name, FALSE) && !server_director_map_unreadable(map_name)) /* AE hook */
 				cache_files_display_map_error(map_name);
 		}
 	}

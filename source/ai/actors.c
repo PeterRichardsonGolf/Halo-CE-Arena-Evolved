@@ -4263,6 +4263,17 @@ static void actor_unit_control(
 	control_data.facing_vector = actor->output.facing_vector;
 	control_data.aiming_vector = actor->output.aiming_vector;
 	control_data.looking_vector = actor->output.looking_vector;
+#if OPENCE_ENABLE_FORGE
+	/* port: a Forge spawn's flying unit looks at its target, its way or
+	ahead, not at the floor its points are on (forge_ai.c) */
+	{
+		extern void forge_ai_flying_control(long actor_index, real_vector3d *facing, real_vector3d *aiming,
+			real_vector3d *looking);
+
+		forge_ai_flying_control(actor_index, &control_data.facing_vector, &control_data.aiming_vector,
+			&control_data.looking_vector);
+	}
+#endif
 	control_data.weapon_index = NONE;
 	control_data.grenade_index = NONE;
 	control_data.zoom_level = NONE;

@@ -106,6 +106,7 @@ boolean ae_king_player_hill_contested(long player_index); long ae_king_territori
 #ifdef HALO_64BIT
 #include "rasterizer/rasterizer_model_types.h"
 #endif
+#include "headhunter.h" /* port: port/linux/game/headhunter.c */
 
 /* port: a Forge map's events (port/forge/src/forge_events.c): a hill held
 or not, and its move */
@@ -227,6 +228,9 @@ static long king_hills_wanted(
 	void);
 static void king_pick_extra_hills(
 	boolean moving);
+static boolean king_hills_changed(
+	long const *previous_ids,
+	short previous_count);
 static void king_hills_to_globals(
 	void);
 
@@ -545,9 +549,11 @@ static void king_engine_player_update(
 			/* (a client of the distributed netcode has the host's scores,
 			game_engine_king_read_network_state, and shows who is on the
 			hill as it sees them) */
-			if (!network_game_distributed_client())
+			/* port: (and Headhunter scores the skulls brought to the hill,
+			not the time on it: game_engine_king_add_score) */
+			if (!network_game_distributed_client() && !headhunter_enabled())
 				player->statistics.multiplayer_statistics.king_statistics.time_on_hill++;
-			if (!network_game_distributed_client() &&
+			if (!network_game_distributed_client() && !headhunter_enabled() &&
 				(king_globals.score_tick[player->team_index] < game_time_get() || ae_h2_king_every_player_scores())) /* AE hook */
 			{
 				long score_to_win;
@@ -686,6 +692,35 @@ static boolean king_engine_display_score(
 long king_get_team_score(long team_index)
 {
 	return king_globals.score[team_index];
+}
+
+/* port: whether a player is on a hill in play, as king_engine_player_update
+found them this tick (Headhunter's deliveries: headhunter.c) */
+boolean game_engine_king_player_on_hill(
+	long player_index)
+{
+	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	return VALID_INDEX(slot, MAXIMUM_KING_SCORE_SLOTS) && king_globals.on_the_hill[slot];
+}
+
+/* port: (the host) score added to a player's team's (their own in a free
+for all), which its clients take with king_globals, and to their time on
+the hill, which is their own score; the team's score after */
+long game_engine_king_add_score(
+	long player_index,
+	long score)
+{
+	struct player_datum *player = player_get(player_index);
+	struct king_statistics *statistics = &player->statistics.multiplayer_statistics.king_statistics;
+
+	if (!VALID_INDEX(player->team_index, MAXIMUM_KING_SCORE_SLOTS))
+		return 0;
+	king_globals.score[player->team_index] += score;
+	king_globals.score_tick[player->team_index] = game_time_get();
+	/* (a short) */
+	statistics->time_on_hill = (short)MIN(statistics->time_on_hill + score, 0x7FFF);
+	return king_globals.score[player->team_index];
 }
 
 static long king_get_score(
@@ -870,6 +905,13 @@ static void king_engine_update(
 		ae_h2_king_moving(game_engine_get_variant()->game_engine_variant.king.moving_hill) && /* AE hook */
 		--king_globals.hill_timer == 0)
 	{
+		/* port: the hills in play before they move (king_hills_changed) */
+		long previous_ids[MAXIMUM_HILLS_AT_ONCE];
+		short previous_count = king_hill_count;
+		short previous_index;
+
+		for (previous_index = 0; previous_index < previous_count; previous_index++)
+			previous_ids[previous_index] = king_hills[previous_index].hill_id;
 		king_globals.hill_timer = ae_h2_king_move_ticks(HILL_MOVE_TIME); /* AE hook */
 		king_hills[0].hill_id = find_next_hill(king_hills[0].hill_id);
 		find_hill(&king_hills[0]);
@@ -892,13 +934,18 @@ static void king_engine_update(
 		king_pick_extra_hills(TRUE);
 		/* port: (a Forge map's ZONE CHANGED) */
 		forge_events_note(FORGE_EVENT_NOTE_HILL_MOVED, NONE);
+		/* port: and Headhunter's chat says so, when they went elsewhere
+		(port/linux/game/headhunter.c) */
+		if (king_hills_changed(previous_ids, previous_count))
+			headhunter_hills_moved();
 	}
 
 	if (king_hills[0].hill_point_count > 0)
 	{
 		real_point3d position = king_hills[0].hill_center;
 
-		game_engine_set_goal_position(0, &position, 0.0f, ae_h2_territories_icon(0), NONE, NONE, NONE); /* AE hook */
+		/* port: Headhunter's hills show the skull (headhunter_hill_nav_point) */
+		game_engine_set_goal_position(0, &position, 0.0f, headhunter_enabled() ? headhunter_hill_nav_point() : ae_h2_territories_icon(0), NONE, NONE, NONE); /* AE hook */
 	}
 	else
 	{
@@ -915,7 +962,7 @@ static void king_engine_update(
 			{
 				real_point3d position = king_hills[hill_index].hill_center;
 
-				game_engine_set_goal_position(hill_index, &position, 0.0f, ae_h2_territories_icon(hill_index), NONE, NONE, NONE); /* AE hook */
+				game_engine_set_goal_position(hill_index, &position, 0.0f, headhunter_enabled() ? headhunter_hill_nav_point() : ae_h2_territories_icon(hill_index), NONE, NONE, NONE); /* AE hook */
 			}
 			else if (game_engine_get_goal_in_use(hill_index))
 			{
@@ -1113,7 +1160,9 @@ static void king_calculate_hill_state(
 			if (red_count)
 			{
 				hill->hill_state = king_hill_contested;
-				if (hill->hill_controlled_count > HILL_CONTROL_TIME)
+				/* port: (none of the announcer's hill lines in Headhunter, where
+				the hill takes skulls and its time scores nothing) */
+				if (hill->hill_controlled_count > HILL_CONTROL_TIME && !headhunter_enabled())
 					game_engine_play_multiplayer_sound(_multiplayer_sound_hill_contested);
 				hill->hill_controlled_count = 0;
 			}
@@ -1162,7 +1211,8 @@ static void king_calculate_hill_state(
 		if (player_count > 1)
 		{
 			hill->hill_state = king_hill_contested;
-			if (hill->hill_controlled_count > HILL_CONTROL_TIME)
+			/* port: (nor here) */
+			if (hill->hill_controlled_count > HILL_CONTROL_TIME && !headhunter_enabled())
 				game_engine_play_multiplayer_sound(_multiplayer_sound_hill_contested);
 			hill->hill_controlled_count = 0;
 			hill->hill_previous_controller = NONE;
@@ -1189,7 +1239,8 @@ static void king_calculate_hill_state(
 		}
 	}
 
-	if (hill->hill_controlled_count == HILL_CONTROL_TIME)
+	/* port: (nor "hill controlled") */
+	if (hill->hill_controlled_count == HILL_CONTROL_TIME && !headhunter_enabled())
 		game_engine_play_multiplayer_sound(_multiplayer_sound_hill_controlled);
 
 	/* port: (held by one team, or one player in a free for all) */
@@ -1304,6 +1355,29 @@ static void king_pick_extra_hills(
 	return;
 }
 
+/* port: whether the hills in play are others than those before (a map of
+no more hills than are in play keeps them when they move) */
+static boolean king_hills_changed(
+	long const *previous_ids,
+	short previous_count)
+{
+	short hill_index;
+
+	if (previous_count != king_hill_count)
+		return TRUE;
+	for (hill_index = 0; hill_index < king_hill_count; hill_index++)
+	{
+		short previous_index;
+		boolean was_in_play = FALSE;
+
+		for (previous_index = 0; previous_index < previous_count; previous_index++)
+			was_in_play |= previous_ids[previous_index] == king_hills[hill_index].hill_id;
+		if (!was_in_play)
+			return TRUE;
+	}
+	return FALSE;
+}
+
 /* port: king_globals' hill (January's one, which the host sends its
 clients) from the first in play */
 static void king_hills_to_globals(
@@ -1383,6 +1457,10 @@ long game_engine_king_write_network_state(
 	if (size < (long)sizeof(king_globals))
 		return 0;
 	csmemcpy(buffer, &king_globals, sizeof(king_globals));
+	/* port: Headhunter's skulls carried, in the bytes of on_the_hill, which
+	no client reads (game_engine_king_read_network_state) */
+	if (headhunter_enabled())
+		headhunter_write_carried(buffer + offsetof(struct king_globals, on_the_hill), NUMBEROF(king_globals.on_the_hill));
 	/* port: Multi-Hill's other hills after it (a game of one hill sends
 	January's state alone, as older builds read it) */
 	if (king_hill_count <= 1 && !ae_h2_territories_on()) /* AE hook */
@@ -1472,6 +1550,9 @@ boolean game_engine_king_read_network_state(
 		return FALSE;
 	if (size > (long)(sizeof(state) + sizeof(extra_hills)) && !ae_h2_territories_read(buffer + sizeof(state) + sizeof(extra_hills), size - (long)(sizeof(state) + sizeof(extra_hills)))) return FALSE; /* AE hook */
 	csmemcpy(&state, buffer, sizeof(state));
+	/* port: and Headhunter's skulls carried (game_engine_king_write_network_state) */
+	if (headhunter_enabled())
+		headhunter_read_carried((byte const *)state.on_the_hill, NUMBEROF(state.on_the_hill));
 	for (team_index = 0; team_index < (long)NUMBEROF(state.score); team_index++)
 	{
 		if (!first)
@@ -1579,4 +1660,65 @@ boolean game_engine_king_point_on_hill(
 	point.x = position->x;
 	point.y = position->y;
 	return convex_hull2d_test_point(king_globals.hill_point_count, king_globals.convex_hull, &point, 0.0f);
+}
+
+/* port: (the bots') the hills in play: Multi-Hill's several, else the one */
+long game_engine_king_hill_count(
+	void)
+{
+	return king_globals.hill_point_count > 0 ? MAX(king_hill_count, 1) : 0;
+}
+
+/* port: (the bots') a hill in play, as game_engine_king_hill gives the
+first: FALSE for none at that index */
+boolean game_engine_king_hill_at(
+	long hill_index,
+	real_point3d *points,
+	long maximum,
+	long *point_count,
+	real *bottom,
+	real *top,
+	real_point3d *center,
+	long *hill_id)
+{
+	struct king_hill const *hill;
+	long index;
+
+	if (hill_index == 0)
+		return game_engine_king_hill(points, maximum, point_count, bottom, top, center, hill_id);
+	if (!VALID_INDEX(hill_index, king_hill_count) || king_hills[hill_index].hill_point_count <= 0)
+		return FALSE;
+	hill = &king_hills[hill_index];
+	*point_count = MIN(hill->hill_point_count, maximum);
+	for (index = 0; index < *point_count; index++)
+		points[index] = hill->hill_points[index];
+	*bottom = hill->hill_bottom;
+	*top = hill->hill_top;
+	*center = hill->hill_center;
+	*hill_id = hill->hill_id;
+	return TRUE;
+}
+
+/* port: (the bots') whether a point is on a hill in play, as a player's
+middle is counted: the hill's index, NONE for none */
+long game_engine_king_point_hill_index(
+	real_point3d const *position)
+{
+	long hill_index;
+
+	if (game_engine_king_point_on_hill(position))
+		return 0;
+	for (hill_index = 1; hill_index < king_hill_count; hill_index++)
+	{
+		struct king_hill const *hill = &king_hills[hill_index];
+		real_point2d point;
+
+		if (hill->hill_point_count <= 0 || position->z < hill->hill_bottom || position->z > hill->hill_top)
+			continue;
+		point.x = position->x;
+		point.y = position->y;
+		if (convex_hull2d_test_point(hill->hill_point_count, hill->convex_hull, &point, 0.0f))
+			return hill_index;
+	}
+	return NONE;
 }

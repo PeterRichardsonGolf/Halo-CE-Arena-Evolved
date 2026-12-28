@@ -174,6 +174,9 @@ BOOL mcc_texture_bridge_source(DWORD const *resource,void const **pixels,unsigne
 void mcc_texture_bridge_dispose(void)
 {
     unsigned long bucket;
+#ifndef HALO_GLES
+    xgpu_mcc_decode_dispose();
+#endif
     xgpu_texture_lookups_changed();
     memset(mcc_gpu_hardware,0,sizeof(mcc_gpu_hardware));
     for (bucket=0;bucket<MCC_TEXTURE_BUCKETS;bucket++) {

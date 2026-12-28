@@ -18,6 +18,7 @@
 		<child widget="main_menu/difficulty_select/randomizer/op_hub_weapons" x="54" y="132"/>
 		<child widget="main_menu/difficulty_select/randomizer/op_hub_pickups" x="54" y="164"/>
 		<child widget="main_menu/difficulty_select/randomizer/op_hub_loadout" x="54" y="196"/>
+		<child widget="main_menu/difficulty_select/randomizer/op_hub_vehicles" x="54" y="228"/>
 		<child widget="main_menu/difficulty_select/randomizer/button_bar" y="414"/>
 	</widget>
 	<widget name="main_menu/difficulty_select/randomizer/button_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
@@ -70,6 +71,17 @@
 	</widget>
 	<widget name="main_menu/difficulty_select/randomizer/hub_loadout_value" type="text" controller="1" width="236" height="22" font="ui\large_ui" color="#FF2896FF" align="center" text_y="4" text_flags="no_focus_test">
 	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/op_hub_vehicles" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
+		<on event="a" open="main_menu/difficulty_select/randomizer/vehicles_screen"/>
+		<on event="start" open="main_menu/difficulty_select/randomizer/vehicles_screen"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/difficulty_select/randomizer/hub_vehicles_label"/>
+		<child widget="main_menu/difficulty_select/randomizer/hub_vehicles_value" x="259" y="3"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/hub_vehicles_label" type="text" controller="1" width="300" height="22" string_list="main_menu/difficulty_select/randomizer/labels" string_index="4" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/hub_vehicles_value" type="text" controller="1" width="236" height="22" font="ui\large_ui" color="#FF2896FF" align="center" text_y="4" text_flags="no_focus_test">
+	</widget>
 	<widget name="main_menu/difficulty_select/randomizer/button_save" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" text="SAVE" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
 		<on event="a" run="randomizer profile save"/>
 		<on event="start" run="randomizer profile save"/>
@@ -90,6 +102,7 @@
 		<string text="AI WEAPONS"/>
 		<string text="WEAPON PICKUPS"/>
 		<string text="PLAYER LOADOUT"/>
+		<string text="VEHICLES"/>
 	</strings>
 	<strings name="main_menu/difficulty_select/randomizer/help_strings">
 		<string text="Save keeps every page's setup under a name.\nLoad chooses one saved before."/>
@@ -97,6 +110,7 @@
 		<string text="The weapons the AI is given."/>
 		<string text="The weapons lying in the level."/>
 		<string text="The weapons you start each level with."/>
+		<string text="Warthogs and Scorpions replaced by the Tag\nInjector profile's vehicles."/>
 	</strings>
 	<widget name="main_menu/difficulty_select/randomizer/ai_screen" width="640" height="480" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/gradient">
 		<on event="b" back="true"/>
@@ -757,5 +771,69 @@
 		<string text="Default: the level's. Random: two for each player,\nthe pickups' pool's. Set: the two below."/>
 		<string text="The weapon you start with in hand. Left and\nright choose another."/>
 		<string text="The weapon on your back. A weapon a co-op\nlevel lacks is left out."/>
+	</strings>
+	<widget name="main_menu/difficulty_select/randomizer/vehicles_screen" width="640" height="480" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/gradient">
+		<on event="b" back="true"/>
+		<on event="back" back="true"/>
+		<child widget="main_menu/difficulty_select/randomizer/header_randomizer"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicles_title"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicles_menu"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicles_title" type="text" controller="1" left="68" top="74" width="504" height="22" text="VEHICLES" font="ui\large_ui" color="#FFFFFFFF">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicles_help" type="text" controller="1" left="68" top="388" width="482" height="24" string_list="main_menu/difficulty_select/randomizer/vehicles_help_strings" font="ui\small_ui" color="#FFFFFFFF">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicles_menu" type="column_list" width="640" height="480" flags="pass_unhandled_to_focused_child up_down_tabs_children" description="main_menu/difficulty_select/randomizer/vehicles_help">
+		<data input="port settings help"/>
+		<data input="randomizer vehicles update"/>
+		<child widget="main_menu/difficulty_select/randomizer/op_vehicle_warthog" x="54" y="104"/>
+		<child widget="main_menu/difficulty_select/randomizer/op_vehicle_scorpion" x="54" y="130"/>
+		<child widget="main_menu/difficulty_select/randomizer/button_vehicles_bar" y="414"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/button_vehicles_bar" type="column_list" width="640" height="28" flags="pass_unhandled_to_focused_child left_right_tabs_items">
+		<child widget="main_menu/difficulty_select/randomizer/vehicles_button_ok" x="380" y="1"/>
+		<child widget="common_button_cancel" x="510" y="1"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/op_vehicle_warthog" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
+		<on event="left" run="randomizer vehicle left"/>
+		<on event="stick_left" run="randomizer vehicle left"/>
+		<on event="right" run="randomizer vehicle right"/>
+		<on event="stick_right" run="randomizer vehicle right"/>
+		<on event="a" run="randomizer vehicle right"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicle_warthog_label"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicle_warthog_value" x="259" y="3"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicle_warthog_label" type="text" controller="1" width="300" height="22" string_list="main_menu/difficulty_select/randomizer/vehicles_labels" string_index="0" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicle_warthog_value" type="text" controller="1" width="236" height="22" font="ui\large_ui" color="#FF2896FF" align="center" text_y="4" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/op_vehicle_scorpion" width="512" height="28" flags="pass_unhandled_to_focused_child" bitmap="bitmaps/option_bkds" color="#FF2896FF">
+		<on event="left" run="randomizer vehicle left"/>
+		<on event="stick_left" run="randomizer vehicle left"/>
+		<on event="right" run="randomizer vehicle right"/>
+		<on event="stick_right" run="randomizer vehicle right"/>
+		<on event="a" run="randomizer vehicle right"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicle_scorpion_label"/>
+		<child widget="main_menu/difficulty_select/randomizer/vehicle_scorpion_value" x="259" y="3"/>
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicle_scorpion_label" type="text" controller="1" width="300" height="22" string_list="main_menu/difficulty_select/randomizer/vehicles_labels" string_index="1" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="4">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicle_scorpion_value" type="text" controller="1" width="236" height="22" font="ui\large_ui" color="#FF2896FF" align="center" text_y="4" text_flags="no_focus_test">
+	</widget>
+	<widget name="main_menu/difficulty_select/randomizer/vehicles_button_ok" type="text" width="128" height="24" bitmap="bitmaps/text_button_background" string_list="strings/common_button_captions" string_index="1" font="ui\small_ui" color="#FFFFFFFF" align="center" text_y="2">
+		<on event="a" run="randomizer page ok"/>
+		<on event="start" run="randomizer page ok"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<strings name="main_menu/difficulty_select/randomizer/vehicles_labels">
+		<string text="WARTHOG:"/>
+		<string text="SCORPION:"/>
+	</strings>
+	<strings name="main_menu/difficulty_select/randomizer/vehicles_help_strings">
+		<string text="OK keeps what this page shows. Cancel goes back\nwithout it."/>
+		<string text="What each Warthog becomes: Keep, Random (one of\nthe profile's vehicles each) or one of them."/>
+		<string text="What each Scorpion becomes. A script's own\nvehicles too, as its Pelican drops."/>
 	</strings>
 </menus>

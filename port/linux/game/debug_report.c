@@ -4,7 +4,9 @@ A problem report (debug_report.h): debug.txt (its last DEBUG_REPORT_BYTES
 when longer: the newest lines are what a report is about) POSTed as text to
 the community server's /reports/debug, with the player's words, this
 platform and build in its address; then halo.log, when there is one, to
-/reports/log, beside it in the account's folder on the server. The
+/reports/log, beside it in the account's folder on the server: the last
+session's first (halo.old.log, kept by the platform as it begins a new one),
+as a crash is reported by the session after it, then this one's. The
 platforms' HTTPS layers send text alone, so the files' NUL bytes are left
 out. Cancelled (the popup's B), the request waited on is let go.
 
@@ -33,6 +35,9 @@ whether its fix comes in the next version, with the developers' reply), and
 #define DEBUG_REPORT_BYTES (4L * 1024L * 1024L)
 #define DEBUG_REPORT_PATH "d:\\debug.txt"
 #define DEBUG_REPORT_LOG_PATH "d:\\halo.log"
+#define DEBUG_REPORT_OLD_LOG_PATH "d:\\halo.old.log"
+/* (of each session's halo.log: both in the server's 8 MB) */
+#define DEBUG_REPORT_LOG_BYTES (3L * 1024L * 1024L)
 /* (the end said on the popup this long, unless dismissed) */
 #define DEBUG_REPORT_ENDED_SHOWN 6000UL
 
@@ -90,10 +95,11 @@ static void url_encode(
 	encoded[length] = 0;
 }
 
-/* a file's last DEBUG_REPORT_BYTES, its NUL bytes left out (malloc'd: the
+/* a file's last `maximum` bytes, its NUL bytes left out (malloc'd: the
 caller frees it), NULL when there is none */
 static char *debug_report_read(
 	char const *path,
+	long maximum,
 	long *size)
 {
 	FILE *file = fopen(path, "rb");
@@ -108,7 +114,7 @@ static char *debug_report_read(
 		return NULL;
 	fseek(file, 0, SEEK_END);
 	length = ftell(file);
-	start = length > DEBUG_REPORT_BYTES ? length - DEBUG_REPORT_BYTES : 0;
+	start = length > maximum ? length - maximum : 0;
 	fseek(file, start, SEEK_SET);
 	text = length - start > 0 ? (char *)malloc((size_t)(length - start) + 1) : NULL;
 	if (!text)
@@ -130,6 +136,47 @@ static char *debug_report_read(
 	{
 		free(text);
 		return NULL;
+	}
+	return text;
+}
+
+/* the two sessions' halo.log, each under a line that says whose (malloc'd:
+the caller frees it), NULL when there is neither */
+static char *debug_report_read_logs(
+	long *size)
+{
+	static char const last_heading[] = "\n========== the last session's halo.log\n";
+	static char const this_heading[] = "\n========== this session's halo.log\n";
+	long last_size;
+	long this_size;
+	char *last = debug_report_read(DEBUG_REPORT_OLD_LOG_PATH, DEBUG_REPORT_LOG_BYTES, &last_size);
+	char *current = debug_report_read(DEBUG_REPORT_LOG_PATH, DEBUG_REPORT_LOG_BYTES, &this_size);
+	char *text = NULL;
+	long length = 0;
+
+	*size = 0;
+	if (last || current)
+		text = (char *)malloc((size_t)(last_size + this_size) + sizeof(last_heading) + sizeof(this_heading));
+	if (text && last)
+	{
+		memcpy(text, last_heading, sizeof(last_heading) - 1);
+		memcpy(text + sizeof(last_heading) - 1, last, (size_t)last_size);
+		length = (long)sizeof(last_heading) - 1 + last_size;
+	}
+	if (text && current)
+	{
+		memcpy(text + length, this_heading, sizeof(this_heading) - 1);
+		memcpy(text + length + sizeof(this_heading) - 1, current, (size_t)this_size);
+		length += (long)sizeof(this_heading) - 1 + this_size;
+	}
+	if (last)
+		free(last);
+	if (current)
+		free(current);
+	if (text)
+	{
+		text[length] = 0;
+		*size = length;
 	}
 	return text;
 }
@@ -176,11 +223,28 @@ boolean debug_report_send(
 		snprintf(why, (size_t)why_size, "Say what went wrong first.");
 		return FALSE;
 	}
-	text = debug_report_read(DEBUG_REPORT_PATH, &size);
+	text = debug_report_read(DEBUG_REPORT_PATH, DEBUG_REPORT_BYTES, &size);
 	if (!text)
 	{
-		snprintf(why, (size_t)why_size, "There is no debug.txt: turn on Write debug.txt in the overlay, play until it "
-			"happens again, then report.");
+		long log_size;
+		char *log = debug_report_read_logs(&log_size);
+
+		/* (halo.log alone: the server takes the player's words with a
+		debug.txt, so one that says there is none goes) */
+		if (log)
+		{
+			static char const none[] = "(no debug.txt: debug.log_files is off)\n";
+
+			free(log);
+			text = (char *)malloc(sizeof(none));
+			if (text)
+				memcpy(text, none, sizeof(none));
+			size = (long)sizeof(none) - 1;
+		}
+	}
+	if (!text)
+	{
+		snprintf(why, (size_t)why_size, "No debug.txt: turn on Write debug.txt in the overlay first.");
 		return FALSE;
 	}
 	snprintf(clipped, sizeof(clipped), "%s", reason);
@@ -191,7 +255,7 @@ boolean debug_report_send(
 	free(text);
 	if (!debug_report.ticket)
 	{
-		snprintf(why, (size_t)why_size, "The report could not be sent (too many requests at once): try again.");
+		snprintf(why, (size_t)why_size, "Too many requests at once: try again.");
 		return FALSE;
 	}
 	platform_log("debug report: sending %ld bytes of debug.txt", size);
@@ -229,9 +293,10 @@ void debug_report_tick(
 			status == 429 ? "File sent recently: wait a minute" : "Server refused it");
 		return;
 	}
-	/* (then halo.log, beside it, when there is one) */
+	/* (then halo.log, beside it, when there is one: the last session's and
+	this one's) */
 	{
-		char *text = debug_report_read(DEBUG_REPORT_LOG_PATH, &debug_report.log_size);
+		char *text = debug_report_read_logs(&debug_report.log_size);
 
 		debug_report.ticket = text ? community_net_send_text("/reports/log", text, "text/plain", NULL) : 0;
 		if (text)

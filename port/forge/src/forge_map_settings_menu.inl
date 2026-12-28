@@ -7,9 +7,7 @@ held opens it (forge_3d_update). Its pages:
 
 - MAP SETTINGS: DISPLAY NAME, SKYBOX, FOG SETTINGS, PLAYER BIPEDS, RENDER
   DISTANCE (how far a big map is drawn), MONITOR SPEED (how fast Forge's
-  Monitor flies over it), FINE MOVE STEP and FINE ROTATE STEP (how far an
-  object's FINE TUNE page moves and turns it each step: this machine's own,
-  in config.toml, not the map's), LEVEL SECTION (a campaign level's part the map
+  Monitor flies over it), LEVEL SECTION (a campaign level's part the map
   plays, switched to at once: forge_sections.c), DELETE ALL (a page), and UNDO
   and REDO (the undo history's, any player's: forge_3d_history_step);
 - DELETE ALL: each kind of thing in the map with how many there are (the
@@ -257,6 +255,10 @@ static int map_settings_page_rows(int page, int *rows)
 	case _map_settings_page_main:
 		for (row = _map_settings_row_name; row <= _map_settings_row_redo; row++)
 		{
+			/* (FINE TUNE's steps are its POSITION and ROTATION pages' STEP rows
+			now, forge_3d_mode.c: not listed here) */
+			if (row == _map_settings_row_fine_move || row == _map_settings_row_fine_rotate)
+				continue;
 			if (row != _map_settings_row_section || forge_sections_available())
 				rows[count++] = row;
 		}

@@ -29,7 +29,7 @@ int gl_functions_load(void)
 		!strcmp(#name, "glVertexAttribIFormat") || !strcmp(#name, "glVertexAttribBinding") || \
 		!strcmp(#name, "glBindVertexBuffer") || !strcmp(#name, "glGetQueryBufferObjectuiv") || \
 		!strcmp(#name, "glBindTextures") || !strcmp(#name, "glCreateQueries") || \
-		!strcmp(#name, "glTexStorage2DMultisample") || !strcmp(#name, "glTextureView") || \
+		!strcmp(#name, "glTexStorage2D") || !strcmp(#name, "glTexStorage2DMultisample") || !strcmp(#name, "glTextureView") || \
 		!strcmp(#name, "glClearNamedBufferSubData") || !strcmp(#name, "glCopyNamedBufferSubData")) /* AE hook */
 #ifdef HALO_WEB
 /* WebGL 2 is OpenGL ES 3.0: the 3.1 and 3.2 functions it lacks

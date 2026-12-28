@@ -44,6 +44,7 @@ files are untrusted, and may come from elsewhere.
 
 #include "zlib_prefixed.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -704,7 +705,7 @@ static int tag_file_parse(const unsigned char *bytes, unsigned long size, unsign
 
 /* ---------- public code */
 
-int port_tag_store_write(const char *folder, const char *file, const unsigned char *bundle, unsigned long size,
+static int store_write_unlocked(const char *folder, const char *file, const unsigned char *bundle, unsigned long size,
 	unsigned long tags_size, const struct port_tag_store_region *regions, long region_count, unsigned long *stored)
 {
 	char path[MAXIMUM_PATH_LENGTH];
@@ -895,7 +896,7 @@ unsigned long port_tag_store_bundle_size(const char *path)
 		read_u32(header + 8) <= 0x7FFFFFFFUL ? read_u32(header + 8) : 0;
 }
 
-long port_tag_store_open(const char *folder, const char *file, unsigned long *size)
+static long store_open_unlocked(const char *folder, const char *file, unsigned long *size)
 {
 	char path[MAXIMUM_PATH_LENGTH];
 	struct store_handle *found;
@@ -955,7 +956,7 @@ long port_tag_store_open(const char *folder, const char *file, unsigned long *si
 	return handle;
 }
 
-int port_tag_store_read(long handle, unsigned long offset, void *buffer, unsigned long size)
+static int store_read_unlocked(long handle, unsigned long offset, void *buffer, unsigned long size)
 {
 	struct store_handle *found = handle >= 0 && handle < MAXIMUM_STORE_HANDLES && port_tag_store.handles[handle].used ?
 		&port_tag_store.handles[handle] : NULL;
@@ -1018,7 +1019,7 @@ int port_tag_store_read(long handle, unsigned long offset, void *buffer, unsigne
 	return 1;
 }
 
-void port_tag_store_close(long handle)
+static void store_close_unlocked(long handle)
 {
 	struct store_handle *found;
 
@@ -1033,7 +1034,7 @@ void port_tag_store_close(long handle)
 	memset(found, 0, sizeof(*found));
 }
 
-int port_tag_store_collect(const char *folder, const char *const *files, long file_count)
+static int store_collect_unlocked(const char *folder, const char *const *files, long file_count)
 {
 	char path[MAXIMUM_PATH_LENGTH];
 	char new_path[MAXIMUM_PATH_LENGTH];
@@ -1220,7 +1221,7 @@ done:
 	return collected;
 }
 
-int port_tag_store_copy(const char *from, const char *file, const char *to, unsigned long *stored)
+static int store_copy_unlocked(const char *from, const char *file, const char *to, unsigned long *stored)
 {
 	unsigned long size = 0;
 	long handle = port_tag_store_open(from, file, &size);
@@ -1259,4 +1260,96 @@ unsigned long port_tag_store_pack_size(const char *folder)
 	size = file_size(path);
 	folder_file(folder, INDEX_NAME, path, sizeof(path));
 	return size + file_size(path);
+}
+
+/* ---------- the lock: tag_share2.c reads bundles on a thread of its own
+(a client's delta) while the game's thread may read them too; every public
+call of this file's shared state is taken under it (recursive: a copy opens
+and writes) */
+
+static int store_lock_made;
+static pthread_mutex_t store_lock_mutex;
+
+/* (made on the game's thread, before any other thread reads bundles: the
+first call, or port_tag_store_lock_init) */
+void port_tag_store_lock_init(void)
+{
+	pthread_mutexattr_t attributes;
+
+	if (store_lock_made)
+		return;
+	pthread_mutexattr_init(&attributes);
+	pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE);
+	pthread_mutex_init(&store_lock_mutex, &attributes);
+	pthread_mutexattr_destroy(&attributes);
+	store_lock_made = 1;
+}
+
+static void store_lock(void)
+{
+	port_tag_store_lock_init();
+	pthread_mutex_lock(&store_lock_mutex);
+}
+
+static void store_unlock(void)
+{
+	pthread_mutex_unlock(&store_lock_mutex);
+}
+
+int port_tag_store_write(const char *folder, const char *file, const unsigned char *bundle, unsigned long size,
+	unsigned long tags_size, const struct port_tag_store_region *regions, long region_count, unsigned long *stored)
+{
+	int result;
+
+	store_lock();
+	result = store_write_unlocked(folder, file, bundle, size, tags_size, regions, region_count, stored);
+	store_unlock();
+	return result;
+}
+
+long port_tag_store_open(const char *folder, const char *file, unsigned long *size)
+{
+	long result;
+
+	store_lock();
+	result = store_open_unlocked(folder, file, size);
+	store_unlock();
+	return result;
+}
+
+int port_tag_store_read(long handle, unsigned long offset, void *buffer, unsigned long size)
+{
+	int result;
+
+	store_lock();
+	result = store_read_unlocked(handle, offset, buffer, size);
+	store_unlock();
+	return result;
+}
+
+void port_tag_store_close(long handle)
+{
+	store_lock();
+	store_close_unlocked(handle);
+	store_unlock();
+}
+
+int port_tag_store_collect(const char *folder, const char *const *files, long file_count)
+{
+	int result;
+
+	store_lock();
+	result = store_collect_unlocked(folder, files, file_count);
+	store_unlock();
+	return result;
+}
+
+int port_tag_store_copy(const char *from, const char *file, const char *to, unsigned long *stored)
+{
+	int result;
+
+	store_lock();
+	result = store_copy_unlocked(from, file, to, stored);
+	store_unlock();
+	return result;
 }

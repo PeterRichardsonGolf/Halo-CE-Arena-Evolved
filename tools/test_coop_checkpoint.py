@@ -242,11 +242,12 @@ static int objects_client_local_free_index=8,objects_client_object_count=3;
 static struct {long unit_index;} objects_client_own_inventories[2];
 static struct {long definition_index;} objects_client_picked_up_weapons[2];
 static struct {long time,vehicle_index;} objects_client_own_vehicles[2][4];
-static int mcc_resets;
+static int mcc_resets,scenery_resets;
 static void mcc_network_new_game(void){mcc_resets++;}
 /* (Arena Evolved: the grenades' and the script sleeps' own state, cleared with a new game: none here) */
 static void ae_grenades_network_new_game(void){}
 static void ae_script_sleep_network_new_game(void){}
+static void scenery_permutations_new_game(void){scenery_resets++;}
 ''' + definitions + "\n" + function(source, "network_objects_reverted") + function(source, "network_objects_new_game") + r'''
 int main(void){
  int i,j;
@@ -255,6 +256,7 @@ int main(void){
  memset(objects_client_dead,1,sizeof(objects_client_dead));
  memset(objects_client_unsteered_path,1,sizeof(objects_client_unsteered_path));
  network_objects_reverted();
+ assert(!scenery_resets);
  assert(mcc_resets==1 && objects_host_told_count==3 && objects_client_local_allocation);
  assert(objects_host_machines[0].time==99 && objects_host_machines[1].time==88);
  for(i=0;i<3;i++){
@@ -280,6 +282,7 @@ int main(void){
   for(j=0;j<4;j++)assert(objects_client_own_vehicles[i][j].time==NONE && objects_client_own_vehicles[i][j].vehicle_index==NONE);
  }
  network_objects_new_game();assert(mcc_resets==2 && !objects_host_told_count && !objects_client_local_allocation);
+ assert(scenery_resets==1);
  for(i=0;i<3;i++)assert(objects_host_told[i]==NONE && objects_client_has[i]==NONE);
  for(i=0;i<2;i++)assert(objects_host_machines[i].time==NONE);
  return 0;
@@ -305,7 +308,8 @@ static struct {int voted,votes,client_heard_times[4],client_vote_times[4],cooldo
 /* Authoritative metadata and comparison baselines are not disposable queues. */
 static int checkpoint_players=17,players_vitality=18,host_devices=19;
 static int host_sent_transforms=20,host_sent_looks=21,host_sent_devices=22,host_hud_state=23;
-static int client,stops,cinematics,cameras;
+static int client,stops,cinematics,cameras,spectate_resets;
+static void coop_spectate_reset(void){spectate_resets++;}
 static int coop_client(void){return client;}
 static void client_stop_script_sounds(void){stops++;}
 static void client_cinematic_end(void){assert(coop_presentation.cinematic_started);cinematics++;}
@@ -319,6 +323,7 @@ int main(void){
   memset(client_names_differing,1,sizeof(client_names_differing));memset(&host_resend,1,sizeof(host_resend));
   memset(&skip_vote,1,sizeof(skip_vote));skip_vote.cooldown_until=77;
   network_coop_reset_recovery();
+  assert(spectate_resets==phase+1);
   assert(!coop_events.count && !coop_events.applied_any && !coop_events.next_number && !coop_events.applied_number);
   assert(!coop_presentation.cinematic_started && !coop_presentation.host_camera && !coop_presentation.buffered[0]);
   assert(!host_resend.machine_count && !host_resend.joined && !host_resend.refresh);

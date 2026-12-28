@@ -14,7 +14,7 @@ File `073-batch.txt`, 8 tests.
 - `pickup-feed-off`: KILL FEED off: the old list, whole
 - `mcc-captions`: MEDAL STYLE MCC: long captions
 - `own-pictures`: Pictures for medals MCC lacks
-- `own-pictures-modern`: MODERN: the same pictures
+- `own-pictures-modern`: UNIVERSAL: the same pictures
 - `no-mcc-pictures`: MCC not used: names only
 - `straight-balling`: Straight Balling: once a hold
 - `seat-roll`: The seat panel past 3 seats
@@ -635,6 +635,16 @@ ARENA EVOLVED in the PC (classic) menus: the profile menu's row and its pages. E
 - `saves`: VIEW: a change saves
 - `defaults`: GRAPHICS AND LOADING: DEFAULTS
 
+## classic-news-rc12: CLASSIC NEWS: TWO SECTIONS
+
+File `classic-news-rc12.txt`, 3 tests.
+
+The classic (PC) main menu's NEWS window in two sections (rc12): CONTENT EVOLVED (his release notes from GitHub, asked
+
+- `ce-section`: NEWS: CONTENT EVOLVED, services on
+- `ae-section`: NEWS: ARENA EVOLVED, LB and RB
+- `consent-off`: NEWS: services off, nothing asked
+
 ## combined-076a: 0.7.6 COMBINED, ROUND A
 
 File `combined-076a.txt`, 13 tests.
@@ -1010,6 +1020,24 @@ FIRING RANGE (Content Evolved's, firing_range.c): a level written in code on Blo
 - `dummy`: DUMMY: shoot it, the time to kill is told
 - `arena`: ARENA: the AI stand to the east
 
+## first-profile-1: 1.0.0-rc10 first start: profile name, MCC found
+
+File `first-profile-1.txt`, 3 tests.
+
+1.0.0-rc10 first start: the NEW PROFILE step (a name for player 1, required), the MCC FOUND card (MCC turned up after a
+
+- `name-page`: NEW PROFILE: the first start's page
+- `mcc-found`: MCC FOUND: the notice
+- `downloaded`: STEAM ACCOUNT: DOWNLOADED
+
+## first-profile-2: 1.0.0-rc10 first start: profile name refusals
+
+File `first-profile-2.txt`, 1 tests.
+
+1.0.0-rc10 first start: the NEW PROFILE page's refusals (a name is required; the default name is refused). The test
+
+- `name-refused`: NEW PROFILE: no name, the default name
+
 ## firstrun-094: FIRST RUN: SAFE AREA, SPLIT PAUSE
 
 File `firstrun-094.txt`, 7 tests.
@@ -1089,6 +1117,43 @@ FORGE, step 3 (save, load, play): Forge's SAVE MAP writes the session's map as c
 - `my-maps`: MY MAPS lists s3test with its picture
 - `play-ctf`: CTF on s3test: the flag and both objects are there
 - `play-slayer`: SLAYER on s3test: the CTF-only objects are gone
+
+## forge-s4: FORGE: VOLUMES AND MAP SETTINGS
+
+File `forge-s4.txt`, 6 tests.
+
+FORGE, step 4 (volumes and map settings): a volume is a box the world's physics and damage ask about: a GRAVITY volume pulls what is in it
+
+- `gravity`: GRAVITY volume (25): a jump goes high and comes down slowly
+- `kill`: KILL volume: you die in it
+- `damage`: DAMAGE volume (25 a second): the box hurts
+- `biped`: MAP SETTINGS: RED's biped, and TEST SPAWN
+- `one-way`: ONE WAY volume: a floor from above
+- `fog`: MAP SETTINGS: atmosphere HEAVY FOG
+
+## forge-s5: FORGE: AI
+
+File `forge-s5.txt`, 7 tests.
+
+FORGE, step 5 (AI): an AI spawn is a marker the level turns into a squad when the game starts. `forge ai <actor> <team> [goal [seconds]]` places one 5
+
+- `enemy`: A COVENANT Elite fights you
+- `friend`: ALL PLAYERS' Elite is your friend
+- `route-line`: ROUTE: the line of 3 points shows in the Monitor's mode
+- `route-walk`: ROUTE goal: the Elite walks its 3 points
+- `respawn`: RESPAWN 2 s: it comes back
+- `hunt`: GO TO PLAYER: the Grunt comes to you
+- `patrol`: PATROL volume: the Elite roams in it
+
+## forge-s6: FORGE: FIREFIGHT MARKERS
+
+File `forge-s6.txt`, 3 tests.
+
+FORGE, step 6 (Firefight markers): Forge's FIREFIGHT category places the markers Firefight reads (enemy spawns by kind, round and wave, drop
+
+- `rack`: The resupply rack refills your ammunition
+- `markers`: FIREFIGHT markers: five kinds in a row
+- `props`: The game's props: a weapon rack and a pod's area
 
 ## foundation-rc5: H2 FOUNDATION: ITS WEAPON LAYOUT
 
@@ -1185,6 +1250,62 @@ rc2 MAP + GAMETYPE VOTE FOR A GAME YOU HOST: a game hosted from CREATE GAME with
 - `vote-host-alone`: One PC: the host votes, the winner is next
 - `vote-two-host`: HOST PC: hosts, then votes with the joiner
 - `vote-two-join`: JOINING PC: joins the host and votes
+
+## item-sets-rc9-body: ITEM SETS: THE BODY'S HANDS AND MOVEMENT
+
+File `item-sets-rc9-body.txt`, 4 tests.
+
+ITEM SETS, rc9 body: a set's YOUR BODY plays its HANDS and its MOVEMENT as well as its biped, in a campaign level played alone. Each
+
+- `hands-own`: Its own hands, moving as the campaign's player
+- `hands-chosen`: Chosen hands, the biped's own movement
+- `hands-campaign`: The campaign's hands on the biped
+- `no-set`: No set playing: the campaign as before
+
+## item-sets-rc9-p2: ITEM SETS: SWAPS AND THE LOBBY PICKER
+
+File `item-sets-rc9-p2.txt`, 14 tests.
+
+ITEM SETS, rc9 phase 2: the first screen's HOW SETS PLAY, campaign swaps (their list, a swap's page, a slot's picks), a set's firing range row, and the
+
+- `home`: HOW SETS PLAY on the first screen
+- `swaps`: The list of campaign swaps
+- `swaps-empty`: No swap yet
+- `swap-weapons`: A swap's weapons
+- `swap-enemies`: A swap's enemies and body
+- `swap-ranks`: An enemy with ranks
+- `swap-slot`: ELITE MAJOR's picks
+- `swap-delete`: Deleting a swap
+- `swap-new`: A new swap picks its set
+- `range`: A set's firing range row
+- `range-wait`: The firing range row waits
+- `picker`: The lobby's ITEM SETS picker
+- `picker-waits`: Rows of the picker that wait
+- `lobby-row`: The campaign lobby's ITEM SETS row
+
+## item-sets-rc9-pick: ITEM SETS: FOUR OF THE SWAPS AND PICKER TESTS
+
+File `item-sets-rc9-pick.txt`, 4 tests.
+
+ITEM SETS, rc9 phase 2: the first screen's HOW SETS PLAY, campaign swaps (their list, a swap's page, a slot's picks), a set's firing range row, and the
+
+- `home`: HOW SETS PLAY on the first screen
+- `swap-enemies`: A swap's enemies and body
+- `picker`: The lobby's ITEM SETS picker
+- `lobby-row`: The campaign lobby's ITEM SETS row
+
+## item-sets-rc9: ITEM SETS: SETTINGS AND YOUR BODY
+
+File `item-sets-rc9.txt`, 6 tests.
+
+ITEM SETS, rc9 phase 1: a set's items with Content Evolved's keys (A opens an item's settings, left and right turn it on or off), the item's
+
+- `keys`: A set's items: A opens the settings
+- `settings-weapon`: A weapon's settings
+- `settings-typed`: Typing a group name
+- `body-card`: A biped that is your body
+- `body-settings`: PLAY AS IT, HANDS, MOVEMENT
+- `body-nofit`: A biped that does not fit a player
 
 ## item-sets: ITEM SETS AND THE LOADOUT PICKER
 
@@ -1409,8 +1530,8 @@ MEDAL STYLE and the kill feed beside it, on testbox. MODERN is the default: a st
 - `modern-busy`: MODERN: many medals and kills
 - `modern-gaps`: MODERN: gaps to the rest of the HUD
 - `pause-long`: A long pause
-- `mcc-style`: MCC: the medals on the left, the feed above
-- `mcc-sensor`: MCC: captions clear of the sensor
+- `mcc-style`: CLASSIC: the medals on the left, the feed above
+- `mcc-sensor`: CLASSIC: captions clear of the sensor
 - `classic-hud`: The Classic HUD
 - `split-2`: Two views
 - `split-3`: Three views
@@ -1468,6 +1589,16 @@ MEDALS, part 2, on testbox: 36 more medals. A medal with no picture in MCC's fol
 - `hill-medals`: Hill Guardian
 - `captions-sensor`: Captions and the motion sensor
 - `split-2`: Split screen colours
+
+## medals-rc12: RC12 MEDAL PICTURES
+
+File `medals-rc12.txt`, 3 tests.
+
+rc12 MEDAL PICTURES for a player without MCC: Content Evolved's credited set (35 medals) and AE's own 31 draw wherever MCC has no
+
+- `strip-flag`: POST-GAME BOARD: the medal strip
+- `pane-medals`: POST-GAME BOARD: the player's MEDALS pane
+- `medals-page`: SERVICE RECORD: the MEDALS page
 
 ## melee-ae-081: MELEE RULE: CLASSIC / MODERN
 
@@ -1530,6 +1661,113 @@ Menus phase 1 (0.9.0 line): the main menu's new rows and COMING SOON group, MULT
 - `party-full`: PARTY: full at 4/4
 - `motd-first`: MESSAGE OF THE DAY: at launch
 - `whats-new`: WHAT'S NEW: releases and the badge
+
+## merge-ce152-a: BUILD-152 MERGE: CLASSIC MENUS, PAUSE, PRESETS, SOUND, SKULLS, DROP PODS
+
+File `merge-ce152-a.txt`, 11 tests.
+
+BUILD-152 MERGE, round A: the merged build in AE Latest. Menu tests open on their exact page with `menu classic <page>` (the
+
+- `profile-row`: CLASSIC PROFILE: the ARENA EVOLVED row
+- `mp-pages`: CLASSIC: ITEM OPTIONS, OPENCE OPTIONS, JOIN GAME
+- `profile-pages`: CLASSIC PROFILE: MOUSE, MULTIPLAYER HUD, FOV
+- `presets-classic`: CLASSIC GAMEPAD LAYOUT: preset spinner
+- `maps-classic`: CLASSIC MAP LIST: community maps
+- `presets-ae`: AE CONTROLS: BUTTON LAYOUT list
+- `mp-sound-pause-ae`: MULTIPLAYER with AE menus: sound and PAUSE
+- `pause-classic`: MULTIPLAYER with the PC (classic) menus: PAUSE
+- `campaign-sound`: SILENT CARTOGRAPHER beach: sound
+- `skulls-campaign`: CAMPAIGN SKULLS: drops, OUTBREAK, SCARAB
+- `firefight-drop-model`: FIREFIGHT: the resupply drop pod and rack
+
+## merge-ce152-b: MERGE ROUND B: AE MENUS: MULTIPLAYER, CAMPAIGN, FIREFIGHT
+
+File `merge-ce152-b.txt`, 17 tests.
+
+Content Evolved merge, round B, launched with AE's menus: multiplayer with AE's HUD, medals and kill feed; the campaign and
+
+- `mp-hud-medal-feed`: MULTIPLAYER: AE HUD, a medal, the kill feed
+- `pve-his-hud`: CAMPAIGN with HUD STYLE AE: his HUD
+- `pve-one-score`: CAMPAIGN: one score, his panel
+- `pve-end-card`: CAMPAIGN: his end card
+- `squad-board`: CO-OP BOARD with the AI squad
+- `pve-saved-game`: CAMPAIGN (offline): a saved game made, then read at a revert
+- `pve-xp-card`: FIREFIGHT XP card over AE's menus
+- `no-mcc-hud-medals`: NO MCC: HUD medals by name
+- `no-mcc-pgcr`: NO MCC: post-game report medals by name
+- `mcc-back-pgcr`: MCC BACK: the pictures come back
+- `skulls-campaign`: CAMPAIGN SKULLS: drop, OUTBREAK, SCARAB
+- `campaign-sound`: SILENT CARTOGRAPHER beach: sound
+- `ff-his-hud`: FIREFIGHT: his HUD, SET, ROUND, WAVE
+- `ff-one-score`: FIREFIGHT: an objective reward, one score
+- `ff-rack`: FIREFIGHT: the resupply drop with its rack
+- `ff-report`: FIREFIGHT: his report, A returns to the AE lobby
+- `randomizer-row`: CAMPAIGN lobby: the RANDOMIZER row
+
+## merge-ce152-classic: MERGE ROUND B: CLASSIC MENUS, PAUSE, HUD, SCOREBOARD
+
+File `merge-ce152-classic.txt`, 12 tests.
+
+Content Evolved merge, round B, the classic (PC) menus: their own screens opened by name (`menu classic <page>`, the menus the
+
+- `main-social`: CLASSIC main menu: social column, docked chat, Y SOCIAL
+- `multiplayer-color`: CLASSIC MULTIPLAYER COLOR: his 3D Spartan
+- `arena-section`: CLASSIC ARENA EVOLVED section: the MENUS row
+- `community-privacy`: CLASSIC ONLINE: COMMUNITY AND PRIVACY
+- `steam-mcc`: CLASSIC steam page: MCC DOWNLOAD
+- `steam-workshop`: CLASSIC steam page: STEAM WORKSHOP
+- `global-chat`: CLASSIC main menu chat: the GLOBAL channel
+- `restart-confirm`: CLASSIC MENUS: ARENA EVOLVED asks "Restart now?" first
+- `game-list`: CLASSIC JOIN GAME: his server browser
+- `pause-classic`: MULTIPLAYER with the classic menus: PAUSE
+- `hud-classic`: MULTIPLAYER with HUD STYLE CLASSIC: his HUD
+- `scoreboard-classic`: MULTIPLAYER with HUD STYLE CLASSIC: his scoreboard
+
+## merge-ce152-ui: MERGE: SWITCH WARNING, CUSTOM HUD, STEAM QR, SERVER LISTS
+
+File `merge-ce152-ui.txt`, 14 tests.
+
+Content Evolved merge: the switch warning, CUSTOM HUD, the Steam QR sign-in page and SERVER LISTS. Each check opens on its
+
+- `switch-warning`: MENUS asks before it switches to classic
+- `switch-confirm`: SWITCH TO CLASSIC sets HUD STYLE to CLASSIC once
+- `custom-hud-row`: CUSTOM HUD sits under HUD STYLE and greys with CLASSIC
+- `custom-hud-map`: CUSTOM ONLY: a custom map's own ammo HUD in place of AE's
+- `custom-hud-warlock`: CUSTOM ONLY on Warlock: its own meters and weapon HUD
+- `custom-hud-hybrid`: CUSTOM HUD HYBRID: the game's HUD, AE's strip and timers
+- `classic-medal-killfeed`: HUD STYLE CLASSIC: his medal, the game's kill lines
+- `qr-waiting`: The QR page, staged
+- `qr-states`: A failed sign-in
+- `qr-new`: Steam makes a new code
+- `qr-real`: Sign in with the Steam app (your phone, your account)
+- `server-lists`: SERVER LISTS on WORKSHOP, staged
+- `server-lists-off`: SERVER LISTS with community services off
+- `whats-new-mark-all`: WHAT'S NEW: X marks every release read
+
+## merge156-rc13: RC13: THE BUILD-156 MERGE
+
+File `merge156-rc13.txt`, 7 tests.
+
+rc13 = Content Evolved build-156 merged. What the merge and its fixes changed that only a player can judge. Each test opens on
+
+- `pause-squad`: Pause with the AI squad (best on the 4K TV)
+- `ae-weapon-ammo`: AE weapons in the campaign carry ammo
+- `pack-icon-size`: A pack pistol's swap prompt: its picture at the stock size
+- `player-down-help`: Campaign menu: PLAYER DOWN help
+- `discord`: Discord shows the game (Discord app open)
+- `hud-sizes`: HUD sizes, CE classic HUD
+- `shader-prepare-on`: Shader prepare ON: loading and the first minute
+
+## merge158-rc14: RC14: THE BUILD-157 / 158 MERGE
+
+File `merge158-rc14.txt`, 4 tests.
+
+rc14 = Content Evolved build-157 and build-158 merged. What the merge changed that only a player can judge, each test on its scene.
+
+- `host-vote`: Hosting: the map vote, then the winner is next
+- `video-rows`: Video settings: the HDR display rows are gone
+- `headhunter-skulls`: Headhunter: skulls and the hills
+- `medals-feed`: Medals, kill feed and marks
 
 ## music-rc2: MENU MUSIC: MODES, ONE SONG, MY PLAYLIST, NO MCC, HALO 3 MENU PIECES
 
@@ -1979,7 +2217,7 @@ rc8 FIREFIGHT MENUS: the main menu's FIREFIGHT row, the FIREFIGHT lobby (alone, 
 
 ## pve-menus: CAMPAIGN RULE SCREENS
 
-File `pve-menus.txt`, 26 tests.
+File `pve-menus.txt`, 24 tests.
 
 rc8 CAMPAIGN RULE SCREENS (and the RANDOMIZER's screens, SETTINGS > CAMPAIGN): SKULLS (the tile grid, Content Evolved's two first-time questions), SKULL RULES, SCORING, CO-OP
 
@@ -1994,8 +2232,6 @@ rc8 CAMPAIGN RULE SCREENS (and the RANDOMIZER's screens, SETTINGS > CAMPAIGN): S
 - `saved-empty`: SAVED GAMES: none left
 - `leaderboard`: LEADERBOARD: four made-up runs
 - `leaderboard-empty`: LEADERBOARD: no runs
-- `end-card-solo`: END CARD: one player
-- `end-card-coop`: END CARD: two players, the last mission
 - `randomizer-hub`: RANDOMIZER: the hub
 - `randomizer-off`: RANDOMIZER: off, the rows wait
 - `randomizer-ai`: AI REPLACEMENT: one type, an elite zealot
@@ -2104,6 +2340,122 @@ File `rc-077a.txt`, 25 tests.
 - `hud-names-classic`: CLASSIC HUD: names as before
 - `zone-look-default`: ELIMINATION: the zone's default look is A
 
+## rc111-hotfix: RC11.1 HOTFIX: LOBBY WAITS, FIREFIGHT QUIET, AE WEAPONS
+
+File `rc111-hotfix.txt`, 3 tests.
+
+1.0.0-rc11.1 hotfix: a lobby on this PC waits for START GAME (Content Evolved's one-machine auto-countdown is off
+
+- `ff-lobby-waits`: FIREFIGHT lobby waits for START GAME
+- `host-game-waits`: HOST GAME offline waits for START GAME
+- `br-start`: AE weapons: the battle rifle in hand
+
+## rc12-bots: RC12 BOTS: CTF, KILL ZONE, FOCUS FIRE, DEFENCE, DRIVER
+
+File `rc12-bots.txt`, 5 tests.
+
+rc12 BOTS: owner-watch scenes. Each test opens on its map, gametype and bots with the bot events on, you standing where it
+
+- `defence-reacts`: DEFENCE: a death at the stand sends defenders to look
+- `focus-fire`: FOCUS FIRE: bots shoot the enemy a mate just hurt
+- `ctf-seats`: CTF: a taker at the flag does not take the wheel
+- `lone-driver`: DRIVERS: a lone driver stops for a gunner
+- `fractured-peak`: FRACTURED PEAK: bots keep out of the cracks
+
+## rc12-campaign-aehud: RC12 CAMPAIGN HUD: AE'S HUD IN THE CAMPAIGN
+
+File `rc12-campaign-aehud.txt`, 3 tests.
+
+rc12 CAMPAIGN HUD: AE's HUD in the campaign as an option (Settings > HUD > CAMPAIGN HUD), default CLASSIC (the game's own HUD). With AE the campaign and co-op
+
+- `campaign-ae`: CAMPAIGN HUD AE: AE's HUD, no score panel
+- `campaign-game`: CAMPAIGN HUD CLASSIC: the game's HUD, his score panel
+- `coop-squad-ae`: CAMPAIGN HUD AE with the AI squad (co-op)
+
+## rc12-menus: RC12 MENUS: CONSENT, CLASSIC MAIN MENU, TOURNAMENT CONTINUE
+
+File `rc12-menus.txt`, 7 tests.
+
+rc12 MENUS: the COMMUNITY SERVICES consent page (two operators, one ACCEPT, a dark panel over a bright scene), the classic main
+
+- `consent-page`: COMMUNITY SERVICES: two operators, one ACCEPT
+- `consent-130`: COMMUNITY SERVICES at UI SCALE 130 %
+- `classic-offline`: CLASSIC MAIN MENU: consent off
+- `classic-social`: CLASSIC MAIN MENU: consent on, his social column
+- `classic-global-chat`: CLASSIC MAIN MENU: GLOBAL chat sends (rc11 known issue)
+- `continue-vote`: TOURNAMENT: the map vote with two players
+- `continue-postgame`: TOURNAMENT: the post-game lobby, CONTINUE, two players
+
+## rc12-modes: RC12 GAMETYPES: JUGGERNAUT, BOMB TYPE, PICKUPS, SENSOR
+
+File `rc12-modes.txt`, 5 tests.
+
+rc12 GAMETYPE ROWS AND MODES: three rows on the AE modes, AE PICKUPS on SEARCH AND DESTROY, the AE modes' 10 m motion sensor.
+
+- `jug-sensor-row`: JUGGERNAUT MOTION SENSOR row on AE JUGGER
+- `jug-betrayal-row`: JUGGERNAUT BETRAYAL POINT LOSS row, a team game
+- `bomb-type-row`: BOMB TYPE row on AE SND
+- `snd-pickups`: AE PICKUPS on SEARCH AND DESTROY
+- `sensor-10m`: AE modes keep the 10 m motion sensor
+
+## rc12-scoreboard-split: SPLIT SCREEN SCOREBOARD (#17)
+
+File `rc12-scoreboard-split.txt`, 2 tests.
+
+ISSUE #17 (GitHub): in split screen the scoreboard drew nothing in a view that had SPLIT SCREEN HUD at SAME AS ONE PLAYER with HUD STYLE
+
+- `sb-classic-one-player`: Classic HUD, SAME AS ONE PLAYER: scoreboard rows in the left view
+- `sb-classic-compact`: Classic HUD, compact split HUD: scoreboard rows in the left view
+
+## rc12-settings: RC12 SETTINGS: MARK PING, CAMERA, DETAIL, LATENCY, HORN
+
+File `rc12-settings.txt`, 11 tests.
+
+rc12 SETTINGS: MARK PING SOUND, VEHICLE CAMERA RECENTER, FORCE HIGHEST MODEL DETAIL, LOW LATENCY, the human vehicles' horn.
+
+- `mark-ping-row`: AUDIO: the MARK PING SOUND row
+- `mark-ping-on`: A mark's tone, MARK PING SOUND on
+- `mark-ping-off`: A mark's tone, MARK PING SOUND off
+- `recenter-off`: VEHICLE CAMERA RECENTER off, parked Warthog
+- `recenter-on`: VEHICLE CAMERA RECENTER on, parked Warthog
+- `detail-row`: VIDEO: the FORCE HIGHEST MODEL DETAIL row
+- `latency-off`: LOW LATENCY off: the same scene
+- `latency-on`: LOW LATENCY on: the same scene
+- `latency-boost`: LOW LATENCY boost: the same scene
+- `horn-warthog`: HORN: a Warthog honks
+- `horn-ghost`: HORN: a Ghost does not
+
+## rc12-solo-squad: RC12 SOLO WITH THE SQUAD: GARBAGE, SKIP, DIALOGUE VOLUME
+
+File `rc12-solo-squad.txt`, 3 tests.
+
+rc12 CAMPAIGN ALONE WITH THE AI SQUAD: that game is hosted as the co-op of one human machine plus the squad's bot machines, and plays
+
+- `garbage-bodies`: SINGLE-PLAYER GARBAGE: bodies far off stay
+- `skip-intro`: CUTSCENE: no vote text, the press skips
+- `voices-row`: SETTINGS > AUDIO: the DIALOGUE VOLUME row
+
+## rc12-squad-ammo: RC12 SQUAD AMMO AND ORDER KEYS
+
+File `rc12-squad-ammo.txt`, 3 tests.
+
+rc12 SQUAD AMMO + ORDER KEYS: a squad member whose weapons run dry in a fight gets a magazine back after a short wait (6 s, not
+
+- `dry-in-fight`: DRY IN A FIGHT: a magazine comes back
+- `grenades-lying`: GRENADES: a member with none picks one up
+- `order-keys`: ORDER KEYS: keypad 8, 5 and 2
+
+## rc12-squad: RC12 SQUAD: CALL BOOK, STICKY COVER
+
+File `rc12-squad.txt`, 4 tests.
+
+rc12 CAMPAIGN AI SQUAD: the squad's CALL BOOK (one voice a category,
+
+- `call-state`: CALL BOOK: one member says the order's change
+- `call-regroup`: CALL BOOK: regroup is said once
+- `call-contact`: CALL BOOK: one "enemy spotted", by the nearest
+- `sticky-cover`: STICKY COVER: they stay in cover a moment
+
 ## rc8-smalls: rc8 SMALLS: MARK PROMPT, TARGET FRAMERATE, GOD AND UNSEEN
 
 File `rc8-smalls.txt`, 5 tests.
@@ -2115,6 +2467,30 @@ rc8 SMALLS: the mark prompt's new LOOK and PLACE rows (SETTINGS > HUD > RETICLE,
 - `target-framerate`: TARGET FRAMERATE: a value not in its list
 - `god-campaign`: DEV god in a campaign level
 - `unseen-campaign`: DEV unseen in a campaign level
+
+## rc9-join-smalls: SMALL MENU ITEMS: TESTING MARK, FORMATIONS, CHANGING MAPS
+
+File `rc9-join-smalls.txt`, 6 tests.
+
+Small menu items: the TESTING mark (a testing feature's main-menu row shows TESTING in the badges' slot, its screen's crumb
+
+- `theater-mark`: MAIN MENU: THEATER is marked TESTING
+- `theater-empty`: THEATER: no recordings, RECORD off
+- `item-sets-tab`: MAPS & MODS: ITEM SETS in the strip, marked TESTING
+- `formations-row`: CAMPAIGN: the FORMATIONS row
+- `changing-maps-cancel`: JOIN: the host is changing maps, then CANCEL
+- `changing-maps-tries`: JOIN: three tries by itself, then THE GAME IS CLOSED
+
+## rc9-smalls: THEATER BAR: THE CAMERA HINTS
+
+File `rc9-smalls.txt`, 4 tests.
+
+The Theater's camera bar: a slim panel above the playback bar names what the sticks and their clicks do in the view being watched,
+
+- `record-game`: BLOOD GULCH: play 40 seconds with the bots, then pass
+- `hint-behind`: REPLAY BAR: BEHIND
+- `hint-free`: REPLAY BAR: FREE CAMERA
+- `hint-cinematic-eyes`: REPLAY BAR: CINEMATIC, EYES, PAUSE
 
 ## record-medals-081: 0.8.1 SERVICE RECORD: MEDALS PAGE
 
@@ -2262,6 +2638,15 @@ DEV MODE tune on Octagon 2: change the held weapon's numbers live, see the time 
 - `tune-reset`: tune reset puts the numbers back
 - `tune-limits`: Only numbers the engine cannot hold are refused
 
+## scoreboard-17: SPLIT SCREEN SCOREBOARD (#17)
+
+File `scoreboard-17.txt`, 2 tests.
+
+ISSUE #17: in split screen the scoreboard did not show for a player without COMPACT HUD. The cause is not found in the
+
+- `sb-one-player-hud`: Left view with the one-player HUD (COMPACT HUD off)
+- `sb-classic-left`: Left view with HUD STYLE CLASSIC
+
 ## script-notice: SCRIPT NOTICE: SWITCHED OFF SCRIPTS
 
 File `script-notice.txt`, 2 tests.
@@ -2284,6 +2669,19 @@ rc2 seeds: every AE CASUAL and BTB gametype (EVO, battle rifle and pistol starts
 - `own-flag-away`: Own flag away from home: its waypoint shows
 - `flag-melee`: Carrier: a blow with the flag kills
 - `digsite-protomag`: DIGSITE BIG TEAM starts with the PROTOMAG
+
+## server-bookmarks-rc12: SERVER BROWSER: SAVED AND RECENT
+
+File `server-bookmarks-rc12.txt`, 6 tests.
+
+rc12 SERVER BROWSER: SAVED and RECENT. SAVED (the profile's servers, 20 at most, oldest first) and RECENT (the last 10 joined, 5 shown)
+
+- `saved-remove-undo`: X removes a saved server, X again puts it back
+- `not-listed`: A saved server that is not listed now
+- `save-a-game`: X saves a game from ALL GAMES
+- `folders`: Folders fold with left and open with right
+- `first-time`: Nothing saved or joined yet
+- `saved-full`: SAVED is full
 
 ## settings-search-093: 0.9.3 SETTINGS: FIND A SETTING
 
@@ -2322,6 +2720,14 @@ File `smg-view-094.txt`, 2 tests.
 
 - `smg-view`: SMG: the tactical SMG's place
 - `smg-silenced-view`: Suppressed SMG: the same place
+
+## soak-replay: SOAK: THE RECORDING PLAYS BACK
+
+File `soak-replay.txt`, 1 tests.
+
+After the soak: the soak's newest recording plays back (replay play newest), in the soak's own folder.
+
+- `play`: The soak's recording plays back
 
 ## social-career-093: AE TOURNAMENT
 
@@ -2475,6 +2881,21 @@ SPLIT SCREEN JOIN CARD: the card a pad with no player gets from its START shows 
 
 - `card-shown`: A pad's START opens the join card
 - `card-refused`: The host keeps joining off: the card says so
+
+## squad-orders: CAMPAIGN AI SQUAD: THE WHEEL'S ORDERS
+
+File `squad-orders.txt`, 8 tests.
+
+CAMPAIGN AI SQUAD, THE WHEEL'S ORDERS: in a campaign game the squad is off your leash under every order but the one
+
+- `move`: MOVE: they walk to the spot and stay
+- `attack`: ATTACK: they push to the spot and stay
+- `defend`: DEFEND: they hold the spot
+- `watch`: WATCH: they cover where you point, from where they are
+- `mount`: MOUNT: into the Warthog, and out again
+- `flip`: MOUNT: a Warthog on its roof is turned over first
+- `mount-marine`: MOUNT: a marine on the gun is asked off for the squad
+- `hold-no-warp`: A held DEFEND: they do not appear beside you
 
 ## squad-port-play: CAMPAIGN AI SQUAD: PLAYED
 
@@ -2907,3 +3328,26 @@ The 29 Social Map Pack and Pro Edition Workshop items, each hosted from the game
 - `load27`: ruins_of_alph mcc flycam pm
 - `load28`: sympathy mcc debug flycam pm
 - `load29`: warren_mcc debug flycam pm
+
+## xp-page-career: POST-GAME XP PAGE AND PVE CAREER
+
+File `xp-page-career.txt`, 16 tests.
+
+The post-game XP page (SERVICE XP after Firefight, CAREER XP after a multiplayer game) and PVE CAREER (Content Evolved's records), and
+
+- `warmup`: Warm-up: data generation finishes before the scenes
+- `service-counting`: SERVICE XP: the count, a rank up coming
+- `service-beat`: SERVICE XP: the RANK UP beat
+- `service-settled`: SERVICE XP: after the beat
+- `service-same-rank`: SERVICE XP: no rank up
+- `career-plain`: CAREER XP: a multiplayer game, no MCC
+- `career-rankup`: CAREER XP: a multiplayer game with a rank up
+- `pve-firefight`: PVE CAREER: FIREFIGHT
+- `pve-campaign`: PVE CAREER: CAMPAIGN
+- `pve-achievements`: PVE CAREER: ACHIEVEMENTS
+- `pve-challenges`: PVE CAREER: CHALLENGES
+- `pve-empty`: PVE CAREER: a profile with no record
+- `career-sections`: CAREER: LB opens CHALLENGES, RT opens PVE CAREER
+- `mp-service-line`: CAREER XP: the multiplayer game also paid SERVICE XP
+- `split-two-seats`: CAREER XP: two split-screen seats, each its own pane
+- `split-four-seats`: CAREER XP: four split-screen seats, quarter panes

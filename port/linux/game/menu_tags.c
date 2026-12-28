@@ -48,6 +48,8 @@ menu gets FRIENDLY FIRE too.
 #include "ae_classic_screen.h" /* AE hook */
 #include "ae_ce_locale.h" /* AE hook */
 #include "ae_tag_salt_rules.h" /* AE hook */
+#include "map_loading.h"
+#include "modern_shadows.h"
 #include "mcc_ui.h"
 #include "mcc_cache.h"
 #include "mcc_menu_preview.h"
@@ -405,12 +407,12 @@ static char const *const port_function_names[] =
 	"port archive init", "port archive close", "port archive choose", "port archive back",
 	"port pause end game", "port coop friendly fire",
 	"port coop begin", "port coop player 2 list initialize", "port coop player 2",
-	"port lobby open", "port lobby add player", "port lobby join", "port lobby leave", "port lobby player menu",
+	"port browser page", "port browser favourite", "port lobby open", "port lobby page", "port lobby setup", "port lobby add player", "port lobby join", "port lobby leave", "port lobby player menu",
 	"port join4 open", "port join4 back", "port join4 done", "port join4 playing", "port join4 opener",
 	"port join4 select", "port join4 join", "port join4 choosing", "port join4 leave", "port join4 ready",
 	"port join4 unready",
 	"port ingame join open", "port ingame join previous", "port ingame join next", "port ingame join select",
-	"port lobby player list initialize", "port lobby player choose",
+	"port lobby player list initialize", "port lobby player choose", "port lobby column",
 	"port lobby preview add", "port lobby preview leave",
 	/* (the gametype editor's: the Xbox's walk their rows by place, which the
 	PC version's screens changed) */
@@ -423,6 +425,9 @@ static char const *const port_function_names[] =
 	"mp profile set player options", "mp profile set item options", "mp profile set indicator opts",
 	/* (the gametype editor's OPENCE OPTIONS: OpenCE's gametypes, game_modes.c) */
 	"mp profile init opence options", "mp profile set opence options",
+	/* (and its GAME OPTIONS, OPENCE OPTIONS' rows with the engines' rules,
+	and TAG PROFILE, the gametype's Tag Injector multiplayer profile) */
+	"mp profile init game options", "mp profile set game options", "mp game options base", "mp gametype tag profile",
 	/* (and its FLOODFECTION SETTINGS' screens: infection.c's settings) */
 	"mp profile init floodfection options", "mp profile set floodfection options",
 	/* (Firefight & Forge gamemode and rules handlers) */
@@ -455,6 +460,7 @@ static char const *const port_function_names[] =
 	"randomizer profile save", "randomizer profile load", "randomizer start", "randomizer profile delete",
 	"randomizer custom left", "randomizer custom right", "randomizer tag profile choose",
 	"randomizer loadout left", "randomizer loadout right", "randomizer page ok",
+	"randomizer vehicle left", "randomizer vehicle right",
 	"randomizer profiles init", "randomizer profiles delete mode",
 	/* (the skulls screen, after a campaign level's difficulty) */
 	"skull toggle", "skulls toggle all", "skulls start", "skulls up", "skulls down", "skulls left", "skulls right",
@@ -524,7 +530,7 @@ static char const *const port_function_names[] =
 	"port browser sort increasing", "port browser favorite",
 	"port controller init", "port controller close", "port controller defaults", "port controller save", "port controller bind", "port controller left", "port controller right",
 	/* (a dedicated server's map vote: menu_functions.c) */
-	"port map vote open", "port map vote choose",
+	"port map vote open", "port map vote choose", "port map vote move",
 	"port controller clear", "port controller cancel",
 	/* (Multiplayer's Host Server, its playlists, their builder and its
 	settings: menu_functions.c) */
@@ -555,6 +561,8 @@ static char const *const port_game_data_input_names[] =
 	/* (the gametype editor's: the Xbox's stops the game on the buttons'
 	row; the Xbox's read only player_ui's gametype, not Server Setup's) */
 	"game settings lists text update", "get edit game settings name", "mp edit profile set rule text",
+	/* (its GAME OPTIONS: the rows of the gametype chosen) */
+	"mp game options update",
 	"port password update",
 	/* (the profile settings' picture: on Gamepad Setup's row, the
 	button-layout overlay in its place) */
@@ -564,7 +572,7 @@ static char const *const port_game_data_input_names[] =
 	"port renderer textbox", "port build textbox",
 	/* (the campaign randomizer's saved profiles, and its screen's rows) */
 	"randomizer profiles update", "randomizer screen update", "randomizer tag profiles update",
-	"randomizer loadout update", "randomizer hub update",
+	"randomizer loadout update", "randomizer hub update", "randomizer vehicles update",
 	/* (the game's TAG PROFILE screen's rows) */
 	"mp tag profiles update",
 	/* (MAP CONTENT's CUSTOM list's rows) */
@@ -1026,6 +1034,10 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 	long widths[MAXIMUM_STRINGS], heights[MAXIMUM_STRINGS];
 	long added, index;
 
+	/* Soft is the last choice. Trim the labels and saved values together. */
+	if (widget->setting && !strcmp(widget->setting, "display.modern_shadows") &&
+		count == 3 && !modern_shadows_soft_available())
+		return 2;
 	if (widget->setting && !strcmp(widget->setting, "display.reticle_scale") && count < MAXIMUM_STRINGS)
 	{
 		char value[24], label[24];
@@ -3363,7 +3375,9 @@ void menu_tags_loaded(
 		return;
 	}
 mcc_settings:
+	map_loading_pulse();
 	menus = halo_menus_load();
+	map_loading_pulse();
 	if (!menus)
 		return;
 	memset(&build, 0, sizeof(build));
@@ -3419,6 +3433,7 @@ mcc_settings:
 	}
 	/* (the PC version's strings in the language of the Custom Edition the
 	maps come from, its loc.map's, unless English is chosen) */
+	map_loading_pulse();
 	locale = menus_language_maps() && custom_edition_locale_open();
 	for (index = 0; index < menus->string_list_count && !build.failed; index++)
 	{
@@ -3565,7 +3580,10 @@ char const *pc_menus_root_name(
 		if (tag_loaded(UI_WIDGET_DEFINITION_TAG, name) != NONE)
 		{
 			extern boolean pc_menu_profile_edit_begin(short local_player);
+			extern boolean ui_widget_port_wait_for_profiles(void);
 
+			if (!ui_widget_port_wait_for_profiles())
+				return menu_tags_main_menu_name();
 			pc_menu_profile_edit_begin(0);
 			return name;
 		}
@@ -3720,3 +3738,15 @@ void pc_menu_widget_text_bounds(long tag, rectangle2d *bounds, short *text_offse
     *text_offset = definition->horizontal_offset;
 }
 
+/* each choice owns its definition so the hit area can follow the
+card when the next ballot has a different number of choices */
+void pc_menu_widget_set_size(long tag, short width, short height)
+{
+	struct ui_widget_definition *definition;
+
+	if (!pc_menu_tag(tag))
+		return;
+	definition = tag_get(UI_WIDGET_DEFINITION_TAG, tag);
+	definition->bounds.x1 = definition->bounds.x0 + width;
+	definition->bounds.y1 = definition->bounds.y0 + height;
+}

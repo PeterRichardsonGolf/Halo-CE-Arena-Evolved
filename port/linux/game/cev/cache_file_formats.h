@@ -219,6 +219,7 @@ struct custom_edition_load_report
 	a file offset or runtime address as the status describes */
 	int32_t problem_tag_index;
 	uint32_t problem_location;
+	enum resource_map_type problem_resource;
 
 	uint32_t tag_cache_bytes;
 	int32_t tag_count;
@@ -342,6 +343,8 @@ struct custom_edition_conversion_report
 	/* model and animation graph node links cut because they looped back or
 	pointed past the nodes */
 	int32_t node_links_cut;
+	/* incomplete hierarchies recovered from an object's own model */
+	int32_t animation_graphs_restored;
 	/* sounds in a compression this build cannot decode (Ogg Vorbis), made
 	unplayable */
 	int32_t sounds_undecodable;
@@ -354,6 +357,9 @@ struct custom_edition_conversion_report
 	/* weapon functions of Halo PC's inputs this build has not, made the
 	nearest it has */
 	int32_t weapon_functions_converted;
+	/* effects Halo PC marked must be deterministic (its third flag) that
+	were not this build's must be deterministic (its second), made so */
+	int32_t effects_made_deterministic;
 	/* 1 when the multiplayer hint that a key shows the score was made to
 	name the Xbox button */
 	int32_t score_hint_converted;
@@ -428,6 +434,11 @@ enum cache_file_status custom_edition_cache_load(
 	uint32_t tag_cache_bytes,
 	struct custom_edition_load_report *report);
 
+/* A protected cache can reveal a model only after the initial range checks. */
+int custom_edition_model_part_valid(
+	uint8_t const *part,
+	struct custom_edition_load_report const *report);
+
 /* Gives the tags of a tag cache custom_edition_cache_load filled
 (`loaded_bytes` of it in use) this build's layouts and values where only
 their bytes need to change: every shader's type as this build numbers them,
@@ -442,6 +453,7 @@ enum cache_file_status custom_edition_cache_convert(
 	uint8_t *tag_cache,
 	uint32_t loaded_bytes,
 	char const *map_name,
+	int restore_animation_graphs,
 	struct custom_edition_conversion_report *report,
 	void (*progress)(int32_t done, int32_t total));
 
@@ -499,6 +511,14 @@ void *custom_edition_cache_tag_next(
 	uint32_t group_tag,
 	uint32_t definition_bytes,
 	int32_t *tag_index);
+
+/* Whether an earlier tag of tag `tag_index`'s group has its definition at the
+same address (a map whose tool swapped one tag for another): what changes a
+definition in place once leaves the later tags alone. */
+int custom_edition_cache_tag_repeats(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	int32_t tag_index);
 
 /* Each tag of a Custom Edition cache's file, without loading it: its group
 and name to `visit`, which returns 0 to stop. The count of tags given it, 0

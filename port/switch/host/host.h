@@ -31,6 +31,9 @@ void host_logf(int priority, const char *format, ...) __attribute__((format(prin
 #define HOST_LOG_FATAL 7
 /* guest services also used inside the host (host_main.c) */
 void host_exit(int code) __attribute__((noreturn));
+/* this session went wrong for good: the next one asks for a report
+(port/linux/game/crash_notice.h) */
+void host_session_fault(void);
 /* the memory the process and the application pool have and use, for the log (host_mman.c) */
 void host_memory_report(const char *when);
 /* mod textures' bytes kept in the host's memory (host_texture_cache.c): by a key, 1 and the bytes copied if kept */

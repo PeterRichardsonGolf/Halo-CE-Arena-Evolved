@@ -14,7 +14,7 @@ ASSETS = ROOT / "port" / "assets"
 
 
 def game_keys():
-    """the 118 medals' keys without 'medal_', from ae_medal_ids.h"""
+    """the 119 medals' keys without 'medal_', from ae_medal_ids.h"""
     text = (GAME / "ae_medal_ids.h").read_text()
     return re.findall(r'^AE_MEDAL\(\w+, "medal_([^"]+)", \d+\)', text, re.M)
 
@@ -58,12 +58,12 @@ def problems(pairs, keys, own, ce):
 
 def test_counts():
     keys, own, ce, pairs = game_keys(), own_names(), ce_names(), table()
-    assert len(keys) == 118
+    assert len(keys) == 119
     assert len(own) == 31
     assert len(ce) == 38
     assert len(pairs) == 35
-    # the pictures a player without MCC sees: 35 of Content Evolved's + 31 of AE's own = 66 of 118 (52 stay names)
-    assert len(pairs) + len(own) == 66 and len(keys) - 66 == 52
+    # the pictures a player without MCC sees: 35 of Content Evolved's + 31 of AE's own = 66 of 119 (53 stay names)
+    assert len(pairs) + len(own) == 66 and len(keys) - 66 == 53
 
 
 def test_table_is_sound():

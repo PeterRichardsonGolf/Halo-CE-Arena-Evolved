@@ -261,7 +261,7 @@ struct server_director_globals
 	it offers (server.map_vote) */
 	boolean map_vote_done;
 	short map_vote_count;
-	long map_vote_entries[NETWORK_MAP_VOTE_MAXIMUM_CHOICES];
+	long map_vote_entries[NETWORK_MAP_VOTE_BALLOT_CHOICES];
 };
 
 static struct server_director_globals *server_director_globals_pointer;
@@ -665,6 +665,11 @@ static short server_entry_riding_rule(
 
 /* the lobby's map and gametype set to the entry's (the rotation's at index;
 NONE: the interposed one): TRUE, else FALSE (said) */
+/* the level server_apply_entry is setting, whose file is read as it is named, before server.current is the entry; and
+whether it could not be read (server_director_map_unreadable) */
+static char const *server_applying_level;
+static boolean server_applying_unreadable;
+
 static boolean server_apply_entry(
 	struct server_entry const *entry,
 	long index)
@@ -723,6 +728,8 @@ static boolean server_apply_entry(
 			server_log(_server_log_warning, "lobby", "%s cannot be played: %s", entry->text, reason);
 			return FALSE;
 		}
+		server_applying_level = entry->level;
+		server_applying_unreadable = FALSE;
 		main_set_multiplayer_map_name(entry->level);
 		/* (an MCC map by its full path, as Create Game's MCC list chooses it:
 		ui_widget_port_mcc_multiplayer_map_choose, less the player's last
@@ -730,6 +737,12 @@ static boolean server_apply_entry(
 		if (entry->map_kind == _server_map_mcc)
 			game_engine_override_map_name(entry->level);
 		network_game_server_change_map_name(network_server, entry->level);
+		server_applying_level = NULL;
+		if (server_applying_unreadable)
+		{
+			server_log(_server_log_warning, "lobby", "%s cannot be played: its map could not be read", entry->text);
+			return FALSE;
+		}
 		player_ui_set_game_variant(&variant);
 		ae_variant_ext_pending_apply(); /* AE hook */
 		ae_weapon_selection_pending_apply(); /* AE hook */
@@ -809,6 +822,33 @@ static void server_advance(
 	if (server.current_is_interposed)
 		server.has_interposed = FALSE;
 	server.current_is_interposed = FALSE;
+}
+
+/* A map can pass discovery and fail after countdown. Rehosting must
+   advance past it, even when it was the rotation's only entry. */
+void server_director_map_refused(char const *name, char const *reason)
+{
+	long index = server.current_index;
+
+	server_log(_server_log_error, "game", "cannot load %s: %s", name, reason);
+	if (!server.current_set)
+		return;
+	if (_stricmp(name, server.current.level))
+	{
+		/* (map sharing can remove the file's hash suffix from the advertised name) */
+		struct network_game *game = server_game();
+
+		if (!game || _stricmp(name, game->map.name))
+			return;
+	}
+	if (index >= 0 && index < server.rotation.count && !server.current_is_interposed)
+		snprintf(server.rotation.entries[index].rejected, sizeof(server.rotation.entries[index].rejected),
+			"%s", reason);
+	server_advance();
+	server.current_set = FALSE;
+	server.entry_applied = FALSE;
+	if (!server_director_next())
+		server_director_quit(SERVER_EXIT_CONFIGURATION, "nothing to play");
 }
 
 /* ---------- ending a game */
@@ -919,6 +959,66 @@ boolean server_director_load_failed(
 	return TRUE;
 }
 
+/* the lobby's map cannot be read (cache_files_give_time_to_precache: a damaged or refused file, found before any start):
+the entry is left out for a while and the lobby chooses the next. The game's own answer, the damaged disc screen, would
+end the server. FALSE: not a dedicated server's lobby: the caller's old way */
+static char server_unreadable_level[256];
+
+boolean server_director_map_unreadable(
+	char const *map_name)
+{
+	struct network_game *game = server_game();
+
+	if (!halo_server_mode() || !server.started ||
+		(server.state != _server_state_hosting && server.state != _server_state_lobby))
+		return FALSE;
+	if (server_applying_level && !_stricmp(map_name, server_applying_level))
+	{
+		server_applying_unreadable = TRUE;
+		csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+		return TRUE;
+	}
+	/* (the game is opened on the rotation's next, before the lobby has an entry: server_director_first_level) */
+	if (!server.current_set)
+	{
+		long next = server.has_interposed ? NONE : server_rotation_after(server.index);
+
+		if (!server_unreadable_level[0] || _stricmp(map_name, server_unreadable_level))
+		{
+			if (server.has_interposed && !_stricmp(map_name, server.interposed.level))
+				server.has_interposed = FALSE;
+			else if (next != NONE && !_stricmp(map_name, server.rotation.entries[next].level))
+				server_refuse_for_a_while(next, "its map could not be read");
+			else
+				return FALSE;
+		}
+		csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+		return TRUE;
+	}
+	if (_stricmp(map_name, server.current.level) && (!game || _stricmp(map_name, game->map.name)))
+		return FALSE;
+	csstrncpy(server_unreadable_level, map_name, sizeof(server_unreadable_level) - 1);
+	server_unreadable_level[sizeof(server_unreadable_level) - 1] = 0;
+	if (!server.entry_applied)
+		return TRUE;
+	server_log(_server_log_warning, "lobby", "%s cannot be read (%s on %s): another entry is chosen", map_name,
+		server.current.gametype, server.current.map_name);
+	if (server.current_is_interposed)
+		server.has_interposed = FALSE;
+	server_note_failed_entry();
+	server.entry_applied = FALSE;
+	server.lobby_seconds = 0.0f;
+	return TRUE;
+}
+
+/* that map is still the lobby's, until an entry is applied: not read again each frame */
+boolean server_director_map_set_aside(
+	char const *map_name)
+{
+	return server_unreadable_level[0] && halo_server_mode() &&
+		(server.state == _server_state_hosting || server.state == _server_state_lobby) && !server.entry_applied && !_stricmp(map_name, server_unreadable_level);
+}
+
 /* the load failure was kept: the host's own client says its start went well (its connection stays) */
 boolean server_director_load_failure_kept(
 	void)
@@ -934,6 +1034,14 @@ static boolean server_cooperative(
 	void)
 {
 	return server.current_set && !strcmp(server.current.gametype, "coop");
+}
+
+/* when the players will choose the next entry, the next one in the
+rotation is not yet the next game to announce */
+static boolean server_map_vote_pending(void)
+{
+	return config_boolean("server.map_vote") && (!server.has_interposed || server.current_is_interposed) &&
+		server.games_hosted && server_player_count() > 0 && server.rotation.count >= 2;
 }
 
 /* the game over, said: how it ended, the scores' seconds, and the next game
@@ -955,7 +1063,7 @@ static void server_game_over(
 	server_json_object_end(&json);
 	server_event_add("game", server_json_text(&json));
 	server_json_free(&json);
-	if (!server.skip_postgame && server.current_set && server_director_next())
+	if (!server.skip_postgame && server.current_set && !server_map_vote_pending() && server_director_next())
 	{
 		char notice[128];
 		struct server_entry const *next = server_director_next();
@@ -1950,8 +2058,8 @@ static boolean server_rotation_has_solo_entry(
 }
 
 /* the lobby's map vote (server.map_vote): after a game with players in
-it, server.map_vote_choices entries of the rotation at random (not the one
-just played, nor one twice), for server.map_vote_seconds; the one that won
+it, server.map_vote_choices distinct entries of the rotation at random,
+for server.map_vote_seconds; the one that won
 the next. TRUE while it runs (the lobby's entry waits for it) */
 static boolean server_map_vote(
 	void)
@@ -1963,20 +2071,18 @@ static boolean server_map_vote(
 		return FALSE;
 	if (!network_map_vote_running())
 	{
-		char map_names[NETWORK_MAP_VOTE_MAXIMUM_CHOICES][NETWORK_MAP_VOTE_MAP_SIZE];
-		char gametypes[NETWORK_MAP_VOTE_MAXIMUM_CHOICES][NETWORK_MAP_VOTE_GAMETYPE_SIZE];
+		char const *levels[NETWORK_MAP_VOTE_BALLOT_CHOICES];
+		char map_names[NETWORK_MAP_VOTE_BALLOT_CHOICES][NETWORK_MAP_VOTE_MAP_SIZE]; /* AE hook */
+		char gametypes[NETWORK_MAP_VOTE_BALLOT_CHOICES][NETWORK_MAP_VOTE_GAMETYPE_SIZE];
 		long candidates[SERVER_ROTATION_MAXIMUM_ENTRIES];
 		long candidate_count = 0;
-		long wanted = PIN(config_integer("server.map_vote_choices"), 2, NETWORK_MAP_VOTE_MAXIMUM_CHOICES);
+		long wanted = PIN(config_integer("server.map_vote_choices"), 2, NETWORK_MAP_VOTE_BALLOT_CHOICES - 1); /* AE hook: room for SAME AGAIN */
 		long seconds = PIN(config_integer("server.map_vote_seconds"), 5, 120);
 		struct server_json json;
 
 		server.map_vote_done = TRUE;
-		if (!config_boolean("server.map_vote") || server.has_interposed || !server.games_hosted ||
-			server_player_count() == 0)
-		{
+		if (!server_map_vote_pending())
 			return FALSE;
-		}
 		for (index = 0; index < server.rotation.count; index++)
 		{
 			long other;
@@ -2027,6 +2133,10 @@ static boolean server_map_vote(
 
 			server.map_vote_entries[index] = candidates[index];
 			snprintf(map_names[index], sizeof(map_names[index]), "%s", entry->map_name);
+			/* (only the resolved path distinguishes a custom map from
+			a stock map or another package with the same scenario name) */
+			levels[index] = entry->map_kind == _server_map_custom || entry->map_kind == _server_map_mcc ?
+				entry->level : entry->map_name;
 			server_rotation_vote_gametype(entry, gametypes[index], (int)sizeof(gametypes[index])); /* AE hook */
 			server_json_object_begin(&json, NULL);
 			server_json_string(&json, "map", entry->map_name);
@@ -2036,11 +2146,16 @@ static boolean server_map_vote(
 		}
 		/* (SAME AGAIN, the vote's last choice: ae_server_vote.c) */
 		server.map_vote_count = ae_server_vote_same_again(&server.rotation, server.current_set ? server.current_index : NONE, server.map_vote_entries, server.map_vote_count, map_names, gametypes, &json); /* AE hook */
+		if (server.map_vote_count > 0) /* AE hook: SAME AGAIN's level, as the others' */
+		{ /* AE hook */
+			struct server_entry const *again = &server.rotation.entries[server.map_vote_entries[server.map_vote_count - 1]]; /* AE hook */
+			levels[server.map_vote_count - 1] = again->map_kind == _server_map_custom || again->map_kind == _server_map_mcc ? again->level : again->map_name; /* AE hook */
+		} /* AE hook */
 		server_json_array_end(&json);
 		server_json_object_end(&json);
 		server_event_add("game", server_json_text(&json));
 		server_json_free(&json);
-		network_map_vote_begin((char const (*)[NETWORK_MAP_VOTE_MAP_SIZE])map_names,
+		network_map_vote_begin(levels,
 			(char const (*)[NETWORK_MAP_VOTE_GAMETYPE_SIZE])gametypes, server.map_vote_count, (short)seconds);
 		server_log(_server_log_info, "lobby", "map vote: %d choices for %ld s", server.map_vote_count, seconds);
 		server.map_vote_done = FALSE;
@@ -2118,11 +2233,11 @@ static void server_lobby(
 		struct server_entry const *entry;
 		long index;
 
-		if (server.lobby_seconds < LOBBY_SETUP_SECONDS)
-			return;
-		server_refusals_expire();
-		/* (the players' vote for it first: server.map_vote) */
-		if (server_map_vote())
+		if (server.lobby_seconds >= LOBBY_SETUP_SECONDS)
+			server_refusals_expire(); /* AE hook */
+		/* (the vote can open as the scores close. Only setting the next
+		entry has to wait for the pregame screen) */
+		if (server_map_vote() || server.lobby_seconds < LOBBY_SETUP_SECONDS)
 			return;
 		/* (a team entry skipped while one player waits: server.team_start skip) */
 		entry = server_lobby_entry(&index);
@@ -2181,6 +2296,7 @@ static void server_lobby(
 			ae_server_shuffle_pass_end(&server.rotation, &server.index, &server.current, &server.current_index); /* AE hook */
 		}
 		server.entry_applied = TRUE;
+		server_unreadable_level[0] = 0;
 		server.map_checked_seconds = server.lobby_seconds;
 		network_game_server_pause_countdown(network_server, TRUE);
 		return;
@@ -2936,6 +3052,10 @@ void server_director_machine_load_timed_out(
 
 #else
 
+void server_director_map_refused(char const *name, char const *reason)
+{
+}
+
 void server_update(boolean main_menu_loaded, real seconds)
 {
 }
@@ -2993,6 +3113,16 @@ boolean server_director_load_failed(char const *map_name)
 }
 
 boolean server_director_load_failure_kept(void)
+{
+	return FALSE;
+}
+
+boolean server_director_map_unreadable(char const *map_name)
+{
+	return FALSE;
+}
+
+boolean server_director_map_set_aside(char const *map_name)
 {
 	return FALSE;
 }

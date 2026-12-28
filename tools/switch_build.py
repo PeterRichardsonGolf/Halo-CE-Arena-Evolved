@@ -79,6 +79,12 @@ UAM_URL = "https://github.com/devkitPro/uam.git"
 UAM_COMMIT = "5a5afc2bae8b55409ab36ba45be63fcb73f68993"
 UAM_DIR = BUILD / "third_party" / "uam"
 UAM_PATCH = PORT_DIR / "uam.patch"
+# Python's mako, which UAM's build makes its tables with: the build's own copy,
+# put on PYTHONPATH, as the Python that needs it is meson's, not the one that
+# runs configure.py (a virtual environment's, with no mako, silently built a
+# Switch that could compile no shader).
+MAKO_PACKAGES = ["Mako==1.4.3", "MarkupSafe==3.0.4"]
+MAKO_DIR = BUILD / "third_party" / "mako"
 
 
 def fetch_uam() -> bool:
@@ -124,22 +130,50 @@ def _bison_for_uam() -> Optional[Path]:
     return None
 
 
+def fetch_mako() -> Optional[Path]:
+    """The build's own mako (configure time, once), or None if pip cannot get it."""
+    marker = " ".join(MAKO_PACKAGES) + "\n"
+    stamp = MAKO_DIR / ".fetched"
+    if stamp.is_file() and stamp.read_text(encoding="utf-8") == marker:
+        return MAKO_DIR
+    if MAKO_DIR.exists():
+        shutil.rmtree(MAKO_DIR)
+    print(f"Fetching {' '.join(MAKO_PACKAGES)}")
+    result = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                             "--no-input", "--target", str(MAKO_DIR), *MAKO_PACKAGES],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        print((result.stderr.strip().splitlines() or ["pip failed"])[-1], file=sys.stderr)
+        return None
+    stamp.write_text(marker, encoding="utf-8")
+    return MAKO_DIR
+
+
+def _no_uam(n: Writer, reason: str) -> None:
+    """Says why there is no UAM, in build.ninja (tools/ci_build.py reads it) and to whoever configures."""
+    n.comment(f"Switch build: no UAM ({reason})")
+    print(f"warning: the Switch build will have NO SHADER COMPILER, and cannot be released: {reason}",
+          file=sys.stderr)
+
+
 def _uam_build(n: Writer, devkitpro: Path, host_cc: Path, host_arch: str) -> Optional[Path]:
     """Ninja rules for build/switch/uam/libuam.a, or None (and a comment) if UAM cannot be built here."""
     if not shutil.which("meson") or not shutil.which("flex"):
-        n.comment("Switch build: no UAM (it needs meson and flex)")
+        _no_uam(n, "it needs meson and flex")
         return None
     bison = _bison_for_uam()
     if bison is None:
-        n.comment("Switch build: no UAM (it needs bison 3 or newer; macOS ships 2.3, so: brew install bison)")
+        _no_uam(n, "it needs bison 3 or newer; macOS ships 2.3, so: brew install bison")
         return None
-    if subprocess.run([sys.executable, "-c", "import mako"], capture_output=True).returncode != 0:
-        n.comment("Switch build: no UAM (it needs Python's mako: pip install --user mako)")
+    mako = fetch_mako()
+    # (no pip, or no network: the system's, as the CI's Debian has it)
+    if mako is None and subprocess.run([sys.executable, "-c", "import mako"], capture_output=True).returncode != 0:
+        _no_uam(n, "it needs Python's mako, which pip could not fetch")
         return None
     try:
         fetch_uam()
     except (subprocess.CalledProcessError, OSError) as error:
-        print(f"Switch build: cannot fetch UAM ({error})", file=sys.stderr)
+        _no_uam(n, f"it cannot be fetched: {error}")
         return None
 
     build_dir = BUILD / "uam"
@@ -177,12 +211,13 @@ def _uam_build(n: Writer, devkitpro: Path, host_cc: Path, host_arch: str) -> Opt
     # plus itself, and the first compile faults (uam.patch's per-thread state;
     # the probe found it). -fPIE, as the host is built, uses local-exec, which
     # works.
+    python_path = f"export PYTHONPATH={mako.resolve()} && " if mako else ""
     library = build_dir / "libuam.a"
     meson_dir = build_dir / "meson"
     ar = host_cc.parent / "aarch64-none-elf-ar"
     n.rule(
         name="switch_uam",
-        command=(f"export DEVKITPRO={devkitpro} && rm -rf {meson_dir} && meson setup -Db_staticpic=false --cross-file {cross_file.resolve()} "
+        command=(f"export DEVKITPRO={devkitpro} && {python_path}rm -rf {meson_dir} && meson setup -Db_staticpic=false --cross-file {cross_file.resolve()} "
                  f"--native-file {native_file.resolve()} "
                  f"{meson_dir.resolve()} {UAM_DIR.resolve()} > /dev/null && ninja -C {meson_dir} libuam.a > /dev/null && "
                  f"rm -f $out && cd {meson_dir} && {ar} rcs {library.resolve()} $$({ar} t libuam.a)"),

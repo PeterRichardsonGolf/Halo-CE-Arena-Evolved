@@ -179,65 +179,78 @@ enum
 	ids from _distributed_message_mcc_grenades up outside MCC games */
 	_distributed_message_vehicle_riding_map = 107,
 
-	/* OpenCE's kinds 101 to 107: 101 and 102 are retired, 103 and 104 are MCC package sharing's (a MCC host's gate,
-	mcc_share.c), 105 MCC admission's (mcc_admission.c), 106 MCC load progress's (mcc_load_network.c), 107 the map's riding
-	choice (network_riding_map.c). Arena Evolved's own kinds follow from 108, so that none of them is one of these */
-	_distributed_message_mark_up = 108, /* AE hook */
-	_distributed_message_mark_down = 109, /* AE hook */
-	_distributed_message_call_up = 110, /* AE hook */
-	_distributed_message_call_down = 111, /* AE hook */
+	/* the text chat between a network game's rounds (network_chat.c), in its
+	lobby, where no round's player is: a line of a player of the network
+	game's list (their place in it) to the host, reliably, which takes it only
+	from that player's machine's stream; the line the host sends on to each
+	machine that hears it, reliably; and the host's chat settings, to every
+	client, reliably. Dispatched before the MCC-only id filter, as the riding
+	choice's; a build without them drops them, its players neither seeing nor
+	sending lines in the lobby */
+	_distributed_message_lobby_chat_up = 108,
+	_distributed_message_lobby_chat_down = 109,
+	_distributed_message_lobby_chat_config = 110,
+	/* lobby roster latency and the host's co-op settings (network_lobby.c) */
+	_distributed_message_lobby_status = 111,
+	_distributed_message_lobby_reply = 112,
+	/* Arena Evolved's own kinds (AE hook): from 200, clear of OpenCE's (108 on: its lobby's, network version 46) and
+	Content Evolved's (160 on). A machine that joined at a version before 46 (an Arena Evolved build before 1.0.0-rc14)
+	numbers them from 108 instead: ae_net_kinds.c translates for it, both ways */
+	_distributed_message_mark_up = 200, /* AE hook */
+	_distributed_message_mark_down = 201, /* AE hook */
+	_distributed_message_call_up = 202, /* AE hook */
+	_distributed_message_call_down = 203, /* AE hook */
 	/* a medal the host says a player earned (ae_medals.c): from the host to that player's machine, reliably; a build that
 	does not know it drops it */
-	_distributed_message_medal = 112, /* AE hook */
+	_distributed_message_medal = 204, /* AE hook */
 	/* the host's extra gametype settings (ae_variant_ext.c): to every client, reliably, when ready and when they
 	change; a build that does not know it drops it */
-	_distributed_message_ae_variant = 113, /* AE hook */
+	_distributed_message_ae_variant = 205, /* AE hook */
 	/* the round modes' state (ae_round_net.c): to every client, reliably, when it changes and every two seconds; a build
 	that does not know it drops it */
-	_distributed_message_ae_round = 114, /* AE hook */
+	_distributed_message_ae_round = 206, /* AE hook */
 	/* a player's end-of-game summary for the post-game report (ae_pgcr_stats.c): from the host to every client, reliably,
 	once for each player when the game ends; a build that does not know it drops it */
-	_distributed_message_ae_pgcr = 115, /* AE hook */
+	_distributed_message_ae_pgcr = 207, /* AE hook */
 	/* AE's grenade layer's state (ae_grenades_network.c): each player unit's extra grenades and scramble, each
 	vehicle's stall, from the host to every client, reliably, only in a game with grenade types (whose host refuses
 	the machines without them); 106 and 107 are other AE branches' */
-	_distributed_message_ae_grenades = 116, /* AE hook */
+	_distributed_message_ae_grenades = 208, /* AE hook */
 	/* the weapon cache (ae_weapon_selection_game.c, design 8.4): the host's cache id and selection, to every client,
 	reliably (109); a client's own id when it differs, to the host (110). Numbers 106-108 are other branches' */
-	_distributed_message_ae_cache = 117, /* AE hook */
-	_distributed_message_ae_cache_echo = 118, /* AE hook */
+	_distributed_message_ae_cache = 209, /* AE hook */
+	_distributed_message_ae_cache_echo = 210, /* AE hook */
 	/* the dedicated server's map check (ae_map_check.c): a client's answer to the host, reliably (111), the host's list of
 	maps to a client, reliably (112); a build that does not know them drops them */
-	_distributed_message_ae_map_answer = 119, /* AE hook */
-	_distributed_message_ae_map_ask = 120, /* AE hook */
+	_distributed_message_ae_map_answer = 211, /* AE hook */
+	_distributed_message_ae_map_ask = 212, /* AE hook */
 	/* a dedicated server's admin message (ae_server_ingame.c): to a signed-in player with a role, reliably, while a game
 	is played; a build that does not know it drops it. 111 and 112 are the plan's entry check's */
-	_distributed_message_ae_server_admin = 121, /* AE hook */
+	_distributed_message_ae_server_admin = 213, /* AE hook */
 	/* a dedicated server's sign-in offer (ae_server_ingame.c): a salt and the salted hashes of the moderator keys it
 	holds, to a machine that agreed to moderation, reliably; the player's game signs in only on a match */
-	_distributed_message_ae_server_offer = 122, /* AE hook */
+	_distributed_message_ae_server_offer = 214, /* AE hook */
 	/* a dedicated server's lobby info (ae_server_lobby.c): its region, join word, message of the day, the people it waits
 	for, its bots on each team, the lobby's games and the vote's choices with their rules, its team rule and chat
 	commands; to every Arena Evolved machine in its lobby, reliably, as it changes; a build that does not know it drops
 	it. */
-	_distributed_message_ae_server_lobby = 123, /* AE hook */
+	_distributed_message_ae_server_lobby = 215, /* AE hook */
 	/* which machine a datagram is from when machines share an address (ae_net_flow.c): the host's token to each machine,
 	reliably, and the machine's token back in a datagram; a build that does not know it drops it. 111-115 are other
 	branches' */
-	_distributed_message_ae_flow = 124, /* AE hook */
+	_distributed_message_ae_flow = 216, /* AE hook */
 	/* shootable grenades (ae_grenade_shot.c): a client's report of a grenade its own player's bullet passed, to the host,
 	reliably (117); the host's blast, to every client, reliably (118); a build that does not know them drops them. 111-116
 	are other branches' */
-	_distributed_message_ae_grenade_shot_report = 125, /* AE hook */
-	_distributed_message_ae_grenade_shot_blast = 126, /* AE hook */
+	_distributed_message_ae_grenade_shot_report = 217, /* AE hook */
+	_distributed_message_ae_grenade_shot_blast = 218, /* AE hook */
 	/* the scenario scripts the host put to sleep forever on an MCC map (ae_script_sleep_network.c): a bit vector, from
 	the host to its clients, unreliable, repeated; a build that does not know it drops it. 117 and 118 are shootable
 	grenades' */
-	_distributed_message_ae_script_sleep = 127, /* AE hook */
+	_distributed_message_ae_script_sleep = 219, /* AE hook */
 	/* the AE weapon spawners' state (ae_spawners.c): the set in play and each spawner's state and seconds left, to every
 	client reliably (128: 117-127 are other messages') when a state changes and every two seconds anyway; a build that does not know it drops it */
-	_distributed_message_ae_spawners = 128, /* AE hook */
-
+	_distributed_message_ae_spawners = 220, /* AE hook */
 	/* a modded co-op game's skulls to be found (port/linux/game/skulls.c):
 	the host's skulls dropped, taken, unlocked and lost, to every client,
 	reliably, when they change and to a client when it is ready. Numbered
@@ -298,7 +311,10 @@ enum
 	_distributed_message_tag_delta_request = 171,
 	_distributed_message_tag_delta_offer = 172,
 
-	NUMBER_OF_DISTRIBUTED_MESSAGES
+	/* Permission to use a local shield look. Older builds ignore it. */
+	_distributed_message_shield_look = 113,
+
+	NUMBER_OF_DISTRIBUTED_MESSAGES = 221 /* AE hook: one past Arena Evolved's last kind, _distributed_message_ae_spawners */
 };
 
 /* a client's build, as text (every field printable ASCII and ended; mods a
@@ -488,6 +504,7 @@ long distributed_own_ping(void);
 (its own players' 0), a client its own players'; NONE for another's, or
 before it is known */
 long distributed_player_measured_ping(short player_index);
+long distributed_machine_measured_ping(long machine_index);
 /* (the host) its slowest client's, NONE for none */
 long distributed_slowest_client_ping(void);
 /* (a client) the host has sent nothing for two seconds */

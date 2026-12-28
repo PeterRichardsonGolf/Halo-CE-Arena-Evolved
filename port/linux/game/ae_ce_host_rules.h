@@ -21,7 +21,7 @@ Plain C on bytes, no game dependency.
 /* the signature: 0xFF00 | the mod's version, in the advertised version's place */
 #define AE_CE_HOST_MARK 0xFF00
 /* the mod version this game plays (CE's HALO_PORT_MOD_NETWORK_VERSION of the build its Firefight and skulls came from) */
-#define AE_CE_HOST_MOD_VERSION 113
+#define AE_CE_HOST_MOD_VERSION 114
 /* where the host's network version is in the advertisement's reserved bytes (a little-endian word) */
 #define AE_CE_HOST_BASE_VERSION_OFFSET 24
 /* the advertisement's flags of a modded game (the skulls' is halo_port_limits.h's too) */

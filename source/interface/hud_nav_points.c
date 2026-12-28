@@ -237,7 +237,9 @@ static struct hud_nav_point_player_datum *nav_point_data;
 
 /* ---------- private code */
 
-short find_nav_point(
+/* port: find_nav_point's search, with no error for a nav point the map's
+HUD does not have (Headhunter's skull on the hills: port/linux/game/headhunter.c) */
+short hud_nav_point_index(
 	char const *name)
 {
 	short nav_index = NONE;
@@ -259,6 +261,15 @@ short find_nav_point(
 		}
 	}
 
+	return nav_index;
+}
+
+short find_nav_point(
+	char const *name)
+{
+	/* port: its search is hud_nav_point_index's */
+	short nav_index = hud_nav_point_index(name);
+
 	if (nav_index==NONE)
 	{
 		error(2, "could not find nav point");
@@ -267,26 +278,6 @@ short find_nav_point(
 	return nav_index;
 }
 
-/* port: a nav point's index by its name, NONE (without find_nav_point's
-error) where this map's HUD globals have none */
-short hud_nav_point_index(
-	char const *name)
-{
-	short index;
-
-	if (!hud_globals)
-		return NONE;
-	for (index = 0; index<hud_globals->waypoint.arrows.count; index++)
-	{
-		struct hud_waypoint_arrow *arrow = TAG_BLOCK_GET_ELEMENT(
-			&hud_globals->waypoint.arrows, index, struct hud_waypoint_arrow);
-
-		if (!_stricmp(name, arrow->name))
-			return index;
-	}
-
-	return NONE;
-}
 
 #ifdef HALO_GAME_BROWSER
 /* port: a waypoint arrow's color (its tag's), for a game type's HUD to show
@@ -829,6 +820,56 @@ boolean hud_nav_point_in_sight(
 		reference_object_index);
 }
 
+/* port: a named arrow can lack a sprite for just one view. Use the
+fallback's sprite, bounds and style together for that view only. */
+static struct hud_waypoint_arrow const *hud_nav_point_arrow(
+	short nav_index,
+	short waypoint_type,
+	char const *fallback_name,
+	struct bitmap_data const **bitmap,
+	real_rectangle2d const **clip)
+{
+	long bitmap_index = hud_globals->waypoint.arrow_bitmap.index;
+
+	while (nav_index >= 0 && nav_index < hud_globals->waypoint.arrows.count)
+	{
+		struct hud_waypoint_arrow const *arrow = TAG_BLOCK_GET_ELEMENT(
+			&hud_globals->waypoint.arrows, nav_index, struct hud_waypoint_arrow);
+
+		*bitmap = NULL;
+		hud_retrieve_bitmap_and_bounding_rect(bitmap_index, arrow->sequence_indices[waypoint_type], 0, bitmap, clip);
+		if (*bitmap && *clip)
+			return arrow;
+		if (!fallback_name)
+			break;
+		nav_index = hud_nav_point_index(fallback_name);
+		fallback_name = NULL;
+	}
+	return NULL;
+}
+
+/* port: goals can suppress edge arrows and supply a fallback for a
+missing sprite in the current view (AE: drawn by custom_render_nav_point; the
+fallback taken for a goal whose name this map's HUD lacks) */
+static boolean hud_nav_point_only_in_view; /* AE hook */
+static char const *hud_nav_point_fallback_name; /* AE hook */
+void hud_render_nav_point(
+	short local_player_index,
+	union real_point3d const *position,
+	short nav_index,
+	short waypoint_type,
+	boolean in_view_only,
+	char const *fallback_name)
+{
+	if (nav_index == NONE && fallback_name)
+		nav_index = hud_nav_point_index(fallback_name);
+	hud_nav_point_only_in_view = in_view_only; /* AE hook */
+	hud_nav_point_fallback_name = fallback_name; /* AE hook */
+	custom_render_nav_point(local_player_index, position, nav_index, waypoint_type);
+	hud_nav_point_only_in_view = FALSE; /* AE hook */
+	hud_nav_point_fallback_name = NULL; /* AE hook */
+}
+
 void custom_render_nav_point(
 	short local_player_index,
 	real_point3d const *position,
@@ -937,6 +978,7 @@ void custom_render_nav_point_placed(
 		screen_position.x = view_point.x;
 		screen_position.y = -view_point.y;
 		waypoint_type = _waypoint_off_screen;
+		if (hud_nav_point_only_in_view) return; /* AE hook */
 	}
 	else
 	{
@@ -995,6 +1037,7 @@ void custom_render_nav_point_placed(
 			(vertical_component*vertical_component + horizontal_component*horizontal_component));
 
 		waypoint_type = _waypoint_off_screen;
+		if (hud_nav_point_only_in_view) return; /* AE hook */
 		screen_position.x *= scale;
 		screen_position.y *= scale;
 
@@ -1019,6 +1062,8 @@ void custom_render_nav_point_placed(
 		long bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
 		struct bitmap_data const *bitmap = NULL;
 		real_rectangle2d const *clip = NULL;
+		struct hud_waypoint_arrow const *arrow = hud_nav_point_arrow(
+			nav_index, waypoint_type, hud_nav_point_fallback_name, &bitmap, &clip); /* AE hook */
 
 		hud_retrieve_bitmap_and_bounding_rect(
 			bitmap_group_index,

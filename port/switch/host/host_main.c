@@ -375,6 +375,7 @@ void host_fatal(const char *format, ...)
 
 void host_abort(const char *reason)
 {
+	host_session_fault();
 	__android_log_print(HOST_LOG_FATAL, "halo", "guest abort: %s", reason);
 	abort();
 }
@@ -457,6 +458,113 @@ static void find_executable_root(const char *program)
 		snprintf(executable_root, sizeof(executable_root), "sdmc:/switch/%.*s", name_length, name);
 		mkdir(executable_root, 0755);
 	}
+}
+
+/* ---------- the session's end (port/linux/game/crash_notice.c)
+
+Its file, beside halo.log. HOME closes the game without its knowing, so one
+left "running" says nothing by itself: the last session crashed if the GPU
+faulted (host_dk.c), the guest aborted, or Atmosphere's crash reporter wrote
+a report of this program since that session began
+(/atmosphere/crash_reports/TIME_PROGRAM.log, the time in seconds). */
+
+static void session_path(char *path, size_t size)
+{
+	snprintf(path, size, "%s/last_session.txt", executable_root);
+}
+
+void host_session_fault(void)
+{
+	char path[PATH_MAX + 32];
+	FILE *file;
+
+	session_path(path, sizeof(path));
+	host_sd_lock();
+	file = fopen(path, "wb");
+	if (file)
+	{
+		fputs("fault 0 0\n", file);
+		fclose(file);
+	}
+	fsdevCommitDevice("sdmc");
+	host_sd_unlock();
+}
+
+/* the system's report of a crash at `when`, after the last session's log */
+static void crash_report_keep(const char *name)
+{
+	char path[PATH_MAX + 32];
+	char buffer[4096];
+	size_t length, total = 0;
+	FILE *report, *log;
+
+	snprintf(path, sizeof(path), "sdmc:/atmosphere/crash_reports/%s", name);
+	report = fopen(path, "rb");
+	if (!report)
+		return;
+	snprintf(path, sizeof(path), "%s/halo.old.log", executable_root);
+	log = fopen(path, "ab");
+	if (log)
+	{
+		fprintf(log, "\n---------- Atmosphere's report of the crash (%s)\n", name);
+		while (total < 256 * 1024 && (length = fread(buffer, 1, sizeof(buffer), report)) > 0)
+		{
+			fwrite(buffer, 1, length, log);
+			total += length;
+		}
+		fclose(log);
+	}
+	fclose(report);
+}
+
+static void last_session_settle(void)
+{
+	char path[PATH_MAX + 32], state[16] = "", found[128] = "";
+	long long process = 0, began = 0, latest = 0;
+	uint64_t program = 0;
+	struct dirent *entry;
+	DIR *folder;
+	FILE *file;
+
+	session_path(path, sizeof(path));
+	file = fopen(path, "rb");
+	if (!file)
+		return;
+	if (fscanf(file, "%15s %lld %lld", state, &process, &began) < 1)
+		state[0] = 0;
+	fclose(file);
+	if (!strcmp(state, "fault"))
+	{
+		host_logf(HOST_LOG_INFO, "the last session: it faulted");
+		return;
+	}
+	if (began > 0 && R_SUCCEEDED(svcGetInfo(&program, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0)) &&
+		(folder = opendir("sdmc:/atmosphere/crash_reports")) != NULL)
+	{
+		while ((entry = readdir(folder)) != NULL)
+		{
+			long long when = 0;
+			unsigned long long of = 0;
+
+			if (sscanf(entry->d_name, "%lld_%llx.log", &when, &of) == 2 && of == program && when >= began &&
+				when > latest && strlen(entry->d_name) < sizeof(found))
+			{
+				latest = when;
+				strcpy(found, entry->d_name);
+			}
+		}
+		closedir(folder);
+	}
+	if (!found[0])
+	{
+		/* (closed from the HOME menu, as far as is known) */
+		unlink(path);
+		return;
+	}
+	host_logf(HOST_LOG_WARN, "the last session: it crashed (%s)", found);
+	if (log_files)
+		crash_report_keep(found);
+	host_session_fault();
 }
 
 /* the folder the guest image is loaded from (the updater replaces it there) */
@@ -1470,6 +1578,16 @@ int main(int argc, char *argv[])
 			}
 		}
 		snprintf(log_path, sizeof(log_path), "%s/halo.log", executable_root);
+		/* (the last session's kept, for a report:
+		port/linux/game/debug_report.c; the card's rename does not replace) */
+		if (log_files)
+		{
+			char previous[PATH_MAX + 32];
+
+			snprintf(previous, sizeof(previous), "%s/halo.old.log", executable_root);
+			unlink(previous);
+			rename(log_path, previous);
+		}
 		/* O_SYNC, and not for tidiness.
 
 		The log is written with write(), which is unbuffered as far as the
@@ -1527,6 +1645,7 @@ int main(int argc, char *argv[])
 	log_marker("marker: main() entered");
 	log_marker("marker: log file opened");
 	host_logf(HOST_LOG_INFO, "Halo for Switch starting (%s)", executable_root);
+	last_session_settle();
 	/* the game image an update installed last time, before anything loads it */
 	host_update_finish();
 	host_memory_log_regions();

@@ -16,7 +16,7 @@ short ae_server_vote_same_again(struct server_rotation const *rotation, long cur
 	struct server_entry const *entry;
 	short at;
 
-	if (current == NONE || current < 0 || current >= rotation->count || count >= NETWORK_MAP_VOTE_MAXIMUM_CHOICES)
+	if (current == NONE || current < 0 || current >= rotation->count || count >= NETWORK_MAP_VOTE_BALLOT_CHOICES)
 		return count;
 	entry = &rotation->entries[current];
 	if (entry->rejected[0])

@@ -87,6 +87,7 @@ extern unsigned char network_vote_pad_open(void);
 /* port/linux/game/menu_functions.c: two or more players on this machine
 (co-op, or split screen in a network game) */
 extern unsigned char pc_menu_split_players(void);
+extern unsigned char ui_widget_map_selection_active(void);
 /* port/linux/game/network_test.c: the game's time in seconds while one runs,
 else -1 */
 extern double network_test_game_seconds(void);
@@ -833,7 +834,17 @@ static void keyboard_gamepad(const struct platform_input_state *input, XINPUT_GA
 	/* the system back key (gesture or button) backs out of menus */
 	pad->bAnalogButtons[XINPUT_GAMEPAD_B] |= analog(k[SDL_SCANCODE_AC_BACK]);
 #endif
-	pad->bAnalogButtons[XINPUT_GAMEPAD_X] |= analog(k[SDL_SCANCODE_DELETE] || k[SDL_SCANCODE_E]);
+	pad->bAnalogButtons[XINPUT_GAMEPAD_X] |= analog(k[SDL_SCANCODE_DELETE]);
+	if ((k[SDL_SCANCODE_Q] || k[SDL_SCANCODE_E] || k[SDL_SCANCODE_Z] || k[SDL_SCANCODE_C]) &&
+		ui_widget_map_selection_active())
+	{
+		pad->bAnalogButtons[XINPUT_GAMEPAD_WHITE] |= analog(k[SDL_SCANCODE_Q]);
+		pad->bAnalogButtons[XINPUT_GAMEPAD_BLACK] |= analog(k[SDL_SCANCODE_E]);
+		pad->bAnalogButtons[XINPUT_GAMEPAD_LEFT_TRIGGER] |= analog(k[SDL_SCANCODE_Z]);
+		pad->bAnalogButtons[XINPUT_GAMEPAD_RIGHT_TRIGGER] |= analog(k[SDL_SCANCODE_C]);
+	}
+	else
+		pad->bAnalogButtons[XINPUT_GAMEPAD_X] |= analog(k[SDL_SCANCODE_E]);
 	pad->bAnalogButtons[XINPUT_GAMEPAD_Y] |= analog(k[SDL_SCANCODE_TAB]);
 	/* (Online Games' Link Profile: browser_screen.c) */
 	pad->bAnalogButtons[XINPUT_GAMEPAD_BLACK] |= analog(k[SDL_SCANCODE_C]);
@@ -923,6 +934,9 @@ static const struct
 static int bindings[NUMBER_OF_HALO_KEYBOARD_ACTIONS][MAXIMUM_BINDINGS];
 static unsigned long bindings_read_at = (unsigned long)-1;
 static unsigned long long keyboard_actions_held; /* AE hook */
+/* (the menus) the text chat's keys held, which the menus do not read
+(halo_keyboard_menu_chat_actions) */
+static unsigned long long keyboard_menu_chat_held; /* AE hook */
 
 /* (the C library's case: SDL's string functions are not the Android
 guest's) */
@@ -1204,6 +1218,16 @@ unsigned long long halo_keyboard_actions(short controller_index) /* AE hook */
 	return controller_index == ae_seats_keyboard_controller() ? keyboard_actions_held : 0; /* AE hook */
 }
 
+unsigned long halo_keyboard_menu_chat_actions(void)
+{
+	return keyboard_menu_chat_held;
+}
+
+int halo_menu_text_typing(void)
+{
+	return text_typing != FALSE;
+}
+
 int halo_push_to_talk_held(void)
 {
 	struct platform_input_state input;
@@ -1456,6 +1480,10 @@ static void test_input_menu_gamepad(XINPUT_GAMEPAD *pad, int port)
 		{ "right", -1, XINPUT_GAMEPAD_DPAD_RIGHT },
 		{ "start", -1, XINPUT_GAMEPAD_START },
 		{ "back", -1, XINPUT_GAMEPAD_BACK },
+		{ "lb", XINPUT_GAMEPAD_WHITE, 0 },
+		{ "rb", XINPUT_GAMEPAD_BLACK, 0 },
+		{ "lt", XINPUT_GAMEPAD_LEFT_TRIGGER, 0 },
+		{ "rt", XINPUT_GAMEPAD_RIGHT_TRIGGER, 0 },
 	};
 	size_t length;
 	const char *token = test_input_menu_token(&length);
@@ -2534,12 +2562,13 @@ static DWORD connected_gamepads(void)
 	DWORD mask = XDEVICE_PORT0_MASK | test_input_menu_ports();
 	int port;
 
-	/* the first pad shares port 0 with the keyboard (port_gamepad) */
+	/* (port zero stays open for the keyboard, but disconnected pads stop receiving XInputGetState) */
 	for (port = 0; port < PORT_COUNT; port++)
-		controller_device_update((short)port, port_gamepad(gamepads, count, port));
-	for (port = 1; port < PORT_COUNT; port++)
 	{
-		if (port_gamepad(gamepads, count, port))
+		SDL_Gamepad *gamepad = port_gamepad(gamepads, count, port);
+
+		controller_device_update((short)port, gamepad);
+		if (gamepad)
 			mask |= 1UL << port;
 	}
 	if (count == 1 && ae_platform_lone_pad_first() && pc_menu_split_players()) mask |= 1UL << 1; /* AE hook */
@@ -2762,6 +2791,10 @@ DWORD WINAPI XInputGetState(HANDLE device, PXINPUT_STATE state)
 		}
 		keyboard_screenshot(console_active && keyboard_screenshot_in_console(&input) ?
 			1UL << HALO_KEYBOARD_SCREENSHOT : held);
+		/* (the text chat's keys in the menus: a network game's lobby and its
+		carnage report, network_chat.c; not while a text field types) */
+		keyboard_menu_chat_held = input.menus && !text_typing ?
+			held & ((1ULL << HALO_KEYBOARD_CHAT) | (1ULL << HALO_KEYBOARD_TEAM_CHAT)) : 0; /* AE hook */
 		if (!console_active && ae_seats_keyboard_plays()) /* AE hook */
 		{
 			if (input.menus)

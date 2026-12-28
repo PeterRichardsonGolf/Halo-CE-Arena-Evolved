@@ -693,8 +693,8 @@ void skulls_advertisement(unsigned char *reserved)
 	the skull they carry) */
 	if (drops_hosted())
 	{
-		reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] =
-			(unsigned char)(reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] | HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG);
+		reserved[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET] =
+			(unsigned char)(reserved[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET] | HALO_PORT_ADVERTISED_SKULL_DROPS_BIT);
 	}
 	set = config_set();
 	if (skull_set_is_empty(&set))
@@ -702,6 +702,20 @@ void skulls_advertisement(unsigned char *reserved)
 	reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] =
 		(unsigned char)(reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] | HALO_PORT_ADVERTISED_SKULLS_FLAG);
 	skull_set_to_bytes(set, reserved + HALO_PORT_ADVERTISED_SKULLS_OFFSET);
+	/* (the set's bytes over the drops' bit: skull 63 is none) */
+	if (drops_hosted())
+	{
+		reserved[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET] =
+			(unsigned char)(reserved[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET] | HALO_PORT_ADVERTISED_SKULL_DROPS_BIT);
+	}
+}
+
+/* whether the advertisement's skulls' bytes say the enemies drop skulls */
+static int skulls_bytes_drops(unsigned char const *bytes)
+{
+	return bytes &&
+		(bytes[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] &
+			HALO_PORT_ADVERTISED_SKULL_DROPS_BIT) != 0;
 }
 
 int skulls_hosted(void)
@@ -742,7 +756,7 @@ int skulls_advertised_need_pack(unsigned char flags, unsigned char const *bytes)
 {
 	struct skull_set set;
 
-	if (flags & HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG)
+	if (skulls_bytes_drops(bytes))
 		return 1;
 	if (!(flags & HALO_PORT_ADVERTISED_SKULLS_FLAG) || !bytes)
 		return 0;
@@ -753,15 +767,19 @@ int skulls_advertised_need_pack(unsigned char flags, unsigned char const *bytes)
 void skulls_set_remote(unsigned char flags, unsigned char const *bytes)
 {
 	remote_on = (flags & HALO_PORT_ADVERTISED_SKULLS_FLAG) && bytes;
-	remote_drops = (flags & HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG) != 0;
+	remote_drops = skulls_bytes_drops(bytes);
 	remote_set = remote_on ? skull_set_from_bytes(bytes) : skull_set_none();
 }
 
 void skulls_remote_get(unsigned char *flags, unsigned char *bytes)
 {
-	*flags = (unsigned char)((remote_on ? HALO_PORT_ADVERTISED_SKULLS_FLAG : 0) |
-		(remote_drops ? HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG : 0));
+	*flags = (unsigned char)(remote_on ? HALO_PORT_ADVERTISED_SKULLS_FLAG : 0);
 	skull_set_to_bytes(remote_set, bytes);
+	if (remote_drops)
+	{
+		bytes[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] |=
+			HALO_PORT_ADVERTISED_SKULL_DROPS_BIT;
+	}
 }
 
 void skulls_shared_tags(long *count, unsigned long *hash)

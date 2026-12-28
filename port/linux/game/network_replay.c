@@ -487,14 +487,20 @@ static void replay_level_setup_build(
 				HALO_PORT_ADVERTISED_RANDOMIZER_SETUP_SIZE);
 			record[2] = reserved[HALO_PORT_ADVERTISED_RANDOMIZER_CRAZY_OFFSET];
 		}
-		record[3] = (byte)(reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] &
-			(HALO_PORT_ADVERTISED_SKULLS_FLAG | HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG));
-		if (record[3] & HALO_PORT_ADVERTISED_SKULLS_FLAG)
-			csmemcpy(record + 16, reserved + HALO_PORT_ADVERTISED_SKULLS_OFFSET, HALO_PORT_ADVERTISED_SKULLS_SIZE);
+		record[3] = (byte)(reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] & HALO_PORT_ADVERTISED_SKULLS_FLAG);
+		csmemcpy(record + 16, reserved + HALO_PORT_ADVERTISED_SKULLS_OFFSET, HALO_PORT_ADVERTISED_SKULLS_SIZE);
 	}
-	/* (the file's own bit for the skulls, whatever the advertisement's is now) */
+	/* (the file's own bits for the skulls and their drops, whatever the
+	advertisement's are now: the drops' bit moved into the skulls' bytes) */
 	if (record[3] & HALO_PORT_ADVERTISED_SKULLS_FLAG)
 		record[3] = (byte)((record[3] & ~HALO_PORT_ADVERTISED_SKULLS_FLAG) | NETWORK_REPLAY_SKULLS_FLAG);
+	if (record[16 + HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] &
+		HALO_PORT_ADVERTISED_SKULL_DROPS_BIT)
+	{
+		record[16 + HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] &=
+			(byte)~HALO_PORT_ADVERTISED_SKULL_DROPS_BIT;
+		record[3] |= NETWORK_REPLAY_SKULL_DROPS_FLAG;
+	}
 	if (tag_multiplayer_game_share(share_hash, &share_size, &share_kind))
 	{
 		record[24] = 1;
@@ -711,6 +717,12 @@ boolean network_replay_level_setup_read(
 			HALO_PORT_ADVERTISED_SKULLS_FLAG);
 	csmemcpy(setup->randomizer_setup, bytes + 4, sizeof(setup->randomizer_setup));
 	csmemcpy(setup->skulls, bytes + 16, sizeof(setup->skulls));
+	if (setup->skulls_flags & NETWORK_REPLAY_SKULL_DROPS_FLAG)
+	{
+		setup->skulls_flags &= (unsigned char)~NETWORK_REPLAY_SKULL_DROPS_FLAG;
+		setup->skulls[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] |=
+			HALO_PORT_ADVERTISED_SKULL_DROPS_BIT;
+	}
 	setup->share_active = bytes[24] != 0;
 	setup->share_kind = bytes[25];
 	csmemcpy(setup->share_hash, bytes + 28, sizeof(setup->share_hash));

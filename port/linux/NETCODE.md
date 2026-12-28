@@ -107,9 +107,12 @@ with ideas from VALORANT's netcode articles, keeping the 30 Hz tick:
   switched it for. The switch must run in the true arm of the player-volume
   test or the expression following its sleep_until, in the same tick. A later
   loading-zone transition clears the hold. A dead
-  player watches a living teammate (`coop_spectate.c`) and comes back
-  beside one once it is safe. With everyone dead, TEAM WIPE in Co-op
-  Options (`network.coop_team_wipe`) defaults to AUTO: private games revert
+  player watches their body for four seconds, as the campaign's dead camera
+  does, then a living teammate (`coop_spectate.c`), and comes back beside
+  one once it is safe: the host respawns no one sooner than about three
+  seconds after a death, so a safe respawn comes straight from the body.
+  With everyone dead, TEAM WIPE in Co-op Options
+  (`network.coop_team_wipe`) defaults to AUTO: private games revert
   the checkpoint; public games respawn at checkpoint positions without
   reverting the world. REVERT CHECKPOINT and RESPAWN ONLY override the
   visibility choice, including public games with passwords. Reverting
@@ -212,8 +215,7 @@ lockstep netcode was removed, set to play it): it tells the player why.
 
 ## GulchCE crossplay boundary
 
-OpenCE network version 42 replaced version 41 for Xbox, Custom Edition and MCC sessions;
-version 44 (below, "Versions") replaces it.
+OpenCE network version 46 covers Xbox, Custom Edition and MCC sessions.
 Advertisements and ordinary join requests carry a version; one this build
 does not play with is rejected before admission ("Versions": version 43
 plays with 44, but not on an MCC map). There is no separate MCC capability
@@ -337,27 +339,45 @@ join a host of a version it does not play with: it shows a message box that
 says which of the two is newer, with both versions ("update the game" or "ask
 the host to update"), and stays in the list of games.
 
-Arena Evolved is of version 45 and plays with 43 to 45 (`HALO_PORT_NETWORK_VERSION_OLDEST` to
-`HALO_PORT_NETWORK_VERSION_MAXIMUM`); its hosts advertise 44 (`HALO_PORT_NETWORK_VERSION_ADVERTISED`), as OpenCE 1.1.0's
-do, so clients of 44 (Arena Evolved rc11 and later, OpenCE 1.0.8) still join them.
+Arena Evolved is of version 46 and plays with 43 to 46 (`HALO_PORT_NETWORK_VERSION_OLDEST` to
+`HALO_PORT_NETWORK_VERSION_MAXIMUM`); its hosts advertise 44 (`HALO_PORT_NETWORK_VERSION_ADVERTISED`) with the
+capabilities and preview flags, as OpenCE 1.1.0's do, so clients of 44 (Arena Evolved rc11 and later, OpenCE 1.0.8)
+still join them, and a client of 46 asks for 46's lobby features by the join request's bits. Arena Evolved's own
+distributed message kinds are 200 to 220; a machine that joined at a version before 46 (Arena Evolved before
+1.0.0-rc14) numbers them 108 to 128, and is spoken to in its numbers (`port/linux/game/ae_net_kinds.c`).
 
-Hosts default to version 45. They set bit 3 of the advertisement flags
-even when advertising 43 or 44 for older browsers. Only to such a host
-does a client send 45 with optional feature bits in the join version word
-(bit 14 for UTF-8 chat, bit 15 for enemy vehicle entry). A plain version
-offers neither. A host checks the version before recording the features
-for that connection. Older hosts still receive their advertised version.
-The message sizes and the MCC minimum of 44 stay the same.
+Version 46 hosts advertise 44 by default in system link and signed
+internet listings. This lets a 44 client find the game and join with a
+plain 44. After opening an internet tunnel the client reads the same
+game advertisement as on system link. Two bits of its flags distinguish
+hosts that can list the same version. They are separate from the signed
+listing's flags.
+
+Version 46 hosts report the map format in a previously reserved byte of
+the signed listing's stamp, regardless of the advertised version. Older
+clients skip that byte. It has no effect on joining or loading the map.
+
+| Host advertisement | Version 46 client's join word |
+| --- | --- |
+| Bit 3 clear | Advertised version with no feature bits |
+| Bit 3 (capabilities) alone, listing 43 to 45 | 45 with bit 14 for UTF-8 chat and bit 15 for enemy vehicle entry |
+| Bit 3 and either bit 4 (preview) or an explicit 46 | 46 with the same features and bit 13 for lobby status |
+
+A 45 client ignores bit 4 and still joins with its 45 features. The host
+checks the version before recording each connection's features. A plain
+join offers none. The pre-join preview is separate. A 46 client asks for
+the roster of an in-progress game only when the host advertises both
+bits. Otherwise the client uses the older preview.
 
 Enemy vehicle entry requires bit 15. While enabled, the host advertises
-45 and refuses machines without the bit. Each round starts by applying
+at least 45 and refuses machines without the bit. Each round starts by applying
 the dedicated server override and removing incompatible machines before
 sending settings. Late joiners are checked against those same settings.
 Disabling the rule restores the configured advertisement for the next game.
 
-A version raised for a change that the version before it still plays with
-(the wire format recorded in `network_format.txt` the same, and nothing
-either side does that the other's game needs to know) keeps
+A version raised for a change compatible with the previous version
+(the messages exchanged with it stay the same and neither side changes
+anything the other's game needs to know) keeps
 `HALO_PORT_NETWORK_VERSION_OLDEST`; a change it cannot play with raises
 `HALO_PORT_NETWORK_VERSION_OLDEST` to the new version. A host advertises
 `HALO_PORT_NETWORK_VERSION_ADVERTISED`, or `network.advertise_version` when
@@ -517,7 +537,9 @@ spree, multikills and headshot kills as 16 bits, the player killed most and the 
 none) with their counts, up to six weapons as the killing damage's tag (32 bits) and kills (16 bits), up to 32 medals as id and
 count, the eight players traded most kills with (version 2), then version 3's 26 bytes: the damage dealt and taken (32 bits
 each, a full shield and body being 100 points), the melee, power weapon, grenade, assassination, splatter and stick kills,
-kills as the flag carrier and the seconds carrying it (16 bits each), bomb plants and defuses (8 bits each)). The block is of
+kills as the flag carrier and the seconds carrying it (16 bits each), bomb plants and defuses (8 bits each)). A medal numbered
+`AE_PGCR_WIRE_FIRST_MEDALS` (118) or higher is not in the medals' list, as the builds that do not know it refuse a summary with
+one: it goes after those 26 bytes (a count, then id and count each), which they do not read. The block is of
 one size (175 bytes with the header). The host sends each player's summary twice: first as a version 2 form in the block of the
 builds before version 3 (121 bytes of data, three weapons, none of the rc2 counts), then as version 3. A build that knows version
 3 keeps the second in place of the first (a version 2 block never replaces a version 3 one); an older build takes the first by its
@@ -852,6 +874,48 @@ The host sets bit 3 in its chat settings when it accepts UTF-8. Until
 then a client sends ASCII. A host sends UTF-8 only to machines that
 offered it on joining. Others receive ASCII for the same channels.
 
+Version 46 adds two messages on reliable streams during pregame. Once
+a second the host sends `_distributed_message_lobby_status` (111) to
+machines that asked for it. It carries the host's clock sample, round
+trips in milliseconds indexed by machine (including NONE for unknown),
+and the co-op extra enemies setting for display. The client echoes the
+sample in `_distributed_message_lobby_reply` (112). The host accepts
+one reply to the current sample on the joined machine's connection.
+Clients discard stale readings after three seconds. Earlier versions
+can still play, without this exchange.
+
+Before joining a game in progress, a 46 client can ask the selected
+host for a page of up to eight players. Both the request
+(`_message_client_preview`, 126) and response (`_message_server_preview`,
+127) are 254-byte datagrams including their headers. The request carries
+the host's advertised nonce, a random challenge and the page's first row.
+The client checks the source, nonce, challenge and requested page before
+using the reply. Looking at a page takes no player slot.
+
+The host lists Red before Blue. The client pages each column separately,
+so the visible Blue players can span two replies. The client asks for
+missing pages first, then refreshes the oldest visible page. A change
+of host, total player count or Red count invalidates the cached rows.
+
+The server offers up to six choices. Every ballot starts with the
+original eight-slot status, including the short scenario names. For a
+ballot with Custom Edition or MCC maps, the host appends six 128-byte
+level names only for machines that requested version 46 lobby data.
+The paths let the menu find the right local thumbnail when maps share
+a scenario name. Older clients still receive only the original status.
+
+A version 46 client can vote on all seven or eight choices from an older
+server. It sends back the original choice index. These ballots carry
+only short scenario names.
+
+Shield Look uses an optional reliable host policy (distributed message 113).
+The host sends it on ready and on change. Its value is 0 for Classic only
+or 1 to allow each player's choice. A client starts with 0 and keeps it
+with a host that sends no policy. Earlier builds discard the unknown
+message. Message 91 still controls glow and overshield independently.
+Co-op uses each player's settings. No arc, shader or simulation state
+crosses the connection.
+
 `port/linux/network_format.txt` records the wire format of the current
 version (`tools/network_format.py`): `test_linux_port.py` fails when the
 sources' messages, kinds, bits, structs sent whole or the sizes of their
@@ -865,6 +929,93 @@ kinds (votes to kick, voice, map sharing) are expected there, as is our
 `server_pregame_keep_alive` field list (the same bytes on the wire); match
 anything else before taking the number. The tool is OpenCE's (addisonbair,
 MrBruh), CC0.
+### Modded games
+
+A randomized campaign (`port/linux/game/randomizer.c`), a campaign game
+with skulls, or one whose enemies drop the host's locked skulls to be found
+(`port/linux/game/skulls.c`), and a multiplayer game playing the host's
+Tag Injector weapons or a co-op game its campaign profile
+(`port/linux/game/tag_multiplayer.c`) is a modded game: only a build with the mod can play it. The network version stays the one builds without the
+mod have, so that plain games are played with them as before; a modded game
+is told apart by a signature of its own instead (`halo_port_limits.h`):
+
+- Its advertisement puts `0xFF00` plus the mod's own version
+  (`HALO_PORT_MOD_NETWORK_VERSION`, raised with any change to what modded
+  games' machines send each other) in the version's place, and the host's
+  network version in the reserved bytes' last two. A build without the mod
+  finds no version of its own there, and tells its player the host is on a
+  newer one; a build with it joins when the network version and the mod
+  version are its own, and the packs the game copies tags from are written:
+  `tag_pack/watanoge_randomizer.pack` for a randomized game, `tag_pack/watanoge_skulls.pack` for one
+  with Outbreak (its Flood) or Scarab (its projectiles), or whose enemies
+  drop skulls (the skull they carry, Wizard's oddball). A pack missing is
+  asked for, written at the main menu, and the player joins again then.
+- Its server browser listing is of format 2, which builds without the mod
+  do not read, so they do not see it. Its stamp is OpenCE's (the game's
+  kind, the bot count's marker and count, the map's format) with the mod
+  version in the fifth byte, the first OpenCE leaves reserved (hosts of mod
+  version 113 and before put it in the second byte and the map's source in
+  the third, where OpenCE now puts the bot count; their listings read as
+  another mod version's), and a build with the mod shows only those of its
+  own (counting a newer one as a newer version's game).
+- A client with the mod says its mod version before its join and in the
+  lobby (`_message_client_randomizer_capability`, which a host without the
+  mod ignores); the host of a modded game drops, as its level is about to
+  load, a machine that did not say its own (one that joined while the game
+  was plain), with `_rejection_code_randomizer`.
+
+- Skulls dropped: every machine copies in the skull the enemies carry (the
+  advertisement's drops flag), so it is at the same tag on each, and the
+  host's dropped skull is one of its objects. The host decides the drops
+  and the pickups, and sends its state of them whole
+  (`_distributed_message_skulls_state`, 160, reliably): the skulls taken,
+  on for the level, unlocked and lost, how many are left, its INSTANT
+  UNLOCK and LOSE ON DEATH, and each skull lying about (its object and the
+  enemy that dropped it). It sends it when it changes, every three seconds,
+  and to a client when it is ready. A client takes the first since its
+  level loaded as it is, and plays what changes after: a skull dropped
+  (cheer, confetti), taken (the HUD's messages; kept with INSTANT UNLOCK),
+  lost, and unlocked when the level is won (kept). A skull a player has
+  already is only said.
+- Outbreak and Scarab: every machine copies in their tags by the host's
+  advertisement alone (the skulls on, and with drops any skull), so they
+  are at the same indices on each. The host lets Outbreak's spores loose
+  and raises its Flood: they are its objects and actors, which its clients
+  have and move as for any other, and it sends each burst
+  (`_distributed_message_skulls_outbreak_burst`, 161, unreliably), which
+  every client plays. Scarab's rocket or fuel rod is fired in a weapon's
+  shot's place on every machine, and the host takes a client's hits with
+  it as that weapon's, at its rate of fire (`network_damage.c`).
+- Tag Injector weapons (mod version 4; `docs/tag_injector.md`, "In
+  multiplayer"): a game on one of the game's own multiplayer maps whose
+  host plays a multiplayer profile advertises it
+  (`HALO_PORT_ADVERTISED_TAG_SHARE_FLAG`, 0x40 of the flags). The host
+  tells each client the hash and size of its share, the profile's weapons
+  in one archive (`_distributed_message_tag_share`, 163, reliably over the
+  connection, in the lobby too, when it changes and every ten seconds; a
+  share of none when the game plays none), and a client without it
+  downloads it as map sharing downloads a map (below: the file kind
+  `_map_share_file_tags`). Every machine adds the share's tags to the level
+  before its own menus' and mods', so they are at the same indices on each;
+  the host checks each client's table as for co-op
+  (`_distributed_message_mod_tags`). The host swaps the map's weapons and
+  gives the loadouts: they are its objects, which its clients have.
+- Tag Injector campaign profiles in co-op (mod version 5; `docs/tag_injector.md`,
+  "In co-op"): a co-op game on one of the campaign's ten levels whose host
+  plays a campaign profile advertises the same flag (and not the
+  randomizer's: the profile plays in its place) and shares the profile's
+  tags the same way, all of them (its AI, weapons and equipment) with the
+  campaign profile. Every machine adds them to each level of the game; the
+  host alone swaps the level's weapons and actors, which are its objects.
+  With the randomizer on, the host may share a profile for its pools
+  instead: the share message's kind byte says so (0 a game's profile, 1 the
+  randomizer's), the game is advertised as randomized too, and the
+  randomizer's setup bytes carry its TAG INJECTOR pools and custom-type
+  bits, so a client with the share copies the host's tags.
+
+Turned off (no swaps, no skulls, no drops, no Tag Injector weapons), the
+game is a plain one again: its
+advertisement and listing are those of every build, and any build joins.
 
 A client plays by its host's rules: in another's game (searching for it,
 in its lobby, or playing it) the developer console, the telnet console
@@ -1047,6 +1198,30 @@ a word as well (`me`, `to`, `is`) counts only with a path, a port or another
 domain after it (`chat_link_domain`).
 Builds without the chat drop the three kinds as unknown, so the network
 version is unchanged.
+
+Between rounds the chat goes on (`chat_in_lobby`, `chat_at_carnage_report`).
+The carnage report is still the round's: its players and the kinds above
+serve it, and its lines are drawn over the report (`network_chat_draw_screen`,
+from `render.c`) instead of the HUD. The lobby has no round's players, no
+epochs and no game time: the general path drops every distributed message
+there, so its chat has three kinds of its own, dispatched before that check
+as the map vote's are: `_distributed_message_lobby_chat_up` (108),
+`_down` (109) and `_config` (110), each one entry, sent reliably over the
+sender's connection with a header of no tick or checkpoint (as
+`network_map_vote.c` sends). A line names its sender by their place in the
+network game's list (`struct network_game`'s `players`, the lobby's list),
+which the host checks is one of the sending machine's players, and the host
+sends it on by the same rules as a round's, with the list's teams (a
+vehicle's line reaches the sender's machine alone). The checks of a round's
+line apply (stream, rate, text, OP, mute, settings, word filter); a
+dedicated server's `!switch` gets a notice instead (teams change in a
+round). The host sends its settings to every client in the lobby every 3
+seconds and to a machine as it comes; until they arrive a client refuses
+its own line with "Waiting for host chat settings", so a client never sends
+a line up to a host without the lobby's chat. Builds without the three kinds
+drop them as unknown (they come after every other kind, above
+`NUMBER_OF_DISTRIBUTED_MESSAGES` of those builds): their players neither see
+nor send lines in the lobby, so the network version is unchanged.
 
 Voice chat (`network_voice.c`, the sound in `port/linux/src/voice_audio.c`)
 travels as distributed messages too, but in the lobby as well as in a game:
@@ -2193,7 +2368,9 @@ each says a line with a link (a client's sent past its own check, for the
 host to refuse), the host turns the text chat off (and on again) as each
 says one more, the host mutes the last player for everyone (as its
 scoreboard does) around a line each, and the last player's machine mutes
-the host's for itself (as a client's scoreboard does) before another,
+the host's for itself (as a client's scoreboard does) before another; then
+each says a line at the carnage report and another two seconds into the
+lobby after it, all of
 which every machine's `debug.txt` records as
 it shows them (the notices as `chat notice:`), and `debug.network_test_score`
 shortens the game, to test the next (`host:<map>:<variant>,<variant>...`

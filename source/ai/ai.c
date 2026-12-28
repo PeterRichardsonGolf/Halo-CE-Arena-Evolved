@@ -202,6 +202,17 @@ symbols in this file:
 #define COLLISIONS_EXTERNAL_COLLISION_TEST_LINE
 #include "cseries.h"
 #include "opence_features.h"
+
+#include "opence_features.h" /* port: OPENCE_ENABLE_FORGE */
+/* port: a Forge AI spawn set PASSIVE takes no one for an enemy till it is
+attacked; INOFFENSIVE, never (port/forge/src/forge_ai.c) */
+#if OPENCE_ENABLE_FORGE
+extern boolean forge_ai_actor_holds_fire(long actor_index);
+extern boolean forge_ai_actor_attacked(long actor_index);
+#else
+#define forge_ai_actor_holds_fire(actor_index) FALSE
+#define forge_ai_actor_attacked(actor_index) FALSE
+#endif
 #include "cseries/errors.h"
 #include "cseries/profile.h"
 
@@ -1199,7 +1210,8 @@ void ai_update_team_status(
 			prop->team_index = unit->object.owner_team_index;
 			prop->enemy = game_team_is_enemy(
 				actor->meta.team_index,
-				prop->team_index);
+				prop->team_index) &&
+				!forge_ai_actor_holds_fire(actor_iterator.index); /* port */
 			prop->ally = game_team_is_ally(
 				actor->meta.team_index,
 				prop->team_index);

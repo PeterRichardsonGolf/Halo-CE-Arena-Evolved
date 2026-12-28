@@ -18,6 +18,7 @@ static struct ae_bots_situation situation(int mode)
 	s.enemy_flag = s.own_flag_away = s.own_stand = s.ally_carrier = -1.0f;
 	s.ball = s.enemy_carrier = s.hill = s.race_flag = -1.0f;
 	s.bomb = s.enemy_goal = s.own_goal = s.bomb_planted_own = s.bomb_planted_enemy = -1.0f;
+	s.skull = -1.0f;
 	return s;
 }
 
@@ -52,6 +53,9 @@ static void test_range(void)
 			s.enemy_flag = s.own_flag_away = s.own_stand = s.ally_carrier = 0.0f;
 			s.ball = s.enemy_carrier = s.hill = s.race_flag = 0.0f;
 			s.bomb = s.enemy_goal = s.own_goal = s.bomb_planted_own = 0.0f;
+			s.skull = 0.0f;
+			s.skull_value = 999;
+			s.delivering = (flags >> 1) & 1;
 			ae_bots_objective_utilities(&s, utility);
 			for (index = 0; index < AE_BOTS_BEHAVIOURS; index++)
 				CHECK(utility[index] >= 0.0f && utility[index] <= 1.0f);
@@ -184,6 +188,65 @@ static void test_juggernaut(void)
 	s.fighting = 1;
 	s.enemy_distance = 1.0f;
 	CHECK(best(&s) == AE_BOTS_FIGHT);
+}
+
+/* Headhunter: Slayer until a skull is near; carries its fill to a hill; nothing holds a hill */
+static void test_headhunter(void)
+{
+	struct ae_bots_situation s = situation(AE_BOTS_MODE_HEADHUNTER);
+	int bot;
+
+	s.hill = 40.0f;
+	CHECK(best(&s) == AE_BOTS_FIGHT);
+	s.in_hill = 1;
+	s.hill = 0.0f;
+	CHECK(best(&s) == AE_BOTS_FIGHT);
+	s.in_hill = 0;
+	s.hill = 40.0f;
+	s.skull = 25.0f;
+	s.skull_value = 1;
+	CHECK(best(&s) == AE_BOTS_SKULL_TAKE);
+	s.skull = 31.0f;
+	CHECK(best(&s) == AE_BOTS_FIGHT);
+	/* in a fight only one close by, and not over an enemy at arm's length */
+	s.fighting = 1;
+	s.enemy_distance = 15.0f;
+	s.skull = 25.0f;
+	CHECK(best(&s) == AE_BOTS_FIGHT);
+	s.skull = 4.0f;
+	CHECK(best(&s) == AE_BOTS_SKULL_TAKE);
+	s.enemy_distance = 0.0f;
+	s.skull = 9.0f;
+	CHECK(best(&s) == AE_BOTS_FIGHT);
+	/* on its way to a hill it goes on through a fight, but for a skull beside it */
+	s.delivering = 1;
+	CHECK(best(&s) == AE_BOTS_SKULL_DELIVER);
+	s.skull = 4.0f;
+	CHECK(best(&s) == AE_BOTS_SKULL_DELIVER);
+	s.skull = 1.5f;
+	CHECK(best(&s) == AE_BOTS_SKULL_TAKE);
+	CHECK(ae_bots_objective_runs_while_fighting(AE_BOTS_SKULL_DELIVER, 0));
+	for (bot = 0; bot < 16; bot++)
+		CHECK(ae_bots_headhunter_fill(bot) >= 2 && ae_bots_headhunter_fill(bot) <= 4);
+	/* when it delivers: its fill, enough to win, a hill near, badly hurt; then until it carries none */
+	CHECK(!ae_bots_headhunter_delivers(0, 1, 3, 20, 40.0f, 1.0f));
+	CHECK(ae_bots_headhunter_delivers(0, 3, 3, 20, 40.0f, 1.0f));
+	CHECK(ae_bots_headhunter_delivers(0, 1, 3, 1, 40.0f, 1.0f));
+	CHECK(!ae_bots_headhunter_delivers(0, 1, 3, -1, 40.0f, 1.0f));
+	CHECK(ae_bots_headhunter_delivers(0, 1, 3, 20, 5.0f, 1.0f));
+	CHECK(ae_bots_headhunter_delivers(0, 1, 3, 20, 40.0f, 0.2f));
+	/* (a hill a little farther with more to lose) */
+	CHECK(!ae_bots_headhunter_delivers(0, 1, 4, 20, 20.0f, 1.0f) && ae_bots_headhunter_delivers(0, 2, 4, 20, 20.0f, 1.0f));
+	CHECK(ae_bots_headhunter_delivers(1, 1, 3, 20, 40.0f, 1.0f));
+	CHECK(!ae_bots_headhunter_delivers(1, 0, 3, 20, 5.0f, 1.0f));
+	CHECK(!ae_bots_headhunter_delivers(1, 5, 3, 20, -1.0f, 1.0f));
+	/* the nearer and the more it is worth, the sooner; who carries more is fought sooner, most near a hill */
+	CHECK(ae_bots_headhunter_skull_score(6.0f, 1) > ae_bots_headhunter_skull_score(8.0f, 4));
+	CHECK(ae_bots_headhunter_bounty(0, 1.0f) == 0.0f);
+	CHECK(ae_bots_headhunter_bounty(9, 40.0f) > ae_bots_headhunter_bounty(1, 40.0f));
+	CHECK(ae_bots_headhunter_bounty(1, 5.0f) > ae_bots_headhunter_bounty(1, 40.0f));
+	CHECK(!strcmp(ae_bots_behaviour_name(AE_BOTS_SKULL_DELIVER), "deliver"));
+	CHECK(!strcmp(ae_bots_mode_name(AE_BOTS_MODE_HEADHUNTER), "headhunter"));
 }
 
 static void test_king_race(void)
@@ -601,6 +664,7 @@ int main(void)
 	test_oddball();
 	test_juggernaut();
 	test_king_race();
+	test_headhunter();
 	test_bomb();
 	test_bomb_snd();
 	test_hysteresis();

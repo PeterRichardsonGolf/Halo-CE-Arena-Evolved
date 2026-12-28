@@ -209,7 +209,7 @@ struct network_game_globals
 	boolean accept_remote_connections;
 	boolean quickstart_local;
 	boolean client_started;
-	byte __padding0b;
+	boolean abort_menu_requested; /* port: the menu was requested before input */
 	unsigned long last_client_update_time;
 };
 #ifndef HALO_64BIT
@@ -274,6 +274,7 @@ struct player_action_collection_definition player_action_collection_definition =
 
 /* ---------- public code */
 
+void ae_net_kinds_message_out(void *message, unsigned short size, int legacy); int ae_net_kinds_legacy(long machine_index); /* AE hook */
 /* the distributed netcode's per-tick state (port/linux/game/network_distributed.c),
 unreliably to the host, as the game update is */
 boolean network_distributed_client_send(
@@ -286,6 +287,7 @@ boolean network_distributed_client_send(
 		return FALSE;
 	/* (the write swaps the header in place) */
 	csmemcpy(buffer, message, size);
+	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(NONE)); /* AE hook */
 	/* (port: to a host without the epoch, in its layout: network_legacy.c) */
 	size = network_legacy_outgoing(buffer, size);
 	if (!size)
@@ -307,6 +309,7 @@ boolean network_distributed_client_send_reliably(
 		return FALSE;
 	/* (the write swaps the header in place) */
 	csmemcpy(buffer, message, size);
+	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(NONE)); /* AE hook */
 	size = network_legacy_outgoing(buffer, size); /* port: network_legacy.c */
 	if (!size)
 		return TRUE;
@@ -514,6 +517,7 @@ void dispose_global_network_game_client(
 	}
 
 	bss_004566dc.client_started = FALSE;
+	bss_004566dc.abort_menu_requested = FALSE; /* port: the pending abort went away with the client */
 
 	return;
 }
@@ -551,7 +555,10 @@ boolean network_game_client_start_frame(
 			bss_004566dc.quickstart_local = FALSE;
 		}
 
-		main_goto_main_menu();
+		/* port: reloading the shell closes the import error just shown */
+		if (!bss_004566dc.abort_menu_requested)
+			main_goto_main_menu();
+		bss_004566dc.abort_menu_requested = FALSE;
 		result = TRUE;
 	}
 	else if (!global_network_game_client)
@@ -786,6 +793,16 @@ void network_game_abort(
 	bss_004566dc.client_started = TRUE;
 
 	return;
+}
+
+/* port: input needs the menu before the next network frame. The receive
+callback still owns the connection, so its disposal must wait. */
+void network_game_abort_to_main_menu(
+	void)
+{
+	network_game_abort();
+	main_goto_main_menu();
+	bss_004566dc.abort_menu_requested = TRUE;
 }
 
 void network_game_client_all_local_players_have_quit(

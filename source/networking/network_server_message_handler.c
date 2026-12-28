@@ -263,6 +263,7 @@ symbols in this file:
 #include "networking/network_connection.h"
 #include "networking/network_game_globals.h"
 #include "networking/network_game_manager.h"
+#include "network_preview.h" /* port: port/linux/game/network_preview.c */
 #include "mcc_identity.h" /* port: attach MCC content identity to host settings */
 #include "networking/network_game_protocol.h"
 #include "networking/network_messages.h"
@@ -309,6 +310,7 @@ boolean mcc_level_name(char const *name);
 #include "mcc_ui_teams.h" /* port: port/linux/game/mcc_ui_teams.c */
 #include "network_extensions.h" /* port: port/linux/game/network_extensions.c */
 #include "network_delta.h" /* port: port/linux/game/network_delta.c */
+#include "network_lobby.h" /* port: port/linux/game/network_lobby.c */
 boolean network_map_vote_handles_message(word const *message, word size);
 int ae_map_check_handles_message(word const *message, word size); /* AE hook */
 int ae_server_lobby_team_refused(struct network_game const *game, long player_list_index, short wanted_team); /* AE hook */
@@ -1036,6 +1038,7 @@ static struct network_game_server_client_machine *network_game_server_client_mac
 	return game_machine_index == machine_index ? machine : NULL;
 }
 
+void ae_net_kinds_message_out(void *message, unsigned short size, int legacy); int ae_net_kinds_legacy(long machine_index); /* AE hook */
 /* the distributed netcode's per-tick state (port/linux/game/network_distributed.c),
 unreliably (a lost one is overtaken by the next) to one machine in the game */
 boolean network_distributed_server_send_to_machine(
@@ -1069,6 +1072,7 @@ boolean network_distributed_server_send_to_machine(
 		address = network_distributed_return_addresses[machine_index].address;
 	}
 	csmemcpy(buffer, message, size);
+	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(machine_index)); /* AE hook */
 	return network_game_server_write(network_game_server_get_connection(server), buffer, size, &address, 0);
 }
 
@@ -1129,6 +1133,7 @@ boolean network_distributed_server_send_to_machine_reliably(
 	if (!connection || !network_connection_active(connection))
 		return FALSE;
 	csmemcpy(buffer, message, size);
+	ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(machine_index)); /* AE hook */
 	return network_game_server_write(connection, buffer, size, NULL, 1);
 }
 
@@ -1162,6 +1167,7 @@ boolean network_distributed_server_send_to_all_reliably(
 			if (connection && network_connection_active(connection) && size <= sizeof(buffer))
 			{
 				csmemcpy(buffer, message, size);
+				ae_net_kinds_message_out(buffer, size, ae_net_kinds_legacy(machine_index)); /* AE hook */
 				result &= network_game_server_write(connection, buffer, size, NULL, 1);
 			}
 		}
@@ -1399,6 +1405,43 @@ boolean network_game_server_send_game_data_pregame(
 	network_game_settings_update_pending = TRUE;
 
 	return network_game_server_flush_game_data_pregame(server);
+}
+
+/* port: before a round accept chat and lobby replies from a joined
+machine's reliable stream. At the carnage report accept only chat. */
+static void network_game_server_handle_distributed_stream(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine,
+	word const *message,
+	word size)
+{
+	long machine_index;
+	word state;
+
+	if (!network_game_server_client_machine_is_joined_to_game(server, machine))
+		return;
+	state = network_game_server_get_state(server, NULL);
+	if (network_lobby_handles_message(message, size))
+	{
+		/* port: drop a reply arriving after the lobby closes */
+		if (state != _network_game_server_state_pregame)
+			return;
+	}
+	else if (state == _network_game_server_state_pregame)
+	{
+		if (!network_chat_is_client_line(message, size, TRUE))
+			return;
+	}
+	else
+	{
+		if (!network_game_server_client_machine_is_loaded(server, machine))
+			return;
+		if (state != _network_game_server_state_ingame &&
+			(state != _network_game_server_state_postgame || !network_chat_is_client_line(message, size, FALSE)))
+			return;
+	}
+	if (network_game_server_get_client_machine(server, machine, &machine_index))
+		network_distributed_handle_stream_message(machine_index, message, size);
 }
 
 boolean network_game_server_handle_client_message(
@@ -1746,18 +1789,8 @@ boolean network_game_server_handle_client_message(
 				}
 				/* (port: AE: a dedicated server's map check, in the lobby too, from its stream alone: ae_map_check.c) */
 				if (ae_map_check_handles_message(message, message_buffer_size)) { long machine_index; if (network_game_server_client_machine_is_joined_to_game(server, machine) && network_game_server_get_client_machine(server, machine, &machine_index)) { network_game_server_client_machine_heard(server, machine); ae_map_check_handle_message(machine_index, message, message_buffer_size, 1); } break; } /* AE hook */
-				/* (in game, from a machine that has loaded it, as a datagram
-				is: else dropped) */
-				if (network_game_server_client_machine_is_joined_to_game(server, machine) &&
-					network_game_server_get_state(server, NULL) == _network_game_server_state_ingame &&
-					network_game_server_client_machine_is_loaded(server, machine))
-				{
-					long machine_index;
-
-					network_game_server_get_client_machine(server, machine, &machine_index);
-					/* (port: from its stream, which only it can send on) */
-					network_distributed_handle_stream_message(machine_index, message, message_buffer_size);
-				}
+				/* port: the round's messages and chat between rounds */
+				network_game_server_handle_distributed_stream(server, machine, message, message_buffer_size);
 				break;
 
 			case _message_type_error:
@@ -1862,6 +1895,13 @@ boolean network_game_server_handle_datagram(
 								network_event("failed to decode a message_client_broadcast_game_search packet");
 							}
 						}
+						break;
+
+					/* port: the menu's read-only, pre-join roster */
+					case _message_client_preview:
+						if (network_game_should_accept_remote_connections() && network_game_server_playing(server) &&
+							network_game_server_accepts_late_joins(server))
+							network_preview_respond(server, source_address, message, GET_MESSAGE_SIZE(*message));
 						break;
 
 					case _message_client_ping:
@@ -2152,8 +2192,10 @@ static boolean network_game_server_handle_message_client_broadcast_game_search(
 				advertisement.reserved[HALO_PORT_ADVERTISED_VERSION_OFFSET + 1] = (byte)(version >> 8);
 				advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] =
 					HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG;
-				if (version >= HALO_PORT_CAPABILITIES_OLDEST_VERSION && version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
-					advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] |= HALO_PORT_ADVERTISED_CAPABILITIES_FLAG; /* AE hook */
+				/* (AE: the capabilities and preview flags as OpenCE 1.1.0's hosts set them, whichever version is advertised;
+				a Forge session's version is its own) */
+				if (version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
+					advertisement.reserved[HALO_PORT_ADVERTISED_FLAGS_OFFSET] |= HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG; /* AE hook */
 			}
 #ifdef HALO_GAME_BROWSER
 			/* (and Delta Peer's flag, while this host speaks it, with the

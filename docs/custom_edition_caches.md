@@ -122,9 +122,15 @@ versions of this port do (`levels\test\<name>\<name>`) and the file is in
 error's text is wrapped to its dialog, in the menus' smaller font when it
 would not fit; `debug.txt` has the details.
 
-A Custom Edition campaign map has no next level: winning it ends the game
-as the campaign's last level does (alone) or plays it again (network
-co-op), and it is not the campaign's saved game. A campaign whose scripts
+If the loader cannot prepare a Custom Edition map or its first BSP, the
+game returns to the menu. The dialog names the map and gives the first
+reason. Check `debug.txt` for the failing tag, offset or conversion. A
+network game queues the return until the current message has finished.
+A dedicated server logs the refusal and skips that rotation entry.
+
+Winning a standalone Custom Edition campaign map returns to the menu
+without starting the Xbox credits (alone) or plays it again (network
+co-op). It is not the campaign's saved game. A campaign whose scripts
 name the next level with `map_name` (`(map_name "c20")`) moves on to it:
 the level ends as a won one does, and the next is that Custom Edition
 campaign map (`custom_maps\c20`), alone or for every machine of a network
@@ -296,13 +302,16 @@ Loading, step by step (`custom_edition_cache_load`):
    lightmap vertices (20 bytes) within the BSP and of the size their counts
    give, at most 64000 of each (the game's limit, to which the validator
    cuts a material's counts), lightmap vertices exactly when the lightmap
-   has a bitmap, and every normal, binormal, tangent and incident radiosity
-   within ±1.005 (the game's vertex compressor asserts on anything further
-   out).
+   has a bitmap, and normal and incident radiosity components within
+   ±1.005. Tangents and binormals outside that range require a checked
+   triangle list for reconstruction before compression.
 5. The header checksum is computed as OpenSauce computes it, before anything
    changes the tag data; a mismatch is reported, not refused.
 6. The tags held by resource maps are read into the tag cache after the tag
-   data, below the lowest structure BSP, and their pointers relocated. A
+   data, below the lowest structure BSP, and their pointers relocated.
+   Exact resource keys take precedence. Only a unique match may differ
+   in ASCII case or slash direction. Indexed references must still name
+   the given slot. A
    sound's header in the map lacks its sample rate, encoding, compression
    and longest permutation length; they are taken from the header's copy in
    `sounds.map` ([Evidence](#observed-not-stated-by-the-sources-established-on-the-sample-maps)).
@@ -333,6 +342,18 @@ changed:
   tag handles of whatever map they were built with.
 - **Sounds this build cannot decode** (Custom Edition's Ogg Vorbis) are made
   unplayable, by emptying their pitch ranges, which the game skips.
+- **Effects' flags.** Halo PC's editing kit added *required for gameplay
+  (cannot optimize out)* as an effect's second flag, so its *must be
+  deterministic*, which its tools set on an effect that makes objects,
+  lights or damage, is the third, where this build's is the second. The
+  third becomes this build's second; the second stays as this build has
+  always read it (*must be deterministic*); *deleted when attachment
+  deactivates*, the first of both, is kept, and later flags are cleared. Read as they stood, such
+  effects were made only where the machine's own players could see them
+  (`effect_update`), and a dedicated server, which has none, deleted them
+  before they made anything: Bigass's tripmines, which an effect makes as
+  a weapon, never came to be on the server, and its clients deleted their
+  own as the netcode does an object the host has not told them of.
 - **Animation overlays naming animations that do not exist** are made to
   name none, which the game skips. Maps built with the editing kit can have
   them; Custom Edition reads past the graph's animations there, and this
@@ -407,7 +428,10 @@ changed:
   parts are repacked in place), its vertices are compressed from the map's
   model data by the game's own `rasterizer_geometry_compress_vertices`, its
   node indices made the model's when its model's parts have local nodes, and
-  its strip copied unchanged; the game's own `rasterizer_vertex_buffer_new`
+  its strip copied unchanged unless a separate final strip names only
+  missing vertices. As for MCC, a repeated pair on each side of the join
+  and consecutive missing indices starting at the vertex count must
+  identify that tail. The game's own `rasterizer_vertex_buffer_new`
   and `rasterizer_triangle_buffer_new` make its buffers, and the tags become
   `mode` tags. Before any of that, every index a part holds is checked
   against what it names (shaders, nodes, parts, vertices). This build's
@@ -415,6 +439,14 @@ changed:
   part's own nodes at a time: a model of more whose parts have no local
   nodes is given them, each part the nodes its vertices name, and is refused
   only when a part's vertices name more than a part holds.
+- **Tangent frames.** For a model strip or BSP material with unusable
+  tangent or binormal components, the loader derives replacement frames
+  from positions, texture coordinates and normals on a working copy.
+  A collapsed texture mapping uses a perpendicular to the normal.
+  Good frames stay intact. Unusable source geometry fails the load.
+- **Reflections.** A model or environment shader with no cube in its
+  reflection bitmap uses the rasterizer's default cube. A mixed set
+  keeps its original permutations.
 - **Structure BSPs.** When the game loads a BSP, every material's vertices
   are compressed the same way (environment and lightmap vertices), and the
   material gets buffers and the compressed vertices the game reads for
@@ -604,6 +636,24 @@ from an Xbox map:
   combat form of `Descent-Quarantine`). A structure BSP's is the level's,
   and is still refused.
 
+In a collision model, two surfaces can point to each other's edges.
+Before correcting indices, the validator checks both complete rings,
+their winding, planes and direct BSP references. It swaps start edges or
+edge owners only if exactly one interpretation fits. All the ordinary
+collision checks still run.
+
+In a local game a disconnected animation tree can use a single matching
+model's hierarchy if node names, order and surviving links agree. Biped
+placements beyond the Xbox editing kit's limit are kept up to the short
+index limit. Network games and recordings retain the previous hierarchy
+and placement rules for compatibility. A script name whose placement
+has been cleared resolves to none.
+
+A jet with velocity and spread but no rotates-up switch gets a private
+copy with the switch off. Missing explosion intensity or other required
+constants refuse the load. An unknown raw sample rate silences that sound.
+Vorbis carries its own rate.
+
 Only after the validator has passed the tags are the scripts given this
 build's function and global indices, the bitmaps checked for the texture
 cache, and the models and each structure BSP (checked as it loads, as an
@@ -707,6 +757,7 @@ checked against the sample maps.
 | Tag index (0x28 bytes, instances at 0x28, model data as file offsets) and tag instance (0x20 bytes, resource-map flag at 0x18) | same file (`s_cache_tag_header`, `s_cache_tag_instance`) |
 | OpenSauce's header at 0x70 begins with the `yelo` signature, where Custom Edition's header has padding, and has its flags (memory upgrades, mod data files, protected, game state upgrades, compression parameters) at 0x76 | OpenSauce `YeloLib/Halo1/cache/cache_files_structures_yelo.hpp` (`s_cache_header_yelo`) |
 | Tag cache at `0x40440000`, 23 MB; file size limits | OpenSauce `cache_constants.hpp`, `saved_game_constants.hpp` |
+| An effect's flags: deleted when attachment deactivates (first), required for gameplay (second), must be deterministic (third, set by the tools) | Invader `effect.json`; every Custom Edition frag grenade and rocket explosion effect has `0x4`, where the Xbox maps' same effects have `0x2` (`bloodgulch.map`: 8 effects of `0x2`, the rest `0x0`); in the Custom Edition maps of one server, 18752 effects have `0x0`, 931 `0x4`, 32 `0x6`, 10 `0x5`, 7 `0x1` and 1 `0x2` |
 | Resource map header and entries | OpenSauce `data_file_structures.hpp` |
 | Groups held by resource maps: bitmaps, sounds, fonts, unicode string lists, HUD message text | OpenSauce `blamlib/Halo1/cache/cache_files.cpp` (`cache_file_data_load`) |
 | Structure BSP reference (0x20), header (0x18), structure, lightmap and material layouts | OpenSauce `scenario_definitions.hpp`, `structure_bsp_definitions.hpp`; this build's `structure_bsp_definitions.h` agrees |

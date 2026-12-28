@@ -3,7 +3,8 @@ HALO_UPLOAD_POPUP.H
 
 The panel of a transfer with the community server (port/linux/game/
 social_menu.c's social_menu_upload_*): a problem report being sent, a tag
-profile's files being uploaded or downloaded. While it is up it is modal,
+profile's files being uploaded or downloaded; or the question, at the main
+menu, whether to report a last session cut short (crash_notice.h). While it is up it is modal,
 as the overlay menu is: the game and the menus get no controller, key or
 pointer input (xinput_sdl.c, ui_widget.c), only the panel does. B or Escape
 cancels the transfer; once it ended, A, B, Enter, Escape or a click on its

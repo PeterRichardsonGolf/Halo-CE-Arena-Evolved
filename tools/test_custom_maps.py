@@ -509,7 +509,11 @@ CACHE_STUBS = r'''
 #define CACHE_FILE_HEADER_SIGNATURE 0x68656164UL
 #define CACHE_FILE_FOOTER_SIGNATURE 0x666F6F74UL
 enum {_scenario_type_solo, _scenario_type_multiplayer, _scenario_type_main_menu};
-struct cached_map_file {long last_modification_date;};
+#ifndef INVALID_HANDLE_VALUE
+#define INVALID_HANDLE_VALUE ((void *)-1)
+#endif
+/* (file: a failed write closes it, INVALID_HANDLE_VALUE, until the cache reopens) */
+struct cached_map_file {long last_modification_date; void *file;};
 static struct cached_map_file cached_maps[6];
 static struct {short open_map_file_index;} cache_file_globals={NONE};
 static struct cached_map_file *cached_map_file_get(short index) {assert(index>=0 && index<6);return &cached_maps[index];}

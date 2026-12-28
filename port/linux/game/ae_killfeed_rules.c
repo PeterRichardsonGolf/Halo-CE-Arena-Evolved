@@ -172,7 +172,8 @@ static char const *const weapon_words[AE_KF_WEAPON_COUNT] = {
 	"AR",			/* the combat assault rifle */
 	"SIDEARM",
 	"ZONE",			/* the round modes' danger zone */
-	"REVIVED"		/* a revive */
+	"REVIVED",		/* a revive */
+	"DELIVERED"		/* Headhunter's skulls */
 };
 
 /* the registry row of a registry weapon (AE_KF_WEAPON_REGISTRY + id), NULL for another */
@@ -237,6 +238,7 @@ boolean ae_kf_weapon_has_no_picture(int weapon)
 	if (row)
 		return (boolean)!strcmp(row->feed_picture, "text");
 	return weapon == AE_KF_WEAPON_MELEE || weapon == AE_KF_WEAPON_VEHICLE || weapon == AE_KF_WEAPON_FALL || weapon == AE_KF_WEAPON_ZONE || weapon == AE_KF_WEAPON_REVIVE ||
+		weapon == AE_KF_WEAPON_DELIVERY ||
 		weapon == AE_KF_WEAPON_FRAG || weapon == AE_KF_WEAPON_PLASMA_GRENADE || weapon == AE_KF_WEAPON_BOMB ||
 		weapon == AE_KF_WEAPON_UNKNOWN;
 }
@@ -610,6 +612,31 @@ static void put_color(struct writer *w, struct ae_kf_rgb color)
 	put(w, AE_RUN_BYTE(color.b));
 }
 
+void ae_kf_delivery_text(long skulls, wchar_t out[AE_KF_DELIVERY_SIZE])
+{
+	static char const words[] = " SKULLAMANJARO";
+	wchar_t digits[8];
+	int count = 0, length = 0, i;
+	boolean big; /* (ten or more: a Skullamanjaro) */
+
+	skulls = skulls < 0 ? 0 : skulls > 999 ? 999 : skulls;
+	out[length++] = L'+';
+	do
+	{
+		digits[count++] = (wchar_t)(L'0' + (int)(skulls % 10));
+		skulls /= 10;
+	} while (skulls);
+	big = (boolean)(count >= 2);
+	while (count > 0)
+		out[length++] = digits[--count];
+	if (big)
+	{
+		for (i = 0; words[i]; i++)
+			out[length++] = (wchar_t)(unsigned char)words[i];
+	}
+	out[length] = 0;
+}
+
 int ae_kf_split_line(wchar_t *out, int size, struct ae_kf_split const *line)
 {
 	struct writer w;
@@ -672,6 +699,26 @@ boolean ae_kf_message_is_kill_line(long message)
 boolean ae_kf_message_is_medal_line(long message)
 {
 	return (boolean)(message == 7 || (message >= 9 && message <= 12) || (message >= 14 && message <= 18));
+}
+
+boolean ae_kf_text_is_medal_line(char const *text)
+{
+	static char const *const endings[] =
+	{
+		" got a Double Kill!", " got a Triple Kill!", " got a Killtacular!", " is on a Killing Spree!", " is Running Riot!"
+	};
+	size_t length = text ? strlen(text) : 0;
+	size_t index;
+
+	for (index = 0; index < sizeof(endings) / sizeof(endings[0]); index++)
+	{
+		size_t ending = strlen(endings[index]);
+
+		/* (the host cuts the name to 15 characters: a longer start is someone's sentence) */
+		if (length > ending && length - ending <= 15 && !strcmp(text + length - ending, endings[index]))
+			return TRUE;
+	}
+	return FALSE;
 }
 
 boolean ae_kf_pickup_text_shown(boolean feed_on)

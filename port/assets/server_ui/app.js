@@ -41,7 +41,7 @@ const ENGINES = {
   ffa: 'slayer', ffa_slayer: 'slayer', teamslayer: 'slayer', tslayer: 'slayer', koth: 'king', team_koth: 'king',
   iron_ctf: 'ctf', teamrace: 'race', teamoddball: 'oddball',
   swat: 'slayer', infection: 'slayer', gun_game: 'slayer', hardcore: 'slayer', hardcore_ctf: 'ctf',
-  hardcore_oddball: 'oddball', hardcore_king: 'king',
+  hardcore_oddball: 'oddball', hardcore_king: 'king', headhunter: 'king', team_headhunter: 'king',
 };
 // the settings the server's own console alone changes (server_commands.c's
 // owner_settings): the page's admin is refused them
@@ -306,7 +306,7 @@ const SETTING_HELP = {
   'server.coop_bsp_switch': 'Co-op loading zones. Majority: more than half the active players must be in the zone. Anyone: one player brings everyone.',
   'server.coop_bsp_switch_cooldown_seconds': 'Seconds after a co-op zone switches the level before another can (0 to 300).',
   'server.map_vote': 'After each game, players vote for the next one from a few random rotation entries (never the one just played).',
-  'server.map_vote_choices': 'How many entries the map vote offers (2 to 8).',
+  'server.map_vote_choices': 'How many entries the map vote offers (2 to 5).',
   'server.map_vote_seconds': 'How long the map vote runs (5 to 120). It ends early once everyone has voted.',
   'server.bots_fill': 'Bots keep games full. Minimum: up to the lobby minimum. Empty slots: fill the server. Auto picks minimum for AE modes. Bots are never rated.',
   'server.bots_skill': 'How well the bots play, from recruit to demon.',

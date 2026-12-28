@@ -1245,6 +1245,14 @@ static BOOL hud_image_failed(long asset)
 		(hud_images && hud_images[asset].tried && !hud_images[asset].id);
 }
 
+/* upstream's mods' high-resolution HUD pictures (hud.c around a view's
+HUD; d3d8_gl.c's hud_hires_mod_file) are drawn by the GL backend only: here
+the HUD keeps the game's own and the built-in HUD's pictures */
+void halo_mod_hud_draw(int active)
+{
+	(void)active;
+}
+
 /* display.high_res_hud, read again only when a setting changes (as xbox_textures.c's) */
 static BOOL high_res_hud(void)
 {

@@ -42,6 +42,9 @@ enum
 	/* version 3's extension: damage dealt and taken (4 each), six kill kinds (2 each), kills as the carrier (2), carrier
 	seconds (2), plants (1), defuses (1) */
 	AE_PGCR_WIRE_EXTENSION = 8 + 12 + 4 + 2,
+	/* the medals the builds before the later-medals block know: one of a higher number in their list, and they refuse the whole
+	summary. So a higher one goes after version 3's extension, which they do not read */
+	AE_PGCR_WIRE_FIRST_MEDALS = 118,
 	/* the longest version 2 form (the block of the builds before version 3) */
 	AE_PGCR_V2_MAXIMUM = 13 + AE_PGCR_WIRE_V2_WEAPONS * 6 + 1 + AE_PGCR_SUMMARY_MEDALS * 2 + 1 + AE_PGCR_SUMMARY_VERSUS * 3,
 	AE_PGCR_WIRE_MAXIMUM = 13 + AE_PGCR_SUMMARY_WEAPONS * 6 + 1 + AE_PGCR_SUMMARY_MEDALS * 2 + 1 + AE_PGCR_SUMMARY_VERSUS * 3 +

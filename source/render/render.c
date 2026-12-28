@@ -73,6 +73,7 @@ void ae_config_player_leave(int previous); /* AE hook */
 #include "render_particles.h"
 #include "objects.h"
 #include "render_sprite.h"
+#include "shield_look.h" /* port: port/linux/game/shield_look.c */
 #include "scenario.h"
 #include "structure_bsp_definitions.h"
 #include "effects/player_effects.h"
@@ -105,6 +106,7 @@ void ae_config_player_leave(int previous); /* AE hook */
 #include "ae_blood.h" /* AE hook */
 #include "ae_forge_engine.h" /* AE hook */
 #include "infection.h" /* port: port/linux/game/infection.c */
+#include "network_chat.h" /* port: port/linux/game/network_chat.c */
 
 /* ---------- constants */
 
@@ -252,6 +254,8 @@ static void render_nonplayer_frame(
 #ifndef HALO_XBOX_CONSOLE
 		halo_screen_ui_offset(TRUE);
 		game_engine_nonplayer_post_rasterize();
+		/* port: a network game's text chat over its carnage report */
+		network_chat_draw_screen();
 		halo_screen_ui_offset(FALSE);
 #else
 		game_engine_nonplayer_post_rasterize();
@@ -297,6 +301,8 @@ void render_frame_pregame(
 #ifndef HALO_XBOX_CONSOLE
 	halo_screen_ui_offset(TRUE);
 	render_ui_widgets(0, &window->rasterizer_camera.viewport_bounds);
+	/* port: a network game's text chat over its lobby's menus */
+	network_chat_draw_screen();
 	halo_screen_ui_offset(FALSE);
 #else
 	render_ui_widgets(0, &window->rasterizer_camera.viewport_bounds);
@@ -558,6 +564,8 @@ static void render_window(
 		halo_screen_ui_offset_view(rasterizer_camera->viewport_bounds.x1 - rasterizer_camera->viewport_bounds.x0);
 		halo_render_marker("ui widgets");
 		render_ui_widgets(local_player_index, &rasterizer_camera->viewport_bounds);
+		/* port: a network game's text chat over its lobby's menus */
+		network_chat_draw_screen();
 		halo_screen_ui_offset(FALSE);
 #else
 		render_ui_widgets(local_player_index, &rasterizer_camera->viewport_bounds);
@@ -808,6 +816,7 @@ void render_frame(
 #endif
 	rasterizer_frame_begin(&parameters);
 	halo_render_marker("frame");
+	shield_look_update(); /* port: one shield policy for all views in the frame */
 	rasterizer_windows_begin();
 
 	for (window_index = 0; window_index < window_count; window_index++)

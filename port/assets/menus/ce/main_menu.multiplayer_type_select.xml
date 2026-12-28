@@ -34,8 +34,8 @@
 		<on event="left_mouse" run="mouse emit accept event"/>
 	</widget>
 	<widget name="main_menu/multiplayer_type_select/multiplayer_type_join_internet_item" type="text" left="51" width="232" height="32" bitmap="bitmaps/list_item_bkd" string_list="main_menu/multiplayer_type_select/multiplayer_options" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="5" string_index="6">
-		<on event="a" run="mp type set mode" open="main_menu/multiplayer_type_select/join_game/join_game_screen"/>
-		<on event="start" run="mp type set mode" open="main_menu/multiplayer_type_select/join_game/join_game_screen"/>
+		<on event="a" run="mp type set mode" open="main_menu/multiplayer_type_select/join_game/internet/server_browser_screen"/>
+		<on event="start" run="mp type set mode" open="main_menu/multiplayer_type_select/join_game/internet/server_browser_screen"/>
 		<on event="left_mouse" run="mouse emit accept event"/>
 	</widget>
 	<widget name="main_menu/multiplayer_type_select/multiplayer_type_join_item" type="text" left="51" width="232" height="32" string_list="main_menu/multiplayer_type_select/multiplayer_options" font="ui\large_ui" color="#FF2896FF" text_x="13" text_y="5">
@@ -74,6 +74,6 @@
 		<child widget="main_menu/multiplayer_type_select/header_firefight"/>
 		<child widget="main_menu/multiplayer_type_select/header_forge"/>
 		<child widget="main_menu/multiplayer_type_select/multiplayer_type_select_list"/>
-		<child widget="main_menu/blueline" x="64" y="376"/>
+		<child widget="main_menu/blueline" x="64" y="349"/>
 	</widget>
 </menus>

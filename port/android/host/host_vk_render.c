@@ -70,6 +70,9 @@ int host_vk_check(VkResult result, const char *call)
 		return 1;
 	if (result == VK_ERROR_DEVICE_LOST)
 	{
+		/* (its player closes it, blind: the next session asks about it) */
+		if (!B.dead)
+			host_session_fault();
 		if (!B.dead)
 			host_logf(HOST_LOG_ERROR, "vk: VK_ERROR_DEVICE_LOST from %s at submission %llu, on %s; the backend stops "
 				"(the game goes on without a picture)", call, (unsigned long long)B.submission, host_vk.line);

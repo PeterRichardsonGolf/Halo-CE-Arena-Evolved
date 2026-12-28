@@ -25,6 +25,7 @@
 #include "ae_weapon_ids.h"
 #include "ae_weapon_registry.h"
 #include "ae_strip_model.h"
+#include "headhunter.h"
 
 /* game_engine.c's ranking (populate_statistic_buffer, _postgame_statistic_ranking 0): ae_scoreboard_stat's layout */
 long populate_statistic_buffer(struct ae_scoreboard_stat *statistic_buffer, long statistic, boolean inverse);
@@ -184,6 +185,8 @@ static void fill_row(struct ae_pgr_row *row, struct ae_scoreboard_stat const *st
 	row->bot = (player->local_player_index == NONE && bots_machine_is_bot(player->network_player_data.machine_index)) ||
 		ae_lan_bots_network_player(&player->network_player_data) || !strncmp(row->name, "BOT ", 4) ? 1 : 0;
 	row->score_value = game_engine->get_player_score ? game_engine->get_player_score(stat->player_index, FALSE) : stat->score;
+	if (headhunter_enabled())
+		row->score_value /= TICKS_PER_SECOND;
 	score_text(row->score_value, clock, row->score, sizeof(row->score));
 	row->betrayals = player->statistics.friendly_fire_kills;
 	row->suicides = player->statistics.suicides;
@@ -262,7 +265,8 @@ void ae_glue_pgcr_collect(struct ae_pgr_report *report)
 	case game_engine_slayer: mode = AE_PGR_MODE_SLAYER; break;
 	case game_engine_ctf: mode = AE_PGR_MODE_FLAG; break;
 	case game_engine_oddball: mode = AE_PGR_MODE_BALL; break;
-	case game_engine_king: mode = AE_PGR_MODE_HILL; break;
+	/* (Headhunter's score is skulls: no hill time in the report or the record) */
+	case game_engine_king: mode = headhunter_enabled() ? AE_PGR_MODE_OTHER : AE_PGR_MODE_HILL; break;
 	case game_engine_race: mode = AE_PGR_MODE_RACE; break;
 	case game_engine_bomb: mode = AE_PGR_MODE_BOMB; break;
 	}
@@ -277,7 +281,7 @@ void ae_glue_pgcr_collect(struct ae_pgr_report *report)
 	snprintf(report->map, sizeof(report->map), "%s", facts.map);
 	snprintf(report->played, sizeof(report->played), "%s", facts.played);
 	snprintf(report->score_label, sizeof(report->score_label), "%s", mode == AE_PGR_MODE_BALL ? "BALL TIME" :
-		mode == AE_PGR_MODE_HILL ? "HILL TIME" : "SCORE");
+		mode == AE_PGR_MODE_HILL ? "HILL TIME" : headhunter_enabled() ? "SKULLS" : "SCORE");
 	if (mode == AE_PGR_MODE_FLAG)
 	{
 		snprintf(report->objective_label[0], AE_PGR_WORD, "FLAG GRABS");
@@ -311,6 +315,9 @@ void ae_glue_pgcr_collect(struct ae_pgr_report *report)
 			struct ae_pgr_team *team = &report->team[group];
 			int team_index = order[group];
 			long rank = 0, team_score = game_engine_get_team_score(team_index);
+
+			if (headhunter_enabled())
+				team_score /= TICKS_PER_SECOND;
 
 			team->index = team_index;
 			team->first = (int)rows_total;

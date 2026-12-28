@@ -5702,7 +5702,7 @@ static int append_forge_map_metadata_and_preview_trailer(
 				if (!ai->active || !ai->actor_variant_path[0])
 					continue;
 				line_len = snprintf(ai_line, sizeof(ai_line),
-					"AI_SPAWN|%.4f|%.4f|%.4f|%.4f|%d|%d|%d|%d|%d|%u|%d|%d|%d|%d|%s|%s|fx=%d|ck=%d|ht=%d|gl=%d|gn=%d|gw=%d|gs=%d|gf=%d|ga=%d|ev=%d|im=%d|rm=%d|rb=%d%s%s|vh=%d%s%s\r\n",
+					"AI_SPAWN|%.4f|%.4f|%.4f|%.4f|%d|%d|%d|%d|%d|%u|%d|%d|%d|%d|%s|%s|fx=%d|ck=%d|ht=%d|gl=%d|gn=%d|gw=%d|gs=%d|gf=%d|ga=%d|ev=%d|im=%d|rm=%d|rb=%d%s%s|pv=%d|vh=%d%s%s\r\n",
 					ai->x, ai->y, ai->z, ai->yaw,
 					(int)ai->team, (int)ai->unit_count,
 					(int)ai->respawn_alive, (int)ai->respawn_delay_seconds, (int)ai->respawn_total,
@@ -5714,6 +5714,7 @@ static int append_forge_map_metadata_and_preview_trailer(
 					(int)ai->initial_event, (int)ai->respawn_mode, (int)ai->respawn_begin_seconds,
 					/* (GUNNER, when not the pilot's: forge_ai.c) */
 					ai->gunner_path[0] ? "|gu=" : "", ai->gunner_path,
+					(int)ai->passive,
 					(int)ai->vehicle,
 					/* (a profile's VEHICLE by its name, last: forge_ai.c) */
 					ai->vehicle_path[0] ? "|vp=" : "", ai->vehicle_path);

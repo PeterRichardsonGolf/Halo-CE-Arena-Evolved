@@ -89,6 +89,14 @@ void host_log(int priority, const char *text);
 void host_exit(int code) __attribute__((noreturn));
 int host_errno(void);
 
+/* how this session ends, for the next one to ask about it
+(port/linux/game/crash_notice.h): where its file is kept (no file kept before
+this is called), one left by a session that ended without a word removed with
+faults_alone (where a game closed by its player ends so); and a fault noted,
+from signal handlers too */
+void host_session_begin(const char *data_root, int faults_alone);
+void host_session_fault(void);
+
 /* logs, shows the message to the player and terminates */
 void host_fatal(const char *format, ...) __attribute__((format(printf, 1, 2), noreturn));
 

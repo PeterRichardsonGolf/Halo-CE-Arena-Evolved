@@ -95,6 +95,7 @@ way, faster as it is held, and the playback chases it, the keyframes on
 the way put back (playback_seek_chase); back, once it is let go.
 */
 
+#include "ae_net_kinds.h" /* AE hook */
 #include "cseries.h"
 #include "cseries/errors.h"
 #include "game/game.h"
@@ -158,6 +159,9 @@ addresses are the process's) keep them in this unit */
 #ifndef HALO_GUEST
 #include "../../android/host/host_replay.c"
 #endif
+
+/* port/forge's: a Forge session turned on in the menus */
+extern int g_forge_session_enabled;
 
 /* the touch controls (port/linux/src/touch_input.c): whether they show, and
 the replay's buttons for them to press, each TOUCH_TARGET_FIELDS ints (x0,
@@ -1322,6 +1326,11 @@ boolean network_replay_watch(
 	playback_find_recorders(format, header, header_size);
 	free(header);
 	playback_index_facings();
+	/* (a Forge session the menus left on is not the recording's: its level
+	loads as Forge by the recorded game's own variant alone, or a co-op
+	campaign's was stripped of its AI and vehicles, nothing like what was
+	recorded) */
+	g_forge_session_enabled = 0;
 	/* (as a client joins a game: none of this machine's own network game is
 	left, benchmark.c's way) */
 	playback.setting_up = TRUE;
@@ -1342,15 +1351,15 @@ boolean network_replay_watch(
 	if (has_setup)
 	{
 		randomizer_set_remote(setup.randomizer_on, setup.randomizer_setup, setup.randomizer_crazy);
-		skulls_set_remote(setup.skulls_flags,
-			(setup.skulls_flags & HALO_PORT_ADVERTISED_SKULLS_FLAG) ? setup.skulls : NULL);
+		skulls_set_remote(setup.skulls_flags, setup.skulls);
 		tag_multiplayer_replay_share_set(setup.share_active ? setup.share_hash : NULL, setup.share_size,
 			setup.share_kind);
 		playback.tag_count = setup.tag_count;
 		playback.tag_hash = setup.tag_hash;
 		error(_error_log, "replay: its level: randomizer %s, skulls %s%s, %s, %ld shared tags (%08lx)",
 			setup.randomizer_on ? "on" : "off", (setup.skulls_flags & HALO_PORT_ADVERTISED_SKULLS_FLAG) ? "on" : "off",
-			(setup.skulls_flags & HALO_PORT_ADVERTISED_SKULL_DROPS_FLAG) ? " (dropped)" : "",
+			(setup.skulls[HALO_PORT_ADVERTISED_SKULL_DROPS_OFFSET - HALO_PORT_ADVERTISED_SKULLS_OFFSET] &
+				HALO_PORT_ADVERTISED_SKULL_DROPS_BIT) ? " (dropped)" : "",
 			setup.share_active ? "a Tag Injector share" : "no Tag Injector share", setup.tag_count, setup.tag_hash);
 	}
 	csstrncpy(playback.level_name, game.map.name, sizeof(playback.level_name) - 1);
@@ -1822,7 +1831,9 @@ static void playback_feed(
 			if (!size)
 				break;
 			network_connection_port_set_last_read_unreliable(kind == _network_replay_datagram);
+			ae_net_kinds_replay(playback.network_version < AE_NET_KINDS_VERSION); /* AE hook */
 			network_distributed_handle_message(NONE, playback.message, size);
+			ae_net_kinds_replay(-1); /* AE hook */
 			break;
 		case _network_replay_game_message:
 			csmemcpy(playback.message, record + REPLAY_RECORD_HEADER_SIZE, size);

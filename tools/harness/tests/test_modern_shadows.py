@@ -21,17 +21,47 @@ def test_immutable_caster_mask():
     assert status == 0, output
 
 
-def test_specular_shadow_requires_a_bounded_alpha_test():
+def test_model_shadow_coverage_requires_unmodified_alpha():
+    shader = read('port/linux/src/nv2a_psh.c')
+    states = read('port/include/xdk/xdk_pdb.h')
+    parts = [
+        enum_with(states, 'D3DRS_PSALPHAINPUTS0'), enum_with(states, 'D3DCMP_GREATER'),
+        enum_with(shader, '_register_t0'), enum_with(shader, '_mode_project2d'),
+        structure(read('port/linux/src/nv2a_pixel_key.h'), 'nv2a_pixel_shader_key'),
+        function(shader, 'stage_mode'), function(shader, 'model_texture_coverage'),
+    ]
+    binary = build('model_shadow_coverage', (('under_test.inc', '\n'.join(parts)),))
+    status, output = run(binary, 'coverage')
+    assert status == 0, output
+
+
+def test_shadow_model_detail_combiners():
+    shader = read('port/linux/src/nv2a_psh.c')
+    parts = [
+        enum_with(read('port/include/xdk/xdk_pdb.h'), 'D3DRS_PSALPHAINPUTS0'),
+        enum_with(shader, '_register_t1'),
+        structure(read('port/linux/src/nv2a_pixel_key.h'), 'nv2a_pixel_shader_key'),
+        function(shader, 'inputs_read_r0_alpha'), function(shader, 'discard_dead_r0_alpha'),
+        function(shader, 'model_detail_supported'),
+        function(shader, 'nv2a_model_detail_blend'),
+    ]
+    binary = build('model_detail_combiner', (('under_test.inc', '\n'.join(parts)),))
+    status, output = run(binary, 'detail')
+    assert status == 0, output
+
+
+def test_world_shadow_rejection_requires_the_matching_combiners():
     shader = read('port/linux/src/nv2a_psh.c')
     states = read('port/include/xdk/xdk_pdb.h')
     parts = [
         enum_with(states, 'D3DRS_PSALPHAINPUTS0'), enum_with(states, 'D3DCMP_GREATER'),
         enum_with(shader, '_register_t1'),
         structure(read('port/linux/src/nv2a_pixel_key.h'), 'nv2a_pixel_shader_key'),
+        function(shader, 'can_skip_unlit_diffuse_shadow'),
         function(shader, 'combiner_uses_t1'), function(shader, 'can_defer_specular_shadow'),
     ]
     binary = build('world_shadow_receiver', (('under_test.inc', '\n'.join(parts)),))
-    status, output = run(binary, 'specular')
+    status, output = run(binary, 'world')
     assert status == 0, output
 
 
@@ -71,6 +101,13 @@ def test_initial_loading_screen_lifetime():
     assert status == 0, output
 
 
+def test_transparent_model_materials():
+    code = function(read('port/linux/game/material_prepare.c'), 'transparent_model_materials')
+    binary = build('transparent_model_materials', (('under_test.inc', code),))
+    status, output = run(binary, 'model')
+    assert status == 0, output
+
+
 def test_initial_shadow_program_links():
     source = read('port/linux/src/d3d8_gl.c')
     start = source.index('static struct shadow_program_pair *shadow_pairs;')
@@ -88,7 +125,7 @@ def check_selection(budget, fault=False):
     # (the report's counters, which the selection adds to: defined after setting)
     code += source[source.index('#define SHADOW_REPORT_FRAMES'):source.index('} shadow_report;') + len('} shadow_report;')] + '\n'
     code += function(read('port/linux/game/plasma_lighting.c'), 'plasma_lighting_selected')
-    for name in ('setting', 'modern_shadows_requested_mode', 'modern_shadows_map_loaded', 'modern_shadows_filter',
+    for name in ('setting', 'modern_shadows_set_renderer', 'modern_shadows_soft_available', 'modern_shadows_requested_mode', 'modern_shadows_map_loaded', 'modern_shadows_filter',
                  'forget_shadow_geometry', 'modern_shadows_reset', 'modern_shadows_window',
                  'modern_shadows_submitted', 'modern_shadows_model_slot',
                  'map_for', 'model_map', 'modern_shadows_map', 'modern_shadows_model_mask', 'modern_shadows_selected',
@@ -144,7 +181,10 @@ def test_receiver_specific_depth_maps():
         r'struct modern_shadow_uniforms\s*\{[^}]+\};', header)[0]
     code += source[source.index('enum { SHADOW_MESHES'):source.index('static void create_depth_cube')]
     code += function(read('port/linux/src/modern_spots_gl.inl'), 'modern_spot_fit_objects')
-    for name in ('prepare_depth_cube', 'modern_shadow_begin', 'modern_shadow_draw', 'modern_shadow_end', 'modern_shadow_clear_draws', 'dispose_shadow_meshes', 'modern_shadow_dispose', 'modern_shadow_bind'):
+    code += function(read('port/linux/src/modern_environment_gl.inl'), 'sun_object_batch')
+    code += function(source, 'prepare_depth_cube') + function(source, 'modern_shadow_begin')
+    code += source[source.index('int modern_shadow_draw('):source.index('void modern_shadow_clear_draws(')]
+    for name in ('modern_shadow_clear_draws', 'dispose_shadow_meshes', 'modern_shadow_dispose', 'modern_shadow_bind'):
         code += function(source, name)
     status, output = run(build('modern_shadow_maps', (('under_test.inc', code),)), 'maps')
     assert status == 0, output
@@ -153,6 +193,10 @@ def test_receiver_specific_depth_maps():
 def test_materials_and_animated_casters():
     source = read('port/linux/game/modern_shadows.c')
     code = source[source.index('struct shadow_geometry'):source.index('typedef char shadow_part_size')]
+    raster = read('source/rasterizer/rasterizer.h')
+    code += enum_with(raster, '_rasterizer_geometry_red_flag_bit') + '\n'
+    code += next(line for line in raster.splitlines() if line.startswith('#define RASTERIZER_FLAG_TEAM_MASK')) + '\n'
+    code += function(read('source/rasterizer/rasterizer_model_types.h'), 'model_base_map_permutation')
     code += function(source, 'material') + function(source, 'model_caster')
     status, output = run(build('modern_shadow_casters', (('under_test.inc', code),)), 'casters')
     assert status == 0, output
@@ -160,7 +204,7 @@ def test_materials_and_animated_casters():
 
 def test_player_and_npc_held_objects():
     source = read('port/linux/game/modern_shadows.c')
-    code = ''.join(function(source, name) for name in ('unshadowed_object', 'object_model_caster', 'object_casters'))
+    code = ''.join(function(source, name) for name in ('unshadowed_object', 'caster_camouflage', 'object_model_caster', 'object_casters'))
     code += function(read('port/linux/game/modern_spots.inl'), 'flashlight_object_casters')
     status, output = run(build('modern_shadow_objects', (('under_test.inc', code),)), 'objects')
     assert status == 0, output
@@ -172,7 +216,7 @@ def test_owner_receiver_exemption_is_required():
 
 def test_owner_caster_exemption_is_required():
     source = read('port/linux/game/modern_shadows.c')
-    code = ''.join(function(source, name) for name in ('unshadowed_object', 'object_model_caster', 'object_casters'))
+    code = ''.join(function(source, name) for name in ('unshadowed_object', 'caster_camouflage', 'object_model_caster', 'object_casters'))
     code += function(read('port/linux/game/modern_spots.inl'), 'flashlight_object_casters')
     code = code.replace('unshadowed_object(unshadowed_owner, iterator.index)', 'FALSE')
     status, output = run(build('modern_shadow_objects', (('under_test.inc', code),)), 'objects')
@@ -181,7 +225,7 @@ def test_owner_caster_exemption_is_required():
 
 def test_seated_occupant_exemption_is_required():
     source = read('port/linux/game/modern_shadows.c')
-    code = ''.join(function(source, name) for name in ('unshadowed_object', 'object_model_caster', 'object_casters'))
+    code = ''.join(function(source, name) for name in ('unshadowed_object', 'caster_camouflage', 'object_model_caster', 'object_casters'))
     code += function(read('port/linux/game/modern_spots.inl'), 'flashlight_object_casters')
     code = code.replace('unit->unit.parent_seat_index != NONE', 'unit->unit.parent_seat_index == NONE')
     status, output = run(build('modern_shadow_objects', (('under_test.inc', code),)), 'objects')

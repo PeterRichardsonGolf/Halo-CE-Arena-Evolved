@@ -88,6 +88,7 @@ Tag Injector's stock HUDs; on a multiplayer map, the game mode's
 #include "tag_files/tag_groups.h"
 #include "units/bipeds.h"
 #include "units/unit_definitions.h"
+#include "units/vehicle_definitions.h"
 #include "units/units.h"
 
 #include "halo_port_limits.h"
@@ -120,6 +121,8 @@ static int ae_randomizer_loaded_early(void); /* AE hook */
 #define PROTECTED_MAX 128
 /* the most weapons and actor variants of the Tag Injector's profile */
 #define CUSTOM_ROOT_MAX 256
+/* VEHICLES's rows: the Warthogs', the Scorpions' (vehicle_swap_names) */
+#define VEHICLE_SWAPS 2
 
 /* PLAYER LOADOUT (game.randomizer_loadout): the starting profile's weapons,
 two at random or the two chosen */
@@ -302,6 +305,9 @@ struct setup
 	(randomizer_loadout_tag_value) */
 	int loadout;
 	char loadout_weapons[LOADOUT_WEAPONS][RANDOMIZER_LOADOUT_VALUE_LENGTH];
+	/* VEHICLES, the host's alone: what each Warthog and Scorpion becomes,
+	"keep", "random" or a profile's vehicle (randomizer_loadout_tag_value) */
+	char vehicle_swaps[VEHICLE_SWAPS][RANDOMIZER_LOADOUT_VALUE_LENGTH];
 };
 
 extern boolean tag_index_is_group(long tag_index, long group_tag);
@@ -695,6 +701,11 @@ static void setup_from_config(struct setup *setup)
 		config_string("game.randomizer_loadout_primary"));
 	snprintf(setup->loadout_weapons[1], sizeof(setup->loadout_weapons[1]), "%s",
 		config_string("game.randomizer_loadout_secondary"));
+	/* (a challenge is the same for everyone) */
+	snprintf(setup->vehicle_swaps[0], sizeof(setup->vehicle_swaps[0]), "%s",
+		community_challenge_running() ? "keep" : config_string("game.randomizer_vehicle_warthog"));
+	snprintf(setup->vehicle_swaps[1], sizeof(setup->vehicle_swaps[1]), "%s",
+		community_challenge_running() ? "keep" : config_string("game.randomizer_vehicle_scorpion"));
 	/* (the TAG INJECTOR pools and types without the profile's tags: any) */
 	if (!setup->custom_tags)
 	{
@@ -1092,6 +1103,36 @@ static void add_variant(long datum)
 		ally_choice.variants[ally_choice.count++] = datum;
 }
 
+/* whether a vehicle of the level carries the weapon as its own (its initial
+weapons): a Ghost's or a turret's gun, which a mod may give a first-person
+model, but which a player holding it can never drop */
+static int vehicle_own_weapon(long datum)
+{
+	long count = 0;
+	struct cache_file_tag_instance *instances = cache_files_tag_instances(&count);
+	long index;
+
+	for (index = 0; instances && index < count; index++)
+	{
+		struct unit_definition const *vehicle;
+		short weapon;
+
+		if (instances[index].group_tag != VEHICLE_DEFINITION_TAG || !instances[index].base_address)
+			continue;
+		vehicle = tag_get(VEHICLE_DEFINITION_TAG, instances[index].tag_index);
+		for (weapon = 0; vehicle && weapon < vehicle->unit.initial_weapons.count; weapon++)
+		{
+			/* (units.c's unit_initial_weapon: its weapon, then 20 bytes unused) */
+			struct tag_reference const *initial = tag_block_get_element_with_size(
+				&vehicle->unit.initial_weapons, weapon, sizeof(struct tag_reference) + 5 * sizeof(long));
+
+			if (initial && initial->index == datum)
+				return 1;
+		}
+	}
+	return 0;
+}
+
 /* a weapon a choice may give, when its pool has it */
 static void add_weapon(struct weapon_choice *choice, long datum, int pool, int type, int for_pickups)
 {
@@ -1107,7 +1148,8 @@ static void add_weapon(struct weapon_choice *choice, long datum, int pool, int t
 		struct weapon_definition const *definition = weapon_definition_get(datum);
 
 		if (definition->weapon.interface_definition.first_person_model.index == NONE ||
-			definition->weapon.interface_definition.first_person_animations.index == NONE)
+			definition->weapon.interface_definition.first_person_animations.index == NONE ||
+			vehicle_own_weapon(datum))
 			return;
 	}
 	for (index = 0; index < choice->count; index++)
@@ -1337,6 +1379,10 @@ static void add_custom_root(long root)
 		int kind = classify(unit_name);
 		char words[256 + TAG_INJECTOR_CUSTOM_TYPE_LENGTH];
 
+		/* (SKIPPED BY RANDOMIZER: in no pool, placed only where a map or a
+		Forge spawn puts it) */
+		if (!_stricmp(tag_injector_tag_setting(custom_profile, custom_root_tags[root], "faction"), "skip"))
+			return;
 		/* (a unit of no type the campaign has: the variant's words', its
 		name's too) */
 		custom_words(root, name, words, sizeof(words));
@@ -3576,6 +3622,63 @@ void randomizer_tick(void)
 	}
 }
 
+/* the words of the vehicles VEHICLES replaces, in its rows' order, as their
+tags' names have them (warthog, mp_warthog, rwarthog; scorpion) */
+static char const *const vehicle_swap_names[VEHICLE_SWAPS] = { "warthog", "scorpion" };
+
+/* VEHICLES's vehicle in place of a level's Warthog or Scorpion: the host's
+(or the solo player's), a client being given the host's in place of its own
+(network_objects.c). A named one too, unlike the weapons: a level's own
+(b30's Pelican drops its Warthog, a script's object_create) is the one a
+player sees; the script finds the new one by the same name, and a seat it
+names that the new one has not got is left empty */
+static long vehicle_swap(long definition_index, struct scenario_object_datum *object)
+{
+	char lower[256];
+	char const *value;
+	long matches[CUSTOM_ROOT_MAX];
+	long match_count = 0;
+	long root;
+	short row;
+
+	if (network_game_distributed_client() || custom_root_count <= 0)
+		return definition_index;
+	lower_copy(lower, sizeof(lower), tag_get_name(definition_index));
+	for (row = 0; row < VEHICLE_SWAPS && !strstr(lower, vehicle_swap_names[row]); row++)
+		;
+	if (row == VEHICLE_SWAPS)
+		return definition_index;
+	value = current.vehicle_swaps[row];
+	if (!*value || !_stricmp(value, "keep"))
+		return definition_index;
+	for (root = 0; root < custom_root_count; root++)
+	{
+		long datum = custom_roots[root];
+		char key[320];
+		char text[RANDOMIZER_LOADOUT_VALUE_LENGTH];
+
+		if (datum == NONE || datum == definition_index || !tag_index_is_group(datum, VEHICLE_DEFINITION_TAG))
+			continue;
+		if (_stricmp(value, "random"))
+		{
+			tag_injector_tag_key(custom_profile, custom_root_tags[root], key, sizeof(key));
+			randomizer_loadout_tag_value(key, text, sizeof(text));
+			if (strcmp(text, value))
+				continue;
+		}
+		matches[match_count++] = datum;
+	}
+	if (match_count <= 0)
+		return definition_index;
+	pool_sort(matches, match_count);
+	root = match_count == 1 ? 0 :
+		(long)(placement_seed(object->palette_entry_index, object->name_index, 0x7E41, &object->position.x) %
+		(unsigned long)match_count);
+	error(_error_silent, "randomizer: %s is %s", tag_name_strip_path(tag_get_name(definition_index)),
+		tag_name_strip_path(tag_get_name(matches[root])));
+	return matches[root];
+}
+
 long randomizer_weapon_definition(long definition_index, void *scenario_object)
 {
 	struct scenario_object_datum *object = scenario_object;
@@ -3584,6 +3687,8 @@ long randomizer_weapon_definition(long definition_index, void *scenario_object)
 
 	if (!loaded || definition_index == NONE || !object)
 		return definition_index;
+	if (tag_index_is_group(definition_index, VEHICLE_DEFINITION_TAG))
+		return vehicle_swap(definition_index, object);
 	if (!tag_campaign_level_playing() && (!current.pickups || pickup_choice.count <= 0))
 		return definition_index;
 	if (object->name_index != NONE || !tag_index_is_group(definition_index, WEAPON_DEFINITION_TAG))

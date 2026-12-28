@@ -29,6 +29,7 @@ SOURCE = ROOT / "port" / "linux" / "game" / "ae_waypoint_glyphs.c"
 PICTURES = ROOT / "port" / "assets" / "waypoints"
 WHEEL = ROOT / "port" / "assets" / "hud" / "steering-wheel-coverage.png"
 HELMET = ROOT / "port" / "assets" / "hud" / "helmet-downed-coverage.png"
+SKULL = ROOT / "port" / "assets" / "hud" / "skull-coverage.png"
 SIZE = 64
 UNITS = 32  # (the shapes are drawn on a 32 by 32 grid, sampled at SIZE)
 SAMPLES = 4  # by 4, in each texel
@@ -265,6 +266,19 @@ def _helmet_rows():
     return [[pixel[3] for pixel in row] for row in rows]
 
 
+def _skull_rows():
+    """Headhunter's skull: the hill waypoint's own (port/assets/hud/hud_waypoints__0.png, cell 0,128), its inside filled and
+    its eyes, nose and teeth left open; 56 wide in the 64, so that its outline has room"""
+    rows = _read_png(SKULL)
+    assert len(rows) == SIZE and all(len(row) == SIZE for row in rows), f"{SKULL} is not {SIZE} by {SIZE}"
+    return [[pixel[3] for pixel in row] for row in rows]
+
+
+def _skull_outline_rows():
+    """its dark outline, grown from its coverage as the wheel's is"""
+    return coverage(_grown(_of_rows(_skull_rows())))
+
+
 def _of_rows(rows):
     """a shape from a picture's coverage (its alpha across the texels, blended, half or more is in): what an outline
     is grown from, to the same range as the others'"""
@@ -306,11 +320,13 @@ GLYPHS = [("overshield", overshield), ("camo", camo), ("power_weapon", power_wea
           ("call_flag", _call_flag_solid), ("call_flag_outline", _grown(_call_flag_solid)),
           ("call_ride", _wheel_rows), ("call_ride_outline", _wheel_outline_rows),
           # (the owner's DOWNED helmet: a picture, its dark outline drawn by the game as offsets)
-          ("helmet_downed", _helmet_rows)]
+          ("helmet_downed", _helmet_rows),
+          # (Headhunter's skull over the score strip and in the kill feed)
+          ("skull", _skull_rows), ("skull_outline", _skull_outline_rows)]
 
 
 def coverage(shape):
-    if shape in (_wheel_rows, _wheel_outline_rows, _helmet_rows):  # (a whole picture, not a shape to sample)
+    if shape in (_wheel_rows, _wheel_outline_rows, _helmet_rows, _skull_rows, _skull_outline_rows):  # (a whole picture, not a shape to sample)
         return shape()
     rows = []
     for y in range(SIZE):

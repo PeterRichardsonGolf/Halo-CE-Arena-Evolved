@@ -77,8 +77,15 @@ enum
 	AE_WAYPOINT_GLYPH_CALL_RIDE,	/* a human-drawn wheel, not ours: AUTHORS.md */
 	AE_WAYPOINT_GLYPH_CALL_RIDE_OUTLINE,
 	AE_WAYPOINT_GLYPH_HELMET_DOWNED,	/* the owner's helmet of a downed player (ring left to ae_revive_hud.c) */
+	AE_WAYPOINT_GLYPH_SKULL,	/* Headhunter's skull (the hill waypoint's, filled), and its dark outline */
+	AE_WAYPOINT_GLYPH_SKULL_OUTLINE,
 	AE_WAYPOINT_GLYPH_COUNT,
-	AE_WAYPOINT_GLYPH_SIZE = 64
+	AE_WAYPOINT_GLYPH_SIZE = 64,
+	/* the skull's ink in its picture (skull-coverage.png), in texels */
+	AE_WAYPOINT_SKULL_LEFT = 4,
+	AE_WAYPOINT_SKULL_TOP = 9,
+	AE_WAYPOINT_SKULL_WIDTH = 56,
+	AE_WAYPOINT_SKULL_HEIGHT = 46
 };
 
 /* the glyphs' coverage, row by row from the top (ae_waypoint_glyphs.c) */

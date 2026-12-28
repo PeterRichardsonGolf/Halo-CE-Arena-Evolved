@@ -2764,6 +2764,16 @@ static void direct_actor_toward_unit(long actor_index, long target_unit_index)
 	actor = actor_try_and_get(actor_index);
 	if (!actor)
 		return;
+	/* (a Forge spawn set PASSIVE, not yet attacked, or INOFFENSIVE is sent
+	at no one: port/forge/src/forge_ai.c) */
+#if OPENCE_ENABLE_FORGE
+	{
+		extern boolean forge_ai_actor_holds_fire(long actor_index);
+
+		if (forge_ai_actor_holds_fire(actor_index))
+			return;
+	}
+#endif
 
 	actor->meta.force_active = TRUE;
 	actor->meta.dormant_desire = FALSE;

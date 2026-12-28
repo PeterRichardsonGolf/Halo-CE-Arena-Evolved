@@ -44,7 +44,7 @@ static int sun_static_unchanged(const struct sun_cutout_list *list)
         const struct structure_material *m = item->material;
         const void *alpha;
         float uv[8];
-        if (material(shader_definition_get(m->shader.index),m->permutation_index,&alpha,NULL,NULL,uv)!=1 ||
+        if (material(shader_definition_get(m->shader.index),m->permutation_index,0,&alpha,NULL,NULL,uv)!=1 ||
             alpha!=item->texture || memcmp(uv,item->uv,sizeof(uv))) return 0;
     }
     return 1;
@@ -306,7 +306,7 @@ static void sun_prepare(void)
         int player = close[2]>0.f && fabsf(x-close[0])<=close[2]+extent && fabsf(y-close[1])<=close[2]+extent;
         int outer = contact[2]>0.f && fabsf(x-contact[0])<=contact[2]+extent && fabsf(y-contact[1])<=contact[2]+extent;
         modern_environment_sun_detail_caster(radial | (player<<1) | (outside_near ? 4 : 0) | (outer<<3));
-        ok = environmental_casters(it.index,&remaining);
+        ok = environmental_casters(it.index,&remaining,NONE);
         if (z+extent < depth_extent &&
             sun_cluster_sky(obj->object.location.cluster_index) == sky)
             sun_families[prepared_families++] = it.index;

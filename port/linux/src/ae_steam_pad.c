@@ -27,6 +27,10 @@ int ae_config_chosen(const char *name);
 #include <string.h>
 #ifdef __linux__
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 #endif
 
@@ -288,6 +292,171 @@ static int controller_read(void)
 	SDL_free(ids);
 	return found;
 }
+
+/* ---------- Linux: the keys and the mouse a Steam Controller types itself (ae_steam_pad_frame) */
+
+#ifdef __linux__
+#define KEY_BITS (KEY_MAX / 8 + 1)
+
+enum { OWN_KEYS = 4, OWN_KEYS_LOOK_MS = 2000 };
+
+/* the pad's keyboard and mouse nodes (/dev/input/event*), open while the game reads the pad (-1: a free slot) */
+static struct
+{
+	int fd;
+	int number;
+	int taken;
+} own_keys[OWN_KEYS] = { { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 } };
+static Uint64 own_keys_looked_at;
+static int own_keys_refused;
+
+static int bit_of(const unsigned char *bits, int bit)
+{
+	return (bits[bit / 8] >> (bit % 8)) & 1;
+}
+
+static unsigned int input_id(const char *node, const char *which)
+{
+	char path[128];
+	unsigned int value = 0;
+	FILE *file;
+
+	snprintf(path, sizeof(path), "/sys/class/input/%s/device/id/%s", node, which);
+	file = fopen(path, "r");
+	if (!file)
+		return 0;
+	if (fscanf(file, "%x", &value) != 1)
+		value = 0;
+	fclose(file);
+	return value;
+}
+
+static void own_keys_close(int index)
+{
+	/* (closing gives the node back to the system) */
+	close(own_keys[index].fd);
+	own_keys[index].fd = -1;
+	own_keys[index].taken = 0;
+}
+
+static void own_keys_look(void)
+{
+	DIR *directory = opendir("/sys/class/input");
+	struct dirent *entry;
+
+	if (!directory)
+		return;
+	while ((entry = readdir(directory)) != NULL)
+	{
+		unsigned char keys[KEY_BITS];
+		char device[96];
+		int number, index, slot = -1, fd;
+
+		if (sscanf(entry->d_name, "event%d", &number) != 1 || ae_steam_pad_rules_kind(input_id(entry->d_name, "vendor"),
+			input_id(entry->d_name, "product")) != AE_STEAM_PAD_CONTROLLER)
+		{
+			continue;
+		}
+		for (index = 0; index < OWN_KEYS && !(own_keys[index].fd >= 0 && own_keys[index].number == number); index++)
+		{
+			if (own_keys[index].fd < 0 && slot < 0)
+				slot = index;
+		}
+		if (index < OWN_KEYS || slot < 0)
+			continue;
+		snprintf(device, sizeof(device), "/dev/input/event%d", number);
+		fd = open(device, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0)
+		{
+			if (!own_keys_refused)
+				platform_log("steam pad: %s cannot be opened (%s): the keys the pad types itself stay", device, strerror(errno));
+			own_keys_refused = 1;
+			continue;
+		}
+		/* (a keyboard or a mouse; the pad's own gamepad node is left alone) */
+		memset(keys, 0, sizeof(keys));
+		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) < 0 || bit_of(keys, BTN_SOUTH) ||
+			!(bit_of(keys, KEY_ENTER) || bit_of(keys, BTN_LEFT)))
+		{
+			close(fd);
+			continue;
+		}
+		own_keys[slot].fd = fd;
+		own_keys[slot].number = number;
+		own_keys[slot].taken = 0;
+	}
+	closedir(directory);
+}
+
+void ae_steam_pad_frame(int focused)
+{
+	Uint64 now = SDL_GetTicks();
+	int index;
+
+	if (!own_keys_looked_at || now - own_keys_looked_at >= OWN_KEYS_LOOK_MS)
+	{
+		own_keys_looked_at = now ? now : 1;
+		if (controller_read())
+			own_keys_look();
+		else
+		{
+			for (index = 0; index < OWN_KEYS; index++)
+			{
+				if (own_keys[index].fd >= 0)
+					own_keys_close(index);
+			}
+		}
+	}
+	for (index = 0; index < OWN_KEYS; index++)
+	{
+		struct input_event events[32];
+		ssize_t got;
+
+		if (own_keys[index].fd < 0)
+			continue;
+		/* (read and dropped, so that the node's queue does not fill) */
+		while ((got = read(own_keys[index].fd, events, sizeof(events))) > 0)
+			;
+		if (got < 0 && errno != EAGAIN && errno != EINTR)
+		{
+			own_keys_close(index);
+			continue;
+		}
+		if (own_keys[index].taken == (focused != 0))
+			continue;
+		if (focused)
+		{
+			unsigned char held[KEY_BITS];
+			int byte, any = 0;
+
+			/* (not with a key down: the system would never see it let go of) */
+			memset(held, 0, sizeof(held));
+			if (ioctl(own_keys[index].fd, EVIOCGKEY(sizeof(held)), held) < 0)
+				continue;
+			for (byte = 0; byte < (int)sizeof(held); byte++)
+				any |= held[byte];
+			if (any)
+				continue;
+		}
+		if (ioctl(own_keys[index].fd, EVIOCGRAB, focused ? 1 : 0) == 0)
+		{
+			own_keys[index].taken = focused != 0;
+			if (focused)
+				platform_log("steam pad: the keys the pad types itself (event%d) are kept from the game", own_keys[index].number);
+		}
+		else
+		{
+			/* (another program has it: tried again at the next look) */
+			own_keys_close(index);
+		}
+	}
+}
+#else
+void ae_steam_pad_frame(int focused)
+{
+	(void)focused;
+}
+#endif
 
 static int staged_no_access(void);
 
@@ -595,6 +764,11 @@ void ae_steam_pad_info(
 	(void)gamepad;
 	memset(info, 0, sizeof(*info));
 	info->percent = -1;
+}
+
+void ae_steam_pad_frame(int focused)
+{
+	(void)focused;
 }
 
 int ae_steam_pad_no_access(void)

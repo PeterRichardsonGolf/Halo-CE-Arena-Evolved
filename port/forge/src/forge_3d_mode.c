@@ -3913,6 +3913,13 @@ void forge_3d_move_instance_ext(
 	if (inst->object_index != NONE)
 	{
 		struct object_datum *obj = forge_valid_object_get(inst->object_index);
+
+		/* (a weapon or powerup a unit holds stays in its hands: set where its
+		place is, it was taken out of them and lost. Its place alone moves) */
+		if (obj && obj->object.parent_object_index != NONE &&
+			(obj->object.type == _object_type_weapon || obj->object.type == _object_type_equipment) &&
+			object_try_and_get_and_verify_type(obj->object.parent_object_index, _object_mask_unit))
+			obj = NULL;
 		if (obj)
 		{
 			real_point3d pos;
@@ -7254,6 +7261,16 @@ void forge_3d_events_waiting_update(void)
 		}
 		if (!inst->event_waiting || !forge_event_object_kept_away(inst))
 			continue;
+		/* (one someone holds is theirs: only its place waits) */
+		{
+			struct object_datum *held = forge_valid_object_get(inst->object_index);
+
+			if (held && held->object.parent_object_index != NONE)
+			{
+				inst->object_index = NONE;
+				continue;
+			}
+		}
 		if (forge_valid_object_get(inst->object_index))
 			object_delete(inst->object_index);
 		inst->object_index = NONE;
@@ -9013,9 +9030,8 @@ An object's Object Settings' FINE TUNE button opens FINE TUNE's first page:
 POSITION and ROTATION (each a page of its own) and LOCK IN PLACE (ON: Forge
 mode's grab never picks the object up, forge_3d_lock_apply), then BACK.
 POSITION's page has X, Y and Z, ROTATION's YAW, PITCH and ROLL, each stepped
-left and right (held, again and again) by MAP SETTINGS' FINE MOVE STEP (world
-units, on the world's axes) and FINE ROTATE STEP (degrees, the object's own
-turns), then BACK to the first page. A mouse clicks a value's left or right
+left and right (held, again and again) by the page's STEP (world units, on the
+world's axes; degrees, the object's own turns), then BACK to the first page. A mouse clicks a value's left or right
 half. An object held is let go where it is first, and stays picked, so the
 Monitor's aim no longer moves it. Each step goes to the others as any move
 does; the last, as the settings close (forge_settings_selection_end, one step
@@ -9049,8 +9065,10 @@ enum
 	NUMBER_OF_FORGE_FINE_MENU_ROWS
 };
 
-/* (each page has three rows, then BACK) */
+/* (each page has three rows, then BACK; POSITION's and ROTATION's a fourth,
+STEP: how far a step goes, this machine's own, forge_map_settings.c) */
 #define FORGE_FINE_PAGE_ROWS 3
+#define FORGE_FINE_STEP_ROW FORGE_FINE_PAGE_ROWS
 
 /* (a step left or right held: again after FORGE_FINE_REPEAT_DELAY_MS, then
 each FORGE_FINE_REPEAT_MS) */
@@ -9072,6 +9090,12 @@ static float forge_fine_angle_wrap(float angle)
 	while (angle < -two_pi * 0.5f)
 		angle += two_pi;
 	return angle;
+}
+
+/* the rows of FINE TUNE's page on show, BACK not counted */
+static int forge_fine_page_rows(void)
+{
+	return s_props_fine_open == _forge_fine_page_menu ? FORGE_FINE_PAGE_ROWS : FORGE_FINE_PAGE_ROWS + 1;
 }
 
 /* whether the object whose settings are open is locked in place */
@@ -9131,8 +9155,17 @@ static void forge_fine_tune_row_text(int row, char *label, size_t label_size, ch
 
 	label[0] = 0;
 	value[0] = 0;
-	if (row < 0 || row >= FORGE_FINE_PAGE_ROWS)
+	if (row < 0 || row >= forge_fine_page_rows())
 		return;
+	if (row == FORGE_FINE_STEP_ROW)
+	{
+		snprintf(label, label_size, "STEP:");
+		if (s_props_fine_open == _forge_fine_page_rotation)
+			snprintf(value, value_size, "%g DEG", (double)forge_map_settings_fine_rotate_step());
+		else
+			snprintf(value, value_size, "%g UNITS", (double)forge_map_settings_fine_move_step());
+		return;
+	}
 	if (s_props_fine_open == _forge_fine_page_menu)
 	{
 		switch (row)
@@ -9237,7 +9270,7 @@ static void forge_fine_tune_back(void)
 /* FINE TUNE's page's input: the arrows, a step held, a page opened, BACK */
 static void forge_fine_tune_input(int up, int down, int left_held, int right_held, int dir, int enter)
 {
-	int back_row = FORGE_FINE_PAGE_ROWS;
+	int back_row = forge_fine_page_rows();
 	uint32_t now = (uint32_t)system_milliseconds();
 	int held = left_held ? -1 : right_held ? 1 : 0;
 
@@ -9271,6 +9304,22 @@ static void forge_fine_tune_input(int up, int down, int left_held, int right_hel
 		else if (dir && g_forge.props_cursor == _forge_fine_menu_lock)
 		{
 			forge_fine_tune_lock_toggle();
+		}
+		return;
+	}
+	/* (STEP: the next or last of its choices) */
+	if (g_forge.props_cursor == FORGE_FINE_STEP_ROW)
+	{
+		s_fine_hold_dir = 0;
+		if (dir && s_props_fine_open == _forge_fine_page_rotation)
+		{
+			forge_map_settings_fine_rotate_step_next(dir);
+			forge_set_status("Fine tune turns %g degrees a step", (double)forge_map_settings_fine_rotate_step());
+		}
+		else if (dir)
+		{
+			forge_map_settings_fine_move_step_next(dir);
+			forge_set_status("Fine tune moves %g units a step", (double)forge_map_settings_fine_move_step());
 		}
 		return;
 	}
@@ -13622,7 +13671,7 @@ void forge_3d_draw_hud(
 			int event_bind_row = factions_page || is_event || is_volume || is_ai_route || is_ai_spawn || is_tele ||
 				is_zone || is_route_point || is_ff_spawn ? -1 : forge_props_event_row(inst, row_count_base - 1);
 			int respawn_row = forge_props_respawn_row(inst, event_bind_row);
-			int row_count = fine_page ? FORGE_FINE_PAGE_ROWS :
+			int row_count = fine_page ? forge_fine_page_rows() :
 				respawn_row >= 0 ? respawn_row + 1 : event_bind_row >= 0 ? event_bind_row + 1 : row_count_base;
 			/* (FINE TUNE's button, over DONE and UNDO, but on a page) */
 			int fine_button = !fine_page && !factions_page;
@@ -13956,7 +14005,7 @@ void forge_3d_draw_hud(
 			}
 			if (fine_page)
 			{
-				for (r = 0; r < FORGE_FINE_PAGE_ROWS; r++)
+				for (r = 0; r < forge_fine_page_rows(); r++)
 					forge_fine_tune_row_text(r, labels[r], sizeof(labels[0]), values[r], sizeof(values[0]));
 			}
 

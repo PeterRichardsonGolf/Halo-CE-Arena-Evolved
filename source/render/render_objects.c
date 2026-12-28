@@ -112,6 +112,7 @@ symbols in this file:
 #include "tag_files/tag_files.h"
 #include "saved games/game_state.h"
 #include "rasterizer/rasterizer_console_vars.h"
+#include "shield_look.h" /* port: port/linux/game/shield_look.c */
 #include "model_detail.h" /* port: shared visible-model detail for the flashlight */
 #include "rasterizer/rasterizer_model_types.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
@@ -933,16 +934,15 @@ static void render_object_list(
 						if (shader_type_is_valid_for_modifier(
 							model_effect.modifier_shader->base.type))
 						{
-							/* port: a local player's shield in the color
-							chosen for it (port/linux/game/shield_color.c) */
-							model_effect.modifier_animation.colors =
-								TEST_FLAG(_object_mask_unit, object->object.type) ?
-									shield_color_colors(object_index, object->object.outgoing_change_colors) :
-									object->object.outgoing_change_colors;
+							model_effect.modifier_animation.colors = object->object.outgoing_change_colors;
 							/* port: an overshield as it rises and lasts
 							(port/linux/game/overshield_effect.c, OpenCE's), and Arena
 							Evolved's HIT FEEDBACK (ae_shield_fx.c): one of the two acts */
 							model_effect.modifier_animation.values = TEST_FLAG(_object_mask_unit, object->object.type) ? ae_shield_fx_values(object_index, overshield_effect_values(object_index, shown_functions), FALSE) : shown_functions; /* AE hook */
+							/* port: the body's own modifier, before transparent submission */
+							if (!legs)
+								shield_look_apply(object_index, definition->object.model.index,
+									node_matrices, &model_effect, FALSE);
 						}
 						else
 						{
@@ -1033,7 +1033,9 @@ static void render_object_list(
 						object->object.forced_shader_permutation_index,
 						/* port: record the legs only if the model submits a solid part */
 						(data->no_planar_fog ? FLAG(_render_model_no_planar_fog_bit) : 0) |
-						(legs ? FLAG(_render_model_first_person_legs_bit) : 0));
+						(legs ? FLAG(_render_model_first_person_legs_bit) : 0) |
+						/* port: the flag's owner can differ from its carrier */
+						model_flag_team_flags(object->definition_index, &object->object));
 
 					if (debug_objects)
 					{
@@ -1055,7 +1057,9 @@ static void render_object_list(
 						NULL,
 						object_index,
 						object->object.forced_shader_permutation_index,
-						FLAG(_render_model_shadow_bit));
+						FLAG(_render_model_shadow_bit) |
+						/* port: alpha test the same picture as the visible flag */
+						model_flag_team_flags(object->definition_index, &object->object));
 				}
 				if (!legs) ae_backpack_weapons_render(object_index, data->lighting, data->shadow ? NULL : &model_effect, data->shadow ? FLAG(_render_model_shadow_bit) : (data->no_planar_fog ? FLAG(_render_model_no_planar_fog_bit) : 0)); /* AE hook */
 			}

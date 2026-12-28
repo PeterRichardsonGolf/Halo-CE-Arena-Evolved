@@ -383,12 +383,15 @@ symbols in this file:
 #include "main/main.h"
 #include "memory/data.h"
 #include "networking/network_client_manager.h"
+#include "network_lobby.h" /* port: port/linux/game/network_lobby.c */
+#include "network_map_vote.h" /* port: port/linux/game/network_map_vote.c */
 #include "mcc_load_network.h" /* port: bounded MCC conversion wait */
 #include "networking/network_client_message_handler.h"
 #include "networking/network_connection.h"
 #include "networking/network_game_globals.h"
 #include "networking/network_game_manager.h"
 #include "mcc_load_network.h" /* port: bounded MCC conversion wait */
+#include "network_preview.h" /* port: port/linux/game/network_preview.c */
 void network_game_client_reset_settings_staging(void); /* port: discard partial settings across connections */
 #include "mcc_cache.h" /* port: MCC-only origin-change admission guard */
 #include "mcc_identity.h" /* port: MCC content admission and local package resolution */
@@ -806,7 +809,7 @@ static void network_game_client_set_error(
 static struct network_advertised_game *add_advertised_game(
 	struct network_advertised_game *available_games,
 	struct message_server_game_advertise *advertisement,
-	boolean direct);
+	boolean direct, unsigned long source); /* port: remember the advertiser for previews */
 static boolean network_game_client_process_incoming_messages(
 	struct network_game_client *client);
 static boolean network_game_client_process_messages(
@@ -872,6 +875,17 @@ network_game_client_link_down is set): network_game_client_network_lost */
 static unsigned long network_game_client_link_down_time;
 static unsigned long network_game_client_link_checked_time;
 static boolean network_game_client_link_down;
+/* port: the join word the join's request sent (network_game_client_idle_joining),
+including any features offered, kept across a Discord retry (0 until a join
+is asked: HALO_PORT_NETWORK_VERSION is a call in Forge builds) */
+static word network_game_client_join_version;
+/* port: whether the host takes version 46's join word (its lobby's status
+among the features): one that advertises 46, or the preview flag with the
+capabilities flag. A host of 45 refuses that word */
+static boolean network_game_client_join_preview;
+/* port: keep the advertisement's dedicated flag for the lobby, including
+joins made without opening the browser. A link retry keeps the same game. */
+static boolean network_game_client_join_dedicated;
 
 /* each advertised game's host's network version and netcode, and the game's
 kind (game_modes_kind), by its place in the client's available_games
@@ -898,6 +912,7 @@ static struct
 	byte kind;
 	/* AE: what a host that signed itself modded is (ae_ce_host_rules.h's AE_CE_HOST_*); 0 for every other */
 	byte ce_class;
+	unsigned long address; /* port: source of the preview advertisement */
 } network_game_client_advertised_versions[MAXIMUM_NETWORK_ADVERTISED_GAMES];
 /* the advertised game this machine is joining, so a later advertisement
 can replace the setup it was given */
@@ -909,8 +924,9 @@ that have them (network_distributed.c's aim assist policy, version 32) */
 static unsigned int network_game_client_joined_version = 0xFFFF;
 /* the network version the join request says: the host's advertised one when it is older and this build plays with it
 (a host of a build before the range takes only its own), else this build's */
-static word network_game_client_join_version = HALO_PORT_NETWORK_VERSION; /* AE hook */
+static word network_game_client_door_version = HALO_PORT_NETWORK_VERSION; /* AE hook */
 unsigned int ae_net_door_join_version(unsigned int advertised); /* AE hook */
+unsigned int ae_network_game_client_join_version(void) { return network_game_client_join_version; } /* AE hook: ae_net_kinds.c */
 
 unsigned int network_game_client_host_network_version(
 	void)
@@ -1061,6 +1077,9 @@ void network_game_client_dispose(
 	if (client)
 	{
 		network_game_client_reset_settings_staging(); /* port: discard partial old-host settings */
+		/* port: another host may start at the same vote round */
+		network_map_vote_reset();
+		network_lobby_reset();
 		mcc_identity_disconnect(); /* port: discard the MCC session's local binding */
 		network_delta_stop(); /* port: BYE to a Delta host that welcomed this machine */
 		network_legacy_set_host(HALO_PORT_NETWORK_VERSION); /* port: this build's own layout again */
@@ -1102,6 +1121,21 @@ long unstrip_player_index(
 	}
 
 	return result;
+}
+
+/* port: the joined game's lobby has no player acting as the host */
+boolean network_game_client_joined_dedicated(void)
+{
+	return network_game_client_join_dedicated;
+}
+
+/* port: only answer lobby probes on a connection that requested them */
+boolean network_game_client_lobby_status_enabled(void)
+{
+	struct network_game_client *client = global_network_game_client_get();
+
+	return client && client->state == _network_game_client_state_pregame &&
+		(network_game_client_join_version & HALO_PORT_JOIN_LOBBY) != 0;
 }
 
 short network_game_client_get_state(
@@ -1592,14 +1626,16 @@ boolean network_game_client_game_settings_updated(
 
 void network_game_client_new_advertised_game(
 	struct network_game_client *client,
-	struct message_server_game_advertise *message_packet)
+	struct message_server_game_advertise *message_packet,
+	struct transport_address *source) /* port: the preview replies only to the advertiser */
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_client_manager.c",
 		0x2FC,
 		client && message_packet);
 
-	add_advertised_game(client->available_games, message_packet, FALSE); /* port: ordinary LAN discovery */
+	/* port: send previews only to the source of the advertisement */
+	add_advertised_game(client->available_games, message_packet, FALSE, source->address.long_words[0]);
 
 	return;
 }
@@ -2451,12 +2487,37 @@ boolean network_game_client_initiate_join_game(
 		&client->join_parameters,
 		join_parameters,
 		sizeof(*join_parameters));
-	if (!network_game_client_joining_with_link) network_game_client_join_version = (word)ae_net_door_join_version(game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES ? network_game_client_advertised_versions[game - client->available_games].version : 0); /* AE hook */
-	/* port: a host advertising the capabilities flag takes this build's version with optional features in the join's
-	version word (AE: from 45 up, HALO_PORT_CAPABILITIES_ADVERTISED; our own local host has no advertisement) */
-	if (!network_game_client_joining_with_link) /* AE hook */
-		network_game_client_join_extensions = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG_SENT && (global_network_game_server_get() != NULL || (game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES && HALO_PORT_CAPABILITIES_ADVERTISED(network_game_client_advertised_versions[game - client->available_games].version, network_game_client_advertised_versions[game - client->available_games].flags))); /* AE hook */
+	if (!network_game_client_joining_with_link) network_game_client_door_version = (word)ae_net_door_join_version(game - client->available_games >= 0 && game - client->available_games < MAXIMUM_NETWORK_ADVERTISED_GAMES ? network_game_client_advertised_versions[game - client->available_games].version : 0); /* AE hook */
+	/* port: whether its host takes optional features. A Discord retry uses a
+	temporary game and what was chosen for the original join. A new direct
+	join offers none */
+	if (!network_game_client_joining_with_link)
+	{
+		long index;
+		word advertised = 0;
+		/* (our own local host has no advertisement) */
+		byte flags = global_network_game_server_get() ?
+			HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG : 0;
 
+		network_game_client_join_dedicated = FALSE;
+		for (index = 0; index < MAXIMUM_NETWORK_ADVERTISED_GAMES; index++)
+		{
+			if (game == &client->available_games[index])
+			{
+				advertised = network_game_client_advertised_versions[index].version;
+				/* port: remember this before the search results expire */
+				network_game_client_join_dedicated = network_game_client_advertised_game_dedicated(client, game);
+				flags = network_game_client_advertised_versions[index].flags;
+				break;
+			}
+		}
+		/* (AE: HALO_PORT_CAPABILITIES_ADVERTISED, never an older build's skulls) */
+		network_game_client_join_extensions = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG_SENT && HALO_PORT_CAPABILITIES_ADVERTISED(advertised, flags); /* AE hook */
+		/* port: both 45 and 46 can advertise 44. A 45 host rejects a
+		newer join word, and a 44 host requires a plain version. */
+		network_game_client_join_preview = network_game_client_join_extensions &&
+			(advertised == 46 || (flags & HALO_PORT_ADVERTISED_PREVIEW_FLAG) != 0);
+	}
 	success = network_connection_connect(client->connection, address, 0);
 
 	if (success == TRUE)
@@ -3019,7 +3080,7 @@ static boolean network_game_client_game_record_is_valid(
 static struct network_advertised_game *add_advertised_game(
 	struct network_advertised_game *available_games,
 	struct message_server_game_advertise *advertisement,
-	boolean direct)
+	boolean direct, unsigned long source) /* port: the preview host */
 {
 	boolean open = TEST_FLAG(advertisement->flags, _game_advertisement_open_bit) &&
 		advertisement->machine_count < MAXIMUM_NETWORK_MACHINE_COUNT;
@@ -3111,6 +3172,7 @@ static struct network_advertised_game *add_advertised_game(
 		{
 			long game_index = advertised_game - available_games;
 
+			network_game_client_advertised_versions[game_index].address = source; /* port: preview */
 			network_game_client_advertised_versions[game_index].version = (word)(
 				advertisement->__unknown5A[HALO_PORT_ADVERTISED_VERSION_OFFSET] |
 				(advertisement->__unknown5A[HALO_PORT_ADVERTISED_VERSION_OFFSET + 1] << 8));
@@ -3198,6 +3260,14 @@ static struct network_advertised_game *add_advertised_game(
 	return advertised_game;
 }
 
+/* port: match the advertisement to the selected internet tunnel. */
+unsigned long network_game_client_advertised_game_address(long index)
+{
+	if (index < 0 || index >= MAXIMUM_NETWORK_ADVERTISED_GAMES)
+		return 0;
+	return network_game_client_advertised_versions[index].address;
+}
+
 /* port: a search from a temporary UDP port gets a unicast reply even from
 an unmodified host. The client's normal System Link socket stays open. */
 static struct
@@ -3268,7 +3338,7 @@ struct network_advertised_game *network_game_client_direct_poll(struct network_g
 		if (decode_network_game_message(&reply, buffer + 1, &payload, &type, &version, 1 /* advertisement */) &&
 			reply.port == direct_search.host.port && reply.platform == network_game_get_local_platform() &&
 			transport_nonce_is_equal(reply.client_nonce, direct_search.search.nonce))
-			return add_advertised_game(client->available_games, &reply, TRUE);
+			return add_advertised_game(client->available_games, &reply, TRUE, source.address.long_words[0]);
 	}
 	if (system_milliseconds() - direct_search.last_send >= 750)
 		direct_search_send();
@@ -3589,11 +3659,22 @@ static boolean network_game_client_idle_joining(
 				message_header *message;
 
 				csmemset(&join_game_request, 0, sizeof(join_game_request));
-				join_game_request.network_version = network_game_client_join_version; /* port: explicit shared agreement */ /* AE hook */
-				/* port: a host that takes optional features is told this build's version and them (not a Forge game's,
-				whose version is its own) */
-				if (network_game_client_join_extensions && network_game_client_join_version < HALO_PORT_FORGE_VERSIONS) /* AE hook */
-					join_game_request.network_version = (word)(HALO_PORT_NETWORK_VERSION | HALO_PORT_JOIN_FEATURES); /* AE hook */
+				/* port: explicit shared agreement: the host's version, which a host
+				of another version than this build's is played by (network_legacy.c) */
+				join_game_request.network_version = network_game_client_door_version; /* AE hook */
+				/* port: a host that takes optional features is told this build's
+				version and them, whichever version it advertises (not a Forge
+				game's, whose version is its own) */
+				if (network_game_client_join_extensions &&
+					join_game_request.network_version < HALO_PORT_FORGE_VERSIONS)
+				{
+					/* (46's word, the lobby's status too, to a host that takes it; 45's
+					to one of 45, which refuses a newer word) */
+					join_game_request.network_version = network_game_client_join_preview ?
+						(word)(46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY) :
+						(word)(45 | HALO_PORT_JOIN_FEATURES);
+				}
+				network_game_client_join_version = join_game_request.network_version;
 				network_game_generate_local_machine_name(join_game_request.machine_name);
 				/* port: marked for a Delta host, which then waits for this machine's HELLO */
 				network_delta_mark_join(join_game_request.machine_name, MAXIMUM_MACHINE_NAME_LENGTH);
@@ -4157,6 +4238,46 @@ int network_game_client_advertised_randomizer(
 
 	return game_index >= 0 && game_index < MAXIMUM_NETWORK_ADVERTISED_GAMES &&
 		(network_game_client_advertised_versions[game_index].flags & HALO_PORT_ADVERTISED_RANDOMIZER_FLAG) != 0;
+}
+
+/* port: an in-progress game that offered the preview. The port's menu
+holds a pointer to the entry, which a new search can replace. */
+boolean network_game_client_preview_target(
+	struct network_game_client *client,
+	void const *advertisement,
+	struct network_preview_target *target)
+{
+	short index;
+	byte required = HALO_PORT_ADVERTISED_PREVIEW_FLAG | HALO_PORT_ADVERTISED_IN_PROGRESS_FLAG |
+		HALO_PORT_ADVERTISED_CAPABILITIES_FLAG;
+
+	if (!client || client->state != _network_game_client_state_searching || !client->connection)
+		return FALSE;
+	for (index = 0; index < MAXIMUM_NETWORK_ADVERTISED_GAMES; index++)
+	{
+		struct network_advertised_game *game = &client->available_games[index];
+
+		if (advertisement != game)
+			continue;
+		if (!network_game_client_advertised_game_is_valid(game) ||
+			(network_game_client_advertised_versions[index].flags & required) != required ||
+			!network_game_client_advertised_versions[index].address ||
+			game->maximum_player_count < 1 || game->maximum_player_count > HALO_PORT_MAXIMUM_NETWORK_PLAYERS ||
+			game->engine_type < 0 || game->engine_type > game_engine_race)
+			return FALSE;
+		csmemset(target, 0, sizeof(*target));
+		target->address = network_game_client_advertised_versions[index].address;
+		csmemcpy(target->nonce, game->nonce, sizeof(target->nonce));
+		target->map = game->map;
+		csmemcpy(target->name, game->game_name, sizeof(target->name));
+		target->engine = game->engine_type;
+		target->maximum = game->maximum_player_count;
+		target->score = game->unknown100;
+		target->teams = game->has_teams;
+		target->kind = network_game_client_advertised_versions[index].kind;
+		return TRUE;
+	}
+	return FALSE;
 }
 
 /* port: whether the advertised game's host is a dedicated server

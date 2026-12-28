@@ -36,8 +36,9 @@ def test_classic_frame_rate_limit_takes_the_raises():
     section = (CE / "main_menu.settings_select.player_setup.player_profile_edit.ae_settings.video.video.xml").read_text()
     assert 'values="0|30|60|90|100|120|144|165|240|-1"' in section
     assert section.count("TARGET FRAMERATE comes down to fit under it") == 1
-    his = (CE / "main_menu.settings_select.player_setup.player_profile_edit.video_settings.xml").read_text()
-    assert "90|100" not in his and "TARGET FRAMERATE comes down" not in his
+    # (Content Evolved build-157 moved its FRAME RATE LIMIT row to the Video screen's Display page)
+    his = (CE / "main_menu.settings_select.player_setup.player_profile_edit.video_settings.display.xml").read_text()
+    assert 'values="0|30|60|90|100' not in his and "TARGET FRAMERATE comes down" not in his
     assert 'values="0|30|60|120|144|165|240|-1"' in his
 
 

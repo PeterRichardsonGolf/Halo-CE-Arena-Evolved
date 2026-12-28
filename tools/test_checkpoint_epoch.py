@@ -88,6 +88,13 @@ static void error(int level,char const *fmt,...){(void)level;(void)fmt;}
 /* (Arena Evolved: the clock's slew, the medals' early note, and the countdown before a round: none of them here) */
 static void ae_clock_slew_note_host(long host_time,float round_trip){(void)host_time;(void)round_trip;}
 static void ae_medals_note_early(void){}
+/* (OpenCE 46's lobby chat and status, network_chat.c: none of them here) */
+static boolean network_chat_handles_lobby_message(word const *m,word s){(void)m;(void)s;return 0;}
+static void network_chat_handle_lobby_message(long i,word const *m,word s,boolean f){(void)i;(void)m;(void)s;(void)f;}
+/* (Arena Evolved's kinds to and from a machine before network version 46, ae_net_kinds.c: every machine here is of 46) */
+static unsigned char ae_net_kind_out(unsigned char kind,int legacy){(void)legacy;return kind;}
+static int ae_net_kinds_legacy(long machine_index){(void)machine_index;return 0;}
+static void const *ae_net_kinds_message_in(long i,void const *m,unsigned short s,void *b,unsigned long bs){(void)i;(void)s;(void)b;(void)bs;return m;}
 static int game_engine_pregame_countdown_covers(long time){(void)time;return 0;}
 static long game_engine_pregame_countdown_ticks_left(void){return 0;}
 '''

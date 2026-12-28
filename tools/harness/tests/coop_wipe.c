@@ -89,6 +89,8 @@ static int server_director_online(void){return dedicated_online;}
 static int hs_console_state_capture(void){return 1;}
 static int mcc_checkpoint_capture(void *base, long size, long cpu, long cpu_size) { (void)base; (void)size; (void)cpu; (void)cpu_size; return 1; }
 static int mcc_checkpoint_restore(void *base, long size, long cpu, long cpu_size) { (void)base; (void)size; (void)cpu; (void)cpu_size; return 1; }
+static int spectate_resets;
+static void coop_spectate_reset(void){spectate_resets++;}
 static int sound_syncs;
 static void coop_sound_sync_reset(void){sound_syncs=0;}
 #include "under_test.inc"
@@ -140,7 +142,9 @@ int main(int argc,char **argv)
  } else CASE("new-map") {
   CHECK(network_coop_wipe_reverts(),"valid checkpoint rejected");
   host_attachment_count=3;host_looping_sound_count=2;client_looping_sounds.count=2;sound_syncs=2;
+  spectate_resets=0;
   network_coop_new_game();
+  CHECK(spectate_resets==1,"spectating survived a new game/map");
   CHECK(!network_coop_wipe_reverts(),"checkpoint metadata survived a new game/map");
   CHECK(host_attachment_count==0&&host_looping_sound_count==0&&client_looping_sounds.count==0,"attachment or sound history survived a new game/map");
   CHECK(sound_syncs==0,"a host's time for a sound survived a new game/map");

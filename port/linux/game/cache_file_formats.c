@@ -3669,6 +3669,46 @@ void *custom_edition_cache_tag_next(
 	return NULL;
 }
 
+/* whether one of the `tag_index` first instances has the group and the
+address of the one after them */
+static int tag_instance_repeats(
+	uint8_t const *instances,
+	int32_t tag_index)
+{
+	uint8_t const *instance = instances + (uint32_t)tag_index * TAG_INSTANCE_BYTES;
+	uint32_t group_tag = read_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+	uint32_t address = read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+	int32_t index;
+
+	for (index = 0; address && index < tag_index; index++)
+	{
+		uint8_t const *other = instances + (uint32_t)index * TAG_INSTANCE_BYTES;
+
+		if (read_u32(other + TAG_INSTANCE_ADDRESS_OFFSET) == address &&
+			read_u32(other + TAG_INSTANCE_GROUP_OFFSET) == group_tag)
+		{
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+int custom_edition_cache_tag_repeats(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	int32_t tag_index)
+{
+	struct load_state state;
+	uint8_t const *instances;
+	int32_t tag_count;
+
+	loaded_state_initialize(&state, tag_cache, loaded_bytes);
+	instances = loaded_tag_instances(&state, &tag_count);
+
+	return instances && tag_index >= 0 && tag_index < tag_count && tag_instance_repeats(instances, tag_index);
+}
+
 void *custom_edition_cache_tag_get(
 	uint8_t *tag_cache,
 	uint32_t loaded_bytes,
@@ -4171,6 +4211,51 @@ static void sound_prepare(
 	{
 		write_u32(sound + SOUND_PITCH_RANGES_OFFSET + TAG_BLOCK_COUNT_OFFSET, 0);
 		report->sounds_undecodable++;
+	}
+
+	return;
+}
+
+/* An effect's flags: Halo PC's editing kit added "required for gameplay
+(cannot optimize out)" as the second, so its "must be deterministic", which
+its tools set on an effect that makes objects, lights or damage, is the
+third (Invader's effect.json); this build's is the second (effects.c), and
+it has no third. Each Custom Edition frag grenade and rocket explosion has
+the third, where the Xbox's maps have the same effects with the second.
+Read as it stands, such an effect would be one a machine makes only where
+its own players can see it (effect_update), and a dedicated server, which
+has no players of its own, would delete it before it made anything: a
+tripmine that an effect makes as a weapon never came to be on the server,
+and its clients deleted their own as the netcode does an object the host
+has not told them of. Halo PC's third flag is made this build's second.
+Its second is kept where it is, as this build has always read it (must be
+deterministic: an effect the game needs wherever it is seen); flags past
+the third are cleared; the first, deleted when its attachment deactivates,
+is the same in both. (Halo PC refuses an effect of its must be
+deterministic that particles make, as this build does, so its maps have
+none.) */
+#define EFFECT_GROUP_TAG 'effe'
+#define EFFECT_FLAGS_OFFSET 0
+#define EFFECT_FLAGS_BYTES 4
+#define EFFECT_DELETED_WHEN_INACTIVE_FLAG 0x1U
+#define EFFECT_REQUIRED_FOR_GAMEPLAY_FLAG 0x2U
+#define CUSTOM_EDITION_EFFECT_MUST_BE_DETERMINISTIC_FLAG 0x4U
+#define EFFECT_MUST_BE_DETERMINISTIC_FLAG 0x2U
+
+static void effect_flags_convert(
+	uint8_t *effect,
+	struct custom_edition_conversion_report *report)
+{
+	uint32_t flags = read_u32(effect + EFFECT_FLAGS_OFFSET);
+	uint32_t converted = flags & EFFECT_DELETED_WHEN_INACTIVE_FLAG;
+
+	if (flags & (EFFECT_REQUIRED_FOR_GAMEPLAY_FLAG | CUSTOM_EDITION_EFFECT_MUST_BE_DETERMINISTIC_FLAG))
+		converted |= EFFECT_MUST_BE_DETERMINISTIC_FLAG;
+	if (converted != flags)
+	{
+		write_u32(effect + EFFECT_FLAGS_OFFSET, converted);
+		if ((converted & EFFECT_MUST_BE_DETERMINISTIC_FLAG) && !(flags & EFFECT_MUST_BE_DETERMINISTIC_FLAG))
+			report->effects_made_deterministic++;
 	}
 
 	return;
@@ -5067,6 +5152,12 @@ enum cache_file_status custom_edition_cache_convert(
 		uint32_t offset;
 
 		if (progress && !(tag_index % 32)) progress(tag_index, tag_count);
+		/* (a definition two tags share is converted once: a HUD's scales
+		halved, or a shader's flag turned, twice would be wrong) */
+		if (tag_instance_repeats(instances, tag_index))
+		{
+			continue;
+		}
 		if (group_tag == SHADER_MODEL_GROUP_TAG &&
 			flag_is_set(report->behaviours, _custom_edition_behaviour_invert_detail_after_reflection) &&
 			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), SHADER_MODEL_FLAGS_OFFSET + 2, &offset))
@@ -5084,6 +5175,11 @@ enum cache_file_status custom_edition_cache_convert(
 			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), WEAPON_BYTES, &offset))
 		{
 			weapon_functions_convert(tag_cache + offset, report);
+		}
+		if (group_tag == EFFECT_GROUP_TAG &&
+			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), EFFECT_FLAGS_BYTES, &offset))
+		{
+			effect_flags_convert(tag_cache + offset, report);
 		}
 		if (group_tag == ANIMATION_GRAPH_GROUP_TAG &&
 			tag_cache_offset(&state, read_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET), ANIMATION_GRAPH_BYTES, &offset))

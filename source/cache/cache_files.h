@@ -113,6 +113,9 @@ boolean cache_files_ce_map_release(
 unsigned long cache_files_map_version(
 	char const *map_name);
 
+/* port: whether size bytes at address lie in the loaded map's tag cache */
+boolean cache_file_tag_cache_contains(void const *address, long size); /* AE hook: shield_look.c's */
+
 /* port: whether the loaded map is a Custom Edition or HaloMD map, whose
 tags Halo PC's engine let be what the Xbox's asserts against; FALSE in a
 build without them */

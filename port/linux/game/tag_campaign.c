@@ -620,7 +620,9 @@ void tag_campaign_level_loaded(
 			continue;
 		if (group == 'weap' && tag_campaign_level.weapon_count < MAXIMUM_PROFILE_ROOTS)
 			tag_campaign_level.weapons[tag_campaign_level.weapon_count++] = roots[index];
-		else if (group == 'actv' && tag_campaign_level.ai_count < MAXIMUM_PROFILE_ROOTS)
+		/* (SKIPPED BY RANDOMIZER's: never in ROTATION's, only MANUAL's picks) */
+		else if (group == 'actv' && tag_campaign_level.ai_count < MAXIMUM_PROFILE_ROOTS &&
+			_stricmp(tag_injector_tag_setting(profile, root_tags[index], "faction"), "skip"))
 			tag_campaign_level.ai[tag_campaign_level.ai_count++] = roots[index];
 	}
 

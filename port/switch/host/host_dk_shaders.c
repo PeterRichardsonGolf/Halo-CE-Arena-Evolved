@@ -147,8 +147,16 @@ struct dksh_request
 };
 
 #define DKSH_LOAD_QUEUE 1024
-/* how often the shaders compiled since are written to the card (seconds) */
-#define DKSH_WRITE_INTERVAL 30
+/* how often the shaders compiled since are written to the card (seconds):
+soon enough that a run which ends early keeps most of what it compiled (a
+console whose game stopped some ten seconds after each start compiled the
+same shaders from the first every time, at 30) */
+#define DKSH_WRITE_INTERVAL 5
+/* and how many of those writes between the writer's other work, the live
+list, which is written whole, and the old folder's files: every 30 s */
+#define DKSH_TIDY_EVERY 6
+/* the pack is synced to the card after this many shaders, and after the last */
+#define DKSH_SYNC_EVERY 256
 
 /* a shader compiled and not yet on the card: its DKSH, which a load takes
 from here meanwhile */
@@ -1167,8 +1175,21 @@ static void folder_clear_some(void)
 			dksh.folder_cleared ? "; the folder is empty" : "");
 }
 
+/* what the pack was given, on the card now, not when the file is closed,
+which a run that ends in a crash never does */
+static void pack_sync(void)
+{
+	if (!dksh.pack)
+		return;
+	host_sd_lock();
+	(void)fsync(fileno(dksh.pack));
+	host_sd_unlock();
+}
+
 static void *writer_thread(void *unused)
 {
+	unsigned writes = 0;
+
 	(void)unused;
 	host_thread_place_on_helper_core();
 	for (;;)
@@ -1223,14 +1244,20 @@ static void *writer_thread(void *unused)
 			}
 			pthread_mutex_unlock(&dksh.lock);
 			free(pending.data);
-			if (ok)
-				written++;
-			else
+			if (!ok)
 				failed++;
+			/* (the compile threads may fill the list as fast as it is
+			written, so not only once it is empty) */
+			else if (++written % DKSH_SYNC_EVERY == 0)
+				pack_sync();
 		}
+		if (written % DKSH_SYNC_EVERY)
+			pack_sync();
 		if (written || failed)
 			host_logf(failed ? HOST_LOG_ERROR : HOST_LOG_INFO, "dk shader: %u written to the %s%s", written,
 				dksh.pack ? "pack" : "card", failed ? " (and some could not be: the card full?)" : "");
+		if (++writes % DKSH_TIDY_EVERY)
+			continue;
 		folder_clear_some();
 		live_list_write();
 	}

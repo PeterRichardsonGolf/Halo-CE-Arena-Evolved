@@ -55,12 +55,20 @@ A probe's line:
 
 ```json
 {"ok":true,"name":"OpenCE Server","map":"bloodgulch","gametype":"ctf","players":5,"max_players":16,
- "teams":true,"in_progress":true,"open":true,"dedicated":true,"network_version":38,"kind":0}
+ "teams":true,"in_progress":true,"open":true,"dedicated":true,"network_version":44,"kind":0}
 ```
 
 `gametype` is the game engine's name (`ctf`, `slayer`, `oddball`, `king`,
 `race`, or `none`), `kind` the OpenCE gametype's kind the host sends (0 for
 none), `open` whether it takes players now.
+
+The probe and the browser show the version the server advertises.
+Version 46 servers advertise 44 by default so players on 44 and 45 can
+join. Set `network.advertise_version` to 43 to include version 43 players.
+MCC maps require at least 44 and enemy vehicle entry requires at least 45.
+Version 46 players still get the new lobby features with the default
+listing. The server's `--version`, status and update checks use the build's
+network version, 46.
 
 The release has a `halo-server` script beside `halo`, which runs
 `halo --server` with its arguments.
@@ -336,7 +344,7 @@ these settings, which `sv_settings` and `GET /api/settings` list:
 `network.map_share_upload`, `network.public_address`, `network.join_address`,
 `network.coop_friendly_fire`, `network.coop_player_collisions`,
 `network.coop_ally_friendly_fire`, `network.coop_team_wipe`, `network.shield_effects`,
-`network.fire_origins` and `network.vehicle_riding`. Of them,
+`network.allow_shield_look`, `network.fire_origins` and `network.vehicle_riding`. Of them,
 `server.status_file`, `server.auto_update` and `server.log_addresses` need
 the owner role: from the web's admin, `sv_set` of one of them (`POST
 /api/command`) answers `403 forbidden`, and `PUT /api/settings` leaves it
@@ -373,7 +381,7 @@ in either case, and is kept as the table spells it:
 | `server.afk_kick_full_minutes` | 2 to 60 |
 | `server.coop_bsp_switch` | `majority`, `anyone` |
 | `server.coop_bsp_switch_cooldown_seconds` | 0 to 300 |
-| `server.map_vote_choices` | 2 to 8 |
+| `server.map_vote_choices` | 2 to 5 (SAME AGAIN is one more) |
 | `server.map_vote_seconds` | 5 to 120 |
 | `server.chat_filter_slurs`, `server.chat_filter_swearing`, `server.chat_filter_insults` | `off`, `severe`, `strong`, `mild` |
 | `network.voice_mode` | `off`, `team_proximity`, `team_enemy_proximity`, `team_global`, `team_global_enemy_proximity` |
@@ -385,6 +393,7 @@ in either case, and is kept as the table spells it:
 | `network.map_share_upload` | 16 to 256000 (default 10240 on a dedicated server, 4096 in a game hosted at home) |
 | `network.coop_friendly_fire` | `off`, `on`, `shields_only`, `explosives_only` |
 | `network.coop_team_wipe` | `auto`, `revert`, `respawn` (`auto`: a public server, `server.public` with internet play, only respawns the team) |
+| `network.allow_shield_look` | `false` keeps Classic for everyone. `true` allows players to choose Enhanced. Co-op always allows the choice. |
 | `network.shield_effects` | `stock`, `glow`, `light_show`, `overshield`, `glow_overshield`, `light_show_overshield`, `players` |
 | `network.vehicle_riding`, `server.vehicle_riding_override_gametype` | `true`, `false` (from the next map) |
 
@@ -404,12 +413,14 @@ not a moderator: spaced letters and look-alikes get past it.
 
 ### Votes, the map vote and players away
 
-The players vote to kick a player (`network.votekick`: the scoreboard's
-right-click, or the console's `votekick <name>`) and to end the game
-(`network.vote_end_game`: `!endgame` in the chat). While a vote runs every
-player sees its box at the left of the screen, and F1 votes yes, F2 no
-(`controls.vote_yes`, `controls.vote_no`), or a controller's D-pad left and
-right, which then do nothing else (`!yes` and `!no` in the chat do too).
+To start a vote to kick a player (`network.votekick`), right-click on the
+scoreboard, click the player's name, then pick **Start a vote to kick**
+and **Kick vote: pick again**. The console's `votekick <name>` also starts
+a vote. To start a vote to end the game (`network.vote_end_game`), say
+`!endgame` in the chat. For either vote, wait two seconds for the controls
+to appear on the left of the screen. Press F1 for yes or F2 for no
+(`controls.vote_yes`, `controls.vote_no`), press left or right on the D-pad,
+or say `!yes` or `!no` in the chat.
 The yes votes needed are `network.votekick_threshold`'s, of the players who
 may vote: `dynamic` (the default) scales them, more than half up to 8, then
 40% (at least 5) up to 32, then 30% (at least 13); `static` asks
@@ -522,7 +533,8 @@ For example (a co-op entry's own rule and a map's choice still win):
 ### Changing teams
 
 In a team game a player changes their own team by saying `!switch` (or
-`!team`) in the chat, the whole line, in either case. The line goes to no
+`!team`) in the chat, the whole line, in either case (in the lobby, between
+rounds, the server answers "Say !switch once the game has started"). The line goes to no
 one, not even when the player is muted: the server moves them, and everyone
 sees "Guven switched to the Blue team", or tells them alone why not. The
 server decides, and moves a player only
@@ -564,13 +576,14 @@ its image is updated instead). The server asks GitHub for the latest
 release `server.update_check_minutes` (30) after the last check (the first
 two minutes after it starts), and when there is a newer one says so (a
 `warning` event) and, with `install`, installs it on a thread of its own.
-The release's notes tell its network version: one of the same version
-restarts the server (exit code 5) once it has been empty for 10 minutes;
-one of a new version, which its players' games no longer join, tells the
-players "This server updates after this game" and restarts it once the game
-ends, in the lobby after 30 seconds' notice, and a game still going on
-`server.update_game_minutes` (30; 0: no limit) after the install is ended
-as `sv_end_game` ends it, its scores shown.
+The server compares the network version in the release notes with its
+own build's version. If they match, it restarts (exit code 5) once it has
+been empty for 10 minutes. A different version triggers an earlier restart
+even when both versions can play together. Players see "This server updates
+after this game". The server restarts after the game, or after 30 seconds'
+notice in the lobby. If a game continues for `server.update_game_minutes`
+(30 by default, 0 for no limit) after installation, the server ends it as
+`sv_end_game` does and shows the scores.
 
 ### VPNs and linked Discord accounts
 
@@ -1028,7 +1041,7 @@ Every event has `seq` (rising, never reused while the server runs; a
 | `coop_bsp_switch` | `from, to` (the level's parts), `players[]` (the names of those who crossed) |
 | `map_vote_started` | `seconds`, `choices[]` (`{"map","gametype","index"}`: the rotation's entries) |
 | `map_vote_ended` | `map, gametype, index, votes` (the winner) |
-| `chat` | `channel` (`everyone`, `team`, `vehicle`), `slot, name, text` (admins only; the lines the host sends on) |
+| `chat` | `channel` (`everyone`, `team`, `vehicle`), `slot, name, text` (admins only; the lines the host sends on, in the lobby and at the carnage report too) |
 | `kill` | `killer, victim` (slots; -1 for none), `weapon` (the killer's weapon's or the killing object's tag name, or null), `friendly_fire` |
 | `score` | `map, gametype, variant, teams, team_scores[]` (team games), `players[]` (once a second at most, on a change) |
 | `kick`, `ban`, `unban`, `mute`, `unmute`, `op`, `deop` | `name, by, reason?, until?` |
@@ -1115,8 +1128,9 @@ a rotation that long is saved whole and read back after a restart.
   names `ffa`, `ffa_slayer`, `teamslayer`, `tslayer`, `koth`, `team_koth`,
   `iron_ctf`, `teamrace`, `teamoddball`), an OpenCE gametype's (`swat`,
   `infection`, `gun_game`, `hardcore`, `hardcore_ctf`, `hardcore_oddball`,
-  `hardcore_king`, and this fork's `floodfection` and `tag_gun_game`), a
-  gametype file's name (`gametypes/<name>.toml`), or
+  `hardcore_king`, `headhunter`, `team_headhunter`, and this fork's
+  `floodfection` and `tag_gun_game`), a gametype file's name
+  (`gametypes/<name>.toml`), or
   `file=<name>` (a gametype a player's game saved, below), or
   `saved=<name>` (a gametype in this machine's own saved games, below). A
   gametype's name is letters, digits, `_`, `-` and `.`, in any case.
@@ -1149,6 +1163,25 @@ it uses the setting; a map's own choice still wins over both.
 A co-op entry's `riding` rule (`a10:coop+riding=true` or `=false`)
 overrides `network.vehicle_riding` for that entry only. An entry without
 it uses the setting; a map's own choice still wins over both.
+
+Headhunter (`headhunter`, `team_headhunter`) plays on King of the Hill's
+rules: its `score_to_win` (`score`) is the skulls that win, 25 and 50 by
+default, and `multi_hill` (`hills`, 2 to 5) the hills in play at once, 2 by
+default, which move each minute to hills not in play where the map has
+others (`moving_hill`, on by default: `moving_hill=false` keeps them), the
+chat saying "Destination moved!"; players
+respawn after 5 seconds on either (`respawn`), with an assault rifle and a
+pistol (`loadout=custom`, `primary_weapon`, `secondary_weapon`; `loadout=category`
+gives the map's King of the Hill weapons), and one killed on a hill drops no skulls
+(`bloodgulch:headhunter+score=15+time=8`).
+Each hill shows its nav point while in view, with no arrow at the screen's
+edge to those out of it (`goal_radar` `nav_point_in_view`, which any
+gametype can have; `nav_point` shows the arrows too, `none` shows none,
+`motion_tracker` shows the hills on the motion tracker). Players on a build
+without Headhunter join it as King of the Hill: the skulls and the chat's
+lines are the server's, their scoreboard shows each skull as a second on the
+hill, and they see no nav points (`nav_point_in_view` is `none` to them) nor
+the skulls carried after the names over heads.
 
 An entry that cannot be played (a map that is not there, a bad gametype
 file, a rule out of range) is left out with a warning, at the start and at

@@ -1,9 +1,10 @@
 /* debug_report.h
 
-A problem report: this machine's debug.txt, then its halo.log when there is
-one, sent to the community server with the player's words of what went
-wrong (Social > MY ACCOUNT > REPORT A PROBLEM, or the chat's /bug). The
-server keeps them in the account's folder, the last of each, and every
+A problem report: this machine's debug.txt, then its halo.log (the last
+session's and this one's) when there is one, sent to the community server
+with the player's words of what went wrong (Social > MY ACCOUNT > REPORT A
+PROBLEM, the chat's /bug, or the main menu's question after a session cut
+short, crash_notice.h). The server keeps them in the account's folder, the last of each, and every
 report's words with when it came (api-opence's database/halo_reports.js). */
 
 #ifndef __DEBUG_REPORT_H
@@ -22,7 +23,7 @@ enum
 
 /* the files sent with `reason` (UTF-8, at most DEBUG_REPORT_REASON_MAXIMUM
 characters kept): FALSE, and why in `why`, when they cannot be (no
-debug.txt, offline, one being sent) */
+log at all, offline, one being sent) */
 #define DEBUG_REPORT_REASON_MAXIMUM 160
 boolean debug_report_send(
 	char const *reason,

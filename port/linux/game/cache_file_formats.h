@@ -354,6 +354,9 @@ struct custom_edition_conversion_report
 	/* weapon functions of Halo PC's inputs this build has not, made the
 	nearest it has */
 	int32_t weapon_functions_converted;
+	/* effects Halo PC marked must be deterministic (its third flag) that
+	were not this build's must be deterministic (its second), made so */
+	int32_t effects_made_deterministic;
 	/* 1 when the multiplayer hint that a key shows the score was made to
 	name the Xbox button */
 	int32_t score_hint_converted;
@@ -499,6 +502,14 @@ void *custom_edition_cache_tag_next(
 	uint32_t group_tag,
 	uint32_t definition_bytes,
 	int32_t *tag_index);
+
+/* Whether an earlier tag of tag `tag_index`'s group has its definition at the
+same address (a map whose tool swapped one tag for another): what changes a
+definition in place once leaves the later tags alone. */
+int custom_edition_cache_tag_repeats(
+	uint8_t *tag_cache,
+	uint32_t loaded_bytes,
+	int32_t tag_index);
 
 /* Each tag of a Custom Edition cache's file, without loading it: its group
 and name to `visit`, which returns 0 to stop. The count of tags given it, 0

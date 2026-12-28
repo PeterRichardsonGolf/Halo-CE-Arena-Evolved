@@ -157,6 +157,7 @@ static struct
 {
 	int size;
 	char publisher[64];
+	char server_id[17];
 	char region[64];
 	int version;
 	int dedicated;
@@ -165,13 +166,14 @@ static struct
 static int entries_count;
 
 static int p2p_lobby_take_master_listing(const unsigned char *payload, int size, const char *publisher,
-	const char *region, int network_version_shown, int dedicated, const unsigned char *master_key_id)
+	const char *region, int network_version_shown, int dedicated, const unsigned char *master_key_id, const char *server_id)
 {
 	(void)payload;
 	if (entries_count < 4)
 	{
 		memcpy(entries_taken[entries_count].master_key_id, master_key_id, 8);
 		entries_taken[entries_count].size = size;
+		snprintf(entries_taken[entries_count].server_id, 17, "%s", server_id);
 		snprintf(entries_taken[entries_count].publisher, sizeof(entries_taken[entries_count].publisher), "%s", publisher);
 		snprintf(entries_taken[entries_count].region, sizeof(entries_taken[entries_count].region), "%s", region);
 		entries_taken[entries_count].version = network_version_shown;
@@ -983,6 +985,7 @@ int main(int argc, char **argv)
 			size = hex_decode(vector->bytes, bytes, sizeof(bytes));
 			memset(&listing, 0, sizeof(listing));
 			CHECK(listing_read(bytes, size, &listing), "%s: not read", vector->description);
+			CHECK(listing.bot_count == -1, "legacy listing reported a bot count");
 			CHECK(listing.signed_size == vector->signed_size && !memcmp(listing.key, host_key, 32),
 				"%s: signed %d bytes, by %s", vector->description, listing.signed_size, hex_of(listing.key, 32));
 			CHECK(listing_signed(bytes, &listing) == vector->valid, "%s: its signature %s", vector->description,
@@ -1022,6 +1025,20 @@ int main(int argc, char **argv)
 			bytes[index] ^= 0x20;
 		}
 		CHECK(listing_good(bytes, size), "the first listing was refused");
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 3] = P2P_MAP_MCC;
+		CHECK(listing_read(bytes, size, &listing) && listing.map_format == P2P_MAP_MCC,
+			"map format without a bot count");
+		CHECK(!listing_signed(bytes, &listing), "tampered map format accepted");
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 3] = 0;
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 1] = 1;
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 2] = 11;
+		CHECK(listing_read(bytes, size, &listing) && listing.player_count == 5 && listing.bot_count == 11,
+			"split at capacity");
+		CHECK(!listing_signed(bytes, &listing), "tampered bot count accepted");
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 2] = 12;
+		CHECK(!listing_read(bytes, size, &listing), "split beyond capacity accepted");
+		bytes[size - P2P_SIGNATURE_SIZE - STAMP_SIZE + 1] = 2;
+		CHECK(listing_read(bytes, size, &listing) && listing.bot_count == -1, "unknown stamp treated as a count");
 		return 0;
 	}
 	/* a listing is 140 to 268 bytes, of format 1, its names within their
@@ -1050,9 +1067,10 @@ int main(int argc, char **argv)
 		CHECK(!listing_read(bytes, size + 1, &listing), "a listing with a byte after its signature was read");
 		size = make_listing(bytes, 3, _listing_open, 4, 4, 4);
 		CHECK(!listing_read(bytes, size, &listing), "a listing of format 3 was read");
-		/* (format 2 is the modded Content Evolved host's: read, as that host's and with no kind or build of ours) */
+		/* (format 2 is the modded Content Evolved host's: read, as that host's and with no build of ours; with no mod
+		version in its place, the stamp's first byte, 3 here, is the oldest modded hosts' mod version, not a kind) */
 		size = make_listing(bytes, AE_CE_HOST_LISTING_FORMAT, _listing_open, 4, 4, 4);
-		CHECK(listing_read(bytes, size, &listing) && listing.ce_modded && listing.kind == 0 && listing.ae_build == 0,
+		CHECK(listing_read(bytes, size, &listing) && listing.ce_modded && listing.ce_mod_version == 3 && !listing.kind && listing.ae_build == 0,
 			"a listing of format 2 was not read as a modded host's");
 		size = make_listing(bytes, 1, _listing_open, 4, 4, 4);
 		bytes[0] = 'h';
@@ -1220,7 +1238,7 @@ int main(int argc, char **argv)
 		memset(large, 'x', sizeof(large));
 		server_base64_encode(large, (int)sizeof(large) - 150, large_base64);
 		snprintf(body, sizeof(body), "{\"protocol\":1,\"servers\":["
-			"{\"id\":\"a\",\"listing\":\"%s\",\"publisher\":{\"name\":\"Mil\\u0001enko's \\u00e9 servers, a name past "
+			"{\"id\":\"4c5f15237c866f6f\",\"listing\":\"%s\",\"publisher\":{\"name\":\"Mil\\u0001enko's \\u00e9 servers, a name past "
 			"thirty-two\"},\"region\":\"eu west!\",\"network_version\":38,\"dedicated\":true},"
 			"{\"id\":\"b\",\"listing\":7},"
 			"{\"id\":\"c\"},"
@@ -1232,6 +1250,8 @@ int main(int argc, char **argv)
 		entries_count = 0;
 		CHECK(take_list(body, (unsigned long)strlen(body), (const unsigned char *)"listedby") == 2 && entries_count == 2,
 			"%d entries taken of the 2 good ones", entries_count);
+		CHECK(!strcmp(entries_taken[0].server_id, "4c5f15237c866f6f") && !entries_taken[1].server_id[0],
+			"keep valid instance ids only");
 		CHECK(entries_taken[0].size == size && entries_taken[0].dedicated == 1 && entries_taken[0].version == 38,
 			"the first entry was taken as %d bytes, dedicated %d, version %d", entries_taken[0].size,
 			entries_taken[0].dedicated, entries_taken[0].version);

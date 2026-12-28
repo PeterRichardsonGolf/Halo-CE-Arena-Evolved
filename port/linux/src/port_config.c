@@ -176,8 +176,10 @@ Ctrl+D, which moving and crouching would press, from the browser) */
 a phone's GPU draws with time to spare, elsewhere the window's resolution */
 #ifdef HALO_ANDROID
 #define RESOLUTION_SCALING "\"original\""
+#define MAP_SELECTION_LAYOUT "\"filmstrip\""
 #else
 #define RESOLUTION_SCALING "\"native\""
+#define MAP_SELECTION_LAYOUT "\"original\""
 #endif
 
 /* (0.7.8) the graphics defaults of the PC builds: smoothed edges, sharp floors, the display's own model
@@ -282,6 +284,12 @@ static const struct config_setting config_settings[] =
 		"Kept by the game: the FRAME RATE LIMIT you set, while TARGET FRAMERATE\n"
 		"holds display.max_fps higher; it comes back when the target goes\n"
 		"down. -2: none kept." },
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	{ "display.nvidia_threading", _config_string, "\"on\"", "HALO_NVIDIA_THREADING", _environment_value,
+		_platform_desktop,
+		"NVIDIA OpenGL threaded optimisation after a restart. \"on\" requests threading\n"
+		"for OpenCE only. \"auto\" keeps the driver's settings." },
+#endif
 	{ "display.frames_in_flight", _config_integer, "3", "HALO_FRAMES_IN_FLIGHT", _environment_value,
 		_platform_desktop,
 		"The most frames the GPU has queued (1 to 8): a frame waits for the GPU\n"
@@ -453,6 +461,11 @@ static const struct config_setting config_settings[] =
 		"Switch: switch_classic, switch_gems, switch_modern. Requires high_res_hud." },
 	{ "display.menu_button_glyphs", _config_boolean, "false", "HALO_MENU_BUTTON_GLYPHS", _environment_value, _platform_all,
 		"Use the selected keyboard/controller style in PC-menu face-button legends." },
+	{ "display.map_selection_layout", _config_string, MAP_SELECTION_LAYOUT, "HALO_MAP_SELECTION_LAYOUT", _environment_value, _platform_all,
+		"Levels, maps, gametypes, profiles and multiplayer colours. original lists names, filmstrip shows five rows with pictures, xbox shows three cards." },
+	{ "display.map_thumbnail_style", _config_string, "\"default\"", "HALO_MAP_THUMBNAIL_STYLE", _environment_value, _platform_all,
+		"Pictures in lobbies, voting and the original and xbox map selection layouts. default fades the picture into the panel.\n"
+		"original shows a smaller picture with a thin border." },
 	{ "display.keyboard_glyphs", _config_boolean, "true", "HALO_KEYBOARD_GLYPHS", _environment_value, _platform_all, /* AE hook */
 		"With auto button detection on, show binding-aware gameplay keycaps after\n"
 		"keyboard/mouse activity. Off preserves existing prompts. Manual keyboard\n"
@@ -464,6 +477,9 @@ static const struct config_setting config_settings[] =
 	{ "input.auto_button_detection", _config_boolean, "true", "HALO_AUTO_BUTTON_DETECTION", _environment_value, _platform_all,
 		"Limit Button Style to the assigned controller's family. Unknown devices\n"
 		"keep the manual choice. Device detection itself is always available." },
+	{ "input.controller_navigation", _config_boolean, "true", "HALO_CONTROLLER_NAVIGATION", _environment_value, _platform_all,
+		"Show controller shortcuts in PC menus while a controller is connected,\n"
+		"or always when Auto Button Detection is off." },
 	{ "input.controller_p1", _config_string, "\"\"", "HALO_CONTROLLER_P1", _environment_value, _platform_all,
 		"P1 custom controller layout; empty uses the profile. Edit in Gamepads >\n"
 		"Button Remapping. v3: stores 26 physical-button names, including unbound.\n"
@@ -745,6 +761,12 @@ static const struct config_setting config_settings[] =
 		"ups) are not shown. In split screen a line in each player's messages.\n"
 		"Off: the game's kill messages and pickup lines. Only what this machine\n"
 		"draws changes." },
+	{ "display.call_lines", _config_string, "\"all\"", "HALO_CALL_LINES", _environment_value, _platform_all, /* AE hook */
+		"CALL LINES: your team's marks and wheel calls as lines in your view\n"
+		"(\"Jenkins: Rockets here\"): \"all\", \"people\" (none of the bots'; in a\n"
+		"game someone else hosts the bots cannot be told apart, and theirs\n"
+		"show) or \"off\". The marks themselves show either way. Only what this\n"
+		"machine draws changes." },
 	{ "display.medals", _config_boolean, "true", "HALO_MEDALS", _environment_value, _platform_all, /* AE hook */
 		"MEDALS: a medal you earn shows at the left of your view as its picture\n"
 		"from your MCC install (its name when there is none); in split screen\n"
@@ -1205,6 +1227,9 @@ static const struct config_setting config_settings[] =
 		"synced, each player sees their own settings'. An online co-op game is\n"
 		"always each player's own. SHIELD EFFECTS in Server Setup > Player\n"
 		"Options writes its choice here." },
+	{ "network.allow_shield_look", _config_boolean, "false", "HALO_NET_ALLOW_SHIELD_LOOK", _environment_value, _platform_all,
+		"Allow each player to use display.shield_look in multiplayer. Otherwise\n"
+		"everyone sees Classic. Co-op always uses each player's own choice." },
 	{ "network.fire_origins", _config_boolean, "true", "HALO_NET_FIRE_ORIGINS", _environment_value, _platform_all,
 		"Host: whether a reported hit the shooter's camera had no line of sight\n"
 		"to may still count from where their machine says the shot left, when\n"
@@ -1999,6 +2024,16 @@ static const struct config_setting config_settings[] =
 		_environment_value, _platform_all,
 		"AI REPLACEMENT, when the ally type is \"jackal\": as\n"
 		"game.randomizer_jackal_rank." },
+	{ "game.randomizer_vehicle_warthog", _config_string, "\"keep\"", "HALO_RANDOMIZER_VEHICLE_WARTHOG",
+		_environment_value, _platform_all,
+		"The randomizer's VEHICLES page: what each Warthog of a campaign\n"
+		"level becomes, a script's too. \"keep\", \"random\" (one of the Tag\n"
+		"Injector profile's vehicles for each), or one of them as the screen\n"
+		"writes it. Played alone or as a co-op host." },
+	{ "game.randomizer_vehicle_scorpion", _config_string, "\"keep\"", "HALO_RANDOMIZER_VEHICLE_SCORPION",
+		_environment_value, _platform_all,
+		"VEHICLES's SCORPION: as game.randomizer_vehicle_warthog, for\n"
+		"each Scorpion." },
 	{ "game.randomizer_crazy", _config_boolean, "false", "HALO_RANDOMIZER_CRAZY", _environment_value, _platform_all, /* AE hook */
 		"Settings > Gameplay > Randomizer's Go Crazy. true: the parts of it on\n"
 		"(game.randomizer_crazy_weapons, _enemies, _flamethrower), and as many\n"
@@ -2491,8 +2526,9 @@ static const struct config_setting config_settings[] =
 		"Detailed sun shadows extend to 4, 8, 12, 16 or 20 world units. Applies on the next map load." },
 	{ "display.modern_shadows", _config_string, "\"off\"", "HALO_MODERN_SHADOWS", _environment_value, _platform_all,
 		"Rendered shadows for up to eight enabled dynamic lights: \"off\",\n"
-		"\"hard\" or \"soft\". Changes apply on the next map load. Sun, fixture and\n"
-		"flashlight shadows are the desktop OpenGL renderer's alone." },
+		"\"hard\" or \"soft\". AMD GPUs temporarily use Hard for Soft. Changes\n"
+		"apply on the next map load. Sun, fixture and flashlight shadows are the\n"
+		"desktop OpenGL renderer's alone." },
 	{ "display.soft_shadow_filter", _config_string, "\"pcss\"", "HALO_SOFT_SHADOW_FILTER", _environment_value, _platform_desktop,
 		"Soft shadows use a full blocker search (\"pcss\") or fewer samples (\"fast\"). Applies on map load." },
 	{ "display.plasma_occlusion", _config_boolean, "false", "HALO_PLASMA_OCCLUSION", _environment_value, _platform_all,
@@ -2655,6 +2691,10 @@ static const struct config_setting config_settings[] =
 		"loading screen is held." },
 	{ "display.profile_names", _config_boolean, "true", "HALO_PROFILE_NAMES", _environment_value, _platform_all,
 		"Show players by their shared Delta profile name in Delta games." },
+	{ "display.shield_look", _config_string, "\"classic\"", "HALO_SHIELD_LOOK", _environment_value, _platform_all,
+		"\"classic\" keeps the map's shields. \"classic_with_sprinkles\" (Enhanced)\n"
+		"adds a flare, electrical arcs and a recharge animation to stock player\n"
+		"shields. In multiplayer the host controls network.allow_shield_look." },
 
 	{ "game.campaign_armor_color", _config_boolean, "true", "HALO_CAMPAIGN_ARMOR_COLOR", _environment_value,
 		_platform_all,
@@ -3262,6 +3302,9 @@ static const struct config_setting config_settings[] =
 		"servers first, then the games players host), \"dedicated\" (the\n"
 		"master servers' dedicated servers) or \"players\" (P2P GAMES: games\n"
 		"players host). Its top-left tab changes it." },
+	{ "network.browser_favourites", _config_string, "\"\"", "HALO_NET_BROWSER_FAVOURITES", _environment_value,
+		_platform_all,
+		"Favourite servers, saved by the browser as space-separated server ids." },
 	{ "network.browser_network", _config_string, "\"all\"", "HALO_NET_BROWSER_NETWORK", _environment_value,
 		_platform_all,
 		"Whose games the server browser lists: \"all\" (ALL GAMES),\n"
@@ -3314,9 +3357,9 @@ static const struct config_setting config_settings[] =
 		_platform_all,
 		"The server browser's order: \"servers\" (dedicated servers first, then by\n"
 		"players; \"dedicated\" is the same), \"players\", \"name\", \"map\", \"type\",\n"
-		"\"locked\" (a password's first) or \"ping\" (the lowest first, those not\n"
-		"timed yet last); \"-\" before one reverses it (\"-players\"). A column title\n"
-		"sorts by it, and again the other way." },
+		"\"locked\" (a password's first), \"bots\" (the most first) or \"ping\" (the\n"
+		"lowest first, those not timed yet last); \"-\" before one reverses it\n"
+		"(\"-players\"). A column title sorts by it, and again the other way." },
 	{ "network.stun_servers", _config_string, "\"stun.l.google.com:19302,stun.cloudflare.com:3478\"",
 		"HALO_NET_STUN", _environment_value, _platform_all,
 		"Public STUN servers that tell this machine its internet address;\n"
@@ -3427,7 +3470,7 @@ static const struct config_setting config_settings[] =
 	/* (a dedicated server's: halo --server, port/linux/src/server_mode.c;
 	written into the file only by one) */
 	{ "server.enabled", _config_boolean, "false", "HALO_SERVER", _environment_set_is_true, _platform_server,
-		"Run as a dedicated server (as halo --server does): host games with no\n"
+		"Run as a dedicated server (as --server does): host games with no\n"
 		"window, sound or player of its own, one after another from\n"
 		"server.rotation (docs/dedicated_server.md)." },
 #if defined(HALO_ANDROID) || defined(HALO_PS5)
@@ -3643,7 +3686,7 @@ static const struct config_setting config_settings[] =
 		"the official masters, built in." },
 	{ "server.publisher_key_file", _config_string, "\"publisher.key\"", "HALO_SERVER_PUBLISHER_KEY_FILE",
 		_environment_value, _platform_server,
-		"The operator's Ed25519 key for the master servers (halo --server\n"
+		"The operator's Ed25519 key for the master servers (--server\n"
 		"--keygen makes it), beside this file unless a full path.\n"
 		"HALO_SERVER_PUBLISHER_KEY holds the key itself for containers." },
 	{ "server.instance", _config_string, "\"\"", "HALO_SERVER_INSTANCE", _environment_value, _platform_server,
@@ -3752,11 +3795,11 @@ static const struct config_setting config_settings[] =
 		"VEHICLE ENTRY rule in multiplayer. Changes count from the next map." },
 	{ "server.map_vote", _config_boolean, "false", "HALO_SERVER_MAP_VOTE", _environment_value, _platform_server | _platform_host,
 		"As the lobby opens after a game, the players vote for the next among\n"
-		"server.map_vote_choices entries of the rotation picked at random (not\n"
-		"the one just played); the rotation goes on after the winner." },
+		"server.map_vote_choices distinct entries of the rotation picked at\n"
+		"random. Skip the last game when enough other entries are available." },
 	{ "server.map_vote_choices", _config_integer, "4", "HALO_SERVER_MAP_VOTE_CHOICES", _environment_value,
 		_platform_server | _platform_host,
-		"The entries a map vote offers (2 to 8)." },
+		"The entries a map vote offers (2 to 5), SAME AGAIN not counted." },
 	{ "server.map_vote_seconds", _config_integer, "20", "HALO_SERVER_MAP_VOTE_SECONDS", _environment_value,
 		_platform_server | _platform_host,
 		"How long a map vote runs (5 to 120 seconds); it ends sooner once every\n"
@@ -4387,8 +4430,8 @@ static const struct config_setting config_settings[] =
 		"\"bot:<seed>\" plays controller 1 with a scripted pattern (automated\n"
 		"network tests); \"look:<seed>\" stands still, only turning and looking\n"
 		"up and down; \"menu:<buttons>\" presses menu buttons one a second (a,\n"
-		"b, x, y, up, down, left, right, start, back or wait, separated by\n"
-		"spaces or commas), for testing the menus; empty for none." },
+		"b, x, y, up, down, left, right, start, back, lb, rb, lt, rt or wait,\n"
+		"separated by spaces or commas), for testing the menus; empty for none." },
 	{ "debug.virtual_gamepads", _config_integer, "0", "HALO_VIRTUAL_GAMEPADS", _environment_value, _platform_desktop,
 		"Attach this many SDL virtual gamepads (0 to 4), which the game takes for\n"
 		"gamepads plugged in, for testing split screen; debug.virtual_gamepad_script\n"
@@ -4583,7 +4626,8 @@ static const struct config_setting config_settings[] =
 	/* (read by the host before the game starts: port/android/host/host_main.c,
 	port/switch/host/host_main.c, port/ps5/host/host_main.c) */
 	{ "debug.halo_log", _config_boolean, "true", "HALO_HALO_LOG", _environment_value, PLATFORM_HOST,
-		"Write the program's log to halo.log too, begun again each start: beside\n"
+		"Write the program's log to halo.log too, begun again each start (the last\n"
+		"session's kept as halo.old.log): beside\n"
 		"the data on Android (logcat's lines of tag \"halo\"), beside the program\n"
 		"on the Switch (nxlink's), in /data/halo on the PS5 (the kernel log's).\n"
 		"false writes none. Takes effect the next start." },
@@ -4882,7 +4926,7 @@ file is read): its settings are written into the file too */
 static int config_server_mode;
 /* a run that only answers its command line (--version...): nothing written */
 static int config_answer_only;
-/* halo --probe [<invite>]: a list site's look at a game (network_test.c's
+/* --probe [<invite>]: a list site's look at a game (network_test.c's
 "probe"), headless */
 static int config_probe_mode;
 static int config_first_start; /* AE hook */
@@ -5226,6 +5270,9 @@ static void config_append_setting(struct config_text *text, const struct config_
 	config_append(text, buffer);
 }
 
+/* marks files created or upgraded since the HDR controls were withdrawn */
+#define CONFIG_SDR_DEFAULTS "# OpenCE: SDR defaults applied"
+
 /* the file with every setting of this build at its default */
 static char *config_default_text(void)
 {
@@ -5233,6 +5280,7 @@ static char *config_default_text(void)
 	char section[32] = "";
 	size_t index;
 
+	config_append(&text, CONFIG_SDR_DEFAULTS "\n");
 #ifdef HALO_ANDROID
 	config_append(&text,
 		"# Halo settings\n"
@@ -6497,6 +6545,9 @@ static const struct
 {
 	{ "display.mode", { "", "fullscreen", "borderless", "windowed", NULL }, "display.fullscreen's" },
 	{ "display.menus", { "pc", "xbox", NULL }, NULL },
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	{ "display.nvidia_threading", { "auto", "on", NULL }, "the driver default" },
+#endif
 	{ "display.soft_shadow_filter", { "pcss", "fast", NULL }, NULL },
 	{ "server.listing", { "internet_public", "internet_private", "lan", NULL }, NULL },
 	{ "game.score_hud_color", { "default", "spartan", "custom", NULL }, NULL },
@@ -6520,6 +6571,8 @@ static const struct
 		"ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", "switch_classic", "switch_gems", "switch_modern", NULL }, NULL },
 	{ "display.hud_button_style_xbox", { "classic", "gems", "menu_gems", "dark_gems", "xbox_modern", NULL }, NULL },
 	{ "display.hud_bumper_style", { "original", "modern", NULL }, NULL },
+	{ "display.map_selection_layout", { "original", "filmstrip", "xbox", NULL }, NULL },
+	{ "display.map_thumbnail_style", { "default", "original", NULL }, NULL },
 	{ "display.hud_button_style_ps", { "ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", NULL }, NULL },
 	{ "display.hud_button_style_switch", { "switch_classic", "switch_gems", "switch_modern", NULL }, NULL },
 	{ "display.chat_style", { "colors", "white", NULL }, NULL },
@@ -6531,6 +6584,8 @@ static const struct
 	{ "display.pistol_trim", { "default", "white", "black", "red", "blue", "gray", "yellow", "green", "pink", /* AE hook */
 		"purple", "cyan", "cobalt", "orange", "teal", "sage", "brown", "tan", "maroon", "salmon", NULL }, NULL }, /* AE hook */
 	{ "audio.resampler", { "xbox", "sinc", "linear", NULL }, "\"xbox\"" }, /* AE hook */
+	{ "display.call_lines", { "all", "people", "off", NULL }, NULL }, /* AE hook */
+	{ "display.shield_look", { "classic", "classic_with_sprinkles", NULL }, NULL },
 	{ "audio.voice_chat", { "push_to_talk", "open_mic", "off", NULL }, NULL },
 	{ "display.scoreboard_platforms", { "auto", "on", "off", NULL }, "\"auto\"" },
 	{ "display.follow_camera", { "long_waits", "always", "off", NULL }, "\"long_waits\"" },
@@ -6883,7 +6938,7 @@ static const char *config_environment(const struct config_setting *setting)
 microphone or player, never asks anything, and is reached only as its
 settings say, whatever the file and the environment say of these (for this
 run: nothing of it is written) */
-/* halo --probe: no window, sound, update, Discord or menus' test; the
+/* --probe: no window, sound, update, Discord or menus' test; the
 network test's probe, and a deadline (internet play as set: on by default,
 which an invite needs) */
 static void config_apply_probe_mode(void)
@@ -7101,11 +7156,95 @@ static void config_apply_older_settings(toml_datum_t table)
 	}
 }
 
+/* tomlc17 counts columns in bytes, after any leading UTF-8 BOM */
+static char *config_value_position(char *text, toml_datum_t value)
+{
+	char *line = text;
+	int number;
+
+	if (!strncmp(line, "\xEF\xBB\xBF", 3))
+		line += 3;
+	for (number = 1; number < value.lineno && line; number++)
+	{
+		line = strchr(line, '\n');
+		if (line)
+			line++;
+	}
+	if (!line || value.colno < 1 || (size_t)value.colno > strcspn(line, "\n"))
+		return NULL;
+	return line + value.colno - 1;
+}
+
+/* the scene and window have separate HDR switches. Keep later manual edits
+and one-run environment overrides while the menu controls are unavailable. */
+static char *config_reset_hdr(char *text, toml_datum_t table, int can_write)
+{
+	static const char *const names[] = { "display.hdr", "display.hdr_output" };
+	char *positions[2], *updated, *start = text;
+	const char *line;
+	size_t index, count = 0;
+
+	if (!strncmp(start, "\xEF\xBB\xBF", 3))
+		start += 3;
+	/* (players may have added their own comments above the marker) */
+	for (line = start; *line; line += strcspn(line, "\n"))
+	{
+		line += strspn(line, " \t\r\n");
+		if (*line != '#')
+			break;
+		if (!strncmp(line, CONFIG_SDR_DEFAULTS, sizeof(CONFIG_SDR_DEFAULTS) - 1))
+			return NULL;
+	}
+	for (index = 0; index < sizeof(names) / sizeof(names[0]); index++)
+	{
+		struct config_value *value = &config_values[config_setting_index(names[index])];
+
+		if (value->boolean)
+		{
+			char *position = config_value_position(text, toml_seek(table, names[index]));
+
+			value->boolean = 0;
+			if (position && !strncmp(position, "true", 4))
+				positions[count++] = position;
+			else
+				can_write = 0;
+		}
+	}
+	if (!can_write)
+		return NULL;
+
+	/* ("false" takes one more byte than "true". Change the later value
+	first so both positions still refer to the parsed text.) */
+	updated = malloc(strlen(text) + sizeof(CONFIG_SDR_DEFAULTS "\n") + count);
+	if (!updated)
+		return NULL;
+	strcpy(updated, text);
+	if (count == 2 && positions[0] > positions[1])
+	{
+		char *first = positions[1];
+
+		positions[1] = positions[0];
+		positions[0] = first;
+	}
+	while (count)
+	{
+		char *position = updated + (positions[--count] - text);
+
+		memmove(position + 5, position + 4, strlen(position + 4) + 1);
+		memcpy(position, "false", 5);
+	}
+	start = updated + (start - text);
+	memmove(start + sizeof(CONFIG_SDR_DEFAULTS), start, strlen(start) + 1);
+	memcpy(start, CONFIG_SDR_DEFAULTS "\n", sizeof(CONFIG_SDR_DEFAULTS));
+	return updated;
+}
+
 static void config_load(void)
 {
 	char path[1024];
 	size_t size = 0;
 	char *text;
+	char *sdr_before = NULL; /* (the text before the SDR switch, which the parsed settings point into) */
 	size_t index;
 
 	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
@@ -7138,7 +7277,7 @@ static void config_load(void)
 		config_server_mode = !config_probe_mode && (config_argument("--server", NULL, 0) ||
 			(environment && config_environment_set(environment)));
 	}
-	/* (a run that only answers its command line, halo --version, writes no
+	/* (a run that only answers its command line, --version, writes no
 	settings: the file read is left as it is) */
 	config_answer_only = config_argument("--help", NULL, 0) || config_argument("--version", NULL, 0) ||
 		config_argument("--keygen", NULL, 0) || config_argument("--sign", NULL, 0) || config_probe_mode;
@@ -7174,6 +7313,7 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 		{
 			char *updated = config_update_layout(text, result.toptab);
 			char *completed;
+			char *sdr;
 
 			if (updated && !config_answer_only)
 			{
@@ -7242,6 +7382,17 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 			}
 			config_report_unknown_keys(result.toptab);
 			platform_log("settings: %s", path);
+			/* (upstream's one-time switch to SDR while its HDR controls are withdrawn: a run that only answers its
+			command line, or a file with lines skipped, writes nothing) */
+			sdr_before = text;
+			sdr = config_reset_hdr(text, result.toptab, !config_answer_only && !skipped);
+			if (sdr)
+			{
+				text = sdr;
+				updated = text;
+			}
+			else
+				sdr_before = NULL;
 			completed = skipped ? NULL : config_add_missing(text, result.toptab);
 #ifndef HALO_SERVER
 			if (!skipped)
@@ -7285,6 +7436,7 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 		}
 		toml_free(result);
 		free(text);
+		free(sdr_before);
 	}
 	else if (!config_answer_only)
 	{

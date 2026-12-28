@@ -146,9 +146,9 @@ static void test_this_games_numbers_are_what_they_were(void)
 	struct ae_ce_host_layout l = layout();
 
 	/* (nothing of what this game advertises, sends or accepts moves: its network version, its range, its record) */
-	AE_CHECK(HALO_PORT_NETWORK_VERSION == 45 && HALO_PORT_NETWORK_VERSION_ADVERTISED == 44);
+	AE_CHECK(HALO_PORT_NETWORK_VERSION == 46 && HALO_PORT_NETWORK_VERSION_ADVERTISED == 44);
 	AE_CHECK(HALO_PORT_NETWORK_VERSION_MINIMUM == 43 && HALO_PORT_NETWORK_VERSION_OLDEST == 43 && HALO_PORT_NETWORK_VERSION_OLDEST_MCC == 44);
-	AE_CHECK(HALO_PORT_NETWORK_VERSION_MAXIMUM == 45);
+	AE_CHECK(HALO_PORT_NETWORK_VERSION_MAXIMUM == 46);
 	AE_CHECK(HALO_PORT_NETWORK_GAME_SIZE == PLAYERS_END + 0x3A + 64);
 	AE_CHECK(HALO_PORT_NETWORK_GAME_SIZE == 13200);
 	AE_CHECK(HALO_PORT_NETWORK_GAME_LOCAL_DATA_OFFSET == VARIANT_OPTIONS + AE_CE_HOST_OPTIONS_AE_SIZE);
@@ -175,17 +175,17 @@ static void test_classes(void)
 		AE_CHECK(ae_ce_host_classify(0xFEFF, 44, flags, ours) == AE_CE_HOST_NOT_CE);
 	}
 	AE_CHECK(!ae_ce_host_signed(44) && !ae_ce_host_signed(0x4777) && !ae_ce_host_signed(0xFEFF) && !ae_ce_host_signed(0x1FF00));
-	AE_CHECK(ae_ce_host_signed(0xFF00 | 113) && ae_ce_host_mod_of(0xFF00 | 113) == 113);
+	AE_CHECK(ae_ce_host_signed(0xFF00 | 114) && ae_ce_host_mod_of(0xFF00 | 114) == 114);
 	/* CE's Firefight host: its mod version, this network version */
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 45, 0x01, ours) == AE_CE_HOST_JOIN);
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 45, 0x01 | AE_CE_HOST_FLAG_SKULLS | AE_CE_HOST_FLAG_RANDOMIZER, ours) == AE_CE_HOST_JOIN);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 46, 0x01, ours) == AE_CE_HOST_JOIN);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 46, 0x01 | AE_CE_HOST_FLAG_SKULLS | AE_CE_HOST_FLAG_RANDOMIZER, ours) == AE_CE_HOST_JOIN);
 	AE_CHECK(ae_ce_host_class_joinable(AE_CE_HOST_JOIN));
 	/* a host of another mod version, another network version, or a shared Tag Injector profile: told why */
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 112, 45, 0x01, ours) == AE_CE_HOST_MOD_OLDER);
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 45, 0x01, ours) == AE_CE_HOST_MOD_NEWER);
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 43, 0x01, ours) == AE_CE_HOST_BASE_OTHER);
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 0, 0x01, ours) == AE_CE_HOST_BASE_OTHER);
-	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 45, 0x01 | AE_CE_HOST_FLAG_TAG_SHARE, ours) == AE_CE_HOST_TAG_SHARE);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 113, 46, 0x01, ours) == AE_CE_HOST_MOD_OLDER);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 115, 46, 0x01, ours) == AE_CE_HOST_MOD_NEWER);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 43, 0x01, ours) == AE_CE_HOST_BASE_OTHER);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 0, 0x01, ours) == AE_CE_HOST_BASE_OTHER);
+	AE_CHECK(ae_ce_host_classify(0xFF00 | 114, 46, 0x01 | AE_CE_HOST_FLAG_TAG_SHARE, ours) == AE_CE_HOST_TAG_SHARE);
 	AE_CHECK(!ae_ce_host_class_joinable(AE_CE_HOST_MOD_OLDER) && !ae_ce_host_class_joinable(AE_CE_HOST_MOD_NEWER));
 	AE_CHECK(!ae_ce_host_class_joinable(AE_CE_HOST_BASE_OTHER) && !ae_ce_host_class_joinable(AE_CE_HOST_TAG_SHARE));
 	AE_CHECK(!ae_ce_host_class_joinable(AE_CE_HOST_NOT_CE));
@@ -193,7 +193,7 @@ static void test_classes(void)
 	announced number alone would read as a newer version) */
 	AE_CHECK(halo_port_advertised_joinable(44, HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG, HALO_PORT_NETWORK_VERSION_MINIMUM,
 		HALO_PORT_NETWORK_VERSION_MAXIMUM));
-	AE_CHECK(!halo_port_advertised_joinable(0xFF00 | 113, HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG,
+	AE_CHECK(!halo_port_advertised_joinable(0xFF00 | 114, HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG,
 		HALO_PORT_NETWORK_VERSION_MINIMUM, HALO_PORT_NETWORK_VERSION_MAXIMUM));
 	/* the advertisement's constants are the reference's */
 	AE_CHECK(HALO_PORT_ADVERTISED_SKULLS_FLAG == AE_CE_HOST_FLAG_SKULLS);
@@ -208,9 +208,9 @@ static void test_listing(void)
 {
 	/* a game that is not modded is listed as it was, whatever its stamp's byte; a modded one only of this mod version */
 	AE_CHECK(AE_CE_HOST_LISTING_FORMAT == 2);
-	AE_CHECK(ae_ce_host_listing_taken(0, 0) && ae_ce_host_listing_taken(0, 112) && ae_ce_host_listing_taken(0, 255));
-	AE_CHECK(ae_ce_host_listing_taken(1, 113));
-	AE_CHECK(!ae_ce_host_listing_taken(1, 112) && !ae_ce_host_listing_taken(1, 114) && !ae_ce_host_listing_taken(1, 0));
+	AE_CHECK(ae_ce_host_listing_taken(0, 0) && ae_ce_host_listing_taken(0, 113) && ae_ce_host_listing_taken(0, 255));
+	AE_CHECK(ae_ce_host_listing_taken(1, 114));
+	AE_CHECK(!ae_ce_host_listing_taken(1, 113) && !ae_ce_host_listing_taken(1, 115) && !ae_ce_host_listing_taken(1, 0));
 	/* the engine: CE's Firefight, 6, is this game's 7 in a modded game's listing only (a plain game's 6 is Bomb) */
 	AE_CHECK(ae_ce_host_listing_engine(1, 6, AE_ENGINE_FIREFIGHT) == AE_ENGINE_FIREFIGHT);
 	AE_CHECK(ae_ce_host_listing_engine(0, 6, AE_ENGINE_FIREFIGHT) == 6);

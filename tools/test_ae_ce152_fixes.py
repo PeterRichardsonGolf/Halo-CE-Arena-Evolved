@@ -164,7 +164,7 @@ def test_debug_report_text_is_redacted_before_either_send():
     text = (GAME / "debug_report.c").read_text()
     body = function_body(text, "static char *debug_report_read(")
     assert body.index("text[kept] = 0;") < body.index("ae_community_redact_report_environment(text, kept)") < body.index("*size = kept;")
-    assert text.count("debug_report_read(") == 3  # its definition and the two files
+    assert text.count("debug_report_read(") == 4  # its definition, debug.txt, and the last and this session's halo.log
     assert text.count("community_net_send_text(") == 2
     assert "report_redaction();" in (ROOT / "port" / "linux" / "tests" / "ae_community_rules_test.c").read_text()
 
@@ -271,6 +271,11 @@ def test_tag_share_is_one_setting_default_off_and_gates_host_client_and_receive(
     assert update.index("!tag_share2_on()") < update.index("host_update();") and update.index("!tag_share2_on()") < update.index("client_update();")
     # (off: a client that is told the host plays a share leaves; the host side offers nothing)
     assert update.index("client_share_refused(game);") < update.index("host_update();")
+    # (off: the host tells the machines that are not Arena Evolved that no share is played, or a Content Evolved client
+    # holds its players eight seconds)
+    assert update.index("host_tell_no_share();") < update.index("host_update();")
+    tell = function_body(multi, "static void host_tell_no_share(")
+    assert "ae_net_extensions_machine_is_ae(index)" in tell and "message.share.active" not in tell
     # (both dispatch sites reach a function that drops the messages: share v1 and v2 by tag_multiplayer_handle_message,
     # a client's ask on the host's stream by tag_share2_handle_message)
     assert "tag_multiplayer_handle_message(machine_index, message" in (GAME / "network_distributed.c").read_text()

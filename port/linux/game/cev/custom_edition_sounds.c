@@ -28,6 +28,7 @@ Xbox ADPCM framing is shared with the mixer in port/linux/src/xbox_adpcm.h.
 #include "cache_file_formats.h"
 #include "custom_edition_cache.h"
 #include "mcc_loading.h"
+#include "map_loading.h"
 
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
@@ -122,6 +123,8 @@ static void adpcm_encode(
 		long start = block_index * XBOX_ADPCM_BLOCK_SAMPLES;
 		unsigned long count = (unsigned long)MIN(frame_count - start, XBOX_ADPCM_BLOCK_SAMPLES);
 
+		/* A single music permutation can span several loading frames. */
+		if (!(block_index & 255)) map_loading_pulse();
 		xbox_adpcm_encode_block(samples + start * channel_count, count, (unsigned long)channel_count,
 			step_indices, output + block_index * XBOX_ADPCM_BLOCK_BYTES * channel_count);
 	}
@@ -515,6 +518,7 @@ boolean custom_edition_sounds_decode_tags(
 	{
 		boolean converted = TRUE;
 		boolean any = FALSE;
+		boolean rate_known;
 		long range_index;
 
 		/* (a sound not asked for is left as it is: the conversion silences
@@ -523,18 +527,51 @@ boolean custom_edition_sounds_decode_tags(
 		{
 			continue;
 		}
+		/* (the tag validator also recognises byte-swapped enum values,
+		but the decoder needs the rate before validation) */
+		if (sound->sample_rate == 0x0100)
+			sound->sample_rate = 1;
+		rate_known = sound->sample_rate == 0 || sound->sample_rate == 1;
 		for (range_index = 0; range_index < sound->pitch_ranges.count; range_index++)
 		{
 			struct sound_pitch_range *range = custom_edition_cache_block_element(
 				tag_cache, loaded_bytes, &sound->pitch_ranges, range_index, sizeof(*range));
 			long permutation_index;
 
-			for (permutation_index = 0; range && permutation_index < range->permutations.count; permutation_index++)
+			if (!range)
+			{
+				error(_error_silent, "custom edition: sound tag %ld, pitch range %ld is outside the tags",
+					(long)tag_index, range_index);
+				return FALSE;
+			}
+			for (permutation_index = 0; permutation_index < range->permutations.count; permutation_index++)
 			{
 				struct sound_permutation *permutation = custom_edition_cache_block_element(
 					tag_cache, loaded_bytes, &range->permutations, permutation_index, sizeof(*permutation));
 
-				if (!permutation || !permutation_needs_conversion(sound, permutation))
+				if (!permutation)
+				{
+					error(_error_silent, "custom edition: sound tag %ld, pitch range %ld permutation %ld is outside the tags",
+						(long)tag_index, range_index, permutation_index);
+					return FALSE;
+				}
+				/* (Vorbis carries its own rate. Treating NONE as 44 kHz
+				for raw samples can halve their duration.) */
+				if (!rate_known)
+				{
+					if (!permutation->samples.size)
+						continue;
+					if (permutation->compression != SOUND_COMPRESSION_OGG_VORBIS)
+					{
+						error(_error_silent, "custom edition: sound '%s' (tag %ld), pitch range %ld permutation %ld"
+							" has %ld sample bytes with invalid sample rate %d",
+							custom_edition_cache_tag_name(tag_cache, loaded_bytes, tag_index), (long)tag_index,
+							range_index, permutation_index, permutation->samples.size, sound->sample_rate);
+						converted = FALSE;
+						break;
+					}
+				}
+				if (!permutation_needs_conversion(sound, permutation))
 				{
 					continue;
 				}
@@ -546,10 +583,16 @@ boolean custom_edition_sounds_decode_tags(
 				else
 				{
 					converted = FALSE;
+					break;
 				}
 			}
+			if (!converted)
+				break;
 		}
 		mcc_loading_update(MCC_LOADING_AUDIO, ++sounds_done, sound_count);
+		/* (playable_rate for a converted stream, 22 kHz for an empty sound) */
+		if (!rate_known)
+			sound->sample_rate = converted && any && sound->encoding == 1 ? 1 : 0;
 		if (any || sound->compression != SOUND_COMPRESSION_XBOX_ADPCM)
 		{
 			sound->compression = SOUND_COMPRESSION_XBOX_ADPCM;

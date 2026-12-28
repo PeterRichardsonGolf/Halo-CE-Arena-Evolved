@@ -254,11 +254,19 @@ static int send_all(struct steam_cm *cm, unsigned char const *data, size_t size)
 
 static int receive_all(struct steam_cm *cm, unsigned char *data, size_t size, unsigned long milliseconds)
 {
+	int begun = 0;
+
 	while (size)
 	{
 		int got;
 		int ready = socket_wait(cm, milliseconds, 0);
 
+		/* (what came of it is taken: as "nothing yet" the next read would start in the middle of a packet) */
+		if (!ready && begun && !cm->stopped)
+		{
+			steam_log("steam: the rest of a packet did not come (%lu bytes from the server)", cm->received_total);
+			return -1;
+		}
 		if (ready <= 0)
 			return ready;
 		got = posix_socket_recv(cm->socket, data, (int)(size > 65536 ? 65536 : size), 0);
@@ -272,6 +280,7 @@ static int receive_all(struct steam_cm *cm, unsigned char *data, size_t size, un
 		cm->received_total += (unsigned long)got;
 		data += got;
 		size -= (size_t)got;
+		begun = 1;
 		/* (the rest of a packet begun comes soon) */
 		milliseconds = ANSWER_MILLISECONDS;
 	}
@@ -813,6 +822,36 @@ static struct cm_message *cm_call(struct steam_cm *cm, char const *method, struc
 
 /* ---------- the connection */
 
+/* when the directory cannot be read (a player's phone was answered 500 by
+it at every try, 2026-12-21, while it answered everyone else): Steam's TCP
+servers as it listed them then, a pair in each of its datacentres */
+static char const *const cm_known_servers[] =
+{
+	/* (one of each first: MAXIMUM_SERVERS are tried) */
+	"162.254.193.102:27017", /* ord1 */
+	"162.254.196.67:27017", /* lhr1 */
+	"162.254.194.52:27017", /* dfw2 */
+	"185.25.182.20:27017", /* par1 */
+	"162.254.192.101:27017", /* iad1 */
+	"162.254.195.66:27017", /* lax1 */
+	"162.254.199.163:27017", /* atl3 */
+	"205.196.6.134:27017", /* sea1 */
+	"162.254.193.74:27017", "162.254.196.84:27017", "162.254.194.36:27017", "185.25.182.52:27017",
+};
+
+static int cm_servers_known(char (*servers)[64], int capacity, char const *why)
+{
+	int count = 0;
+
+	while (count < capacity && count < (int)(sizeof(cm_known_servers) / sizeof(cm_known_servers[0])))
+	{
+		snprintf(servers[count], 64, "%s", cm_known_servers[count]);
+		count++;
+	}
+	steam_log("steam: %s: trying the %d servers this build knows", why, count); /* AE hook */
+	return count;
+}
+
 /* up to MAXIMUM_SERVERS of the directory's servers of a type ("netfilter": TCP, "a.b.c.d:port"; "websockets": "host:port"
 of the WebSocket route) */
 static int cm_servers(char (*servers)[64], int capacity, char const *type_name, char *error, int error_size)
@@ -826,13 +865,14 @@ static int cm_servers(char (*servers)[64], int capacity, char const *type_name, 
 
 	snprintf(url, sizeof(url), "https://api.steampowered.com/ISteamDirectory/GetCMListForConnect/v1/?cellid=0&cmtype=%s",
 		type_name);
+	/* (the directory unread: Steam's TCP servers as this build knows them; the WebSocket route has none) */
 	if (!steam_https_get(url, 256 * 1024, &body, &size, &status, error, error_size))
-		return 0;
+		return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
 	if (status != 200)
 	{
 		snprintf(error, (size_t)error_size, "Steam's directory answered %d", status);
 		free(body);
-		return 0;
+		return strcmp(type_name, "netfilter") ? 0 : cm_servers_known(servers, capacity, error); /* AE hook */
 	}
 	/* (each server's "endpoint":"host:port" of the type) */
 	for (at = (char const *)body; count < capacity && (at = strstr(at, "\"endpoint\":\"")) != NULL;)
@@ -1034,6 +1074,13 @@ static int cm_handshake(struct steam_cm *cm)
 	return 1;
 }
 
+int steam_result_transient(int result)
+{
+	return result == STEAM_RESULT_FAIL || result == STEAM_RESULT_NO_CONNECTION || result == STEAM_RESULT_BUSY ||
+		result == STEAM_RESULT_TIMEOUT || result == STEAM_RESULT_SERVICE_UNAVAILABLE ||
+		result == STEAM_RESULT_TRY_ANOTHER_CM;
+}
+
 void steam_cm_set_abort(struct steam_cm *cm, int (*abort_check)(void))
 {
 	if (cm)
@@ -1068,7 +1115,8 @@ static int cm_next_route(int websocket_made, int tcp_made, int websocket_count, 
 #endif
 }
 
-struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms)
+/* (skip: how many of each list's servers to begin after, going round) */
+static struct steam_cm *cm_open_from(int skip, char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
 {
 	char servers[MAXIMUM_SERVERS][64];
 	char websockets[MAXIMUM_SERVERS][64];
@@ -1151,7 +1199,7 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 #if defined(HALO_STEAM_CLIENT)
 		if (route == AE_ROUTE_WEBSOCKET)
 		{
-			server = websockets[websocket_made++];
+			server = websockets[(websocket_made++ + skip) % websocket_count]; /* AE hook */
 			if (!cm_connect_websocket(cm, server))
 			{
 				if (cm->stopped)
@@ -1162,7 +1210,7 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 		else
 #endif
 		{
-			server = servers[tcp_made++];
+			server = servers[(tcp_made++ + skip) % count]; /* AE hook */
 			if (!cm_connect_to(cm, server))
 			{
 				if (cm->stopped)
@@ -1181,7 +1229,17 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 		}
 		memset(&hello, 0, sizeof(hello));
 		steam_pb_varint(&hello, 1, PROTOCOL_VERSION);
-		cm_send(cm, EMSG_CLIENT_HELLO, JOB_NONE, NULL, &hello);
+		if (!cm_send(cm, EMSG_CLIENT_HELLO, JOB_NONE, NULL, &hello))
+		{
+			/* (the server left at once: the next one, not a connection already closed given as a good one) */
+			steam_pb_free(&hello);
+			steam_log("steam: %s closed before the first message", server);
+			cm_drop_connection(cm);
+			cm->encrypted = 0;
+			if (cm->stopped)
+				break;
+			continue;
+		}
 		steam_pb_free(&hello);
 		steam_log("steam: connected to %s (%s) in %lu ms", server, cm->encrypted ? "TCP, encrypted channel" :
 			"WebSocket, TLS", steam_milliseconds() - started);
@@ -1198,10 +1256,21 @@ struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_che
 	return NULL;
 }
 
+struct steam_cm *steam_cm_open_with(char *error, int error_size, int (*abort_check)(void), unsigned long budget_ms) /* AE hook */
+{ /* AE hook */
+	return cm_open_from(0, error, error_size, abort_check, budget_ms); /* AE hook */
+} /* AE hook */
+
 struct steam_cm *steam_cm_open(char *error, int error_size)
 {
 	return steam_cm_open_with(error, error_size, NULL, 0);
 }
+
+/* (the routes are steam_cm_open_with's, begun skip servers further on, within budget_ms) */
+struct steam_cm *steam_cm_open_past(int skip, char *error, int error_size, unsigned long budget_ms) /* AE hook */
+{ /* AE hook */
+	return cm_open_from(skip > 0 ? skip : 0, error, error_size, NULL, budget_ms); /* AE hook */
+} /* AE hook */
 
 void steam_cm_close(struct steam_cm *cm)
 {
@@ -1597,7 +1666,10 @@ static int cm_logon(struct steam_cm *cm, struct steam_pb const *body)
 		char text[32];
 
 		snprintf(text, sizeof(text), "%d", (int)result);
-		cm_fail(cm, "Steam refused the sign-in (result %s)", text);
+		if (steam_result_transient(result))
+			cm_fail(cm, "Steam's servers are busy or down for now (result %s): try again in a few minutes", text);
+		else
+			cm_fail(cm, "Steam refused the sign-in (result %s)", text);
 	}
 	return result;
 }

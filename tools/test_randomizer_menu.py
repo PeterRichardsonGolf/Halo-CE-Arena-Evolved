@@ -111,15 +111,17 @@ def test_randomizer_rows_match_the_screen_code():
     # last, so a setup saved before it reads as it was)
     loadout = ["game.randomizer_loadout", "game.randomizer_loadout_primary", "game.randomizer_loadout_secondary"]
     allies = [setting for key, _, setting, *_ in port_settings.RANDOMIZER_ROWS if key.startswith("ally_")]
+    # (VEHICLES's two, of a page of their own too, after the allies')
+    vehicles = ["game.randomizer_vehicle_warthog", "game.randomizer_vehicle_scorpion"]
     assert len(allies) == 8
-    assert f"#define RANDOMIZER_KEY_COUNT {len(names) + 1 + len(loadout)}" in source
+    assert f"#define RANDOMIZER_KEY_COUNT {len(names) + 1 + len(loadout) + len(vehicles)}" in source
     assert f"#define RANDOMIZER_ROW_COUNT {len(names)}" in source
     keys = source[source.index("randomizer_keys[RANDOMIZER_KEY_COUNT] ="):]
     keys = re.findall(r'^\t"([^"]*)",', keys[:keys.index("};")], re.M)
-    assert len(keys) == len(names) + 1 + len(loadout) and keys[15] == ""
-    assert keys[20:23] == loadout and sorted(keys[23:]) == sorted(allies)
+    assert len(keys) == len(names) + 1 + len(loadout) + len(vehicles) and keys[15] == ""
+    assert keys[20:23] == loadout and sorted(keys[23:31]) == sorted(allies) and keys[31:] == vehicles
     assert sorted(key for key in keys if key) == sorted(
-        [setting for _, _, setting, *_ in port_settings.RANDOMIZER_ROWS] + loadout)
+        [setting for _, _, setting, *_ in port_settings.RANDOMIZER_ROWS] + loadout + vehicles)
     for key, _, setting, *_ in port_settings.RANDOMIZER_ROWS:
         assert f'"{setting}"' in (ROOT / "port/linux/src/port_config.c").read_text()
 
@@ -152,7 +154,7 @@ def test_randomizer_pages():
     base = "main_menu/difficulty_select/randomizer"
     screen = "\n".join(port_settings.settings_files()["main_menu.difficulty_select.randomizer.xml"])
     source = (ROOT / "port/linux/game/menu_functions.c").read_text()
-    assert [key for key, *_ in port_settings.RANDOMIZER_HUB_ROWS] == ["ai", "weapons", "pickups", "loadout"]
+    assert [key for key, *_ in port_settings.RANDOMIZER_HUB_ROWS] == ["ai", "weapons", "pickups", "loadout", "vehicles"]
     for key, *_ in port_settings.RANDOMIZER_HUB_ROWS:
         assert f'name="{base}/{key}_screen"' in screen
         assert f'open="{base}/{key}_screen"' in screen

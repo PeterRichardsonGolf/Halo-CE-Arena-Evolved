@@ -343,7 +343,10 @@ int main(int argc, char **argv)
 		CHECK(HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_JOIN_VERSION(both), TRUE), "extended 45 refused");
 		CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_JOIN_VERSION(44 | HALO_PORT_JOIN_UTF8), FALSE),
 			"extended legacy version accepted");
-		CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_JOIN_VERSION(46), FALSE), "future version accepted");
+		CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_JOIN_VERSION(47), FALSE), "future version accepted");
+		CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(HALO_PORT_JOIN_VERSION(45 | HALO_PORT_JOIN_LOBBY), FALSE),
+			"accepted a lobby feature before version 46");
+		CHECK(HALO_PORT_JOIN_VERSION(46 | HALO_PORT_JOIN_MASK) == 46, "extended 46 refused");
 		network_game_server_set_features(GONE, 45 | HALO_PORT_JOIN_UTF8);
 		CHECK(network_game_server_supports(GONE, HALO_PORT_JOIN_UTF8), "missed chat support");
 		CHECK(!network_game_server_supports(GONE, HALO_PORT_JOIN_ENEMY_ENTRY), "inferred vehicle support");
@@ -367,7 +370,7 @@ int main(int argc, char **argv)
 		/* it leaves while held, and another machine joins at its index before
 		the game ends: the new machine is not given the old one's player */
 		start_while_downloading();
-		network_game_server_set_features(GONE, 45 | HALO_PORT_JOIN_MASK);
+		network_game_server_set_features(GONE, 46 | HALO_PORT_JOIN_MASK);
 		machine_gone();
 		CHECK(!network_game_server_supports(GONE, HALO_PORT_JOIN_MASK), "features outlived the connection");
 		server.client_machines[GONE].connection = &connection;

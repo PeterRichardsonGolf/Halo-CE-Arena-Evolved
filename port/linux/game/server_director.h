@@ -79,6 +79,8 @@ enum
 
 /* ---------- the director (server_director.c) */
 
+void server_director_map_refused(char const *name, char const *reason);
+
 /* each frame, from the main loop (main.c), beside network_test_update */
 void server_update(boolean main_menu_loaded, real seconds);
 /* (network_server_manager.c) whether the lobby may count down: its entry
@@ -106,6 +108,10 @@ boolean server_director_end_game(short reason, boolean skip_postgame);
 the entry marked failed), FALSE for the caller to end it as before; then, asked once by the client's start, whether it was kept */
 boolean server_director_load_failed(char const *map_name);
 boolean server_director_load_failure_kept(void);
+/* the lobby's map cannot be read on a dedicated server: TRUE if its entry was left out and another is chosen, FALSE for
+the caller's error screen; then whether that map still waits to be replaced (not to be read again) */
+boolean server_director_map_unreadable(char const *map_name);
+boolean server_director_map_set_aside(char const *map_name);
 /* (network_server_manager.c) the network server to its postgame after such a failure */
 struct network_game_server;
 boolean network_game_server_port_load_failed(struct network_game_server *server);
@@ -205,6 +211,9 @@ void server_event_player_killed(long killing_player_index, long killing_object_i
 /* a line of chat the host sends on (network_chat.c), by its sender's
 absolute player index */
 void server_event_chat(short player_index, short channel, char const *text);
+/* ... one said in the lobby, between rounds, by its sender's slot (their
+place in the network game's list) */
+void server_event_lobby_chat(short slot, short channel, char const *text);
 /* a machine found running its game faster than the host's (action "kicked"
 or "unverified") */
 void server_event_speed_hack(long machine_index, char const *names, real rate, long ahead_ticks,

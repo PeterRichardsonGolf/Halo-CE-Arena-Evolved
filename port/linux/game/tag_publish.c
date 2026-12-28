@@ -62,6 +62,7 @@ enum
 {
 	/* a failed request tried again this long after */
 	PUBLISH_RETRY_MILLISECONDS = 60000,
+	PUBLISH_FAILED_KEPT = 8,
 	/* the downloaded profiles' revisions asked for this often */
 	UPDATE_CHECK_MILLISECONDS = 15 * 60 * 1000,
 	/* the most a creator profile lists of each */
@@ -127,8 +128,14 @@ static struct
 	long revision;
 	char visibility[12];
 	boolean boost_on;
-	unsigned long failed_at;
-	char failed_id[40];
+	/* the ids lately not answered, each not asked about again for
+	PUBLISH_RETRY_MILLISECONDS (one kept alone let two failing profiles take
+	turns, each sent again every second) */
+	struct
+	{
+		char id[40];
+		unsigned long at;
+	} failed[PUBLISH_FAILED_KEPT];
 	/* the player's own the server refused as older (another install of
 	theirs sent a newer revision): its revision asked for, this one's raised
 	past it and sent again (the last sent is the one kept) */
@@ -197,6 +204,54 @@ static struct
 } publish;
 
 /* ---------- private code */
+
+/* (an id not answered: kept in its own place, else the oldest's) */
+static void failed_note(
+	char const *id)
+{
+	short index;
+	short chosen = 0;
+
+	for (index = 0; index < PUBLISH_FAILED_KEPT; index++)
+	{
+		if (!strcmp(publish.failed[index].id, id))
+		{
+			chosen = index;
+			break;
+		}
+		if (publish.failed[index].at < publish.failed[chosen].at)
+			chosen = index;
+	}
+	snprintf(publish.failed[chosen].id, sizeof(publish.failed[chosen].id), "%s", id);
+	publish.failed[chosen].at = system_milliseconds() | 1;
+}
+
+static boolean failed_recently(
+	char const *id,
+	unsigned long now)
+{
+	short index;
+
+	for (index = 0; index < PUBLISH_FAILED_KEPT; index++)
+	{
+		if (publish.failed[index].at && !strcmp(publish.failed[index].id, id))
+			return now - publish.failed[index].at < PUBLISH_RETRY_MILLISECONDS;
+	}
+	return FALSE;
+}
+
+/* (asked for again by the player: sent at once) */
+static void failed_forget(
+	char const *id)
+{
+	short index;
+
+	for (index = 0; index < PUBLISH_FAILED_KEPT; index++)
+	{
+		if (!strcmp(publish.failed[index].id, id))
+			csmemset(&publish.failed[index], 0, sizeof(publish.failed[index]));
+	}
+}
 
 static short push_find(
 	char const *id)
@@ -551,7 +606,7 @@ static void publish_next(
 		if (!strcmp(tag_rebuild_id(), id) && (tag_rebuild_state() == _tag_rebuild_downloading ||
 			tag_rebuild_state() == _tag_rebuild_extracting))
 			continue;
-		if (!strcmp(publish.failed_id, id) && now - publish.failed_at < PUBLISH_RETRY_MILLISECONDS)
+		if (failed_recently(id, now))
 			continue;
 		/* (sent only as the player asked: PUBLISH, UPDATE CHANGES) */
 		if (visibility[0] && sent != port_tag_profiles_revision(profile) && tag_publish_allowed(profile) &&
@@ -604,8 +659,7 @@ static void publish_next(
 		return;
 	}
 	/* (a download of another's profile told, to be counted on it) */
-	if (publish.download_count && (strcmp(publish.failed_id, publish.downloads[0].id) ||
-		now - publish.failed_at >= PUBLISH_RETRY_MILLISECONDS))
+	if (publish.download_count && !failed_recently(publish.downloads[0].id, now))
 	{
 		char body[32];
 
@@ -739,8 +793,7 @@ static void publish_answered(
 		}
 		else
 		{
-			snprintf(publish.failed_id, sizeof(publish.failed_id), "%s", publish.id);
-			publish.failed_at = system_milliseconds();
+			failed_note(publish.id);
 		}
 		break;
 	case _ask_withdraw:
@@ -748,8 +801,7 @@ static void publish_answered(
 			port_tag_profiles_published_set(profile, "", 0);
 		else
 		{
-			snprintf(publish.failed_id, sizeof(publish.failed_id), "%s", publish.id);
-			publish.failed_at = system_milliseconds();
+			failed_note(publish.id);
 		}
 		break;
 	case _ask_boost:
@@ -842,8 +894,7 @@ static void publish_answered(
 		{
 			/* (told again a while later: the server did not answer) */
 			tag_publish_downloaded(publish.id, publish.download_via);
-			snprintf(publish.failed_id, sizeof(publish.failed_id), "%s", publish.id);
-			publish.failed_at = system_milliseconds();
+			failed_note(publish.id);
 		}
 		/* (the creator profile shown asked for again: its count changed) */
 		else if (answered && publish.player_had[0])
@@ -867,8 +918,7 @@ static void publish_answered(
 		/* (not raised: not sent again for a while, nor asked again at once) */
 		if (!raised)
 		{
-			snprintf(publish.failed_id, sizeof(publish.failed_id), "%s", publish.id);
-			publish.failed_at = system_milliseconds();
+			failed_note(publish.id);
 		}
 		if (data >= 0)
 			server_json_document_free(&document);
@@ -1089,7 +1139,7 @@ boolean tag_publish_send(
 	/* (already the server's: nothing to send) */
 	if (sent == port_tag_profiles_revision(profile))
 		return TRUE;
-	publish.failed_id[0] = 0;
+	failed_forget(port_tag_profiles_id(profile));
 	return push_add(port_tag_profiles_id(profile));
 }
 
@@ -1102,7 +1152,7 @@ boolean tag_publish_withdraw(
 		return FALSE;
 	port_tag_profiles_published(profile, &sent);
 	push_remove(port_tag_profiles_id(profile));
-	publish.failed_id[0] = 0;
+	failed_forget(port_tag_profiles_id(profile));
 	/* (the server's withdrawn once told: tag_publish_tick) */
 	return port_tag_profiles_published_set(profile, "", sent) != 0;
 }

@@ -27,6 +27,7 @@ int ae_h2_territories_bot_target(long team_index, long player_index, real_point3
 
 #include "ae_bots_objective.h"
 #include "ae_bomb_assault.h"
+#include "headhunter.h"
 
 /* the behaviour chosen keeps a bonus a while (no flip-flop between two close utilities): two seconds, three at
 HEROIC and up (the same timeouts by level, a smaller bonus at the top) */
@@ -106,6 +107,11 @@ struct ae_bots_objective_bot
 	long lane_tick;
 	/* the spots it has held in this life (each pick turns the choice: a holder moves between its spots, not stands on one) */
 	long patrol_serial;
+	/* Headhunter: on its way to a hill; the skull it goes for and since when */
+	boolean delivering;
+	long skull_index;
+	long skull_since_tick;
+	long skulls_carried;
 	short lane_behaviour;
 	boolean lane_done;
 	real_point3d lane_point;
@@ -683,6 +689,83 @@ static void ae_bots_objective_recovery_handoff(struct bots_bot *bot, long bot_in
 }
 
 /* the bot's behaviour this tick (thought once a tick), its goal's target found with it */
+/* Headhunter: the skull this bot goes for, within reach (an index of the snapshot's; NONE for none): not one it could not
+get to lately, nor one a teammate's bot is on its way to and nearer. One not reached in a while is left be */
+static long ae_bots_objective_skull(struct bots_bot *bot, long bot_index, struct player_datum *player,
+	struct ae_bots_objective_snapshot const *snapshot, real_point3d const *position, real reach)
+{
+	struct ae_bots_objective_bot *state = &ae_bots_objective_bots[bot_index];
+	long now = game_time_get(), index, best = NONE;
+	float best_score = 0.0f;
+
+	for (index = 0; index < snapshot->skull_count; index++)
+	{
+		long object_index = snapshot->skull_objects[index], mate;
+		struct object_datum *object = object_try_and_get(object_index);
+		boolean taken = FALSE;
+		real distance;
+		float score;
+
+		if (!object || bots_item_unreachable(bot, object_index))
+			continue;
+		distance = bots_distance3d(position, &object->object.position);
+		if (distance > reach)
+			continue;
+		for (mate = 0; snapshot->teams && !taken && mate < BOTS_BRAINS; mate++)
+		{
+			struct ae_bots_objective_bot const *other = &ae_bots_objective_bots[mate];
+			struct player_datum *other_player;
+
+			if (mate == bot_index || other->skull_index != object_index || other->behaviour != AE_BOTS_SKULL_TAKE ||
+				other->think_tick < now - 2 || (other_player = player_try_and_get(other->player_index)) == NULL ||
+				other_player->unit_index == NONE || other_player->team_index != player->team_index)
+			{
+				continue;
+			}
+			taken = bots_distance3d(&object_get(other_player->unit_index)->object.position, &object->object.position) < distance;
+		}
+		if (taken)
+			continue;
+		score = ae_bots_headhunter_skull_score((float)distance, (int)snapshot->skull_values[index]) -
+			(object_index == state->skull_index ? 2.0f : 0.0f);
+		if (best == NONE || score < best_score)
+		{
+			best = index;
+			best_score = score;
+		}
+	}
+	if (best == NONE)
+	{
+		state->skull_index = NONE;
+		return NONE;
+	}
+	/* (the time counts only while it goes for it) */
+	if (snapshot->skull_objects[best] != state->skull_index || state->behaviour != AE_BOTS_SKULL_TAKE)
+	{
+		state->skull_index = snapshot->skull_objects[best];
+		state->skull_since_tick = now;
+	}
+	else if (now - state->skull_since_tick > AE_BOTS_HEADHUNTER_SKULL_TICKS)
+	{
+		ae_bots_objective_skull_note(-1);
+		bots_item_set_unreachable(bot, state->skull_index);
+		state->skull_index = NONE;
+		return NONE;
+	}
+	return best;
+}
+
+/* Headhunter: what an enemy's skulls add to it as a target (ae_bots_fight_threat_score) */
+static real ae_bots_objective_bounty(struct player_datum *other, long player_index)
+{
+	struct ae_bots_objective_snapshot const *snapshot = ae_bots_objective_snapshot();
+
+	if (!snapshot || snapshot->mode != AE_BOTS_MODE_HEADHUNTER || !other || other->unit_index == NONE)
+		return 0.0f;
+	return (real)ae_bots_headhunter_bounty((int)headhunter_player_skulls(player_index),
+		(float)ae_bots_objective_headhunter_hill(snapshot, &object_get(other->unit_index)->object.position, NULL));
+}
+
 static short ae_bots_objective_think(struct bots_bot *bot, long bot_index, real_point3d const *position, boolean fighting)
 {
 	struct ae_bots_objective_bot *state = &ae_bots_objective_bots[bot_index];
@@ -708,6 +791,7 @@ static short ae_bots_objective_think(struct bots_bot *bot, long bot_index, real_
 		state->fight_object_index = NONE;
 		state->fight_team_index = NONE;
 		state->lane_behaviour = NONE;
+		state->skull_index = NONE;
 	}
 	if (state->think_tick == now)
 		return state->behaviour;
@@ -742,6 +826,7 @@ static short ae_bots_objective_think(struct bots_bot *bot, long bot_index, real_
 	situation.ball = situation.enemy_carrier = situation.hill = situation.race_flag = -1.0f;
 	situation.bomb = situation.enemy_goal = situation.own_goal = situation.bomb_planted_own =
 		situation.bomb_planted_enemy = -1.0f;
+	situation.skull = -1.0f;
 	if ((fighting || now - bot->hurt_tick < TICKS_PER_SECOND) && bot->target_player_index != NONE)
 	{
 		struct player_datum *target = bots_target_player_try(bot);
@@ -902,6 +987,30 @@ static short ae_bots_objective_think(struct bots_bot *bot, long bot_index, real_
 			}
 		}
 		break;
+	case AE_BOTS_MODE_HEADHUNTER:
+	{
+		long carried = headhunter_player_skulls(bot->player_index);
+		long skull;
+
+		if (carried > state->skulls_carried && state->skull_index != NONE)
+			ae_bots_objective_skull_note(now - state->skull_since_tick);
+		state->skulls_carried = carried;
+		situation.hill = (float)ae_bots_objective_headhunter_hill(snapshot, position, &targets[AE_BOTS_SKULL_DELIVER]);
+		state->delivering = ae_bots_headhunter_delivers(state->delivering, (int)carried,
+			ae_bots_headhunter_fill((int)bot_index), (int)headhunter_skulls_to_win(bot->player_index), situation.hill,
+			situation.health) != 0;
+		situation.delivering = state->delivering;
+		skull = ae_bots_objective_skull(bot, bot_index, player, snapshot, position,
+			(real)ae_bots_headhunter_reach(state->delivering, fighting));
+		if (skull != NONE)
+		{
+			targets[AE_BOTS_SKULL_TAKE] = object_get(snapshot->skull_objects[skull])->object.position;
+			target_objects[AE_BOTS_SKULL_TAKE] = snapshot->skull_objects[skull];
+			situation.skull = (float)bots_distance3d(position, &targets[AE_BOTS_SKULL_TAKE]);
+			situation.skull_value = (int)snapshot->skull_values[skull];
+		}
+		break;
+	}
 	case AE_BOTS_MODE_BOMB:
 	{
 		long own = player->team_index, other = 1 - player->team_index;
@@ -1796,7 +1905,8 @@ static boolean ae_bots_objective_set_goal(struct bots_bot *bot, long bot_index, 
 	{
 		return TRUE;
 	}
-	surface_index = ae_bots_objective_ground(&point, state->behaviour == AE_BOTS_HILL_GO || state->behaviour == AE_BOTS_HILL_HOLD,
+	surface_index = ae_bots_objective_ground(&point, state->behaviour == AE_BOTS_HILL_GO || state->behaviour == AE_BOTS_HILL_HOLD ||
+		state->behaviour == AE_BOTS_SKULL_DELIVER,
 		position, bot_index, &ground);
 	bots_set_goal(bot, kind, &ground, surface_index);
 	if (kind == _bots_goal_item)
@@ -1827,7 +1937,8 @@ boolean ae_bots_objective_goal(struct bots_bot *bot, long player_index, real_poi
 	/* a better weapon close by: bots.c's own choice fetches it (not with the objective in its hands, nor while it
 	carries, nor at the ball) */
 	if (!ae_bots_objective_player_carries(ae_bots_objective_snapshot(), player_index) && behaviour != AE_BOTS_BALL_TAKE &&
-		behaviour != AE_BOTS_BOMB_TAKE && behaviour != AE_BOTS_BOMB_SAVE)
+		behaviour != AE_BOTS_BOMB_TAKE && behaviour != AE_BOTS_BOMB_SAVE && behaviour != AE_BOTS_SKULL_TAKE &&
+		behaviour != AE_BOTS_SKULL_DELIVER)
 	{
 		/* (the goal is set here, not left to bots.c: its own choice chases an enemy seen in the last 8 seconds
 		before it looks at weapons, which took the bot off its objective, and looked again every tick) */
@@ -2024,6 +2135,15 @@ void ae_bots_objective_move(struct bots_bot *bot, long bot_index, struct bots_ti
 			return;
 		}
 	}
+	/* (Headhunter: the last steps onto a skull straight on, as a path ends short of it; headhunter.c picks up within 0.6) */
+	if (behaviour == AE_BOTS_SKULL_TAKE && state->target_valid && tick->object->object.parent_object_index == NONE &&
+		bots_distance2d(&state->target, &tick->position) < 2.0f && fabs(state->target.z - tick->position.z) < 1.0f)
+	{
+		tick->move_direction = (real)atan2(state->target.y - tick->position.y, state->target.x - tick->position.x);
+		tick->moving = TRUE;
+		tick->throttle_scale = 1.0f;
+		return;
+	}
 	if (!tick->fighting || behaviour == AE_BOTS_FIGHT)
 		return;
 	/* (in the hill, it fights as bots.c does, its moves kept inside (0.9.4 KING'S EDGE); out of it, the hill's centre
@@ -2095,7 +2215,8 @@ static real ae_bots_objective_weapon_reach(long index, long player_index)
 	if (objective->player_index != player_index || objective->behaviour == AE_BOTS_FIGHT)
 		return -1.0f;
 	if (objective->behaviour == AE_BOTS_CTF_CARRY || objective->behaviour == AE_BOTS_BALL_HOLD ||
-		objective->behaviour == AE_BOTS_HILL_HOLD || objective->behaviour == AE_BOTS_RACE_NEXT)
+		objective->behaviour == AE_BOTS_HILL_HOLD || objective->behaviour == AE_BOTS_RACE_NEXT ||
+		objective->behaviour == AE_BOTS_SKULL_TAKE || objective->behaviour == AE_BOTS_SKULL_DELIVER)
 	{
 		return 0.0f;
 	}

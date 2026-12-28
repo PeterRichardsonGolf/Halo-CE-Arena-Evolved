@@ -27,7 +27,7 @@ int delta_layout_built_in(unsigned version, struct delta_layout *layout)
 
 	for (index = 0; index < sizeof(*layout); index++)
 		bytes[index] = 0;
-	if (version < DELTA_LAYOUT_OLDEST || version > DELTA_LAYOUT_NEWEST + DELTA_LAYOUT_PRESUMED)
+	if (version < DELTA_LAYOUT_OLDEST || version > DELTA_LAYOUT_BUILT_IN_LAST)
 		return 0;
 	layout->version = version;
 	layout->settings_size = DELTA_LAYOUT_SETTINGS_SIZE;
@@ -179,7 +179,7 @@ int delta_layout_apply(struct delta_layout *layout, struct delta_layout_fact con
 int delta_layout_of(unsigned version, struct delta_layout_fact const *facts, int count, struct delta_layout *layout,
 	int *refused)
 {
-	unsigned newest = DELTA_LAYOUT_NEWEST + DELTA_LAYOUT_PRESUMED;
+	unsigned newest = DELTA_LAYOUT_BUILT_IN_LAST;
 	int index;
 	int taken;
 

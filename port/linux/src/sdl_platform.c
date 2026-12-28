@@ -16,12 +16,15 @@ and the debug keyboard that the game's console reads.
 #include "ae_mcc.h" /* AE hook */
 #include "ae_gamepads.h" /* AE hook */
 #include "ae_ds5.h" /* AE hook */
+#include "ae_steam_pad.h" /* AE hook */
 #include "ae_dynamic_resolution_gl.h" /* AE hook */
 #include "ae_frame_pacer_gl.h" /* AE hook */
 #include "ae_swap_interval.h" /* AE hook */
 #include "ae_drawable_size.h" /* AE hook */
 #include "gl.h"
 #include "port_config.h"
+#include "keyboard_prompts.h"
+#include "driver_threading.h"
 #include "p2p.h"
 #include "port_mods.h"
 #include "posix.h"
@@ -172,6 +175,8 @@ static unsigned int chat_ime_head, chat_ime_count;
 /* the system's on-screen keyboard shown or hidden as wanted (Steam's, or
 Android's) */
 static void screen_keyboard_update(void);
+/* crash_notice.c (port/linux/game): a phone's session left for another app */
+void crash_notice_focus(int focused);
 #ifndef HALO_ANDROID
 /* dsound_sdl.c's: the output device followed */
 void dsound_sdl_output_device_check(void);
@@ -530,6 +535,17 @@ BOOL platform_sdl_initialize(void)
 	/* "Halo CE: Arena Evolved 0.1.0-beta (ChupathingyCE 0.7.1d, OpenCE
 	build-157)": this build, and what it is built on */
 	platform_log("%s %s (%s)", HALO_PRODUCT_NAME, updater_version(), HALO_UPSTREAM_BASE);
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	if (!driver_threading_start())
+	{
+		const char *message = "Another copy of the game is still setting up its graphics driver. Try again shortly.";
+
+		platform_log("%s", message);
+		if (!config_boolean("debug.hidden_window"))
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Halo", message, NULL);
+		exit(EXIT_FAILURE);
+	}
+#endif
 	SDL_SetHint(SDL_HINT_APP_NAME, HALO_PRODUCT_NAME);
 #ifdef HALO_WINDOWS
 	/* the chat draws the composition; Windows still draws the candidates */
@@ -589,6 +605,7 @@ BOOL platform_sdl_initialize(void)
 			snprintf(last_failure, sizeof(last_failure), "%s", error);
 			platform_log("SDL_Init failed: %s", error);
 		}
+		driver_threading_context(NULL);
 		return FALSE;
 	}
 	platform_sdl_started = TRUE;
@@ -1004,6 +1021,11 @@ BOOL platform_offer_game_data(const char *destination)
 		platform_log("no game data: start Chupathingy once from Desktop Mode to add the maps");
 		return FALSE;
 	}
+#ifndef _WIN32
+	/* On Linux even the file picker can load EGL. Windows' file
+	picker needs no OpenGL profile while the player imports data. */
+	driver_threading_start();
+#endif
 	if (!SDL_Init(SDL_INIT_VIDEO))
 		return FALSE;
 	snprintf(message, sizeof(message),
@@ -1877,6 +1899,7 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 			return platform_video_initialize(width, height);
 #endif
 		platform_log("SDL_CreateWindow failed: %s", SDL_GetError());
+		driver_threading_context(NULL);
 		return FALSE;
 	}
 #ifndef HALO_ANDROID
@@ -1941,18 +1964,33 @@ has its own) */
 	if (!platform_gl_context)
 	{
 		platform_log("cannot create an OpenGL context: %s", SDL_GetError());
+		driver_threading_context(NULL);
 		return FALSE;
 	}
 	SDL_GL_MakeCurrent(platform_window, platform_gl_context);
 	if (!gl_functions_load())
+	{
+		driver_threading_context(NULL);
 		return FALSE;
+	}
 #ifdef __APPLE__
 	/* (port/macos/src/macos_video.c: the context's own interval,
 	platform_swap_interval; SDL's stays off) */
 	SDL_GL_SetSwapInterval(0);
 #endif
+	driver_threading_context((const char *)glGetString(GL_VENDOR));
 	platform_swap_interval(config_boolean("display.vsync") ? 1 : 0);
 	platform_event_thread = SDL_GetCurrentThreadID();
+#ifdef HALO_WINDOWS
+	/* SDL caches the modes on first use. Asking Windows for them while
+	building the pause menu can stop a direct map load for half a second. */
+	if (!SDL_strcasecmp(config_string("display.menus"), "pc"))
+	{
+		SDL_DisplayID display = SDL_GetDisplayForWindow(platform_window);
+		if (display)
+			SDL_free(SDL_GetFullscreenDisplayModes(display, NULL));
+	}
+#endif
 	platform_log("OpenGL %s on %s", (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER));
 	ae_graphics_first_start((const char *)glGetString(GL_VENDOR), (const char *)glGetString(GL_RENDERER)); /* AE hook */
 #if defined(__linux__) && !defined(HALO_ANDROID)
@@ -1973,8 +2011,9 @@ has its own) */
 		platform_log("display: HDR %s (SDR white %.2f, headroom %.2f), %s window", hdr ? "on" : "off", sdr_white,
 			headroom, platform_float_window ? "floating-point" : "8-bit");
 	}
-	platform_mouse_capture(TRUE);
 #endif
+	/* (init.txt can start a map without ever opening a menu) */
+	platform_mouse_capture(TRUE);
 	return TRUE;
 }
 
@@ -3054,7 +3093,9 @@ void platform_request_quit(void)
 
 #ifndef HALO_ANDROID
 /* (under input_lock, on the event thread) the scoreboard's pointer on: the
-mouse freed, at the window's middle, and nothing held for the triggers */
+mouse freed, at the middle of the window's bottom edge (below the players'
+names, where a click picks no one), and nothing held for the triggers */
+#define SCOREBOARD_POINTER_START_HEIGHT 0.97f
 static void scoreboard_pointer_start(void)
 {
 	int width, height;
@@ -3066,9 +3107,9 @@ static void scoreboard_pointer_start(void)
 	input_state.mouse_dx = input_state.mouse_dy = 0.0f;
 	platform_mouse_capture(FALSE);
 	SDL_GetWindowSize(platform_window, &width, &height);
-	SDL_WarpMouseInWindow(platform_window, width * 0.5f, height * 0.5f);
+	SDL_WarpMouseInWindow(platform_window, width * 0.5f, height * SCOREBOARD_POINTER_START_HEIGHT);
 	scoreboard_pointer.x = width * 0.5f;
-	scoreboard_pointer.y = height * 0.5f;
+	scoreboard_pointer.y = height * SCOREBOARD_POINTER_START_HEIGHT;
 	/* (AE: the system's pointer, which is hidden in play, shows while it
 	picks a player) */
 	show_pointer(TRUE);
@@ -3265,6 +3306,7 @@ void platform_pump_events(void)
 #endif
 #if !defined(HALO_ANDROID) && !defined(HALO_GLES)
 	menu_cursor_fit();
+	keyboard_prompt_keyboard(SDL_HasKeyboard());
 #endif
 #ifndef HALO_ANDROID
 	updater_poll(platform_window);
@@ -3584,6 +3626,7 @@ void platform_pump_events(void)
 			memset(input_state.mouse_buttons, 0, sizeof(input_state.mouse_buttons));
 			memset(mouse_buttons_pressed, 0, sizeof(mouse_buttons_pressed));
 			input_state.focused = FALSE;
+			crash_notice_focus(0);
 			/* (the scoreboard's pointer goes; the mouse is taken back for
 			the aim as the window has the focus again) */
 			scoreboard_pointer_active = FALSE;
@@ -3605,6 +3648,7 @@ void platform_pump_events(void)
 			break;
 		case SDL_EVENT_WINDOW_FOCUS_GAINED:
 			input_state.focused = TRUE;
+			crash_notice_focus(1);
 			look_at_clipboard = TRUE;
 #ifndef HALO_ANDROID
 			if (!input_state.mouse_released && !input_state.ui_pointer && !scoreboard_pointer_active)
@@ -3711,6 +3755,7 @@ void platform_pump_events(void)
 #endif
 	pthread_mutex_unlock(&input_lock);
 	ae_ds5_frame(); /* AE hook */
+	ae_steam_pad_frame(input_state.focused != FALSE); /* AE hook */
 	looked_at_clipboard = TRUE;
 	platform_invite_clipboard(look_at_clipboard);
 }
@@ -4015,16 +4060,22 @@ static void text_layout_update(void)
 /* ---------- the menus' pointer (the touchscreen)
 
 While a menu is up, taps and drags go to the menus (touch_input.c,
-halo_ui_pointer_update in d3d8_gl.c). */
+halo_ui_pointer_update in d3d8_gl.c). SDL restores relative mouse mode
+on focus. A release by F12 must survive a trip through the menus. */
 void platform_ui_pointer_set_active(BOOL active)
 {
+	BOOL changed;
+
 	pthread_mutex_lock(&input_lock);
-	if ((active != FALSE) != (input_state.ui_pointer != FALSE))
+	changed = (active != FALSE) != (input_state.ui_pointer != FALSE);
+	if (changed)
 	{
 		input_state.ui_pointer = active;
 		touch_input_menu_set_active(active != FALSE);
 	}
 	pthread_mutex_unlock(&input_lock);
+	if (changed)
+		platform_mouse_capture(!active && !input_state.mouse_released);
 }
 
 BOOL platform_ui_pointer_read(struct platform_ui_pointer *pointer)

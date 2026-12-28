@@ -111,7 +111,7 @@ static struct
 	word host_port;
 	int told_state;
 	struct dref_client client;
-} delta = { { 0 }, { 0 }, FALSE, FALSE, FALSE, INVALID_SOCKET }; /* AE hook */
+} delta = { .joining = FALSE, .joining_chupathingy = FALSE, .started = FALSE, .socket = INVALID_SOCKET }; /* AE hook */
 
 /* the host's half */
 struct delta_host_machine

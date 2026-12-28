@@ -25,8 +25,32 @@ player hears; the first local player types, and their view shows the line
 being typed (its end, when it is wider than the column). No line is typed or
 shown in a menu, a cinematic, or while the HUD is hidden (in network co-op,
 only in a menu: the players talk through the cinematics, the lines clear of
-the letterbox's bars), and the lines of a game are let go when the next
-starts.
+the letterbox's bars), but for the screens between a network game's rounds
+(below). The lines are let go when this machine leaves the network game.
+
+Between rounds the players talk too: at the carnage report after a round,
+and in the network game's lobby (its menus over the main menu's scene, the
+map vote's among them) until the next round starts. There, where no HUD is
+drawn, the lines are drawn over the screen in the menus' small font, at the
+left of the menus' 640 by 480, rising from just above their row of buttons
+(with the touch controls, while Android's keyboard is up, at the top left,
+the newest highest); only the keyboard's T and Y begin a line in the lobby,
+where the controller's D-pad moves through the menus (and not while a text
+field is typed), and Tab turns a line to everyone or the team, as no one
+rides a vehicle there. On the player list and map vote the last four rows
+stay visible. Page Up, Page Down, a wheel or a drag scroll them there even
+when no one is typing. At the carnage report a controller's D-pad Up opens
+the on-screen keyboard as in a round, and on Android its CHAT button
+(touch_postgame.c) Android's keyboard. In the lobby no player of the round
+is there, only the network game's list of them: a line is said by its
+player's place in that list (the host checks that it is one of the
+sender's machine's), and goes in kinds of its own
+(_distributed_message_lobby_chat_up, _down and _config), which a build
+without them drops, as it drops the round's (so its players neither see nor
+send lines in the lobby). A client takes the lobby's lines only once the
+host has sent it the chat settings there: until then (from a host without
+the lobby's chat, never) its line is refused with "Waiting for host chat
+settings".
 
 A client sends its line to the host (_distributed_message_chat_up,
 reliably), which takes it only from the client's own stream, from one of
@@ -98,11 +122,16 @@ or whose line starts with it.
 #include "cutscene/cinematics.h"
 #include "rasterizer/rasterizer.h"
 #include "render/render.h"
+#include "tag_files/tag_groups.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
 #include "text/text_group.h"
 #include "text/unicode.h"
+#include "networking/network_client_manager.h"
+#include "networking/network_game_globals.h"
+#include "networking/network_game_manager.h"
 #include "networking/network_server_manager.h"
+#include "networking/network_server_manager_internal.h"
 #include "network_distributed.h"
 #include "network_votekick.h"
 #include "network_voice.h"
@@ -113,9 +142,11 @@ or whose line starts with it.
 #include "ae_server_playlist.h" /* AE hook */
 #include "ae_screen_server_lobby.h" /* AE hook */
 #include "ae_killfeed.h" /* AE hook */
+#include "ae_headhunter_hud.h" /* AE hook */
 #include "network_delta.h"
 #include "network_coop.h"
 #include "text_filter.h"
+#include "touch_postgame.h"
 #include "halo_keyboard.h"
 boolean input_abstraction_dpad_up_bound(long controller_index); /* AE hook */
 boolean ae_ui_takes_pointer(void); /* AE hook */
@@ -140,6 +171,10 @@ int halo_server_mode(void);
 void platform_log(char const *format, ...);
 /* the machine this game is played on (network_game_globals.c) */
 short network_game_client_get_local_machine_index(void);
+/* the netcode's lobby messages, reliably over the sender's connection
+(network_game_globals.c, network_server_message_handler.c) */
+boolean network_distributed_client_send_reliably(void *message, word size);
+boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
 
 /* ---------- constants */
 
@@ -182,6 +217,8 @@ enum
 	/* with the touch controls: the rows shown at once there, the one being
 	typed among them (a fifth would reach the tops of their Up and Fire) */
 	CHAT_LINES_SHOWN_ANDROID = 4,
+	/* ... and the fewest, where the HUD's messages take the rest's place */
+	CHAT_LINES_SHOWN_ANDROID_LEAST = 2,
 	/* a key's Ctrl (struct key_stroke's modifier_flags: menu_functions.c's) */
 	CHAT_KEY_MODIFIER_CONTROL_BIT = 1,
 	/* the host: its chat settings sent again this often (to a machine that
@@ -195,11 +232,33 @@ enum
 	CHAT_MAXIMUM_MUTES = MAXIMUM_TRACKED_PLAYERS,
 	/* (chat_name_match) a name more than one player's begins with */
 	CHAT_NAME_AMBIGUOUS = -2,
+	/* between rounds (network_chat_draw_screen), in the menus' 640 by 480:
+	the column's left and right, left of the menus' buttons at the bottom
+	right; the bottom of the lines, under the menus' line above the buttons;
+	with the touch controls while typing, the top of the lines, under the
+	screen's title and its line; and the rows shown at once, the one being
+	typed among them */
+	CHAT_SCREEN_WIDTH = 640,
+	CHAT_SCREEN_HEIGHT = 480,
+	CHAT_SCREEN_LEFT = 16,
+	CHAT_SCREEN_RIGHT = 244,
+	CHAT_SCREEN_BOTTOM = 476,
+	/* ... above the carnage report's buttons on a touchscreen
+	(touch_postgame.c's, from 396) */
+	CHAT_SCREEN_BOTTOM_TOUCH_BUTTONS = 392,
+	CHAT_SCREEN_TOP = 76,
+	CHAT_LINES_SHOWN_SCREEN = 4,
+	CHAT_LOBBY_LEFT = 20,
+	CHAT_LOBBY_TOP = 410,
+	CHAT_LOBBY_BOTTOM = 474,
+	CHAT_LOBBY_ROW_HEIGHT = 15,
 };
 
 /* the lines' size, of the HUD font's: laid out at its size, then drawn scaled
 about the column's corner (not with the touch controls, on a phone's screen) */
 #define CHAT_TEXT_SCALE 0.5f
+/* ... and between rounds, of the menus' small font's */
+#define CHAT_SCREEN_TEXT_SCALE 0.8f
 
 /* the line's flags */
 enum
@@ -333,6 +392,17 @@ static short chat_newest_line;
 none */
 static short chat_scroll;
 
+/* the history can end partway through a wrapped message. Zero messages
+and zero rows follow new arrivals even when typing ends */
+static struct
+{
+	short messages, rows;
+	short steps;
+	short shown, width;
+	short skipped, total;
+	unsigned long settings;
+} chat_history;
+
 /* the line typed */
 static struct
 {
@@ -384,8 +454,21 @@ static struct
 	/* the machine running the game, once its settings have named it */
 	boolean host_named;
 	short host_machine;
+	/* (a client) the settings came in the lobby too: the host has the
+	lobby's chat (_distributed_message_lobby_chat_config) */
+	boolean lobby_known;
 } chat_config;
 static byte chat_marks_byte; /* AE hook */
+
+/* (the host, in the lobby) its chat settings as it last sent them to every
+machine, and when; the machines told since they came */
+static struct
+{
+	boolean sent;
+	byte flags;
+	unsigned long sent_at;
+	boolean told[MAXIMUM_CHAT_MACHINES];
+} chat_lobby_config;
 
 /* each local player's motion sensor as last drawn (the window's units),
 whether it has been, and the size of the view and the local players then: its
@@ -400,8 +483,8 @@ static struct
 	short players;
 } chat_motion_sensors[MAXIMUM_LOCAL_PLAYERS];
 
-/* whether this machine is in a network game (the lines of the last are let
-go as the next starts) */
+/* whether this machine is in a network game, its rounds and the lobby
+between them (the lines of the last are let go as the next is joined) */
 static boolean chat_in_game;
 
 /* throttle the chat availability notice when D-pad Up is held */
@@ -1040,6 +1123,58 @@ static boolean chat_shown(
 	return shown;
 }
 
+/* between a network game's rounds: its lobby (the main menu's scene ticks
+behind its menus: game_time_menu_scene), or a map loading; the carnage
+report is the round's */
+static boolean chat_in_lobby(
+	void)
+{
+	return chat_network_game() && (!game_in_progress() || game_time_menu_scene());
+}
+
+/* a round's carnage report, drawn over the whole screen where its views and
+their HUDs were (game_engine_force_single_screen) */
+static boolean chat_at_carnage_report(
+	void)
+{
+	return chat_network_game() && game_in_progress() && !game_time_menu_scene() && game_engine_force_single_screen();
+}
+
+/* either: where no view nor HUD is drawn, and the lines are drawn over the
+screen (network_chat_draw_screen) */
+static boolean chat_between_rounds(
+	void)
+{
+	return chat_in_lobby() || chat_at_carnage_report();
+}
+
+/* the network game this machine is in, the lobby's list of its players: the
+host's own, or a client's copy of it; NULL for none */
+static struct network_game *chat_lobby_game(
+	void)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	struct network_game_client *client = global_network_game_client_get();
+
+	if (server)
+		return network_game_server_get_game(server);
+	return client ? network_game_client_get_game(client) : NULL;
+}
+
+/* a player of that list, by their place in it; NULL for none */
+static struct network_player *chat_lobby_player(
+	short player_index)
+{
+	struct network_game *game = chat_lobby_game();
+
+	if (!game || player_index < 0 || player_index >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS ||
+		!network_player_is_valid(&game->players[player_index]))
+	{
+		return NULL;
+	}
+	return &game->players[player_index];
+}
+
 /* ---------- the host's chat settings */
 
 static boolean chat_host(
@@ -1074,6 +1209,16 @@ static short chat_config_flags(
 	return chat_config.known ? chat_config.flags : NONE;
 }
 
+/* ... where this machine is: in the lobby, a client's only once the host
+has sent them there (a host without the lobby's chat never does) */
+static short chat_place_config_flags(
+	void)
+{
+	if (chat_host() || !chat_in_lobby())
+		return chat_config_flags();
+	return chat_config.lobby_known ? chat_config.flags : NONE;
+}
+
 static void chat_send_to_clients(void *message, byte type, word size);
 
 static void chat_send_config(
@@ -1101,6 +1246,104 @@ static void chat_send_config(
 	else
 		distributed_send_to_machine_reliably(machine_index, &message, _distributed_message_chat_config, 1,
 			(word)sizeof(message));
+}
+
+/* (the lobby) a message of one entry to the host, or (the host) to a client
+machine, reliably, over the sender's connection: as the map vote's go
+(network_map_vote.c), its header of no round's tick or checkpoint */
+static void chat_lobby_send(
+	long machine_index,
+	void *message,
+	byte type,
+	word size)
+{
+	struct distributed_message_header *header = (struct distributed_message_header *)message;
+
+	header->header = 0;
+	build_message_header(&header->header, size, 2, 0);
+	header->type = type;
+	header->count = 1;
+	header->game_time = game_in_progress() ? game_time_get() : 0;
+	header->checkpoint_epoch = 0;
+	if (machine_index == NONE)
+		network_distributed_client_send_reliably(message, size);
+	else
+		network_distributed_server_send_to_machine_reliably(machine_index, message, size);
+}
+
+/* (the host, in the lobby) its chat settings to every client machine as
+they change and every CHAT_CONFIG_MILLISECONDS, and to a machine as it
+comes */
+static void chat_host_update_lobby_config(
+	void)
+{
+	long machine_indices[MAXIMUM_CHAT_MACHINES];
+	short count = distributed_client_machines(machine_indices, MAXIMUM_CHAT_MACHINES);
+	boolean present[MAXIMUM_CHAT_MACHINES];
+	byte flags = chat_host_config_flags();
+	short host_machine = network_game_client_get_local_machine_index();
+	unsigned long now = system_milliseconds();
+	boolean everyone = !chat_lobby_config.sent || flags != chat_lobby_config.flags ||
+		now - chat_lobby_config.sent_at >= CHAT_CONFIG_MILLISECONDS;
+	short index;
+
+	csmemset(present, 0, sizeof(present));
+	for (index = 0; index < count; index++)
+	{
+		long machine_index = machine_indices[index];
+
+		if (machine_index < 0 || machine_index >= MAXIMUM_CHAT_MACHINES)
+			continue;
+		present[machine_index] = TRUE;
+		if (everyone || !chat_lobby_config.told[machine_index])
+		{
+			struct
+			{
+				struct distributed_message_header header;
+				struct distributed_chat_config config;
+			} message;
+
+			csmemset(&message, 0, sizeof(message));
+			message.config.flags = flags;
+			if (host_machine != NONE)
+			{
+				message.config.flags |= (byte)FLAG(_chat_config_host_machine_bit);
+				message.config.pad[0] = (byte)host_machine;
+			}
+			chat_lobby_send(machine_index, &message, _distributed_message_lobby_chat_config, (word)sizeof(message));
+			chat_lobby_config.told[machine_index] = TRUE;
+		}
+	}
+	for (index = 0; index < MAXIMUM_CHAT_MACHINES; index++)
+	{
+		if (!present[index])
+			chat_lobby_config.told[index] = FALSE;
+	}
+	if (everyone)
+	{
+		chat_lobby_config.sent = TRUE;
+		chat_lobby_config.flags = flags;
+		chat_lobby_config.sent_at = now;
+	}
+}
+
+/* (a client, in the lobby) the host's chat settings there, over its
+connection's stream alone, as a round's (network_chat_handle_config) */
+static void chat_lobby_handle_config(
+	void const *entries,
+	boolean from_stream)
+{
+	struct distributed_chat_config config;
+
+	if (game_connection() != _game_connection_network_client || !from_stream)
+		return;
+	csmemcpy(&config, entries, sizeof(config));
+	if (!chat_config.lobby_known)
+		chat_off_noticed = FALSE;
+	chat_config.lobby_known = TRUE;
+	chat_config.host_named = TEST_FLAG(config.flags, _chat_config_host_machine_bit) != 0;
+	chat_config.host_machine = chat_config.host_named ? (short)config.pad[0] : 0;
+	chat_config.flags = (byte)(config.flags & (byte)~(byte)FLAG(_chat_config_host_machine_bit));
 }
 
 void network_chat_send_config(
@@ -1369,6 +1612,12 @@ static struct chat_line *chat_new_line(
 	chat_newest_line = (short)((chat_newest_line + 1) % CHAT_MAXIMUM_LINES);
 	if (chat_line_count < CHAT_MAXIMUM_LINES)
 		chat_line_count++;
+	if ((chat_history.messages || chat_history.rows) && chat_history.messages < CHAT_MAXIMUM_LINES)
+	{
+		chat_history.messages++;
+		/* (the new line can wrap and the oldest may have fallen out) */
+		chat_history.width = 0;
+	}
 	line = &chat_lines[chat_newest_line];
 	csmemset(line, 0, sizeof(*line));
 	csstrncpy(line->text, text, CHAT_TEXT_SIZE - 1);
@@ -1407,22 +1656,37 @@ static short chat_host_machine(
 	return 0;
 }
 
+/* a dedicated server can have a visitor in the first slot, so wait for
+the host to identify itself before marking a player as host */
+short network_chat_lobby_host_machine(void)
+{
+	short machine;
+
+	if (!chat_host() && (!chat_config.lobby_known || !chat_config.host_named))
+		return NONE;
+	machine = chat_host_machine();
+	return machine >= 0 && machine < MAXIMUM_CHAT_MACHINES ? machine : NONE;
+}
+
 /* a person on the machine running the game. a client says so from that
 machine, including when the host did not mark the line. a bot's machine is
 not this one */
-static boolean chat_player_is_host(
-	struct player_datum const *player)
+static boolean chat_machine_is_host(
+	short machine)
 {
-	short host_machine;
-	short machine;
+	short host_machine = chat_host_machine();
 
-	if (!player)
-		return FALSE;
-	host_machine = chat_host_machine();
-	machine = (short)player->network_player_data.machine_index;
 	if (host_machine == NONE || machine != host_machine)
 		return FALSE;
 	return !bots_machine_is_bot(machine);
+}
+
+static boolean chat_player_is_host(
+	struct player_datum const *player)
+{
+	if (!player)
+		return FALSE;
+	return chat_machine_is_host((short)player->network_player_data.machine_index);
 }
 
 /* a line shown, from a player (absolute index). host_name: their name is white */
@@ -1457,15 +1721,72 @@ static void chat_add_line(
 		channel != _chat_channel_everyone, line->text);
 }
 
+/* (the lobby) a player's name in the network game's list: its length (at
+most CHAT_NAME_SIZE - 1), and in ASCII, as debug.txt and /mute have it */
+static short chat_lobby_name_length(
+	struct network_player const *player)
+{
+	short length;
+
+	for (length = 0; length < CHAT_NAME_SIZE - 1 && length < (short)NUMBEROF(player->name) && player->name[length];
+		length++)
+		;
+	return length;
+}
+
+static void chat_lobby_name_ascii(
+	struct network_player const *player,
+	char *name)
+{
+	short length = chat_lobby_name_length(player);
+	short index;
+
+	for (index = 0; index < length; index++)
+		name[index] = player_name_character_ascii(player->name[index]);
+	name[length] = 0;
+}
+
+/* (the lobby) a line shown, from a player of the network game's list (their
+place in it), heard by every local player: there is one screen.
+host_name: their name is white */
+static void chat_lobby_add_line(
+	short player_index,
+	short channel,
+	char const *text,
+	boolean host_name)
+{
+	struct network_game *game = chat_lobby_game();
+	struct network_player *player = chat_lobby_player(player_index);
+	struct chat_line *line;
+	char name[CHAT_NAME_SIZE];
+
+	/* (nor one of a machine this player muted on the scoreboard) */
+	if (!player || network_voice_machine_muted(player->machine_index))
+		return;
+	if (!host_name)
+		host_name = chat_machine_is_host((short)player->machine_index);
+	line = chat_new_line(text);
+	csmemcpy(line->name, player->name, chat_lobby_name_length(player) * sizeof(line->name[0]));
+	line->color = host_name ? _chat_color_host :
+		game->variant.universal_variant.teams && player->team_index == 0 ? _chat_color_red : _chat_color_blue;
+	line->channel = channel;
+	line->hearers = (short)(FLAG(MAXIMUM_LOCAL_PLAYERS) - 1);
+	chat_lobby_name_ascii(player, name);
+	error(_error_log, "chat%s: %s: %s", channel == _chat_channel_team ? " (team)" : "", name, line->text);
+}
+
 /* a notice shown (the host's): its text alone */
 static void chat_add_notice(
 	char const *text)
 {
+	short ae_hearers = chat_local_players(); /* AE hook */
+	if (ae_headhunter_notice(text, &ae_hearers)) { error(_error_log, "chat notice (on the HUD): %s", text); return; } /* AE hook */
+	if (ae_killfeed_medal_notice(text, &ae_hearers)) { error(_error_log, "chat notice (a medal): %s", text); return; } /* AE hook */
 	struct chat_line *line = chat_new_line(text);
 
 	line->color = _chat_color_notice;
 	line->channel = _chat_channel_everyone;
-	line->hearers = chat_local_players();
+	line->hearers = ae_hearers; /* AE hook */
 	error(_error_log, "chat notice: %s", line->text);
 	/* port: and the fork's chat box (social_chat.c) */
 	social_chat_upstream_notice(line->text);
@@ -1630,8 +1951,96 @@ static void chat_send_line(long machine, struct chat_message *message)
 		chat_ascii_line(legacy.line.text, message->line.text);
 		message = &legacy;
 	}
+	/* (in the lobby, its own kind: chat_lobby_send) */
+	if (chat_in_lobby())
+	{
+		chat_lobby_send(machine, message, _distributed_message_lobby_chat_down, (word)sizeof(*message));
+		return;
+	}
 	distributed_send_to_machine_reliably(machine, message, _distributed_message_chat_down, 1,
 		(word)sizeof(*message));
+}
+
+/* (the host, in the lobby) whether a machine hears a line of a player of the
+network game's list (their place in it) to a channel: the sender's own
+machine, and one with a player who hears it (chat_hears: no one rides a
+vehicle in the lobby, so a vehicle's line goes to the sender's alone) */
+static boolean chat_lobby_machine_hears(
+	struct network_game *game,
+	long machine_index,
+	short sender_index,
+	short channel)
+{
+	struct network_player const *sender = &game->players[sender_index];
+	boolean has_teams = game->variant.universal_variant.teams != 0;
+	short index;
+
+	if (sender->machine_index == machine_index)
+		return TRUE;
+	for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
+	{
+		struct network_player *player = &game->players[index];
+
+		if (network_player_is_valid(player) && player->machine_index == machine_index &&
+			chat_hears(channel, has_teams, sender->team_index, player->team_index, NONE, NONE))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+/* (the host, in the lobby) a line of a player of the network game's list
+(their place in it), sent on to every machine that hears it (and the
+sender's) and shown here if this machine hears it, as a round's
+(chat_host_send) */
+static void chat_lobby_host_send(
+	short player_index,
+	short channel,
+	char const *text)
+{
+	struct network_game *game = chat_lobby_game();
+	struct network_player *sender = chat_lobby_player(player_index);
+	long machine_indices[MAXIMUM_CHAT_MACHINES];
+	short count = distributed_client_machines(machine_indices, MAXIMUM_CHAT_MACHINES);
+	long local_machine = network_game_client_get_local_machine_index();
+	struct chat_message message;
+	short index;
+	byte flags;
+	boolean host_name;
+	boolean op;
+	char const *rest = text;
+
+	if (!game || !sender)
+		return;
+	host_name = chat_machine_is_host((short)sender->machine_index);
+	flags = chat_channel_flags(channel);
+	if (host_name)
+		flags |= (byte)FLAG(_chat_line_host_bit);
+	server_event_lobby_chat(player_index, channel, text);
+	/* (an OP's: their own line still, the tag before its text) */
+	op = server_commands_player_is_op(sender->machine_index, sender->controller_index);
+	do
+	{
+		char line[CHAT_TEXT_SIZE];
+		char const *said = text;
+
+		if (op)
+		{
+			rest += chat_op_line(line, sizeof(line), rest);
+			said = line;
+		}
+		chat_message_new(&message, NONE, flags, said);
+		message.line.player_index = (byte)player_index;
+		for (index = 0; index < count; index++)
+		{
+			if (chat_lobby_machine_hears(game, machine_indices[index], player_index, channel))
+				chat_send_line(machine_indices[index], &message);
+		}
+		if (local_machine != NONE && chat_lobby_machine_hears(game, local_machine, player_index, channel))
+			chat_lobby_add_line(player_index, channel, said, host_name);
+	}
+	while (op && *rest);
 }
 
 /* (the host) a player's line, sent on to every machine that hears it (and
@@ -1817,6 +2226,7 @@ static boolean chat_host_command(
 	short minutes;
 	short command = chat_command_parse(text, typed, sizeof(typed), &minutes);
 	short found;
+	short place;
 
 	if (command == _chat_command_none)
 		return FALSE;
@@ -1826,8 +2236,16 @@ static boolean chat_host_command(
 		return TRUE;
 	}
 	csmemset(names, 0, sizeof(names));
+	/* (in the lobby, the network game's list's, by place in it, as the
+	speaker is) */
+	for (place = 0; chat_in_lobby() && place < MAXIMUM_TRACKED_PLAYERS && place < HALO_PORT_MAXIMUM_NETWORK_PLAYERS;
+		place++)
+	{
+		if (chat_lobby_player(place))
+			chat_lobby_name_ascii(chat_lobby_player(place), names[place]);
+	}
 	data_iterator_new(&iterator, player_data);
-	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+	while (!chat_in_lobby() && (player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
@@ -2050,18 +2468,232 @@ void network_chat_handle_down(
 		TEST_FLAG(line.flags, _chat_line_host_bit));
 }
 
+/* ---------- the lobby's lines */
+
+/* (the host) a client's line in the lobby, from one of that machine's
+players in the network game's list, taken as a round's is
+(network_chat_handle_up): counted, its text checked, an OP's sign-in and
+commands, a made-up "[OP]", a mute, the host's settings and the server's
+word filter; "!switch" waits for the round */
+static void chat_lobby_handle_up(
+	long machine_index,
+	void const *entries,
+	boolean from_stream)
+{
+	struct distributed_chat_line line;
+	char text[CHAT_TEXT_SIZE];
+	char name[CHAT_NAME_SIZE];
+	struct network_player *sender;
+	struct chat_mute *mute;
+	char const *refused;
+	unsigned long now = system_milliseconds();
+
+	if (!chat_host() || machine_index < 0 || machine_index >= MAXIMUM_CHAT_MACHINES || !from_stream)
+		return;
+	csmemcpy(&line, entries, sizeof(line));
+	if ((sender = chat_lobby_player(line.player_index)) == NULL || sender->machine_index != machine_index ||
+		!chat_rate_take(&chat_rates[machine_index], now) || !chat_text_clean(text, line.text, CHAT_TEXT_SIZE))
+	{
+		return;
+	}
+	chat_lobby_name_ascii(sender, name);
+	if (server_commands_op_login(machine_index, sender->controller_index, name, text))
+		return;
+	if (server_commands_op_chat(machine_index, sender->controller_index, name, text))
+		return;
+	if (halo_server_mode() && !server_commands_player_is_op(machine_index, sender->controller_index))
+	{
+		if (chat_name_claims_op(name))
+		{
+			chat_host_notice(machine_index, "Your line was not sent: \"[OP]\" in a name is for this server's OPs");
+			return;
+		}
+		if (chat_text_claims_op(text))
+		{
+			chat_host_notice(machine_index, "Your line was not sent: \"[OP]\" is for this server's OPs");
+			return;
+		}
+	}
+	/* (the teams are changed in a round: server_team_switch.c) */
+	if (halo_server_mode() && chat_team_switch_command(text))
+	{
+		chat_host_notice(machine_index, "Say !switch once the game has started");
+		return;
+	}
+	if ((mute = chat_mute_find(chat_mutes, NUMBEROF(chat_mutes), name, now)) != NULL)
+	{
+		short minutes = chat_mute_minutes_left(mute, now);
+		char notice[CHAT_TEXT_SIZE];
+
+		snprintf(notice, sizeof(notice), "You are muted for %d more minute%s", minutes, chat_minutes_plural(minutes));
+		chat_host_notice(machine_index, notice);
+		return;
+	}
+	if ((refused = chat_refused(chat_host_config_flags(), text)) != NULL)
+	{
+		chat_host_notice(machine_index, refused);
+		return;
+	}
+	{
+		short mode = chat_filter_mode_now();
+		unsigned char marked[CHAT_TEXT_SIZE];
+
+		if (mode != _chat_filter_off && chat_filter_marks(text, marked) > 0)
+		{
+			if (mode == _chat_filter_block)
+			{
+				platform_log("chat filter: a line of %s not sent (blocked words)", name);
+				chat_host_notice(machine_index, "Your line was not sent: it has words this server does not allow");
+				return;
+			}
+			chat_filter_star(text, marked, CHAT_TEXT_SIZE);
+			platform_log("chat filter: a line of %s sent with its blocked words starred", name);
+		}
+	}
+	chat_lobby_host_send(line.player_index, chat_channel_from_flags(line.flags), text);
+}
+
+/* (a client) the host's line in the lobby, over its connection's stream
+alone */
+static void chat_lobby_handle_down(
+	void const *entries,
+	boolean from_stream)
+{
+	struct distributed_chat_line line;
+	char text[CHAT_TEXT_SIZE];
+
+	if (game_connection() != _game_connection_network_client || !from_stream)
+		return;
+	csmemcpy(&line, entries, sizeof(line));
+	if (!chat_text_clean(text, line.text, CHAT_TEXT_SIZE))
+		return;
+	if (TEST_FLAG(line.flags, _chat_line_notice_bit))
+	{
+		chat_add_notice(text);
+		return;
+	}
+	chat_lobby_add_line(line.player_index, chat_channel_from_flags(line.flags), text,
+		TEST_FLAG(line.flags, _chat_line_host_bit));
+}
+
+/* The server admits only these lines between rounds. The usual handlers
+still check the sender and the contents of the line. */
+boolean network_chat_is_client_line(
+	word const *message,
+	word size,
+	boolean lobby)
+{
+	struct distributed_message_header header;
+
+	if (size != sizeof(struct chat_message))
+		return FALSE;
+	csmemcpy(&header, message, sizeof(header));
+	return header.count == 1 && header.type == (lobby ? _distributed_message_lobby_chat_up : _distributed_message_chat_up);
+}
+
+boolean network_chat_handles_lobby_message(
+	word const *message,
+	word size)
+{
+	struct distributed_message_header header;
+
+	if (size < sizeof(header))
+		return FALSE;
+	csmemcpy(&header, message, sizeof(header));
+	return header.type == _distributed_message_lobby_chat_up || header.type == _distributed_message_lobby_chat_down ||
+		header.type == _distributed_message_lobby_chat_config;
+}
+
+void network_chat_handle_lobby_message(
+	long machine_index,
+	word const *message,
+	word size,
+	boolean from_stream)
+{
+	struct distributed_message_header header;
+	void const *entries = (byte const *)message + sizeof(header);
+	long length = (long)size - (long)sizeof(header);
+
+	if (!network_chat_handles_lobby_message(message, size))
+		return;
+	csmemcpy(&header, message, sizeof(header));
+	/* (in the lobby alone, one entry of its kind's size, a client's up to the
+	host and the host's down to a client) */
+	if (!chat_in_lobby() || header.count != 1)
+		return;
+	switch (header.type)
+	{
+	case _distributed_message_lobby_chat_up:
+		if (machine_index != NONE && length == (long)sizeof(struct distributed_chat_line))
+			chat_lobby_handle_up(machine_index, entries, from_stream);
+		break;
+	case _distributed_message_lobby_chat_down:
+		if (machine_index == NONE && length == (long)sizeof(struct distributed_chat_line))
+			chat_lobby_handle_down(entries, from_stream);
+		break;
+	case _distributed_message_lobby_chat_config:
+		if (machine_index == NONE && length == (long)sizeof(struct distributed_chat_config))
+			chat_lobby_handle_config(entries, from_stream);
+		break;
+	default:
+		break;
+	}
+}
+
 /* ---------- typing */
 
-/* The editor's owner, or the first local player for direct commands; NONE. */
+/* (the lobby) this machine's first player in the network game's list
+(their place in it), who types its lines there; NONE for none */
+static short chat_lobby_speaker(
+	void)
+{
+	struct network_game *game = chat_lobby_game();
+	long machine_index = network_game_client_get_local_machine_index();
+	short speaker = NONE;
+	short index;
+
+	for (index = 0; game && machine_index != NONE && index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
+	{
+		struct network_player *player = &game->players[index];
+
+		if (network_player_is_valid(player) && player->machine_index == machine_index &&
+			(speaker == NONE || player->controller_index < game->players[speaker].controller_index))
+		{
+			speaker = index;
+		}
+	}
+	return speaker;
+}
+
+/* The editor's owner, or the first local player for direct commands; NONE.
+In the lobby, its player of the network game's list (their place in it). */
 static short chat_speaker(
 	boolean typed)
 {
-	short local_player_index = typed && chat_input.active ? controller_remap_local_player(chat_input.controller) : local_player_get_next(NONE);
-	long player_index = local_player_index != NONE ? local_player_get_player_index(local_player_index) : NONE;
+	short local_player_index;
+	long player_index;
+
+	if (chat_in_lobby())
+	{
+		short speaker = chat_lobby_speaker();
+
+		return typed && chat_input.active && speaker != chat_input.player ? NONE : speaker;
+	}
+	local_player_index = typed && chat_input.active ? controller_remap_local_player(chat_input.controller) : local_player_get_next(NONE);
+	player_index = local_player_index != NONE ? local_player_get_player_index(local_player_index) : NONE;
 	/* A departing player's unfinished line must never become somebody else's. */
 	if (typed && chat_input.active && player_index != chat_input.player) return NONE;
 
 	return player_index != NONE ? (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+}
+
+/* the channels a line turns through (Tab, D-pad Up and Down): everyone, the
+team and the vehicle; between rounds, where no one rides one, everyone and
+the team */
+static short chat_channels(
+	void)
+{
+	return chat_between_rounds() ? (short)_chat_channel_vehicle : (short)NUMBER_OF_CHAT_CHANNELS;
 }
 
 /* a line said; checked: refused here as the host would refuse it (a test's
@@ -2076,13 +2708,20 @@ static void chat_send(
 	char name[CHAT_TEXT_SIZE];
 	short minutes;
 	short player_index = chat_speaker(from_editor);
+	boolean lobby = chat_in_lobby();
 	char const *refused;
 
 	if (player_index == NONE || !chat_text_clean(text, typed, CHAT_TEXT_SIZE))
 		return;
 	/* (the votes' words, not said: "!endgame" starts a vote to end the game,
 	"!yes" and "!no" vote in the one running, as F1 and F2 do; the host's
-	notices tell everyone: network_votekick.c) */
+	notices tell everyone: network_votekick.c. There is none in the lobby) */
+	if (lobby && (chat_command_word(text, "!endgame") || chat_command_word(text, "!yes") ||
+		chat_command_word(text, "!no")))
+	{
+		chat_add_notice("Votes run during a game");
+		return;
+	}
 	if (chat_command_word(text, "!endgame"))
 	{
 		network_vote_end_game();
@@ -2090,8 +2729,9 @@ static void chat_send(
 	}
 	if (chat_command_word(text, "!yes") || chat_command_word(text, "!no"))
 	{
-		if (!network_vote_choose(chat_command_word(text, "!yes") != NULL))
-			chat_add_notice("There is no vote you can vote in");
+		refused = network_vote_choose(chat_command_word(text, "!yes") != NULL);
+		if (refused)
+			chat_add_notice(refused);
 		return;
 	}
 	/* (the host's commands, whatever its settings; a client's is not sent) */
@@ -2103,21 +2743,24 @@ static void chat_send(
 		return;
 	}
 	/* (a line the host's settings refuse, refused here: the host would) */
-	if ((checked || chat_host()) && (refused = chat_refused(chat_config_flags(), text)) != NULL)
+	if ((checked || chat_host()) && (refused = chat_refused(chat_place_config_flags(), text)) != NULL)
 	{
 		chat_add_notice(refused);
 		return;
 	}
 	if (chat_host())
 	{
-		chat_host_send(player_index, channel, text);
+		if (lobby)
+			chat_lobby_host_send(player_index, channel, text);
+		else
+			chat_host_send(player_index, channel, text);
 	}
 	else
 	{
 		struct chat_message message;
 
 		char ascii[CHAT_TEXT_SIZE];
-		short flags = chat_config_flags();
+		short flags = chat_place_config_flags();
 		char const *outgoing = text;
 
 		if ((flags == NONE || !TEST_FLAG(flags, _chat_config_utf8_bit)) && chat_ascii_line(ascii, text))
@@ -2131,6 +2774,15 @@ static void chat_send(
 			if (!ascii[0])
 				return;
 			outgoing = ascii;
+		}
+		/* (in the lobby, the speaker's place in the network game's list, in
+		the lobby's kind) */
+		if (lobby)
+		{
+			chat_message_new(&message, NONE, chat_channel_flags(channel), outgoing);
+			message.line.player_index = (byte)player_index;
+			chat_lobby_send(NONE, &message, _distributed_message_lobby_chat_up, (word)sizeof(message));
+			return;
 		}
 		chat_message_new(&message, player_index, chat_channel_flags(channel), outgoing);
 		distributed_send(&message, _distributed_message_chat_up, 1, (word)sizeof(message),
@@ -2185,7 +2837,8 @@ void network_chat_say(
 	short channel,
 	char const *text)
 {
-	if (chat_network_game() && game_in_progress() && channel >= 0 && channel < NUMBER_OF_CHAT_CHANNELS)
+	/* (in a round, or between rounds: chat_in_lobby) */
+	if (chat_network_game() && channel >= 0 && channel < NUMBER_OF_CHAT_CHANNELS)
 		chat_send(channel, text, TRUE, FALSE);
 }
 
@@ -2193,7 +2846,8 @@ void network_chat_say_unchecked(
 	short channel,
 	char const *text)
 {
-	if (chat_network_game() && game_in_progress() && channel >= 0 && channel < NUMBER_OF_CHAT_CHANNELS)
+	/* (in a round, or between rounds: chat_in_lobby) */
+	if (chat_network_game() && channel >= 0 && channel < NUMBER_OF_CHAT_CHANNELS)
 		chat_send(channel, text, FALSE, FALSE);
 }
 
@@ -2204,19 +2858,43 @@ void network_chat_host_say(
 		chat_host_notice(NONE, text);
 }
 
+void network_chat_host_say_to_player(
+	long player_index,
+	char const *text)
+{
+	long machine_index;
+
+	if (game_connection() != _game_connection_network_server || player_index == NONE)
+		return;
+	machine_index = distributed_player_machine((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+	if (machine_index != NONE)
+		chat_host_notice(machine_index, text);
+	/* (the host's own player: a bot is none of its local players) */
+	else if (player_get(player_index)->local_player_index != NONE)
+		chat_add_notice(text);
+}
+
 static void chat_input_begin(
 	short channel, short controller, boolean physical)
 {
 	struct key_stroke key;
 	short local = controller < 0 ? local_player_get_next(NONE) : controller_remap_local_player(controller);
 	long player = local != NONE ? local_player_get_player_index(local) : NONE;
+	short local_player_index = 0;
+
+	/* (in the lobby, this machine's player of the network game's list, by
+	place in it, as the first local player: chat_speaker) */
+	if (chat_in_lobby())
+		player = chat_lobby_speaker();
+	else if (player != NONE)
+		local_player_index = player_get(player)->local_player_index;
 	if (player == NONE) return;
 
 	csmemset(&chat_input, 0, sizeof(chat_input));
 	chat_input.active = TRUE;
 	chat_input.channel = channel;
 	chat_scroll = 0;
-	chat_input.controller = player_get(player)->local_player_index;
+	chat_input.controller = local_player_index;
 	chat_input.player = player;
 	chat_input.physical = physical;
 	/* (the keys pressed before) */
@@ -2276,7 +2954,7 @@ static void chat_ime_update(void)
 			break;
 		case _chat_ime_cancel: chat_input_end(); break;
 		case _chat_ime_channel:
-			chat_input.channel = (short)((chat_input.channel + 1) % NUMBER_OF_CHAT_CHANNELS);
+			chat_input.channel = (short)((chat_input.channel + 1) % chat_channels());
 			break;
 		case _chat_ime_delete: chat_input_delete(); break;
 		case _chat_ime_older: chat_scroll = (short)(chat_scroll + CHAT_PAGE_LINES); break;
@@ -2341,9 +3019,9 @@ static void chat_keyboard_update(
 	if (TEST_FLAG(pressed, HALO_CHAT_PAD_RIGHT_SHOULDER))
 		chat_input.channel = (short)((chat_input.channel + 1) % NUMBER_OF_CHAT_CHANNELS);
 	if (TEST_FLAG(pressed, HALO_CHAT_PAD_UP))
-		chat_input.channel = (short)((chat_input.channel + NUMBER_OF_CHAT_CHANNELS - 1) % NUMBER_OF_CHAT_CHANNELS);
+		chat_input.channel = (short)((chat_input.channel + chat_channels() - 1) % chat_channels());
 	if (TEST_FLAG(pressed, HALO_CHAT_PAD_DOWN))
-		chat_input.channel = (short)((chat_input.channel + 1) % NUMBER_OF_CHAT_CHANNELS);
+		chat_input.channel = (short)((chat_input.channel + 1) % chat_channels());
 	/* (the system's keyboard types in its place: no key to pick, and a tap
 	brings it up again, closed by hand) */
 	if (chat_keyboard.system)
@@ -2416,12 +3094,26 @@ static boolean chat_view_hidden(
 	return ui_widgets_active() || cinematic_in_progress() || (hud_scripted_globals && !hud_scripted_globals->show_hud);
 }
 
+/* whether the chat is out of sight between rounds, where no view is drawn:
+at the carnage report, a menu over it; in the lobby, whose menus are always
+up, a text field or the game's on-screen keyboard typing (xinput_sdl.c) */
+static boolean chat_between_rounds_hidden(
+	void)
+{
+	if (chat_in_lobby())
+		return halo_menu_text_typing() != 0;
+	return ui_widgets_active();
+}
+
 /* whether the chat is out of sight, so that no line is typed nor shown: as
 the view is, but in network co-op only a menu hides it, so that the players
-talk through the cinematics and the HUD their scripts hide */
+talk through the cinematics and the HUD their scripts hide; between rounds,
+as there */
 static boolean chat_hidden(
 	void)
 {
+	if (chat_between_rounds())
+		return chat_between_rounds_hidden();
 	if (network_coop_active())
 		return ui_widgets_active();
 	return chat_view_hidden();
@@ -2505,6 +3197,49 @@ static unsigned long chat_keyboard_buttons(unsigned long buttons)
 }
 
 extern int forge_menu_open(void); /* AE hook */
+static void chat_history_scroll(short steps)
+{
+	short limit = CHAT_MAXIMUM_LINES * CHAT_LINE_ROWS;
+
+	if (chat_line_count)
+		chat_history.steps = (short)PIN(chat_history.steps + steps, -limit, limit);
+}
+
+boolean network_chat_lobby_scroll(short x, short y, short steps)
+{
+	short right;
+
+	if (!chat_in_lobby() || !chat_shown() || chat_hidden() || console_is_active())
+		return FALSE;
+	right = ui_widget_lobby_chat_right();
+	if (!right || (!chat_input.active &&
+		(x < CHAT_LOBBY_LEFT || x >= right + 4 || y < CHAT_LOBBY_TOP || y >= CHAT_SCREEN_HEIGHT)))
+		return FALSE;
+	chat_history_scroll(steps);
+	return TRUE;
+}
+
+/* a direction held before the host's first count or through a menu
+must not become a fresh press when the vote appears */
+static void chat_vote_input(
+	void)
+{
+	static unsigned long long keys_held; /* AE hook */
+	static unsigned long pad_held;
+	unsigned long long keys = halo_keyboard_actions(0) & ((1ULL << HALO_KEYBOARD_VOTE_YES) | (1ULL << HALO_KEYBOARD_VOTE_NO)); /* AE hook */
+	unsigned long pad = halo_chat_pad_buttons_for_port(0) & (FLAG(HALO_CHAT_PAD_LEFT) | FLAG(HALO_CHAT_PAD_RIGHT));
+	unsigned long long keys_pressed = keys & ~keys_held; /* AE hook */
+	unsigned long pad_pressed = pad & ~pad_held;
+
+	keys_held = keys;
+	pad_held = pad;
+	if (!chat_network_game() || !game_in_progress() || chat_view_hidden() || chat_input.active || console_is_active())
+		return;
+	if (keys_pressed)
+		network_vote_choose((boolean)((keys_pressed >> HALO_KEYBOARD_VOTE_YES) & 1)); /* AE hook */
+	else if (pad_pressed && network_vote_pad_open())
+		network_vote_choose(TEST_FLAG(pad_pressed, HALO_CHAT_PAD_LEFT));
+}
 
 void network_chat_update(
 	void)
@@ -2518,6 +3253,7 @@ void network_chat_update(
 	short port, requested_port = NONE, requested_channel = _chat_channel_everyone;
 	unsigned int chat_mask = (1u << PAD_CHAT) | (1u << PAD_TEAM_CHAT) | (1u << PAD_VEHICLE_CHAT);
 	struct key_stroke key;
+	boolean lobby = chat_in_lobby();
 #ifdef HALO_WINDOWS
 	boolean ime = FALSE;
 #endif
@@ -2539,13 +3275,18 @@ void network_chat_update(
 	/* (Forge's menus have the D-pad and the keys while they are open) */
 	forge_menu_has_keys = forge_menu_open() && !chat_input.active && !social_chat_typing(); /* AE hook */
 	if (forge_menu_has_keys) { pad_pressed = 0; requested_port = NONE; } /* AE hook */
-	/* (the host's settings: a client's as the host sends them in each game;
-	and the last game's lines and counts let go as the next starts) */
-	if (!chat_network_game() || !game_in_progress())
+	if (!lobby || !chat_in_game)
+		csmemset(&chat_history, 0, sizeof(chat_history));
+	/* (the host's settings: a client's as the host sends them in each round,
+	and in the lobby; and the last network game's lines and counts let go as
+	the next is joined, kept from a round to the lobby and the next round) */
+	if (!chat_network_game())
 	{
 		chat_config.known = FALSE;
+		chat_config.lobby_known = FALSE;
 		chat_config.host_named = FALSE;
 		chat_config.host_machine = 0;
+		csmemset(&chat_lobby_config, 0, sizeof(chat_lobby_config));
 		chat_in_game = FALSE;
 		if (!game_in_progress()) ae_marks_left_game(); /* AE hook */
 	}
@@ -2560,35 +3301,29 @@ void network_chat_update(
 			chat_off_noticed = FALSE;
 			csmemset(chat_rates, 0, sizeof(chat_rates));
 		}
-		if (chat_host())
+		if (lobby)
+		{
+			/* (a round's settings come again in the next) */
+			chat_config.known = FALSE;
+			if (chat_host())
+				chat_host_update_lobby_config();
+		}
+		else if (chat_host())
 		{
 			chat_host_update_config();
+		}
+		if (chat_host())
 			chat_host_update_rates();
-		}
 	}
-	/* (the votes' keys, F1 and F2, and the first controller's D-pad left and
-	right while a vote it may vote in runs (network_vote_pad_open, which
-	xinput_sdl.c keeps from the game meanwhile): yes or no, whether the chat
-	is shown or not: network_votekick.c) */
+	/* (between rounds no player rides a vehicle; in the lobby the
+	controller moves through the menus, so only the keyboard's T and Y
+	begin a line there: halo_keyboard_menu_chat_actions) */
+	if (lobby)
 	{
-		static unsigned long long vote_keys_held; /* AE hook */
-		static unsigned long vote_pad_held;
-		unsigned long long vote_keys = 0; /* AE hook */
-		unsigned long vote_pad = 0;
-
-		if (chat_network_game() && game_in_progress() && !chat_view_hidden() && !chat_input.active && !console_is_active())
-		{
-			vote_keys = halo_keyboard_actions(0) & ((1ULL << HALO_KEYBOARD_VOTE_YES) | (1ULL << HALO_KEYBOARD_VOTE_NO)); /* AE hook */
-			if (network_vote_pad_open())
-				vote_pad = halo_chat_pad_buttons_for_port(0) & (FLAG(HALO_CHAT_PAD_LEFT) | FLAG(HALO_CHAT_PAD_RIGHT));
-		}
-		if (vote_keys & ~vote_keys_held)
-			network_vote_choose((boolean)(((vote_keys & ~vote_keys_held) >> HALO_KEYBOARD_VOTE_YES) & 1)); /* AE hook */
-		else if (vote_pad & ~vote_pad_held)
-			network_vote_choose(TEST_FLAG(vote_pad & ~vote_pad_held, HALO_CHAT_PAD_LEFT));
-		vote_keys_held = vote_keys;
-		vote_pad_held = vote_pad;
+		requested_port = NONE;
+		pad_pressed = 0;
 	}
+	chat_vote_input();
 	/* port: in a game not a network one (the campaign), the controller's
 	D-pad Up (the touch controls' too) and the controls' chat actions open
 	the fork's chat box, as T and Y on the keyboard do (social_chat.c) */
@@ -2598,7 +3333,8 @@ void network_chat_update(
 	{
 		social_chat_open(social_chat_everyone_channel(_social_chat_global), requested_port != NONE ? requested_port : 0);
 	}
-	if (!chat_network_game() || !game_in_progress() || chat_speaker(TRUE) == NONE || !chat_shown() || chat_hidden() ||
+	if (!chat_network_game() || (!game_in_progress() && !lobby) ||
+		chat_speaker(TRUE) == NONE || !chat_shown() || chat_hidden() ||
 		(chat_input.active && chat_input.physical && !controller_remap_connected(chat_input.controller)))
 	{
 		chat_input_end();
@@ -2607,15 +3343,29 @@ void network_chat_update(
 	}
 	if (!chat_input.active)
 	{
-		held = halo_keyboard_actions(0) &
+		if (lobby && !console_is_active() && ui_widget_lobby_chat_right())
+		{
+			if (input_key_is_down(_key_page_up) == TRUE)
+				chat_history_scroll(CHAT_PAGE_LINES);
+			if (input_key_is_down(_key_page_down) == TRUE)
+				chat_history_scroll(-CHAT_PAGE_LINES);
+		}
+		/* (in the menus, the carnage report's among them, the keyboard's
+		chat keys alone: xinput_sdl.c) */
+		held = (halo_keyboard_actions(0) | halo_keyboard_menu_chat_actions()) &
 			(FLAG(HALO_KEYBOARD_CHAT) | FLAG(HALO_KEYBOARD_TEAM_CHAT));
 		pressed = forge_menu_has_keys ? 0 : held & ~chat_actions_held; /* AE hook */
 		chat_actions_held = held;
 		/* (or the controller's D-pad Up, the touch controls' too, which opens
 		the on-screen keyboard; not while the overlay menu is open, whose up
 		it is: port/linux/game/overlay_menu.c, nor in a replay's playback,
-		whose up is its camera's: network_replay_playback.c) */
-		if ((pressed || requested_port != NONE || (TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_viewing())) && !console_is_active() && !overlay_menu_open()) /* AE hook */
+		whose up is its camera's: network_replay_playback.c; and the carnage
+		report's CHAT on a touchscreen, Android's keyboard: touch_postgame.c) */
+		if (touch_postgame_chat_pressed())
+			pad_pressed |= FLAG(HALO_CHAT_PAD_UP);
+		if ((pressed || requested_port != NONE ||
+			(TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_viewing())) && /* AE hook */
+			!console_is_active() && !overlay_menu_open())
 		{
 			char const *refused;
 
@@ -2632,7 +3382,7 @@ void network_chat_update(
 			}
 			/* (no typing where the host has the chat off, or its settings
 			have not come yet: it says so, once a while) */
-			else if ((refused = chat_refused(chat_config_flags(), "")) != NULL)
+			else if ((refused = chat_refused(chat_place_config_flags(), "")) != NULL)
 			{
 				if (!chat_off_noticed || now - chat_off_noticed_at >= CHAT_LINE_MILLISECONDS + CHAT_FADE_MILLISECONDS)
 				{
@@ -2704,7 +3454,7 @@ void network_chat_update(
 			break;
 		/* (to everyone, the team, the vehicle, in turn) */
 		case _key_tab:
-			chat_input.channel = (short)((chat_input.channel + 1) % NUMBER_OF_CHAT_CHANNELS);
+			chat_input.channel = (short)((chat_input.channel + 1) % chat_channels());
 			break;
 		case _key_backspace:
 			chat_input_delete();
@@ -2740,6 +3490,11 @@ void network_chat_update(
 	/* (the mouse wheel's notches, up older; then within the lines kept) */
 	if (chat_input.active)
 		chat_scroll = (short)(chat_scroll + halo_chat_wheel_steps());
+	if (lobby && chat_scroll && ui_widget_lobby_chat_right())
+	{
+		chat_history_scroll(chat_scroll);
+		chat_scroll = 0;
+	}
 	chat_scroll = (short)PIN(chat_scroll, 0, MAX(chat_line_count - 1, 0));
 }
 
@@ -2762,6 +3517,12 @@ boolean network_chat_available(
 {
 	return chat_network_game() && game_in_progress() &&
 		chat_config_flags() != NONE && TEST_FLAG(chat_config_flags(), _chat_config_allowed_bit);
+}
+
+boolean network_chat_touch_offered(
+	void)
+{
+	return chat_at_carnage_report() && chat_shown() && !chat_hidden() && !chat_input.active;
 }
 
 /* ---------- drawing */
@@ -2816,6 +3577,7 @@ static boolean chat_style_white(
 or every name white */
 static void chat_color(
 	short color,
+	boolean lobby,
 	real alpha,
 	real_argb_color *result)
 {
@@ -2826,26 +3588,27 @@ static void chat_color(
 	}
 	else if (color == _chat_color_red)
 	{
-		result->red = 0.86f;
-		result->green = 0.32f;
-		result->blue = 0.28f;
+		result->red = lobby ? 1.0f : 0.86f;
+		result->green = lobby ? 0.52f : 0.32f;
+		result->blue = lobby ? 0.51f : 0.28f;
 	}
 	else if (color == _chat_color_notice)
 	{
-		result->red = 0.93f;
-		result->green = 0.82f;
-		result->blue = 0.45f;
+		result->red = lobby ? 1.0f : 0.93f;
+		result->green = lobby ? 0.91f : 0.82f;
+		result->blue = lobby ? 0.64f : 0.45f;
 	}
 	else
 	{
-		result->red = 0.34f;
-		result->green = 0.51f;
-		result->blue = 0.86f;
+		result->red = lobby ? 0.38f : 0.34f;
+		result->green = lobby ? 0.73f : 0.51f;
+		result->blue = lobby ? 1.0f : 0.86f;
 	}
 }
 
 /* the message's colour: a pale blue, or white */
 static void chat_text_color(
+	boolean lobby,
 	real alpha,
 	real_argb_color *result)
 {
@@ -2855,9 +3618,9 @@ static void chat_text_color(
 		result->red = result->green = result->blue = 1.0f;
 		return;
 	}
-	result->red = 0.64f;
-	result->green = 0.75f;
-	result->blue = 0.87f;
+	result->red = lobby ? 0.77f : 0.64f;
+	result->green = lobby ? 0.91f : 0.75f;
+	result->blue = lobby ? 1.0f : 0.87f;
 }
 
 #ifdef HALO_WINDOWS
@@ -3126,10 +3889,11 @@ static void chat_draw_row(
 	rasterizer_text_set_shadow_color(0);
 }
 
-/* a line laid out, drawn from top down, a row each line_height */
+/* a line laid out, drawn from the first visible row down */
 static void chat_draw_layout(
 	long font_index,
 	struct chat_layout const *layout,
+	short first,
 	short left,
 	short right,
 	short top,
@@ -3142,7 +3906,7 @@ static void chat_draw_layout(
 {
 	short row;
 
-	for (row = 0; row < layout->rows; row++)
+	for (row = first; row < layout->rows; row++)
 	{
 		wchar_t part[CHAT_TEXT_SIZE + 2];
 		rectangle2d bounds;
@@ -3153,7 +3917,7 @@ static void chat_draw_layout(
 		part[index] = 0;
 		bounds.x0 = left;
 		bounds.x1 = right;
-		bounds.y0 = (short)(top + row * line_height);
+		bounds.y0 = (short)(top + (row - first) * line_height);
 		bounds.y1 = (short)(bounds.y0 + line_height);
 		chat_draw_row(font_index, &bounds, row ? NULL : name, name_color, part, layout->text_left, text_color, alpha);
 	}
@@ -3217,6 +3981,105 @@ static void chat_line_name(
 	name[length] = 0;
 }
 
+/* measure and draw exactly the same filtered text, including when a word
+breaks across rows */
+static void chat_message_layout(
+	struct chat_line const *line,
+	short left,
+	short right,
+	short line_height,
+	wchar_t *name,
+	wchar_t *text,
+	struct chat_layout *layout)
+{
+	if (line->color == _chat_color_notice)
+		name[0] = 0;
+	else
+		chat_line_name(line, name, CHAT_TEXT_SIZE);
+	chat_line_text(line->text, text, CHAT_TEXT_SIZE);
+	chat_filter_shown(name, CHAT_TEXT_SIZE);
+	chat_filter_shown(text, CHAT_TEXT_SIZE);
+	text_filter_suspend();
+	chat_line_layout(left, right, line_height, name, text, layout);
+	text_filter_resume();
+}
+
+/* the ring counts messages but scrolling counts rows. Keep the top
+row still when the input takes or gives back the bottom row */
+static void chat_history_position(short const *heights, short count, short shown)
+{
+	short skipped = 0;
+	short total = 0;
+	short index;
+
+	for (index = 0; index < count; index++)
+	{
+		total += heights[index];
+		if (index < chat_history.messages)
+			skipped += heights[index];
+		else if (index == chat_history.messages)
+			skipped += MIN(chat_history.rows, heights[index] - 1);
+	}
+	if (skipped)
+		skipped += chat_history.shown - shown;
+	skipped = (short)PIN(skipped + chat_history.steps, 0, MAX(0, total - shown));
+	chat_history.skipped = skipped;
+	chat_history.total = total;
+	for (index = 0; index < count && skipped >= heights[index]; index++)
+		skipped -= heights[index];
+	chat_history.messages = index;
+	chat_history.rows = skipped;
+	chat_history.shown = shown;
+	chat_history.steps = 0;
+}
+
+/* offscreen messages need measuring only when a change can move
+the row the player is reading */
+static void chat_history_update(short left, short right, short line_height, short shown)
+{
+	short heights[CHAT_MAXIMUM_LINES];
+	short index;
+
+	if (!chat_history.steps)
+	{
+		if (!chat_history.rows && !chat_history.messages)
+			return;
+		if (chat_history.shown == shown && chat_history.width == right - left &&
+			chat_history.settings == config_changes())
+			return;
+	}
+	for (index = 0; index < chat_line_count; index++)
+	{
+		struct chat_line const *line =
+			&chat_lines[(chat_newest_line - index + CHAT_MAXIMUM_LINES) % CHAT_MAXIMUM_LINES];
+		wchar_t name[CHAT_TEXT_SIZE], text[CHAT_TEXT_SIZE];
+		struct chat_layout layout;
+
+		chat_message_layout(line, left, right, line_height, name, text, &layout);
+		heights[index] = layout.rows;
+	}
+	chat_history_position(heights, chat_line_count, shown);
+	chat_history.width = (short)(right - left);
+	chat_history.settings = config_changes();
+}
+
+static void chat_history_draw_scrollbar(short right)
+{
+	if (chat_history.skipped > 0)
+	{
+		short height = chat_history.shown * CHAT_LOBBY_ROW_HEIGHT;
+		short size = (short)MAX(4, height * chat_history.shown / chat_history.total);
+		short offset = (short)((height - size) * chat_history.skipped / (chat_history.total - chat_history.shown));
+		rectangle2d thumb;
+
+		thumb.x0 = right + 2;
+		thumb.x1 = right + 4;
+		thumb.y1 = CHAT_LOBBY_BOTTOM - offset - (CHAT_LINES_SHOWN_SCREEN - chat_history.shown) * CHAT_LOBBY_ROW_HEIGHT;
+		thumb.y0 = thumb.y1 - size;
+		draw_quad(&thumb, 0xFF398ED6);
+	}
+}
+
 /* the on-screen keyboard's screen (onscreen_keyboard.c), as the menus' text
 fields have it, over the game, which shows through it: the channel the
 line goes to, the line in its box, the keys and the buttons, laid out as
@@ -3270,38 +4133,268 @@ static void chat_keyboard_draw(
 		chat_keyboard.keys.drawn = FALSE;
 }
 
-void network_chat_draw(
-	short local_player_index)
+/* the lines drawn in a window, from a column's left to its right at scale,
+from an edge (down from it, the touch controls', or up from it), rows of them
+at most, the newest nearest it: those a local player hears, or (NONE) every
+one kept; and while typing, the line typed first (and the on-screen keyboard,
+open, at the window's bottom right) */
+static void chat_draw_lines(
+	long font_index,
+	rectangle2d window,
+	short view_height,
+	short local_player_index,
+	boolean typing,
+	boolean lobby,
+	boolean down,
+	short left,
+	short right,
+	short edge,
+	short rows,
+	real scale,
+	short line_height)
 {
 	/* port: the fork's chat box shows them (social_chat.c) */
 	if (social_chat_replaces_upstream())
 		return;
-	long font_index = hud_get_font_index();
 	unsigned long now = system_milliseconds();
+	real_argb_color text_color;
+	short index;
+	short skipped = 0;
+	short message_rows;
+	/* the point the lines are scaled about */
+	short anchor;
+
+	/* (laid out at the font's size, the column as much wider; drawn scaled
+	about its corner where the lines start, the bottom left, or the top left
+	with the touch controls) */
+	right = (short)(left + (right - left) / scale);
+	anchor = edge;
+	rasterizer_text_set_scale(scale, (real)left, (real)anchor);
+	ae_killfeed_chat_begin(local_player_index, (boolean)!down, (real)anchor, scale); /* AE hook */
+	if (typing)
+	{
+		real_argb_color color;
+		struct chat_layout layout;
+		wchar_t text[CHAT_TEXT_SIZE + 2];
+		wchar_t const *prompt = chat_input.channel == _chat_channel_team ? L"Say to team:" :
+			chat_input.channel == _chat_channel_vehicle ? L"Say to vehicle:" : L"Say:";
+		short length;
+		short start = 0;
+
+		if (lobby)
+			prompt = chat_input.channel == _chat_channel_team ? L"Team:" : L"All:";
+		length = chat_line_text(chat_input.text, text, CHAT_TEXT_SIZE);
+#ifdef HALO_WINDOWS
+		if (!chat_keyboard.open)
+		{
+			char composition[CHAT_TEXT_SIZE];
+			char preview[CHAT_TEXT_SIZE];
+
+			platform_chat_ime_preview(composition, sizeof(composition));
+			if (composition[0])
+			{
+				csmemcpy(preview, chat_input.text, sizeof(preview));
+				chat_text_append(preview, composition);
+				length = chat_line_text(preview, text, CHAT_TEXT_SIZE);
+			}
+		}
+#endif
+		text[length] = (now / CHAT_CARET_MILLISECONDS) % 2 == 0 ? '_' : ' ';
+		text[length + 1] = 0;
+		chat_color(lobby ? _chat_color_notice : _chat_color_blue, lobby, 1.0f, &color);
+		chat_text_color(lobby, 1.0f, &text_color);
+		draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &color);
+		/* (what the player types is measured and drawn as it is: text_filter.c) */
+		text_filter_suspend();
+		/* (one row: its end, with the caret, where the whole is wider) */
+		chat_line_layout(left, SHORT_MAX, line_height, prompt, text, &layout);
+		{
+			rectangle2d measure;
+			short width = (short)(right - layout.text_left);
+			short high = length;
+
+			measure.x0 = 0;
+			measure.y0 = 0;
+			measure.x1 = SHORT_MAX;
+			measure.y1 = SHORT_MAX;
+			while (start < high)
+			{
+				short middle = (short)((start + high) / 2);
+
+				if (chat_string_width(&measure, text + middle, NONE) <= width)
+					high = middle;
+				else
+					start = (short)(middle + 1);
+			}
+		}
+		layout.rows = 1;
+		layout.starts[0] = start;
+		layout.lengths[0] = (short)(length + 1 - start);
+		/* (the line typed on the on-screen keyboard is in its box, not
+		among the lines: chat_keyboard_draw; the system's keyboard, typing in
+		its place, leaves it among them) */
+		if (!chat_keyboard.open || chat_keyboard.system)
+		{
+			chat_draw_layout(font_index, &layout, 0, left, right, down ? edge : (short)(edge - line_height),
+				line_height, prompt, &color, text, &text_color, 1.0f);
+			edge = (short)(edge + (down ? line_height : -line_height));
+			rows--;
+		}
+		text_filter_resume();
+		if (chat_keyboard.open && !chat_keyboard.system)
+		{
+			/* (the on-screen keyboard at its own size, above the letterbox's
+			bottom bar) */
+			rectangle2d keyboard_window = window;
+
+			keyboard_window.y1 = chat_edge_clear_of_letterbox(window.y1, FALSE, view_height);
+			rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
+			chat_keyboard_draw(font_index, &keyboard_window, line_height);
+			rasterizer_text_set_scale(scale, (real)left, (real)anchor);
+		}
+		/* (scrolled back: a row saying newer lines are below) */
+		if (!lobby && chat_scroll > 0 && rows > 0)
+		{
+			wchar_t const *hint = L"(Page Down: newer lines)";
+			wchar_t empty[1] = { 0 };
+
+			chat_text_color(FALSE, 0.6f, &text_color);
+			draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &text_color);
+			chat_line_layout(left, right, line_height, empty, hint, &layout);
+			layout.rows = 1;
+			chat_draw_layout(font_index, &layout, 0, left, right, down ? edge : (short)(edge - line_height), line_height,
+				empty, &text_color, hint, &text_color, 0.6f);
+			edge = (short)(edge + (down ? line_height : -line_height));
+			rows--;
+		}
+	}
+	if (lobby)
+	{
+		chat_text_color(TRUE, 1.0f, &text_color);
+		draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &text_color);
+		chat_history_update(left, right, line_height, rows);
+	}
+	message_rows = rows;
+	for (index = lobby ? chat_history.messages : 0; index < chat_line_count && rows > 0; index++)
+	{
+		struct chat_line const *line =
+			&chat_lines[(chat_newest_line - index + CHAT_MAXIMUM_LINES) % CHAT_MAXIMUM_LINES];
+		real alpha = lobby ? 1.0f : chat_line_alpha(now - line->time, typing);
+		/* (a name and its " (vehicle):" fit as a notice's text does) */
+		wchar_t name[CHAT_TEXT_SIZE];
+		wchar_t text[CHAT_TEXT_SIZE];
+		real_argb_color color;
+		struct chat_layout layout;
+		short first = 0;
+		short visible;
+
+		/* (the older ones have faded too) */
+		if (alpha <= 0.0f)
+			break;
+		/* (this view's player hears it) */
+		if (local_player_index != NONE && !TEST_FLAG(line->hearers, local_player_index))
+			continue;
+		/* (scrolled past while typing: Page Up) */
+		if (!lobby && typing && skipped < chat_scroll)
+		{
+			skipped++;
+			continue;
+		}
+		/* (a notice's text alone, in its colour) */
+		chat_color(line->color, lobby, alpha, &color);
+		if (line->color == _chat_color_notice)
+			text_color = color;
+		else
+			chat_text_color(lobby, alpha, &text_color);
+		draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &color);
+		chat_message_layout(line, left, right, line_height, name, text, &layout);
+		if (lobby)
+		{
+			if (index == chat_history.messages)
+				layout.rows = (short)MAX(0, layout.rows - chat_history.rows);
+			first = (short)MAX(0, layout.rows - rows);
+		}
+		else if (layout.rows > rows)
+		{
+			/* (a full feed can leave less than one wrapped message on
+			touchscreens. Keep its name and first rows until the feed clears) */
+			if (!down || rows != message_rows)
+				break;
+			layout.rows = rows;
+		}
+		visible = (short)(layout.rows - first);
+		if (!lobby && !down) edge = ae_killfeed_chat_bottom((short)(edge - visible * line_height), edge); /* AE hook */
+		text_filter_suspend();
+		chat_draw_layout(font_index, &layout, first, left, right, down ? edge : (short)(edge - visible * line_height),
+			line_height, name, &color, text, &text_color, alpha);
+		text_filter_resume();
+		edge = (short)(edge + (down ? 1 : -1) * visible * line_height);
+		rows = (short)(rows - visible);
+	}
+	rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
+}
+
+/* the map places its own messages. Keep the chat above a low feed or
+below a high one, leaving room for the controls unless the player is typing */
+static void chat_clear_of_hud_messages(
+	rectangle2d *column,
+	short *rows,
+	short line_height,
+	boolean typing)
+{
+	rectangle2d const *messages = hud_messaging_port_bounds();
+	long above, below, shift;
+
+	*rows = (short)MIN(*rows, MAX(0, (column->y1 - column->y0) / line_height));
+	if (!messages || messages->x0 >= column->x1 || messages->x1 <= column->x0 ||
+		messages->y1 <= column->y0 || messages->y0 >= column->y0 + *rows * line_height)
+		return;
+
+	above = (messages->y0 - column->y0) / line_height;
+	below = (column->y1 - messages->y1) / line_height;
+	if (above >= CHAT_LINES_SHOWN_ANDROID_LEAST || above >= below)
+	{
+		/* (if neither side fits even one row, keep the prompt in view) */
+		if (above > 0)
+			*rows = (short)above;
+		return;
+	}
+	if (below <= 0)
+		return;
+	shift = messages->y1 - column->y0;
+	if (!typing)
+	{
+		*rows = (short)MAX(*rows - (shift + line_height - 1) / line_height,
+			CHAT_LINES_SHOWN_ANDROID_LEAST);
+	}
+	*rows = (short)MIN(*rows, below);
+	column->y0 = messages->y1;
+}
+
+void network_chat_draw(
+	short local_player_index)
+{
+	long font_index = hud_get_font_index();
 	boolean speaker = chat_input.active ? chat_typing_view(local_player_index) :
 		local_player_index == local_player_get_next(NONE);
 	boolean typing = speaker && chat_input.active && !console_is_active();
 	boolean touch = chat_touch_layout();
 	rectangle2d window = render.camera.window_bounds;
 	short view_height = (short)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0);
-	real_argb_color text_color;
 	struct font_header *font;
 	short line_height;
 	short window_width;
 	short left;
 	short right;
-	/* the edge the next line is drawn from (down from it with the touch
-	controls, up from it without), and the rows left to draw */
+	/* the edge the lines are drawn from (down from it with the touch
+	controls, up from it without), and the rows of them */
 	short edge;
 	short rows;
-	short index;
-	short skipped = 0;
 	real scale;
-	/* the point the lines are scaled about */
-	short anchor;
 
-	if (!chat_network_game() || !chat_shown() || chat_hidden() || font_index == NONE || local_player_index < 0 ||
-		local_player_index >= MAXIMUM_LOCAL_PLAYERS || (!chat_line_count && !typing))
+	/* (between rounds they are drawn over the screen: network_chat_draw_screen) */
+	if (!chat_network_game() || chat_between_rounds() || !chat_shown() || chat_hidden() || font_index == NONE ||
+		local_player_index < 0 || local_player_index >= MAXIMUM_LOCAL_PLAYERS || (!chat_line_count && !typing))
 	{
 		return;
 	}
@@ -3344,163 +4437,82 @@ void network_chat_draw(
 	if (!touch) ae_screen_server_lobby_chat_area((short)(line_height * scale), &left, &right, &edge, &rows); /* AE hook */
 	right = (short)MIN(right, window.x1);
 	edge = chat_edge_clear_of_letterbox(edge, touch, view_height);
-	/* (laid out at the font's size, the column as much wider; drawn scaled
-	about its corner where the lines start, the bottom left, or the top left
-	with the touch controls) */
-	right = (short)(left + (right - left) / scale);
-	anchor = edge;
-	rasterizer_text_set_scale(scale, (real)left, (real)anchor);
-	ae_killfeed_chat_begin(local_player_index, (boolean)!touch, (real)anchor, scale); /* AE hook */
-	if (typing)
+	if (touch)
 	{
-		real_argb_color color;
-		struct chat_layout layout;
-		wchar_t text[CHAT_TEXT_SIZE + 2];
-		wchar_t const *prompt = chat_input.channel == _chat_channel_team ? L"Say to team:" :
-			chat_input.channel == _chat_channel_vehicle ? L"Say to vehicle:" : L"Say:";
-		short length;
-		short start = 0;
+		rectangle2d column;
 
-		length = chat_line_text(chat_input.text, text, CHAT_TEXT_SIZE);
-#ifdef HALO_WINDOWS
-		if (!chat_keyboard.open)
-		{
-			char composition[CHAT_TEXT_SIZE];
-			char preview[CHAT_TEXT_SIZE];
-
-			platform_chat_ime_preview(composition, sizeof(composition));
-			if (composition[0])
-			{
-				csmemcpy(preview, chat_input.text, sizeof(preview));
-				chat_text_append(preview, composition);
-				length = chat_line_text(preview, text, CHAT_TEXT_SIZE);
-			}
-		}
-#endif
-		text[length] = (now / CHAT_CARET_MILLISECONDS) % 2 == 0 ? '_' : ' ';
-		text[length + 1] = 0;
-		chat_color(_chat_color_blue, 1.0f, &color);
-		chat_text_color(1.0f, &text_color);
-		draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &color);
-		/* (what the player types is measured and drawn as it is: text_filter.c) */
-		text_filter_suspend();
-		/* (one row: its end, with the caret, where the whole is wider) */
-		chat_line_layout(left, SHORT_MAX, line_height, prompt, text, &layout);
-		{
-			rectangle2d measure;
-			short width = (short)(right - layout.text_left);
-			short high = length;
-
-			measure.x0 = 0;
-			measure.y0 = 0;
-			measure.x1 = SHORT_MAX;
-			measure.y1 = SHORT_MAX;
-			while (start < high)
-			{
-				short middle = (short)((start + high) / 2);
-
-				if (chat_string_width(&measure, text + middle, NONE) <= width)
-					high = middle;
-				else
-					start = (short)(middle + 1);
-			}
-		}
-		layout.rows = 1;
-		layout.starts[0] = start;
-		layout.lengths[0] = (short)(length + 1 - start);
-		/* (the line typed on the on-screen keyboard is in its box, not
-		among the lines: chat_keyboard_draw; the system's keyboard, typing in
-		its place, leaves it among them) */
-		if (!chat_keyboard.open || chat_keyboard.system)
-		{
-			chat_draw_layout(font_index, &layout, left, right, touch ? edge : (short)(edge - line_height),
-				line_height, prompt, &color, text, &text_color, 1.0f);
-			edge = (short)(edge + (touch ? line_height : -line_height));
-			rows--;
-		}
-		text_filter_resume();
-		if (chat_keyboard.open && !chat_keyboard.system)
-		{
-			/* (the on-screen keyboard at its own size, above the letterbox's
-			bottom bar) */
-			rectangle2d keyboard_window = window;
-
-			keyboard_window.y1 = chat_edge_clear_of_letterbox(window.y1, FALSE, view_height);
-			rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
-			chat_keyboard_draw(font_index, &keyboard_window, line_height);
-			rasterizer_text_set_scale(scale, (real)left, (real)anchor);
-		}
-		/* (scrolled back: a row saying newer lines are below) */
-		if (chat_scroll > 0 && rows > 0)
-		{
-			wchar_t const *hint = L"(Page Down: newer lines)";
-			wchar_t empty[1] = { 0 };
-
-			chat_text_color(0.6f, &text_color);
-			draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &text_color);
-			chat_line_layout(left, right, line_height, empty, hint, &layout);
-			layout.rows = 1;
-			chat_draw_layout(font_index, &layout, left, right, touch ? edge : (short)(edge - line_height), line_height,
-				empty, &text_color, hint, &text_color, 0.6f);
-			edge = (short)(edge + (touch ? line_height : -line_height));
-			rows--;
-		}
+		set_rectangle2d(&column, left, edge, right, chat_edge_clear_of_letterbox(window.y1, FALSE, view_height));
+		chat_clear_of_hud_messages(&column, &rows, line_height, typing);
+		edge = column.y0;
 	}
-	for (index = 0; index < chat_line_count && rows > 0; index++)
+	chat_draw_lines(font_index, window, view_height, local_player_index, typing, FALSE, touch, left, right, edge, rows, scale,
+		line_height);
+}
+
+/* (render.c) between a network game's rounds, where no view nor HUD is
+drawn (its carnage report, and its lobby's menus): the lines over the screen,
+in the menus' 640 by 480 (drawn with their offset: halo_screen_ui_offset)
+and their small font, once a frame */
+void network_chat_draw_screen(
+	void)
+{
+	static long drawn_frame = NONE;
+	long font_index;
+	boolean typing = chat_input.active && !console_is_active();
+	/* (with the touch controls, while a line is typed, at the top left, going
+	down: the keyboard is at the bottom) */
+	boolean down;
+	rectangle2d window;
+	struct font_header *font;
+	short line_height;
+	short edge;
+	short lobby_right;
+
+	if (!chat_between_rounds() || !chat_shown() || chat_hidden() || (!chat_line_count && !typing) ||
+		render.frame_index == drawn_frame)
 	{
-		struct chat_line const *line =
-			&chat_lines[(chat_newest_line - index + CHAT_MAXIMUM_LINES) % CHAT_MAXIMUM_LINES];
-		real alpha = chat_line_alpha(now - line->time, typing);
-		/* (a name and its " (vehicle):" fit as a notice's text does) */
-		wchar_t name[CHAT_TEXT_SIZE];
-		wchar_t text[CHAT_TEXT_SIZE];
-		real_argb_color color;
-		struct chat_layout layout;
-
-		/* (the older ones have faded too) */
-		if (alpha <= 0.0f)
-			break;
-		/* (this view's player hears it) */
-		if (!TEST_FLAG(line->hearers, local_player_index))
-			continue;
-		/* (scrolled past while typing: Page Up) */
-		if (typing && skipped < chat_scroll)
-		{
-			skipped++;
-			continue;
-		}
-		/* (a notice's text alone, in its colour) */
-		chat_color(line->color, alpha, &color);
-		chat_line_text(line->text, text, NUMBEROF(text));
-		if (line->color == _chat_color_notice)
-		{
-			name[0] = 0;
-			text_color = color;
-		}
-		else
-		{
-			chat_line_name(line, name, NUMBEROF(name));
-			chat_text_color(alpha, &text_color);
-		}
-		/* (streamer mode's words hidden in the whole line, which is then
-		measured and drawn as it is) */
-		chat_filter_shown(name, NUMBEROF(name));
-		chat_filter_shown(text, NUMBEROF(text));
-		text_filter_suspend();
-		draw_string_set_draw_mode(font_index, NONE, 0 /* left */, 0, &color);
-		chat_line_layout(left, right, line_height, name, text, &layout);
-		/* (the newest rows first: an older line that does not fit is not shown) */
-		if (layout.rows > rows)
-		{
-			text_filter_resume();
-			break;
-		}
-		if (!touch) edge = ae_killfeed_chat_bottom((short)(edge - layout.rows * line_height), edge); /* AE hook */
-		chat_draw_layout(font_index, &layout, left, right, touch ? edge : (short)(edge - layout.rows * line_height),
-			line_height, name, &color, text, &text_color, alpha);
-		text_filter_resume();
-		edge = (short)(edge + (touch ? 1 : -1) * layout.rows * line_height);
-		rows = (short)(rows - layout.rows);
+		return;
 	}
-	rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
+	drawn_frame = render.frame_index;
+	lobby_right = chat_in_lobby() ? ui_widget_lobby_chat_right() : 0;
+	down = !lobby_right && chat_input.active && chat_touch_layout();
+	font_index = tag_loaded(FONT_GROUP_TAG, "ui\\small_ui");
+	if (font_index == NONE)
+		font_index = hud_get_font_index();
+	if (font_index == NONE)
+		return;
+	font = font_definition_get(font_index);
+	line_height = font->ascending_height + font->descending_height + font->leading_height;
+	if (line_height <= 0)
+		return;
+	window.x0 = 0;
+	window.y0 = 0;
+	window.x1 = CHAT_SCREEN_WIDTH;
+	window.y1 = CHAT_SCREEN_HEIGHT;
+	if (lobby_right)
+	{
+		real scale;
+
+		/* (the small menu font has two units of leading that would
+		push the fourth row outside the footer) */
+		line_height = MAX(1, line_height - 2);
+		scale = (real)CHAT_LOBBY_ROW_HEIGHT / line_height;
+
+		chat_draw_lines(font_index, window, CHAT_SCREEN_HEIGHT, NONE, typing, TRUE, FALSE,
+			CHAT_LOBBY_LEFT, lobby_right, CHAT_LOBBY_BOTTOM, CHAT_LINES_SHOWN_SCREEN, scale, line_height);
+		chat_history_draw_scrollbar(lobby_right);
+		return;
+	}
+	/* (at the bottom left, under the menus' line above their buttons and
+	left of them, the newest lowest; above the carnage report's buttons on a
+	touchscreen) */
+	if (down)
+		edge = CHAT_SCREEN_TOP;
+	else if (chat_at_carnage_report() && touch_postgame_showing())
+		edge = CHAT_SCREEN_BOTTOM_TOUCH_BUTTONS;
+	else
+		edge = CHAT_SCREEN_BOTTOM;
+	chat_draw_lines(font_index, window, CHAT_SCREEN_HEIGHT, NONE, typing, FALSE, down, CHAT_SCREEN_LEFT,
+		down ? CHAT_SCREEN_WIDTH - CHAT_SCREEN_LEFT : CHAT_SCREEN_RIGHT, edge, CHAT_LINES_SHOWN_SCREEN,
+		CHAT_SCREEN_TEXT_SCALE, line_height);
 }

@@ -66,10 +66,10 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "dummy", "dummy [<n>] [here|<distance>] [mate] | dummy walk here|<x> <y> <z> [to <x> <y> <z>] | dummy run <x> <y> <z> to <x> <y> <z> [loop] | dummy reach [<n>] | dummy clear", 1 },
 	{ "hud", "hud | hud <i> <dx> <dy> [<scale>] | hud <i> hide|show | hud reset [<i>] | hud save", 1 },
 	{ "tune", "tune | tune <key> <value> | tune save | tune reset", 1 },
-	{ "call", "call ride | call horn | call tone enemy|item|place", 1 },
+	{ "call", "call ride | call horn | call bots | call tone enemy|item|place", 1 },
 	{ "roundcard", "roundcard won|lost|tied [reason]", 1 },
 	{ "flag", "flag ours|theirs here|ahead|stand|carry|home", 1 },
-	{ "record_medals", "record_medals <0-118> [<seed>] [page 1-7] [counted <n>] [kinds <1-7>] [ring <kind>]", 1 },
+	{ "record_medals", "record_medals <0-119> [<seed>] [page 1-7] [counted <n>] [kinds <1-7>] [ring <kind>]", 1 },
 	{ "lobby_fill", "lobby_fill <1-4>", 1 },
 	{ "motd_reset", "motd_reset", 1 },
 	{ "motd_offline", "motd_offline", 1 },
@@ -119,6 +119,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "forge", "forge ai <actor> <team> [goal [seconds]] | forge route <points> | forge start <map> | forge mode monitor|play | forge status | forge place <tag path> [x y z [yaw [team]]] | forge copy <n> | forge delete <n> | forge grab <n> | forge snap off|15|45|90 | forge list | forge volume gravity|kill|damage|hurt|oneway|patrol|trigger|seal|nospawn [value [x y z]] | forge settings biped|hands red|blue|ffa <name> | forge settings fog default|clear|light|heavy|flood | forge testspawn red|blue|ffa | forge ff infantry|vehicles|vehicle|ghost|heavy|zone|pad|player [all|1-5 [1-3]] | forge ff generator|rack|drop | forge ff ammo <0-100> | forge kill ai | forge move <n> <x> <y> <z> | forge save <name> | forge load <name> | forge maps | forge camera <x> <y> <z> [yaw [pitch]] | forge shot | forge dump [all] | forge clear | forge export <name> | forge import <name> | forge send <line> | forge host <map> [variant] | forge join <a.b.c.d:port> | forge ready | forge face | forge where <n>|last|all|ai", 1 },
 	{ "pause", "pause [classic]", 1 },
 	{ "join_closed", "join_closed [<1-4>]", 1 },
+	{ "carry_skulls", "carry_skulls me|bot|<name> <0-255>", 1 },
 };
 
 static const char *const skills[] = { "recruit", "easy", "normal", "heroic", "elite", "legendary", "demon", NULL };
@@ -920,10 +921,10 @@ static void check(struct ae_dev_cmd *cmd)
 	}
 	case AE_DEV_CMD_CALL:
 	{
-		static const char *const calls[] = { "ride", "horn", "tone", NULL };
+		static const char *const calls[] = { "ride", "horn", "bots", "tone", NULL };
 		static const char *const tones[] = { "enemy", "item", "place", NULL };
 
-		/* (rc12: call horn = the vehicle the host drives honks; call tone <kind> = a mark's tone, MARK PING SOUND's) */
+		/* (rc12: call horn = the vehicle the host drives honks; call bots = each bot on the host's team calls DEFEND where it stands; call tone <kind> = a mark's tone, MARK PING SOUND's) */
 		bad = n < 1 || n > 2 || !one_of(cmd->word[0], calls) || (same_text(cmd->word[0], "tone") ? n != 2 ||
 			!one_of(cmd->word[1], tones) : n != 1);
 		break;
@@ -940,13 +941,13 @@ static void check(struct ae_dev_cmd *cmd)
 		long seed = 0, value = 0;
 		int each = 1;
 
-		/* (the kinds: AE_MEDAL_COUNT at most, ae_medal_ids.h's 118; then a seed, then page <1-3>, counted <n> and kinds <1-7> in any
+		/* (the kinds: AE_MEDAL_COUNT at most, ae_medal_ids.h's 119; then a seed, then page <1-3>, counted <n> and kinds <1-7> in any
 		order: position[0] the page (0-2, or 3-6 the detail window's page over the record), position[1] the games the made-up numbers
 		cover (-1: every one), position[2] the game kinds played (0: the usual three)) */
 		cmd->position[0] = 0.0f;
 		cmd->position[1] = -1.0f;
 		cmd->position[2] = 0.0f;
-		bad = n < 1 || !whole_number(cmd->word[0], 0, 118, &cmd->number);
+		bad = n < 1 || !whole_number(cmd->word[0], 0, 119, &cmd->number);
 		if (!bad && n >= 2 && !same_text(cmd->word[1], "page") && !same_text(cmd->word[1], "counted") &&
 			!same_text(cmd->word[1], "kinds") && !same_text(cmd->word[1], "ring"))
 		{
@@ -989,6 +990,9 @@ static void check(struct ae_dev_cmd *cmd)
 		bad = n != 1 || !whole_number(cmd->word[0], 1, 4, &cmd->number);
 		break;
 	/* (join_closed [<1-4>]: the tries the staged host refuses; none given: 4, every try and the closed words after them) */
+	case AE_DEV_CMD_CARRY_SKULLS:
+		bad = n != 2 || !whole_number(cmd->word[1], 0, 255, &cmd->number);
+		break;
 	case AE_DEV_CMD_JOIN_CLOSED:
 		bad = n > 1 || (n == 1 && !whole_number(cmd->word[0], 1, 4, &cmd->number));
 		if (!bad && n == 0)

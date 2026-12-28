@@ -27,6 +27,7 @@
 #include "ai/actor_definitions.h"
 #include "ai/actions.h"
 #include "ai/ai_scenario_definitions.h"
+#include "ai/props.h"
 #include "ai/encounters.h"
 #include "ai/ai_globals.h"
 #include "game/game_engine.h"
@@ -268,7 +269,52 @@ struct forge_ai_added_encounter
 	short firing_position_count;
 	/* (a GOAL's spawn's alone: forge_ai_goal_squad_make) */
 	boolean goal;
+	/* (its flying spawns' height over the ground, 0 for walkers: a made
+	encounter's points that high, and flagged 3D: forge_ai_entry_lift) */
+	float lift;
 };
+
+/* ---------- flying spawns' points
+
+A flying unit (sentinels, drones, birds) goes to a point itself, in the air,
+not to the ground under it: on a point on the ground a unit HEIGHT holds up
+never comes near enough to have reached it, and stops at its route's or
+patrol's first; and a 3D path to a point on the floor is often refused. So a
+made encounter of a flying spawn has its points that high over the ground,
+and is a 3D one, as the engine's encounters for flying actors are */
+#define FORGE_AI_FLYING_LIFT_DEFAULT 2.0f
+
+static int forge_ai_entry_flies(struct forge_ai_spawn_entry const *entry);
+static int forge_ai_entry_actor_flies(struct forge_ai_spawn_entry const *entry);
+
+static float forge_ai_entry_lift(struct forge_ai_spawn_entry const *entry)
+{
+	if (!forge_ai_entry_flies(entry) && !forge_ai_entry_actor_flies(entry))
+		return 0.0f;
+	return entry->hover_height > 0 ? (float)entry->hover_height : FORGE_AI_FLYING_LIFT_DEFAULT;
+}
+
+static void forge_ai_firing_positions_lift(struct firing_position_definition *positions, long count, float lift)
+{
+	long k;
+
+	for (k = 0; lift > 0.0f && k < count; k++)
+	{
+		positions[k].position.z += lift;
+		positions[k].surface_index = NONE;
+	}
+}
+
+static void forge_ai_move_positions_lift(struct move_position_definition *moves, long count, float lift)
+{
+	long k;
+
+	for (k = 0; lift > 0.0f && k < count; k++)
+	{
+		moves[k].position.z += lift;
+		moves[k].surface_index = NONE;
+	}
+}
 
 /* ---------- the actors the palette offers
 
@@ -780,6 +826,11 @@ static short forge_ai_nearest_encounter(
 		struct firing_position_definition const *positions =
 			XBOX_POINTER(struct firing_position_definition const, encounters[e].firing_positions.address); /* AE hook */
 
+		/* (only one of the loaded BSP's, or any BSP's: another BSP's firing
+		positions are clusters and surfaces of a structure not loaded) */
+		if (encounters[e].runtime_structure_bsp_reference_index != NONE &&
+			encounters[e].runtime_structure_bsp_reference_index != global_structure_bsp_index)
+			continue;
 		for (p = 0; p < encounters[e].firing_positions.count; p++)
 		{
 			float dx = positions[p].position.x - entry->x;
@@ -850,6 +901,7 @@ static void forge_ai_firing_positions_add(
 			position->group_index = 0;
 			position->cluster_index = location.cluster_index;
 			position->surface_index = collision.surface_index;
+			forge_ai_firing_positions_lift(position, 1, added->lift);
 		}
 	}
 }
@@ -1144,6 +1196,8 @@ struct forge_ai_goal_slot
 	/* (where its units are, this update: the rings' middle) */
 	float sum[3];
 	int sum_count;
+	/* (a flying spawn's points' height over the ground: forge_ai_entry_lift) */
+	float lift;
 };
 
 static struct forge_ai_goal_slot s_goals[FORGE_AI_MAX_ADDED_ENCOUNTERS];
@@ -1625,12 +1679,20 @@ static void forge_ai_goal_rings_lay(struct forge_ai_goal_slot *slot, float x, fl
 {
 	struct forge_ai_ground found[FORGE_AI_FIRING_POSITIONS_PER_SPAWN];
 	real_point3d middle;
-	int count = forge_ai_rings_ground(x, y, z, found, FORGE_AI_FIRING_POSITIONS_PER_SPAWN);
+	union real_point3d ground;
+	float ground_z = z;
+	int count;
 
+	/* (a flying squad's middle is in the air: its rings on the ground under
+	it, lifted after, not searched for round it, and lifted again) */
+	if (slot->lift > 0.0f && forge_ai_over_ground(x, y, z, 0.0f, &ground))
+		ground_z = ground.z;
+	count = forge_ai_rings_ground(x, y, ground_z, found, FORGE_AI_FIRING_POSITIONS_PER_SPAWN);
 	middle.x = x;
 	middle.y = y;
-	middle.z = z;
+	middle.z = ground_z;
 	forge_ai_firing_positions_fill(slot->firing, FORGE_AI_FIRING_POSITIONS_PER_SPAWN, found, count, &middle);
+	forge_ai_firing_positions_lift(slot->firing, FORGE_AI_FIRING_POSITIONS_PER_SPAWN, slot->lift);
 	slot->ring_center[0] = x;
 	slot->ring_center[1] = y;
 	slot->ring_center[2] = z;
@@ -1700,6 +1762,7 @@ static void forge_ai_goal_squad_make(struct forge_ai_spawn_entry const *entry, s
 	slot->leader_unit = NONE;
 	slot->route_target = NONE;
 	slot->route_forward = 1;
+	slot->lift = forge_ai_entry_lift(entry);
 	spawn_point.x = entry->x;
 	spawn_point.y = entry->y;
 	spawn_point.z = entry->z;
@@ -1721,6 +1784,8 @@ static void forge_ai_goal_squad_make(struct forge_ai_spawn_entry const *entry, s
 		forge_ai_firing_positions_fill(firing, FORGE_AI_FIRING_POSITIONS_PER_SPAWN, found, count, &spawn_point);
 		if (count == 0)
 			forge_ai_goal_rings_lay(slot, entry->x, entry->y, entry->z);
+		else
+			forge_ai_firing_positions_lift(firing, FORGE_AI_FIRING_POSITIONS_PER_SPAWN, slot->lift);
 		squad->initial_state = squad->default_state = 7; /* (moving randomly) */
 		error(_error_silent, "forge ai: a spawn patrols volume #%d: %d points on its ground, %d to fight from",
 			entry->goal_link, move_count, count);
@@ -1769,6 +1834,7 @@ static void forge_ai_goal_squad_make(struct forge_ai_spawn_entry const *entry, s
 		forge_ai_goal_rings_lay(slot, entry->x, entry->y, entry->z);
 		break;
 	}
+	forge_ai_move_positions_lift(moves, move_count, slot->lift);
 	squad->move_positions.address = XBOX_ADDRESS(move_count > 0 ? moves : NULL); /* AE hook */
 	squad->move_positions.count = move_count;
 	s_goal_of_encounter[encounter_index] = (short)s_goal_count;
@@ -1950,6 +2016,94 @@ boolean forge_ai_actor_walks_straight(long actor_index)
 	/* (a driver's is a drive: forge_ai_actor_drives_straight, its vehicle
 	being no wall to it) */
 	return slot != NULL && !(unit && unit->object.parent_object_index != NONE);
+}
+
+/* (actors.c's actor_unit_control) a Forge spawn's flying unit's facing,
+aiming and looking. Its actor looks where it means to fly, which with a
+Forge map's points (on the ground, no flight data) is the floor: so at its
+target while it has one, else level the way the engine turns it (a goal's
+route, GO TO PLAYER, ahead) */
+/* (the tangent of the steepest climb or dive kept: about 20 degrees) */
+#define FORGE_AI_FLYING_PITCH_MOST 0.36f
+
+void forge_ai_flying_control(long actor_index, real_vector3d *facing, real_vector3d *aiming,
+	real_vector3d *looking)
+{
+	struct actor_datum *actor = actor_try_and_get(actor_index);
+	struct unit_datum *unit;
+	struct prop_datum *prop;
+	union real_point3d from, to;
+	real_vector3d direction;
+	float length;
+
+	if (!actor || !actor->state.flying || actor->meta.swarm || actor->meta.encounter_index == NONE ||
+		!s_built.encounters ||
+		DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) < s_built.original_encounter_count)
+		return;
+	unit = unit_try_and_get(actor->meta.unit_index);
+	if (!unit || unit->object.parent_object_index != NONE)
+		return;
+	prop = actor->target.target_prop_index != NONE ? prop_try_and_get(actor->target.target_prop_index) : NULL;
+	if (prop && prop->unit_index != NONE && unit_try_and_get(prop->unit_index))
+	{
+		object_get_origin(actor->meta.unit_index, &from);
+		object_get_origin(prop->unit_index, &to);
+		/* (at its chest, not its feet) */
+		direction.i = to.x - from.x;
+		direction.j = to.y - from.y;
+		direction.k = to.z + 0.5f - from.z;
+		length = sqrtf(direction.i * direction.i + direction.j * direction.j + direction.k * direction.k);
+		if (length > 0.01f)
+		{
+			direction.i /= length;
+			direction.j /= length;
+			direction.k /= length;
+			*facing = direction;
+			*looking = direction;
+			/* (its own aim kept while it is on the target: its lead and
+			error are the engine's) */
+			if (aiming->i * direction.i + aiming->j * direction.j + aiming->k * direction.k < 0.9f)
+				*aiming = direction;
+		}
+		return;
+	}
+	/* (where the engine turns it, level: toward its way's next point, which
+	it turns to as it flies; not along the way it already goes, which held a
+	bird that flies only forward (its actor's "standing must move forward")
+	to a straight line for good. Its velocity, else its body's forward, when
+	the engine's is straight up or down) */
+	direction.i = facing->i;
+	direction.j = facing->j;
+	if (direction.i * direction.i + direction.j * direction.j < 0.01f)
+	{
+		direction.i = unit->object.translational_velocity.i;
+		direction.j = unit->object.translational_velocity.j;
+		if (direction.i * direction.i + direction.j * direction.j < 0.02f * 0.02f)
+		{
+			direction.i = unit->object.forward.i;
+			direction.j = unit->object.forward.j;
+		}
+	}
+	length = sqrtf(direction.i * direction.i + direction.j * direction.j);
+	if (length < 0.0001f)
+		return;
+	direction.i /= length;
+	direction.j /= length;
+	/* (a little of the engine's climb or dive kept, at most about 20
+	degrees: a bird that flies only forward reaches a point above or below
+	it, and none stares at the floor) */
+	direction.k = facing->k / (length > 0.01f ? length : 1.0f);
+	if (direction.k > FORGE_AI_FLYING_PITCH_MOST)
+		direction.k = FORGE_AI_FLYING_PITCH_MOST;
+	else if (direction.k < -FORGE_AI_FLYING_PITCH_MOST)
+		direction.k = -FORGE_AI_FLYING_PITCH_MOST;
+	length = sqrtf(1.0f + direction.k * direction.k);
+	direction.i /= length;
+	direction.j /= length;
+	direction.k /= length;
+	*facing = direction;
+	*aiming = direction;
+	*looking = direction;
 }
 
 /* the nearest living player of a goal's (any, red, blue), NONE for none */
@@ -2762,6 +2916,7 @@ static void forge_ai_encounters_build(void)
 		for (a = entry_goal[i] ? added_count : 0; a < added_count; a++)
 		{
 			if (!added[a].goal && added[a].team == team && added[a].source_encounter == source &&
+				added[a].lift == (source == NONE ? forge_ai_entry_lift(entry) : 0.0f) &&
 				added[a].squad_count < (source == NONE ? FORGE_AI_MADE_SQUADS_PER_ENCOUNTER : MAXIMUM_SQUADS_PER_ENCOUNTER))
 			{
 				break;
@@ -2775,6 +2930,8 @@ static void forge_ai_encounters_build(void)
 			added[a].team = team;
 			added[a].source_encounter = source;
 			added[a].goal = entry_goal[i];
+			/* (a map's encounter's points are its own) */
+			added[a].lift = source == NONE ? forge_ai_entry_lift(entry) : 0.0f;
 			added_count++;
 		}
 		if (entry_goal[i])
@@ -2881,8 +3038,15 @@ static void forge_ai_encounters_build(void)
 		{
 			memset(encounter, 0, sizeof(*encounter));
 			encounter->version = 1;
+			/* (the loaded BSP's, whose structure its positions were found on:
+			left 0, a campaign level's later sections (A10B on) took the made
+			encounters for the first BSP's, and their actors stood broken) */
+			encounter->runtime_structure_bsp_reference_index = global_structure_bsp_index;
+			encounter->manual_structure_bsp_reference_index = global_structure_bsp_index;
 			a->firing_positions = &s_built.firing_positions[firing_cursor];
 			firing_cursor += (long)a->squad_count * FORGE_AI_FIRING_POSITIONS_PER_SPAWN;
+			if (a->lift > 0.0f)
+				encounter->flags |= FLAG(_encounter_3d_firing_positions_bit);
 		}
 		snprintf(encounter->name, sizeof(encounter->name), "forge_ai_%d", i);
 		encounter->team_index = a->team;
@@ -3236,6 +3400,20 @@ static int forge_ai_entry_flies(struct forge_ai_spawn_entry const *entry)
 		TEST_FLAG(biped_definition_get(unit_definition)->biped.flags, _biped_flying_bit);
 }
 
+/* whether a spawn's actor flies as the engine has it (actors.c: its actor's
+flying flag), whatever its biped's: an MCC map's birds may fly so without a
+flying biped, and go to points in the air as sentinels do */
+static int forge_ai_entry_actor_flies(struct forge_ai_spawn_entry const *entry)
+{
+	long variant = forge_ai_tag_need('actv', entry->actor_variant_path);
+	long actor;
+
+	if (variant == NONE)
+		return 0;
+	actor = actor_variant_definition_get(variant)->actor_reference.index;
+	return actor != NONE && TEST_FLAG(actor_definition_get(actor)->flags, _actor_definition_flying_bit);
+}
+
 /* the point `height` over the ground under (x, y, z): 1 if there is ground */
 static int forge_ai_over_ground(float x, float y, float z, float height, union real_point3d *point)
 {
@@ -3480,6 +3658,8 @@ static struct forge_ai_vehicle_kind const *forge_ai_vehicle_kind(int vehicle)
 	forge_ai_vehicle_table_refresh();
 	return &s_ai_vehicle_table.kinds[vehicle > 0 && vehicle < s_ai_vehicle_table.count ? vehicle : 0];
 }
+
+static void forge_ai_passive_riders(long unit_index, long vehicle_index);
 
 static struct
 {
@@ -4060,8 +4240,12 @@ static void forge_ai_vehicles_update(long now)
 			/* (a gunner seat its own AI's, of the spawn's GUNNER: the driver
 			drives; NONE leaves it unmanned) */
 			if (s_ai_vehicle_pending[i].variant != NONE)
+			{
 				firefight_vehicle_gunners_fill(vehicle_index, s_ai_vehicle_pending[i].variant,
 					unit->object.owner_team_index);
+				/* (and they hold fire as its driver does) */
+				forge_ai_passive_riders(unit_index, vehicle_index);
+			}
 		}
 		else if (s_ai_vehicle_refused_logged++ < 4)
 		{
@@ -4184,6 +4368,7 @@ static struct
 } s_ai_kept[FORGE_AI_KEPT_UNITS];
 static int s_ai_kept_count;
 static long s_ai_kept_tick = -1;
+static int s_ai_flying_logged;
 
 /* HEIGHT's choices, world units over the ground (0: none, the unit starts at
 its marker and flies as the engine has it) */
@@ -4203,6 +4388,153 @@ static int forge_ai_hover_height_valid(int height)
 	return valid;
 }
 
+/* ---------- PASSIVE and INOFFENSIVE
+
+A PASSIVE spawn's units take no one for an enemy (props.c, ai.c: their props'
+enemy flags kept off) till one of them is attacked (actor_stimulus.c's damage):
+then the spawn's units all take their enemies for enemies, as any do. An
+INOFFENSIVE one's never do: fauna, background sentinels. The host's, whose
+actors these are */
+#define FORGE_AI_PASSIVE_UNITS 512
+
+static struct
+{
+	long unit_index;
+	int entry_index;
+	uint8_t mode;
+	uint8_t provoked;
+} s_ai_passive[FORGE_AI_PASSIVE_UNITS];
+static int s_ai_passive_count;
+
+static void forge_ai_passive_note(long unit_index, int entry_index, int mode)
+{
+	int i, kept = 0;
+
+	if (!mode)
+		return;
+	if (s_ai_passive_count == FORGE_AI_PASSIVE_UNITS)
+	{
+		/* (room made of those gone) */
+		for (i = 0; i < s_ai_passive_count; i++)
+		{
+			if (object_try_and_get_and_verify_type(s_ai_passive[i].unit_index, _object_mask_unit))
+				s_ai_passive[kept++] = s_ai_passive[i];
+		}
+		s_ai_passive_count = kept;
+		if (s_ai_passive_count == FORGE_AI_PASSIVE_UNITS)
+			return;
+	}
+	s_ai_passive[s_ai_passive_count].unit_index = unit_index;
+	s_ai_passive[s_ai_passive_count].entry_index = entry_index;
+	s_ai_passive[s_ai_passive_count].mode = (uint8_t)mode;
+	s_ai_passive[s_ai_passive_count].provoked = 0;
+	s_ai_passive_count++;
+}
+
+static int forge_ai_passive_find(long actor_index)
+{
+	struct actor_datum *actor = actor_try_and_get(actor_index);
+	int i;
+
+	if (!actor || actor->meta.unit_index == NONE)
+		return -1;
+	for (i = 0; i < s_ai_passive_count; i++)
+	{
+		if (s_ai_passive[i].unit_index == actor->meta.unit_index)
+			return i;
+	}
+	return -1;
+}
+
+/* (a PASSIVE or INOFFENSIVE spawn's vehicle's gunners, made for it:
+firefight_vehicle_gunners_fill) as its driver, `unit_index`, is; their props
+made before this without enemies too */
+boolean forge_ai_actor_holds_fire(long actor_index);
+
+static void forge_ai_passive_riders(long unit_index, long vehicle_index)
+{
+	struct object_iterator iterator;
+	struct object_datum *object;
+	int entry_index, mode, provoked;
+	int i;
+
+	for (i = 0; i < s_ai_passive_count && s_ai_passive[i].unit_index != unit_index; i++)
+		;
+	if (i == s_ai_passive_count || s_ai_passive[i].mode == FORGE_AI_PASSIVE_OFF)
+		return;
+	entry_index = s_ai_passive[i].entry_index;
+	mode = s_ai_passive[i].mode;
+	provoked = s_ai_passive[i].provoked;
+	object_iterator_new(&iterator, _object_mask_unit, 0);
+	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
+	{
+		struct unit_datum *rider = (struct unit_datum *)object;
+		struct prop_iterator props;
+		struct prop_datum *prop;
+		int k;
+
+		if (iterator.index == unit_index || object->object.parent_object_index != vehicle_index ||
+			rider->unit.actor_index == NONE || !actor_try_and_get(rider->unit.actor_index))
+		{
+			continue;
+		}
+		for (k = 0; k < s_ai_passive_count && s_ai_passive[k].unit_index != iterator.index; k++)
+			;
+		if (k == s_ai_passive_count)
+		{
+			forge_ai_passive_note(iterator.index, entry_index, mode);
+			if (s_ai_passive_count && s_ai_passive[s_ai_passive_count - 1].unit_index == iterator.index)
+				s_ai_passive[s_ai_passive_count - 1].provoked = (uint8_t)provoked;
+		}
+		if (!forge_ai_actor_holds_fire(rider->unit.actor_index))
+			continue;
+		prop_iterator_new(&props, rider->unit.actor_index);
+		while ((prop = prop_iterator_next(&props)) != NULL)
+			prop->enemy = FALSE;
+	}
+}
+
+boolean forge_ai_actor_holds_fire(long actor_index)
+{
+	int i = s_ai_passive_count ? forge_ai_passive_find(actor_index) : -1;
+
+	return i >= 0 && (s_ai_passive[i].mode == FORGE_AI_PASSIVE_INOFFENSIVE || !s_ai_passive[i].provoked);
+}
+
+/* its props' enemies taken for enemies again (props.c's and ai.c's flag) */
+static void forge_ai_passive_props_refresh(long unit_index)
+{
+	struct unit_datum *unit = unit_try_and_get(unit_index);
+	struct actor_datum *actor = unit && unit->unit.actor_index != NONE ? actor_try_and_get(unit->unit.actor_index) : NULL;
+	struct prop_iterator iterator;
+	struct prop_datum *prop;
+
+	if (!actor)
+		return;
+	prop_iterator_new(&iterator, unit->unit.actor_index);
+	while ((prop = prop_iterator_next(&iterator)) != NULL)
+		prop->enemy = game_team_is_enemy(actor->meta.team_index, prop->team_index);
+}
+
+boolean forge_ai_actor_attacked(long actor_index)
+{
+	int i = s_ai_passive_count ? forge_ai_passive_find(actor_index) : -1;
+	int entry_index, k;
+
+	if (i < 0 || s_ai_passive[i].mode != FORGE_AI_PASSIVE_ON || s_ai_passive[i].provoked)
+		return FALSE;
+	/* (the spawn's units all, as a squad does) */
+	entry_index = s_ai_passive[i].entry_index;
+	for (k = 0; k < s_ai_passive_count; k++)
+	{
+		if (k != i && (entry_index < 0 || s_ai_passive[k].entry_index != entry_index))
+			continue;
+		s_ai_passive[k].provoked = 1;
+		forge_ai_passive_props_refresh(s_ai_passive[k].unit_index);
+	}
+	return TRUE;
+}
+
 static void forge_ai_unit_keep(long unit_index, int entry_index)
 {
 	int count = 0;
@@ -4217,6 +4549,15 @@ static void forge_ai_unit_keep(long unit_index, int entry_index)
 	unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 	if (!unit)
 		return;
+	forge_ai_passive_note(unit_index, entry_index, entry->passive);
+	/* (a flying spawn's, once a level: how the engine and HEIGHT take it) */
+	if (forge_ai_entry_lift(entry) > 0.0f && s_ai_flying_logged < 8)
+	{
+		s_ai_flying_logged++;
+		error(_error_silent, "forge ai: a flying unit of %s: biped flies %d, actor flies %d, HEIGHT %d, points %.1f up, "
+			"unit type %d", entry->actor_variant_path, forge_ai_entry_flies(entry), forge_ai_entry_actor_flies(entry),
+			(int)entry->hover_height, forge_ai_entry_lift(entry), (int)unit->object.type);
+	}
 	if (entry->cloaked)
 	{
 		SET_FLAG(unit->unit.flags, _unit_active_camouflaged_bit, TRUE);
@@ -4279,6 +4620,8 @@ void forge_ai_units_update(void)
 	{
 		/* (another level, or the same again: its units are gone) */
 		s_ai_kept_count = 0;
+		s_ai_passive_count = 0;
+		s_ai_flying_logged = 0;
 		s_ai_vehicle_tracked_count = 0;
 		s_ai_vehicle_pending_count = 0;
 		s_ai_preview_rider_count = 0;
@@ -4497,6 +4840,7 @@ void forge_ai_saved_parse(char const *text)
 		{
 			char const *end = cur + strcspn(cur, "\r\n");
 			char const *cloaked = strstr(cur, "|ck=");
+			char const *passive = strstr(cur, "|pv=");
 			char const *height = strstr(cur, "|ht=");
 			char const *vehicle = strstr(cur, "|vh=");
 			/* (VEHICLE: none on a map saved before it; a profile's by its name,
@@ -4517,6 +4861,8 @@ void forge_ai_saved_parse(char const *text)
 			}
 			if (cloaked && cloaked < end)
 				entry->cloaked = atoi(cloaked + 4) ? 1 : 0;
+			if (passive && passive < end)
+				entry->passive = (uint8_t)PIN(atoi(passive + 4), FORGE_AI_PASSIVE_OFF, FORGE_AI_PASSIVE_INOFFENSIVE);
 			if (height && height < end)
 				entry->hover_height = (uint8_t)forge_ai_hover_height_valid(atoi(height + 4));
 			if (vehicle && vehicle < end)
@@ -4924,6 +5270,7 @@ void forge_ai_spawn_copy_settings(int source_entry, int32_t live_idx)
 	entry->gametype_flags = source->gametype_flags;
 	entry->spawn_effect = source->spawn_effect;
 	entry->cloaked = source->cloaked;
+	entry->passive = source->passive;
 	entry->hover_height = source->hover_height;
 	entry->vehicle = source->vehicle;
 	snprintf(entry->vehicle_path, sizeof(entry->vehicle_path), "%s", source->vehicle_path);
@@ -5297,6 +5644,14 @@ void forge_ai_spawn_row_text(int32_t live_idx, int row, char *label, size_t labe
 		snprintf(label, label_size, "CLOAKED:");
 		snprintf(value, value_size, "%s", entry->cloaked ? "ON" : "OFF");
 		break;
+	case _forge_ai_row_passive:
+		snprintf(label, label_size, "PASSIVE:");
+		snprintf(value, value_size, "%s", entry->passive ? "ON" : "OFF");
+		break;
+	case _forge_ai_row_inoffensive:
+		snprintf(label, label_size, "INOFFENSIVE:");
+		snprintf(value, value_size, "%s", entry->passive == FORGE_AI_PASSIVE_INOFFENSIVE ? "ON" : "OFF");
+		break;
 	case _forge_ai_row_hover_height:
 		snprintf(label, label_size, "FLYING HEIGHT:");
 		/* (0: where it starts, at the marker, and not held) */
@@ -5582,6 +5937,13 @@ int forge_ai_spawn_row_step(int32_t live_idx, int row, int dir)
 	case _forge_ai_row_cloaked:
 		entry->cloaked = (uint8_t)!entry->cloaked;
 		break;
+	case _forge_ai_row_passive:
+		entry->passive = entry->passive ? FORGE_AI_PASSIVE_OFF : FORGE_AI_PASSIVE_ON;
+		break;
+	case _forge_ai_row_inoffensive:
+		entry->passive = entry->passive == FORGE_AI_PASSIVE_INOFFENSIVE ? FORGE_AI_PASSIVE_ON :
+			FORGE_AI_PASSIVE_INOFFENSIVE;
+		break;
 	case _forge_ai_row_vehicle:
 	{
 		/* (one vehicle or another, never none: a vehicle spawn stays one) */
@@ -5693,6 +6055,10 @@ int forge_ai_spawn_rows(int32_t live_idx, int *rows)
 		if (forge_ai_entry_vehicle(entry) && forge_ai_vehicle_gunner_seat(forge_ai_entry_vehicle(entry), NULL) != NONE)
 			rows[count++] = _forge_ai_row_gunner;
 		rows[count++] = _forge_ai_row_team;
+		/* (PASSIVE: till attacked; then INOFFENSIVE: not even then) */
+		rows[count++] = _forge_ai_row_passive;
+		if (entry->passive)
+			rows[count++] = _forge_ai_row_inoffensive;
 		rows[count++] = _forge_ai_row_weapon;
 		rows[count++] = _forge_ai_row_cloaked;
 		rows[count++] = _forge_ai_row_game_mode;
@@ -5969,6 +6335,8 @@ void forge_ai_spawn_net_apply(
 	entry->hover_height = (uint8_t)forge_ai_hover_height_valid((spawn_effect >> FORGE_AI_PACKED_HEIGHT_SHIFT) &
 		FORGE_AI_PACKED_HEIGHT_MASK);
 	forge_ai_entry_vehicle_set(entry, (spawn_effect >> FORGE_AI_PACKED_VEHICLE_SHIFT) & FORGE_AI_PACKED_VEHICLE_MASK);
+	entry->passive = (uint8_t)PIN((spawn_effect >> FORGE_AI_PACKED_PASSIVE_SHIFT) & FORGE_AI_PACKED_PASSIVE_MASK,
+		FORGE_AI_PASSIVE_OFF, FORGE_AI_PASSIVE_INOFFENSIVE);
 	entry->detached = (uint8_t)detached;
 	g_forge.edit_state.ai_spawns_edited = 1;
 	forge_ai_preview_update(live_idx);
@@ -5978,7 +6346,8 @@ int forge_ai_spawn_effect_packed(struct forge_ai_spawn_entry const *entry)
 {
 	return (entry->spawn_effect & FORGE_AI_PACKED_EFFECT_MASK) | (entry->cloaked ? FORGE_AI_PACKED_CLOAKED : 0) |
 		(forge_ai_hover_height_valid(entry->hover_height) << FORGE_AI_PACKED_HEIGHT_SHIFT) |
-		(forge_ai_entry_vehicle(entry) << FORGE_AI_PACKED_VEHICLE_SHIFT);
+		(forge_ai_entry_vehicle(entry) << FORGE_AI_PACKED_VEHICLE_SHIFT) |
+		((int)(entry->passive & FORGE_AI_PACKED_PASSIVE_MASK) << FORGE_AI_PACKED_PASSIVE_SHIFT);
 }
 
 int forge_ai_spawn_grid_count(int32_t live_idx)

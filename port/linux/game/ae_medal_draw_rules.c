@@ -321,6 +321,7 @@ static const struct
 	{"goal_line", {0.50f, 0.72f, 1.00f}}, {"stopped_short", {0.50f, 0.72f, 1.00f}}, {"magic_hands", {0.50f, 0.72f, 1.00f}},
 	{"straight_balling", {0.50f, 0.72f, 1.00f}}, {"juggernaut", {0.50f, 0.72f, 1.00f}}, {"immovable", {0.50f, 0.72f, 1.00f}},
 	{"first_place", {0.50f, 0.72f, 1.00f}}, {"pole_position", {0.50f, 0.72f, 1.00f}},
+	{"skullamanjaro", {0.50f, 0.72f, 1.00f}},
 	/* support: violet */
 	{"assist", {0.80f, 0.65f, 1.00f}}, {"avenger", {0.80f, 0.65f, 1.00f}}, {"revenge", {0.80f, 0.65f, 1.00f}},
 	{"protector", {0.80f, 0.65f, 1.00f}}, {"bodyguard", {0.80f, 0.65f, 1.00f}}, {"guardian", {0.80f, 0.65f, 1.00f}},

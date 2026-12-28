@@ -203,6 +203,7 @@ symbols in this file:
 #ifdef HALO_PORT_CONSOLE_LIMITS
 #include "networking/network_game_protocol.h"
 #endif
+#include "network_preview.h" /* port: port/linux/game/network_preview.c */
 #include "networking/network_messages.h"
 #include "ae_chupa_link.h" /* AE hook */
 #include "ae_ce_host.h" /* AE hook */
@@ -516,6 +517,13 @@ boolean network_game_client_handle_message(
 	if (GET_MESSAGE_FLAGS(*message))
 	{
 		network_event("client received client message with invalid flags");
+	}
+	/* port: only a solicited preview can update the menu, never game state */
+	else if (message_type == _message_type_packet && network_connection_last_read_was_unreliable() &&
+		((byte *)message)[message_size - 1] == _message_server_preview)
+	{
+		network_preview_receive(client, source_address, message, message_size);
+		return TRUE;
 	}
 	/* port: the host sends every message of the game over its connection,
 	only its advertisement and its answer to a ping in datagrams (and the
@@ -929,7 +937,7 @@ static boolean network_game_client_handle_message_server_game_advertise(
 				}
 				else
 #endif
-				network_game_client_new_advertised_game(client, &advertisement);
+				network_game_client_new_advertised_game(client, &advertisement, source_address); /* port: preview */
 			}
 		}
 		else

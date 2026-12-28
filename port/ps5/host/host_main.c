@@ -414,12 +414,20 @@ debug.halo_log is false */
 static void log_open(void)
 {
 	const char *path = is_folder(PS5_DATA_FOLDER) ? PS5_DATA_FOLDER "/halo.log" : PS5_TITLE_FOLDER "/halo.log";
+	const char *previous = is_folder(PS5_DATA_FOLDER) ? PS5_DATA_FOLDER "/halo.old.log" :
+		PS5_TITLE_FOLDER "/halo.old.log";
 
+	/* (the last session's end asked about only after a fault, as the
+	console's menu closes a title without its knowing) */
+	if (is_folder(PS5_DATA_FOLDER))
+		host_session_begin(PS5_DATA_FOLDER, 1);
 	if (!log_wanted())
 	{
 		ps5_log("halo.log: not written (debug.halo_log); the kernel log only");
 		return;
 	}
+	/* (the last session's kept, for a report: port/linux/game/debug_report.c) */
+	rename(path, previous);
 	log_file = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
 	if (log_file >= 0)
 		chmod(path, 0666);

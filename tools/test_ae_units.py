@@ -921,12 +921,17 @@ UNITS = {
                                                               "-fno-sanitize-recover=all"], []),
     # (Arena Evolved joining a Content Evolved host: the signature's classes, the long Firefight record made this
     # game's, the options read out of it, this game's own numbers unchanged)
+    # (AE kinds to and from a machine before network version 46)
+    "ae_net_kinds_test.c": ([], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
     "ae_ce_host_rules_test.c": ([UI / "ae_ce_host_rules.c"], ["-fsanitize=address,undefined",
                                                               "-fno-sanitize-recover=all"], []),
     # (high-resolution HUD digits drawn at the stock size)
     "ae_hud_hires_test.c": ([UI / "ae_hud_hires.c"], [], []),
     # (the score strip's model: what it says in every mode, its colours and bars; under the sanitizers, as the
     # names are players')
+    # (Headhunter's HUD: the host's lines read back, the strip's events; under the sanitizers: the lines come off the wire)
+    "ae_headhunter_rules_test.c": ([UI / "ae_headhunter_rules.c"], ["-fsanitize=address,undefined",
+                                                                     "-fno-sanitize-recover=all"], []),
     "ae_strip_model_test.c": ([UI / "ae_strip_model.c"], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"],
                               []),
     # (the objective log's format: levels, mode words, every event's keys pinned, the line builder)
@@ -1355,12 +1360,12 @@ def test_forge_leaves_normal_games_alone():
     """Forge is in the build, and a game that is not a Forge session still advertises network version 44 with the
     game record's size unchanged: the limits' header says so, and no source takes Forge's version override yet."""
     limits = (ROOT / "port" / "linux" / "include" / "halo_port_limits.h").read_text(encoding="utf-8")
-    # (since Content Evolved build-156 this game plays version 45 and still advertises 44)
-    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION 45\b", limits, re.M)
+    # (since Content Evolved build-157 this game plays version 46 and still advertises 44)
+    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION 46\b", limits, re.M)
     assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_ADVERTISED 44\b", limits, re.M)
     assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_OLDEST 43\b", limits, re.M)
     assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MINIMUM HALO_PORT_NETWORK_VERSION_OLDEST\b", limits, re.M)
-    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MAXIMUM 45\b", limits, re.M)
+    assert re.search(r"^#define HALO_PORT_NETWORK_VERSION_MAXIMUM 46\b", limits, re.M)
     assert "#define HALO_PORT_NETWORK_GAME_SIZE (HALO_PORT_NETWORK_GAME_PLAYERS_END + 0x3A + 64)" in limits
     import sys
     sys.path.insert(0, str(ROOT))
@@ -1913,6 +1918,26 @@ def test_layout_stacking_check_sees_two_weapons_close_together():
     assert stacking.stacked(["remove item 1", "comp", "remove item 2", "end comp"], close)[0][:2] == ("map item 0", "map item 2")
 
 
+def test_headhunters_lines_are_the_ones_its_hud_reads():
+    """ae_headhunter_rules.c reads headhunter.c's chat lines back: a changed line would show twice, or never leave the chat"""
+    source = (UI / "headhunter.c").read_text()
+    for line in ('"You have 1 skull" : "You have %ld skulls"', '"%s scored %ld skull%s%s (%s)"', '" for %s"', '"%ld/%ld"',
+                 '"%s earned a Skullamanjaro! (%ld at once)"', '"Destination moved!"',
+                 '"Headhunter: bring the skulls of the dead to a hill"'):
+        assert line in source, line
+
+
+def test_the_hosts_multikill_lines_are_the_ones_the_medals_replace():
+    """ae_killfeed_rules.c knows network_distributed.c's multikill and spree chat lines by their words: a changed or added line
+    would show beside its medal"""
+    source = (UI / "network_distributed.c").read_text(encoding="utf-8")
+    lines = source.split("distributed_multiple_kills_line(")[1].split("static void distributed_kills_text(")[0]
+    sent = set(re.findall(r'return "%s([^"]+)";', lines))
+    rules = (UI / "ae_killfeed_rules.c").read_text(encoding="utf-8")
+    known = rules.split("boolean ae_kf_text_is_medal_line(")[1].split("};")[0]
+    assert sent and sent == set(re.findall(r'"([^"]+)"', known))
+
+
 def test_pve_menus_do_nothing_in_a_multiplayer_game():
     """(rc8) The campaign's rule screens write settings that only a campaign level (or a co-op game this PC hosts) reads: the
     engine's guards are still in place, and no screen of the family writes a setting but through the allowed list."""
@@ -2130,10 +2155,10 @@ def test_forge_version_choke_point_changes_nothing_without_a_session():
         assert ("static inline int ae_forge_net_rules_" + name + "(int session, int normal)\n{\n\treturn session ? AE_FORGE_NET_VERSION : normal;\n}") in header
     # the version the join request carries and the constants a normal game has are untouched
     limits = (ROOT / "port" / "linux" / "include" / "halo_port_limits.h").read_text(encoding="utf-8")
-    assert "#define HALO_PORT_NETWORK_VERSION 45" in limits and "#define HALO_PORT_NETWORK_VERSION_ADVERTISED 44" in limits
+    assert "#define HALO_PORT_NETWORK_VERSION 46" in limits and "#define HALO_PORT_NETWORK_VERSION_ADVERTISED 44" in limits
     assert "#define HALO_PORT_NETWORK_VERSION_OLDEST 43" in limits
-    assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 45" in limits
-    assert "join_game_request.network_version = network_game_client_join_version;" in (ROOT / "source" / "networking" / "network_client_manager.c").read_text(encoding="utf-8")
+    assert "#define HALO_PORT_NETWORK_VERSION_MAXIMUM 46" in limits
+    assert "join_game_request.network_version = network_game_client_door_version;" in (ROOT / "source" / "networking" / "network_client_manager.c").read_text(encoding="utf-8")
     # a Forge host advertises no Delta wire, and a Forge client takes no Delta shortcut: both asked of the one rule
     server = (ROOT / "source" / "networking" / "network_server_message_handler.c").read_text(encoding="utf-8")
     assert "if (ae_forge_net_rules_delta_shortcut(delta_forge_session_on())) { /* AE hook */" in server

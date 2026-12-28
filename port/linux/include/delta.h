@@ -304,7 +304,8 @@ command repository's watch adds a row when it follows OpenCE's raise
 	X(42, "build-344", breaking) /* (never released alone: build-344 went out at 43) MCC integration: the join request's version word, the settings record's two MCC identities (64 bytes), the checkpoint epoch in every distributed message's header, message kinds 96 to 106 */ \
 	X(43, "build-344", breaking) /* a rider standing on a vehicle (the unit state's deck part, message 107, the settings' riding bit), the chat host flag, co-op cutscene sound time */ \
 	X(44, "build-355", additive) /* MCC package offers automatic under Map Sharing, a dedicated MCC host, a joiner may satisfy omitted base resources with its own validated local files (the wire records are 43's, so 43 plays with 44 off MCC maps: HALO_PORT_NETWORK_VERSION_OLDEST_MCC; the version gates the MCC admission and share messages 103 to 106) */ \
-	X(45, "build-567", additive) /* hosts announce support for optional features in the join (the version word's high bits; the wire records are 44's, so 44 plays with 45: this build's hosts announce 44) */
+	X(45, "build-567", additive) /* hosts announce support for optional features in the join (the version word's high bits; the wire records are 44's, so 44 plays with 45: this build's hosts announce 44) */ \
+	X(46, "build-616", additive) /* OpenCE 1.1.0: the lobby's chat and status (kinds 108 to 112), the listing stamp's bot count and map format, the preview flag beside the capabilities flag (a host of 46 announces 44); Arena Evolved's own kinds move to 200 to 220, spoken in their old numbers (108 to 128) to a machine before 46 (ae_net_kinds.c) */
 
 /* ---------- the legacy table (port/linux/src/delta.c)
 

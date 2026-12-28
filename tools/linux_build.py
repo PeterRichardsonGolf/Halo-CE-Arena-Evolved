@@ -88,7 +88,10 @@ TOOL_ONLY_GAME_SOURCES = ("ae_pack_build.c",
 # bots' roles, team plays, routes and vantage points, which call bots_common_* and the other
 # functions of Content Evolved's bots.c; AE's bots.c does not define them
 UNLINKED_GAME_SOURCES = ("bots_roles.c", "bots_routes.c", "bots_team.c", "bots_vantage.c",
-                         "pgbots.c", "pgbots_director.c", "pgbots_drive.c", "pgbots_map.c")
+                         "pgbots.c", "pgbots_director.c", "pgbots_drive.c", "pgbots_map.c",
+                         # (Content Evolved's PC menus' lobby, map selection and vote screens, which its
+                         # menu_functions.c calls; Arena Evolved's menu_functions.c draws its own)
+                         "menu_lobby.c", "menu_map_selection.c", "menu_map_vote.c")
 
 
 def port_game_sources(config: Dict[str, Any]) -> List[Path]:

@@ -56,6 +56,8 @@ buffers on purpose, the way snprintf is made) */
 enum
 {
 	WORKSHOP_PAGE_ITEMS = 20,
+	/* (tries of a sign-in or a depot key that Steam answers busy or unavailable) */
+	LOGON_ATTEMPTS = 3,
 	/* the browse list's rows before its items: search, sort and type */
 	BROWSE_FILTER_ROWS = 3,
 	MAXIMUM_INSTALLED = 512,
@@ -897,12 +899,16 @@ static void busy_wait_begin(char *text, size_t size) /* AE hook */
 /* LOG OUT's revoke is tried once even while the back-off runs (session_lock held: the session thread's) */
 static int ignore_busy_once; /* AE hook */
 
+/* each connecting of a saved sign-in, and Steam's answer to it, must come within this */
+#define SESSION_BUDGET_MILLISECONDS 30000ul /* AE hook */
+
 /* connected and signed in with the saved token: 1 */
 static int session_ensure(char *error, int error_size)
 {
 	unsigned char machine_id[256];
 	size_t machine_id_size;
-	int result;
+	int result = STEAM_RESULT_FAIL;
+	int attempt;
 
 	if (steam.cm && steam_cm_connected(steam.cm))
 		return 1;
@@ -916,11 +922,30 @@ static int session_ensure(char *error, int error_size)
 	the token, goes past it) */
 	if (!ignore_busy_once && busy_wait_text(error, (size_t)error_size)) /* AE hook */
 		return 0; /* AE hook */
-	steam.cm = steam_cm_open(error, error_size);
-	if (!steam.cm)
-		return 0;
 	machine_id_size = steam_cm_machine_id(steam.seed, machine_id, sizeof(machine_id));
-	result = steam_cm_logon_token(steam.cm, steam.token, DEVICE_NAME, machine_id, machine_id_size);
+	/* (a server that answers busy or unavailable: the next ones of Steam's
+	list, a moment later) */
+	for (attempt = 0; attempt < (ignore_busy_once ? 1 : LOGON_ATTEMPTS); attempt++) /* AE hook */
+	{
+		if (attempt)
+		{
+			struct timespec pause = { 1, 0 };
+
+			steam_log("steam: sign-in answered %d, trying another server", result); /* AE hook */
+			session_drop();
+			nanosleep(&pause, NULL);
+		}
+		steam.cm = steam_cm_open_past(attempt, error, error_size, SESSION_BUDGET_MILLISECONDS); /* AE hook */
+		if (!steam.cm)
+		{ /* AE hook */
+			if (attempt) /* AE hook: Steam was busy just now: the wait begins all the same */
+				busy_wait_begin(error, (size_t)error_size); /* AE hook */
+			return 0;
+		} /* AE hook */
+		result = steam_cm_logon_token(steam.cm, steam.token, DEVICE_NAME, machine_id, machine_id_size);
+		if (!steam_result_transient(result) || result == STEAM_RESULT_FAIL)
+			break;
+	}
 	if (result != STEAM_RESULT_OK)
 	{
 		snprintf(error, (size_t)error_size, "%s", steam_cm_error(steam.cm));
@@ -936,6 +961,7 @@ static int session_ensure(char *error, int error_size)
 		}
 		return 0;
 	}
+	steam_cm_set_budget(steam.cm, 0); /* AE hook */
 	steam_log("steam: signed in");
 	pthread_mutex_lock(&steam.state_lock);
 	steam_backoff_clear(&busy_backoff); /* AE hook */
@@ -1422,12 +1448,28 @@ static int depot_open_shown(uint32_t depot, uint64_t manifest, unsigned char key
 	pthread_mutex_lock(&steam.session_lock);
 	if (session_ensure(error, error_size))
 	{
-		result = steam_cm_depot_key(steam.cm, depot, STEAM_APP_MCC, key);
-		steam_log("steam: depot %u: key result %d", (unsigned)depot, result);
+		int attempt;
+
+		/* (Steam busy or unavailable: asked again a moment later) */
+		for (attempt = 0; attempt < LOGON_ATTEMPTS; attempt++)
+		{
+			struct timespec pause = { 2, 0 };
+
+			result = steam_cm_depot_key(steam.cm, depot, STEAM_APP_MCC, key);
+			steam_log("steam: depot %u: key result %d", (unsigned)depot, result); /* AE hook */
+			if (result == STEAM_RESULT_OK || !steam_result_transient(result) || result == STEAM_RESULT_FAIL)
+				break;
+			if (attempt + 1 == LOGON_ATTEMPTS || (shown && download_cancelled(NULL))) /* AE hook */
+				break; /* AE hook */
+			nanosleep(&pause, NULL);
+		}
 		if (result == STEAM_RESULT_OK)
 			code = steam_cm_manifest_code(steam.cm, STEAM_APP_MCC, depot, manifest);
 		if (!code && result == STEAM_RESULT_OK)
 			snprintf(error, (size_t)error_size, "%s", steam_cm_error(steam.cm));
+		else if (result != STEAM_RESULT_OK && steam_result_transient(result))
+			snprintf(error, (size_t)error_size, "Steam's servers are busy or down for now (result %d): try again "
+				"in a few minutes.", result);
 		else if (result != STEAM_RESULT_OK)
 			snprintf(error, (size_t)error_size, "Steam gives this account no key to these files (result %d): it "
 				"must own Halo: The Master Chief Collection%s.", result,

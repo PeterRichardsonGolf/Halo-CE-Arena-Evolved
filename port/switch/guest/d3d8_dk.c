@@ -279,6 +279,14 @@ float halo_screen_pixel_scale(void)
 	return screen_scale[1];
 }
 
+/* menu lines align to the display's pixels (menu_lobby.c; d3d8_gl.c's
+divides out its supersampling, which this renderer has none of) */
+float halo_screen_line_scale(void)
+{
+	halo_screen_width();
+	return screen_scale[1];
+}
+
 /* how many pixels the screen's targets draw to the Xbox's one, the larger
 of the two ways (the screen effects' convolutions: rasterizer_xbox_screen_effect.c) */
 float halo_screen_scale(void)
