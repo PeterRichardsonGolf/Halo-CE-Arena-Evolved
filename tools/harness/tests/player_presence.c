@@ -168,7 +168,7 @@ static boolean ae_nhe_join_starts_on_red(boolean nhe_extras, int dedicated, bool
 static long ae_server_bots_rejoin_team(struct network_player *player, long team) { (void)player; return team; }
 static void network_game_server_tell_late_joiner_of_quitters(struct network_game_server *server,
 	struct network_game_server_client_machine *machine, struct network_player *started, long count) { (void)server; (void)machine; (void)started; (void)count; }
-static unsigned int ae_net_door_join_version(unsigned int advertised) { return halo_port_join_version_to_say(advertised); }
+static unsigned int ae_net_door_join_version(unsigned int advertised) { return halo_port_join_version_to_say(advertised, local_host); }
 static void network_delta_join_started(long game_index) { (void)game_index; }
 static void network_legacy_set_host(unsigned int version) { (void)version; }
 static unsigned int network_game_client_port_advertised_version(short game_index) { return network_game_client_advertised_versions[game_index].version; }
@@ -232,6 +232,10 @@ int main(int argc, char **argv)
 			CHECK(join_word() == (46 | HALO_PORT_JOIN_FEATURES | HALO_PORT_JOIN_LOBBY),
 				"lost preview behind a compatible advertisement");
 		}
+		/* (Arena Evolved: a join by address reads no advertisement: the plain word every host in the range takes) */
+		network_game_client_joining_with_link = FALSE;
+		network_game_client_initiate_join_game(&client, &direct, &parameters, &address);
+		CHECK(join_word() == HALO_PORT_NETWORK_VERSION_ADVERTISED, "a join by address said a version older hosts refuse");
 		local_host = TRUE;
 		network_game_client_joining_with_link = FALSE;
 		network_game_client_initiate_join_game(&client, &direct, &parameters, &address);

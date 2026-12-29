@@ -52,8 +52,13 @@ int main(void)
 	CHECK(!HALO_PORT_NETWORK_VERSION_PLAYS(43, 1) && HALO_PORT_NETWORK_VERSION_PLAYS(44, 1) && HALO_PORT_NETWORK_VERSION_PLAYS(45, 1));
 	CHECK(halo_port_advertised_joinable(46, flag, minimum, maximum) && !halo_port_advertised_joinable(47, flag, minimum, maximum));
 	CHECK(halo_port_advertised_joinable(43, flag, minimum, maximum) && !halo_port_advertised_joinable(42, flag, minimum, maximum));
-	CHECK(halo_port_join_version_to_say(43) == 43 && halo_port_join_version_to_say(44) == 44);
-	CHECK(halo_port_join_version_to_say(0) == 46 && halo_port_join_version_to_say(42) == 46 && halo_port_join_version_to_say(45) == 45 && halo_port_join_version_to_say(46) == 46);
+	CHECK(halo_port_join_version_to_say(43, 0) == 43 && halo_port_join_version_to_say(44, 0) == 44);
+	CHECK(halo_port_join_version_to_say(42, 0) == 46 && halo_port_join_version_to_say(45, 0) == 45 && halo_port_join_version_to_say(46, 0) == 46);
+	/* a join by address knows no version of its host: it says one that hosts of 44, 45 and 46 take, on an MCC map too;
+	this machine's own game is always told this build's */
+	CHECK(halo_port_join_version_to_say(0, 0) == HALO_PORT_NETWORK_VERSION_ADVERTISED);
+	CHECK(halo_port_join_version_to_say(0, 0) <= 44 && HALO_PORT_NETWORK_VERSION_PLAYS(halo_port_join_version_to_say(0, 0), 1));
+	CHECK(halo_port_join_version_to_say(0, 1) == 46 && halo_port_join_version_to_say(44, 1) == 46);
 	/* a legacy table's wider minimum cannot lift a host under the floor */
 	CHECK(!halo_port_advertised_joinable(floor - 1, flag, floor - 1, maximum));
 	/* the game lists' rows: joined exactly where the test above joins, and the reason otherwise (a row is dimmed and

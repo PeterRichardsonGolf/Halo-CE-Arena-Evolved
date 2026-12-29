@@ -4,6 +4,14 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc14.1 - 2026-12-29
+
+### Fixed
+
+- Joining by address reaches servers of older versions again: JOIN BY ADDRESS and the other joins that go straight to a
+  server's address said network version 46, which hosts of 1.0.0-rc13.1 and older refuse, and the player read "The host
+  did not answer". Such a join now says version 44, which they all take.
+
 ## 1.0.0-rc14 - 2026-12-27
 
 Content Evolved build-157 and build-158 (Update 0.9.4 and its hotfix, on OpenCE 1.1.0d) merged.

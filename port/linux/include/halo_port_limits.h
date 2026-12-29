@@ -160,10 +160,16 @@ a game on an MCC map) */
 	((unsigned int)(theirs) >= ((mcc) ? HALO_PORT_NETWORK_VERSION_OLDEST_MCC : HALO_PORT_NETWORK_VERSION_OLDEST) && \
 	(unsigned int)(theirs) <= HALO_PORT_NETWORK_VERSION_MAXIMUM)
 /* ... the version a join request says: the host's advertised one when it is older than this build's and this build plays
-with it (a host of a build before the range takes only its own), else this build's (0: the host's is not known) */
-static inline unsigned int halo_port_join_version_to_say(unsigned int advertised)
+with it (a host of a build before the range takes only its own), else this build's. 0: the host's is not known, as in a
+join by address, which reads no advertisement: the version this build advertises itself, which every host in the range
+takes (a host refuses a version newer than its own). own_host: this machine's own game, always this build's */
+static inline unsigned int halo_port_join_version_to_say(unsigned int advertised, int own_host)
 {
-	return advertised && advertised < (unsigned int)HALO_PORT_NETWORK_VERSION &&
+	if (own_host)
+		return HALO_PORT_NETWORK_VERSION;
+	if (!advertised)
+		return HALO_PORT_NETWORK_VERSION_ADVERTISED;
+	return advertised < (unsigned int)HALO_PORT_NETWORK_VERSION &&
 		HALO_PORT_NETWORK_VERSION_PLAYS(advertised, 0) ? advertised : (unsigned int)HALO_PORT_NETWORK_VERSION;
 }
 /* ... the numbers in use (port/linux/src/delta.c): the three above, until a

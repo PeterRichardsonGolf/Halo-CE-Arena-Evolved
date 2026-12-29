@@ -66,7 +66,8 @@ unsigned int ae_net_door_join_version(unsigned int advertised)
 {
 	long chosen = config_integer("debug.net_join_version");
 
-	return chosen > 0 && chosen <= 0xFFFF ? (unsigned int)chosen : halo_port_join_version_to_say(advertised);
+	return chosen > 0 && chosen <= 0xFFFF ? (unsigned int)chosen :
+		halo_port_join_version_to_say(advertised, global_network_game_server_get() != NULL);
 }
 
 /* the network version each machine's join request said (0: not told), by machine index */
