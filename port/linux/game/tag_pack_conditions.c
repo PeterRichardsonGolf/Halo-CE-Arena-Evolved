@@ -15,7 +15,7 @@ own here.
 /* skulls to be found, or Outbreak's Flood (skulls.c) */
 int skulls_pack_wanted(void);
 
-/* Firefight's data (the scenery's pictures: ae_firefight.pack) is built at the main menu: game.firefight_pack */
+/* Firefight's data (the randomizer's and the skulls' packs) is built at the main menu: game.firefight_pack, and the FIREFIGHT lobby */
 static int firefight_pack_wanted(void)
 {
 	return ae_firefight_doors_pack_on();

@@ -1022,16 +1022,18 @@ static void map_downloaded_read_list(
 }
 #endif
 
-void map_downloaded_remember(
+/* AE hook: whether the list names it now (a name marked for this run only is written too; one already there is not written
+again) */
+boolean map_downloaded_remember(
 	char const *map_name)
 {
 	if (!map_name || !*map_name || strlen(map_name) >= DOWNLOADED_MAP_NAME_LENGTH)
-		return;
+		return FALSE;
 	map_downloaded_read_list();
-	if (map_is_downloaded(map_name))
-		return;
 	map_downloaded_mark(map_name);
-	ae_marks_append(DOWNLOADED_MAPS_LIST, map_name, NULL, 0); /* AE hook */
+	/* (a new install has no such folder yet) */
+	CreateDirectoryA("d:\\maps_ce", NULL);
+	return ae_marks_append(DOWNLOADED_MAPS_LIST, map_name, NULL, 0) != 0; /* AE hook */
 }
 
 void map_downloaded_mark(

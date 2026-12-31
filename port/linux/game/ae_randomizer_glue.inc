@@ -187,10 +187,10 @@ void randomizer_pack_state(struct randomizer_pack_state *state)
 void randomizer_pack_write(void)
 {
 	tag_pack_request(RANDOMIZER_PACK);
-	/* (Firefight's: its scenery, and the skulls' carried skull from Wizard) */
+	/* (Firefight's: the ordnance pod's crate, and the skulls' carried skull from Wizard) */
 	if (ae_firefight_doors_pack_on() || firefight_wanted())
 	{
-		tag_pack_request(FIREFIGHT_PACK);
+		tag_pack_request(GAME_MODES_PACK);
 		tag_pack_request(SKULLS_PACK);
 	}
 	tag_pack_start_now();

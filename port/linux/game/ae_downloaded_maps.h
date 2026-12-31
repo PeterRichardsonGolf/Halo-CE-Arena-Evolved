@@ -22,6 +22,9 @@ void ae_downloaded_maps_mark(char const *map_name);
 /* whether map_name is in the table; when it is not, the list is looked at once more (it is read again if it grew) */
 int ae_downloaded_maps_known(char const *map_name, char const *path);
 
+/* a map's file, by its path, named in the list for good: 0 when it could not be written */
+int ae_downloaded_maps_file_mark(char const *path);
+
 /* the scripts' check (hs.c): whether the loaded map, asked for by requested, is a downloaded map by that name or by the file
 the game opened for it */
 int ae_downloaded_maps_script_check(char const *requested);

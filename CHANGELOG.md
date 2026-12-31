@@ -4,6 +4,16 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc15.1 - 2026-12-31
+
+### Fixed
+
+- Firefight starts again: START GAME stayed at PREPARING for ever on a PC that had never built one data file, which no
+  game needed any more. The lobby now waits only for the data Firefight reads, builds what is missing as it opens (with a
+  progress bar), and says so when that fails.
+- Security: a map you got from a host stays marked as downloaded after a restart, so its scripts keep their tighter
+  limits. Before, that lasted only until you closed the game.
+
 ## 1.0.0-rc15 - 2026-12-30
 
 ### Added

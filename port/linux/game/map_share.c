@@ -69,6 +69,7 @@ what it says it has grows.
 OpenCE's custom_edition_cache.h and cache_file_formats.h) */
 #include "ae_map_share.h"
 #include "ae_map_share_channel.h" /* AE hook */
+#include "ae_downloaded_maps.h" /* AE hook */
 #include "ae_join_hold_rules.h" /* AE hook */
 #include "ae_join_fetch.h" /* AE hook */
 #include "halo_map_families.h"
@@ -1968,6 +1969,14 @@ static void download_finish(
 		{
 			fclose(file->stream);
 			file->stream = NULL;
+		}
+		/* AE hook: the list of downloaded maps names it before the map is there at all: its scripts are held to a
+		downloaded map's rules in every later run too */
+		if (file->kind == _map_share_file_map && !ae_downloaded_maps_file_mark(file->final_path))
+		{
+			download_unfinish(index);
+			download_fail("Could not record the map in downloaded_maps.txt.");
+			return;
 		}
 		if (!MoveFileA(file->part_path, file->final_path))
 		{

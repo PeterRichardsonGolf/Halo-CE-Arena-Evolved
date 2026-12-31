@@ -64,6 +64,13 @@ int ae_downloaded_maps_script_check(char const *requested)
 	return !ae_downloaded_maps_file_name(opened, name, (int)sizeof(name)) || map_is_downloaded(name);
 }
 
+int ae_downloaded_maps_file_mark(char const *path)
+{
+	char name[AE_DOWNLOADED_MAPS_NAME];
+
+	return ae_downloaded_maps_file_name(path, name, (int)sizeof(name)) && map_downloaded_remember(name);
+}
+
 int ae_downloaded_maps_known(char const *map_name, char const *path)
 {
 #ifndef HALO_XBOX_CONSOLE

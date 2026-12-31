@@ -32,5 +32,7 @@ socket's) */
 #define ae_map_share_channel_closed(id) ((void)0)
 /* (ChupathingyCE's list of downloaded maps, map_families.c: none here) */
 #define map_downloaded_mark(level_name) ((void)0)
+/* (ae_downloaded_maps.c: a map's file named in the list; the test's own marker) */
+#define ae_downloaded_maps_file_mark(path) downloaded_maps_mark(path)
 
 #endif

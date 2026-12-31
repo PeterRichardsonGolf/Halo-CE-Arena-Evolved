@@ -63,7 +63,7 @@ unsigned long GetFileSize(HANDLE file, unsigned long *high);
 int GetFileTime(HANDLE file, FILETIME *created, FILETIME *accessed, FILETIME *written);
 HANDLE FindFirstFileA(char const *name, WIN32_FIND_DATAA *data);
 int FindNextFileA(HANDLE find, WIN32_FIND_DATAA *data);
-int CloseHandle(HANDLE handle);
+int CloseHandle(HANDLE handle); int CreateDirectoryA(char const *path, void *security);
 """
 # (Win32 over POSIX: d:\ is HARNESS_ROOT, backslashes slashes)
 STUBS = r"""
@@ -72,6 +72,7 @@ boolean ae_map_share_xbox_downloaded(char const *map_name) { (void)map_name; ret
 /* (Arena Evolved: a guest's game-pack copy of a map, ae_pack_versions.c: none here) */
 int ae_pack_versions_xbox_path(char const *map_name, char *path, long size) { (void)map_name; (void)path; (void)size; return 0; }
 /* (the downloaded maps' marks file, ae_downloaded_maps.c: none kept here) */
+int CreateDirectoryA(char const *path, void *security) { (void)path; (void)security; return 1; }
 int ae_marks_append(char const *game_path, char const *name, char *error, int error_size) { (void)game_path; (void)name; (void)error; (void)error_size; return 1; }
 void ae_downloaded_maps_read_file(char const *path) { (void)path; }
 void ae_downloaded_maps_mark(char const *map_name) { (void)map_name; }

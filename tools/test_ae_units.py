@@ -2007,6 +2007,18 @@ def test_firefight_menus_do_nothing_in_a_multiplayer_game():
     assert "lobby_open" in allowed and "dev_mode_setting" in allowed and "network_client" in allowed
     doors = (UI / "ae_firefight_doors.c").read_text(encoding="utf-8")
     assert "ae_firefight_doors_engine_allowed(ae_dev_mode_setting(), network_game_distributed_client(), lobby_is_open)" in doors
+    # (its data: the lobby asks for every pack a Firefight game reads, and START waits on the same ones)
+    opening = doors.split("void ae_firefight_doors_lobby_set")[1].split("\n}")[0]
+    assert "tag_pack_request(firefight_packs[index])" in opening
+    assert "{ GAME_MODES_PACK, RANDOMIZER_PACK, FIREFIGHT_SKULLS_PACK }" in doors
+    # (and those are the packs the game reads its enemies and scenery from, each with a manifest)
+    gather = (UI / "randomizer.c").read_text(encoding="utf-8").split("static void gather_firefight(char const *leaf)\n{")[1].split("\n}\n")[0]
+    assert "RANDOMIZER_PACK" in gather and "GAME_MODES_PACK" in gather and '"watanoge_skulls"' in gather
+    headers = "".join(path.read_text(encoding="utf-8") for path in UI.glob("*.h"))
+    assert re.findall(r'#define GAME_MODES_PACK "(\w+)"', headers) == ["watanoge_gamemodes"]
+    for name in ("watanoge_gamemodes", "watanoge_randomizer", "watanoge_skulls"):
+        assert (ROOT / "port/assets/tag_packs" / (name + ".toml")).is_file(), name
+    assert "tag_pack_state(firefight_packs[index], &pack)" in doors
     # (the content screens: one writer, behind Firefight's allowed list)
     content = (UI / "ae_screen_firefight_content.c").read_text(encoding="utf-8")
     assert content.count("config_write(") == 2 and content.count("ae_ffm_key_allowed(key)") == 1

@@ -11,7 +11,7 @@ legacy_file_names = ["randomizer.pack"]
 maps = ["a10", "a30", "a50", "b30", "b40", "c10", "c20", "c40", "d20", "d40"]
 minimum_bitmaps = 20
 minimum_sounds = 20
-wanted = ["setting:game.randomizer", "setting:game.daily_challenge"]
+wanted = ["setting:game.randomizer", "setting:game.daily_challenge", "condition:firefight"]
 
 # level geometry, menus, music and ambience are not actors or weapons, and
 # the same character tags would otherwise carry them in every map

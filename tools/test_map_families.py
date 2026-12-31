@@ -40,7 +40,7 @@ HANDLE CreateFileA(const char *, unsigned long, unsigned long, void *, unsigned 
 int ReadFile(HANDLE, void *, unsigned long, unsigned long *, void *);
 int WriteFile(HANDLE, const void *, unsigned long, unsigned long *, void *);
 unsigned long SetFilePointer(HANDLE, long, long *, unsigned long);
-int CloseHandle(HANDLE);
+int CloseHandle(HANDLE); int CreateDirectoryA(char const *path, void *security);
 """
 HARNESS = r"""
 #include <stdio.h>
@@ -61,6 +61,7 @@ int WriteFile(HANDLE file, const void *buffer, unsigned long size, unsigned long
 unsigned long SetFilePointer(HANDLE file, long low, long *high, unsigned long method)
 { (void)file; (void)low; (void)high; (void)method; return 0; }
 int CloseHandle(HANDLE file) { (void)file; return 1; }
+int CreateDirectoryA(char const *path, void *security) { (void)path; (void)security; return 1; }
 /* (AE: map sharing's downloaded Xbox maps, which map_is_downloaded asks: none) */
 boolean ae_map_share_xbox_downloaded(char const *map_name) { (void)map_name; return FALSE; }
 /* (the downloaded maps' marks file, ae_downloaded_maps.c: none kept here) */

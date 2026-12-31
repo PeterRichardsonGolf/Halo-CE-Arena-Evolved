@@ -11,11 +11,6 @@ randomizer plays in a campaign game or a Firefight game alone, never in a multip
 #ifndef __AE_RANDOMIZER_GLUE_H
 #define __AE_RANDOMIZER_GLUE_H
 
-/* the tag packs Firefight reads its scenery from (ae_firefight.toml holds the storage crate the
-game modes' pack holds in Content Evolved's build) */
-#define GAME_MODES_PACK "ae_firefight"
-#define FIREFIGHT_PACK "ae_firefight"
-
 /* the advertisement bytes of randomizer.c's advertisement functions: nothing here calls them, a
 network game is never randomized */
 #ifndef HALO_PORT_ADVERTISED_RANDOMIZER_FLAG

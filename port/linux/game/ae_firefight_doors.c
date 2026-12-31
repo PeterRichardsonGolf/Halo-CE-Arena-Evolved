@@ -15,21 +15,42 @@ row's wait on Firefight's data (the campaign maps' tags) is read here too.
 #include "ae_dev_mode.h"
 #include "ae_firefight_doors.h"
 #include "ae_firefight_doors_rules.h"
-#include "ae_randomizer_glue.h"
+#include "game_modes.h"
 #include "halo_firefight.h"
+#include "randomizer.h"
 #include "tag_pack.h"
 
 void platform_log(char const *format, ...);
 extern int config_boolean(char const *name);
+int halo_server_mode(void);
 unsigned long system_milliseconds(void);
 
 #define FIREFIGHT_REFUSED_ENGINE_FALLBACK 5
 
 static int lobby_is_open;
 
+/* the tag packs a Firefight game reads (randomizer.c, gather_firefight): the ordnance pod's crate, the enemies with their ships and
+weapons, and the skulls' pack for the Flood */
+#define FIREFIGHT_SKULLS_PACK "watanoge_skulls"
+enum { FIREFIGHT_PACKS = 3 };
+static char const *const firefight_packs[FIREFIGHT_PACKS] = { GAME_MODES_PACK, RANDOMIZER_PACK, FIREFIGHT_SKULLS_PACK };
+static int packs_asked;
+static int data_known;
+
+/* (the packs' own look at what is wanted is the first main menu's alone, before any FIREFIGHT lobby: the lobby asks itself. One
+that is there, or whose maps are not, is not written again: tag_pack.c, pack_request) */
 void ae_firefight_doors_lobby_set(int open)
 {
+	int opened = open && !lobby_is_open;
+	int index;
+
 	lobby_is_open = open != 0;
+	if (!opened)
+		return;
+	for (index = 0; index < FIREFIGHT_PACKS; index++)
+		tag_pack_request(firefight_packs[index]);
+	packs_asked = 1;
+	data_known = 0;
 }
 
 int ae_firefight_doors_lobby_open(void)
@@ -62,16 +83,7 @@ short firefight_engine_index_kept(short engine_index)
 
 int ae_firefight_doors_pack_on(void)
 {
-	static int told;
-	int setting = config_boolean("game.firefight_pack") != 0;
-	int on = ae_firefight_doors_pack_build(setting, ae_dev_mode_setting(), lobby_is_open);
-
-	if (setting && !on && !told)
-	{
-		told = 1;
-		platform_log("firefight: its data is not built: game.firefight_pack builds it with DEV MODE on, or from the FIREFIGHT menu");
-	}
-	return on;
+	return ae_firefight_doors_pack_build(config_boolean("game.firefight_pack") != 0, halo_server_mode(), lobby_is_open);
 }
 
 static int data_forced = -1;
@@ -84,19 +96,32 @@ void ae_firefight_doors_data_force(int state)
 int ae_firefight_doors_data(void)
 {
 	static unsigned long read_at;
-	static int state = AE_FFD_DATA_PREPARING, known;
+	static int state = AE_FFD_DATA_PREPARING;
 	unsigned long now = system_milliseconds();
 
 	if (data_forced >= 0)
 		return data_forced;
 
-	if (!known || now - read_at >= 1000)
+	if (!data_known || now - read_at >= 1000)
 	{
-		struct tag_pack_state pack;
+		int states[FIREFIGHT_PACKS];
+		int index;
+		int now_state;
 
-		tag_pack_state(FIREFIGHT_PACK, &pack);
-		state = ae_firefight_doors_data_state(pack.maps_wanted, pack.done, pack.writing, pack.failed);
-		known = 1;
+		for (index = 0; index < FIREFIGHT_PACKS; index++)
+		{
+			struct tag_pack_state pack;
+
+			tag_pack_state(firefight_packs[index], &pack);
+			states[index] = ae_firefight_doors_data_state(pack.maps_wanted, pack.done, pack.writing, pack.failed, packs_asked);
+		}
+		now_state = ae_firefight_doors_data_all(states[0], states[1], states[2]);
+		if (!data_known || now_state != state)
+			platform_log("firefight: its data: %s (scenery %d, enemies %d, skulls %d)",
+				now_state == AE_FFD_DATA_READY ? "READY" : ae_firefight_doors_data_reason(now_state),
+				states[0], states[1], states[2]);
+		state = now_state;
+		data_known = 1;
 		read_at = now;
 	}
 	return state;

@@ -12,8 +12,8 @@ the skulls' network messages, asked at the place each runs.
 Firefight game, and its data is built */
 void ae_firefight_doors_lobby_set(int open);
 int ae_firefight_doors_lobby_open(void);
-/* whether Firefight's data is to be built at the main menu: the FIREFIGHT lobby open, or game.firefight_pack on with DEV MODE on
-(said once when the setting is on and neither holds) */
+/* whether Firefight's data is to be built at the main menu: the FIREFIGHT lobby open, or game.firefight_pack on and no
+dedicated server */
 int ae_firefight_doors_pack_on(void);
 /* the data's state now (ae_firefight_doors_rules.h's AE_FFD_DATA_*), from the tag pack; read at most once a second */
 int ae_firefight_doors_data(void);

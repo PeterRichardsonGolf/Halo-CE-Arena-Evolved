@@ -4595,7 +4595,6 @@ source/hs/hs.c	#include "ae_downloaded_maps.h" /* AE hook */
 source/hs/hs.c	hs_scenario_downloaded = ae_downloaded_maps_script_check(cache_file_loaded_map_name()); /* AE hook */
 port/linux/game/map_families.c	if (!file_name_valid(file) || (family == _map_family_custom_edition && ae_downloaded_maps_alias_name(file))) /* AE hook */
 port/linux/game/map_families.c	if (family == _map_family_custom_edition && ae_downloaded_maps_alias_name(file)) /* AE hook */\ncontinue; /* AE hook */
-port/linux/game/map_families.c	ae_marks_append(DOWNLOADED_MAPS_LIST, map_name, NULL, 0); /* AE hook */
 # (1.0) split screen join in progress (ae_glue_split_join.c, ae_split_join_rules.c): the host asks the gametype's switch before it
 # queues a machine's player in game, the asking machine's client says when the player is in, and a deleted player is no local
 # player's any more
@@ -6139,3 +6138,7 @@ port/linux/src/port_config.c	{ "game.companions_hints", _config_boolean, "false"
 # the first start in Steam's Game Mode: the disc image found is taken, else a page says what is missing (ae_first_page.c)
 port/linux/src/sdl_platform.c	#include "ae_first_page.h" /* AE hook */
 port/linux/src/sdl_platform.c	return ae_first_start_game_mode(destination, image_found ? found : NULL); /* AE hook */
+# a map a host sent is named in the list of downloaded maps before it is put in the maps folder
+port/linux/game/map_share.c	#include "ae_downloaded_maps.h" /* AE hook */
+port/linux/game/map_share.c	if (file->kind == _map_share_file_map && !ae_downloaded_maps_file_mark(file->final_path))
+port/linux/game/map_families.c	return ae_marks_append(DOWNLOADED_MAPS_LIST, map_name, NULL, 0) != 0; /* AE hook */

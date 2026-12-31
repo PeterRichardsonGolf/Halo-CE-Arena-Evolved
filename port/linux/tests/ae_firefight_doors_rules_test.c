@@ -20,21 +20,33 @@ int main(void)
 	CHECK(ae_firefight_doors_engine_index(3, 7, 5, 0) == 3);
 	CHECK(ae_firefight_doors_engine_index(0, 7, 5, 0) == 0);
 
-	/* the data build: the FIREFIGHT lobby, or the setting and DEV MODE */
-	CHECK(!ae_firefight_doors_pack_build(1, 0, 0));
+	/* the data build: the FIREFIGHT lobby, or the setting on a player's own machine */
+	CHECK(ae_firefight_doors_pack_build(1, 0, 0));
 	CHECK(!ae_firefight_doors_pack_build(0, 1, 0));
 	CHECK(!ae_firefight_doors_pack_build(0, 0, 0));
-	CHECK(ae_firefight_doors_pack_build(1, 1, 0));
+	CHECK(!ae_firefight_doors_pack_build(1, 1, 0));
 	CHECK(ae_firefight_doors_pack_build(0, 0, 1));
 
 	/* the data's state: written, being written, no campaign map on this PC, not written */
-	CHECK(ae_firefight_doors_data_state(4, 1, 0, 0) == AE_FFD_DATA_READY);
-	CHECK(ae_firefight_doors_data_state(4, 0, 1, 0) == AE_FFD_DATA_PREPARING);
-	CHECK(ae_firefight_doors_data_state(0, 0, 0, 1) == AE_FFD_DATA_NEEDS_MAPS);
-	CHECK(ae_firefight_doors_data_state(0, 0, 0, 0) == AE_FFD_DATA_NEEDS_MAPS);
-	CHECK(ae_firefight_doors_data_state(3, 0, 0, 1) == AE_FFD_DATA_FAILED);
-	CHECK(ae_firefight_doors_data_state(3, 0, 0, 0) == AE_FFD_DATA_PREPARING);
-	CHECK(ae_firefight_doors_data_state(2, 1, 1, 0) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_state(4, 1, 0, 0, 0) == AE_FFD_DATA_READY);
+	CHECK(ae_firefight_doors_data_state(4, 0, 1, 0, 0) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_state(0, 0, 0, 1, 0) == AE_FFD_DATA_NEEDS_MAPS);
+	CHECK(ae_firefight_doors_data_state(0, 0, 0, 0, 0) == AE_FFD_DATA_NEEDS_MAPS);
+	CHECK(ae_firefight_doors_data_state(3, 0, 0, 1, 0) == AE_FFD_DATA_FAILED);
+	CHECK(ae_firefight_doors_data_state(3, 0, 0, 0, 0) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_state(2, 1, 1, 0, 0) == AE_FFD_DATA_PREPARING);
+	/* (asked for: a wait only while it is written; not written after it is a failure) */
+	CHECK(ae_firefight_doors_data_state(4, 0, 1, 0, 1) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_state(4, 1, 0, 0, 1) == AE_FFD_DATA_READY);
+	CHECK(ae_firefight_doors_data_state(4, 0, 0, 0, 1) == AE_FFD_DATA_FAILED);
+	CHECK(ae_firefight_doors_data_state(0, 0, 0, 0, 1) == AE_FFD_DATA_NEEDS_MAPS);
+	/* the three packs together: START waits for each, but for the skulls' whose maps are not there */
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_READY, AE_FFD_DATA_READY, AE_FFD_DATA_READY) == AE_FFD_DATA_READY);
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_READY, AE_FFD_DATA_PREPARING, AE_FFD_DATA_READY) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_FAILED, AE_FFD_DATA_PREPARING, AE_FFD_DATA_READY) == AE_FFD_DATA_PREPARING);
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_READY, AE_FFD_DATA_FAILED, AE_FFD_DATA_READY) == AE_FFD_DATA_FAILED);
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_READY, AE_FFD_DATA_NEEDS_MAPS, AE_FFD_DATA_READY) == AE_FFD_DATA_NEEDS_MAPS);
+	CHECK(ae_firefight_doors_data_all(AE_FFD_DATA_READY, AE_FFD_DATA_READY, AE_FFD_DATA_NEEDS_MAPS) == AE_FFD_DATA_READY);
 	CHECK(ae_firefight_doors_data_startable(AE_FFD_DATA_READY) && !ae_firefight_doors_data_startable(AE_FFD_DATA_PREPARING) &&
 		!ae_firefight_doors_data_startable(AE_FFD_DATA_NEEDS_MAPS) && !ae_firefight_doors_data_startable(AE_FFD_DATA_FAILED));
 	CHECK(!strcmp(ae_firefight_doors_data_reason(AE_FFD_DATA_NEEDS_MAPS), "NEEDS THE XBOX MAPS"));

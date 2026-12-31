@@ -1882,10 +1882,12 @@ static const struct config_setting config_settings[] =
 		"as CUSTOM SINGLEPLAYER and CUSTOM MULTIPLAYER. Their tags are checked\n"
 		"as the game's own maps' are before they run; false refuses them\n"
 		"(docs/custom_edition_caches.md)." },
-	{ "game.firefight_pack", _config_boolean, "false", "HALO_FIREFIGHT_PACK", _environment_value, _platform_all,
+	{ "game.firefight_pack", _config_boolean, "true", "HALO_FIREFIGHT_PACK", _environment_value, _platform_all,
 		"Build Firefight's data at the main menu: the campaign maps' tags the enemies, ships and\n"
-		"weapons of a Firefight game are copied from (the same data as the randomizer's, and\n"
-		"the pictures of its scenery), once, from the player's own campaign maps." },
+		"weapons of a Firefight game are copied from (the randomizer's, the game modes' and the\n"
+		"skulls' data), once, from the player's own campaign maps, so a friend's Firefight game can\n"
+		"be joined at once. false: built as the FIREFIGHT menu opens instead. A server started with\n"
+		"--server never builds it for this." },
 	{ "game.randomizer", _config_boolean, "true", "HALO_RANDOMIZER", _environment_value, _platform_all,
 		"Settings > Gameplay. true: after the difficulty of one of the ten\n"
 		"campaign levels, a screen sets how that level's enemies and weapons\n"
