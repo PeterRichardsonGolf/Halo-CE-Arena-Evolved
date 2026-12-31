@@ -13,6 +13,7 @@ and the debug keyboard that the game's console reads.
 #include "halo_product.h"
 #include "sdl_platform.h"
 #include "ae_platform.h" /* AE hook */
+#include "ae_first_page.h" /* AE hook */
 #include "ae_mcc.h" /* AE hook */
 #include "ae_gamepads.h" /* AE hook */
 #include "ae_ds5.h" /* AE hook */
@@ -987,6 +988,40 @@ static BOOL data_make_folders(const char *destination)
 	}
 }
 
+/* (Arena Evolved) the first start in Steam's Game Mode, where no message box can be seen or answered: an Xbox disc
+image beside the game is copied from (the progress window shows there), else a page says what is missing until a button
+closes it. TRUE once the maps are there */
+static BOOL ae_first_start_game_mode(const char *destination, const char *image)
+{
+	char text[2400], error[512] = "";
+	unsigned long long written = 0;
+
+	if (image && data_kind(image) == _data_xbox_disc)
+	{
+		platform_log("first start: Game Mode: importing maps from %s to %s", image, destination);
+		if (data_extract(_data_xbox_disc, image, destination, &written, error, sizeof(error)))
+		{
+			platform_log("extracted the maps folder");
+			return TRUE;
+		}
+		platform_log("extraction failed: %s", error);
+		snprintf(text, sizeof(text), "The maps could not be copied from %s.\n\n%s", image, error);
+		ae_first_page_show("MAPS NOT COPIED", text);
+		return FALSE;
+	}
+	ae_mcc_first_start_game_mode_text(text, (int)sizeof(text), destination);
+	if (image)
+	{
+		size_t used = strlen(text);
+
+		snprintf(text + used, sizeof(text) - used, "\n\n%s is there, but it is not an Xbox disc image of Halo.", image);
+	}
+	platform_log("no game data: %s", text);
+	ae_first_page_show("GAME FILES NEEDED", text);
+	return FALSE;
+}
+
+
 BOOL platform_offer_game_data(const char *destination)
 {
 	enum
@@ -1012,14 +1047,13 @@ BOOL platform_offer_game_data(const char *destination)
 	BOOL image_found = data_find_image(destination, found, sizeof(found));
 
 	if (ae_mcc_first_start_incomplete(destination)) return TRUE; /* AE hook */
-	/* not for runs nobody is watching, nor under gamescope (the player adds
-	the maps from the desktop) */
+	/* not for runs nobody is watching; under gamescope, where no question
+	can be answered, the image found is taken or a page says what to do */
 	if (config_boolean("debug.hidden_window") || config_real("debug.exit_after") > 0.0)
 		return FALSE;
 	if (updater_gamescope())
 	{
-		platform_log("no game data: start Chupathingy once from Desktop Mode to add the maps");
-		return FALSE;
+		return ae_first_start_game_mode(destination, image_found ? found : NULL); /* AE hook */
 	}
 #ifndef _WIN32
 	/* On Linux even the file picker can load EGL. Windows' file

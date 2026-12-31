@@ -1405,3 +1405,5 @@ void hud_update_nav_points(
 
 	return;
 }
+
+#include "../../port/linux/game/ae_hint_nav.inc" /* AE hook */

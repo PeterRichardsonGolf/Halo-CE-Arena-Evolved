@@ -54,6 +54,7 @@ The rules are ae_mark_rules.c's (unit tested).
 #include "text/font_group.h"
 #include "text/unicode.h"
 
+#include "ae_hint.h"
 #include "ae_hooks.h"
 #include "ae_hud_style.h"
 #include "ae_key_prompts.h"
@@ -1893,6 +1894,59 @@ static boolean mark_seen_here(short local_player_index, short index, struct mark
 	return ae_mark_sight_held(sights[local][index].seen_at, now) != 0;
 }
 
+/* a new marker, all of it empty but where the spot is in this view and how far */
+static void mark_on_view(real_point3d const *spot, struct ae_marker *marker)
+{
+	real_point3d view_position;
+	real_point2d screen_position;
+	real view_width = (real)(render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0);
+	real view_height = (real)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0);
+	real x, y;
+	boolean off_screen;
+
+	matrix4x3_transform_point(&render.frustum.world_to_view, spot, &view_position);
+	off_screen = !render_camera_view_to_screen(&render.camera, &render.frustum, &view_position, &screen_position);
+	if (off_screen)
+	{
+		x = view_position.x;
+		y = -view_position.y;
+	}
+	else
+	{
+		x = screen_position.x - (real)render.camera.viewport_bounds.x0 - view_width * 0.5f;
+		y = screen_position.y - (real)render.camera.viewport_bounds.y0 - view_height * 0.5f;
+	}
+	memset(marker, 0, sizeof(*marker));
+	marker->clamped = (boolean)(ae_mark_clamp(&x, &y, view_width * MARK_ELLIPSE_X, view_height * MARK_ELLIPSE_Y, off_screen) != 0);
+	marker->x = x + view_width * 0.5f;
+	marker->y = y + view_height * 0.5f;
+	marker->distance = distance3d(&render.camera.position, spot);
+}
+
+/* FOLLOW over the squadmate who leads the player (SQUAD HINTS), the whole time it leads */
+static void follow_draw(short local_player_index)
+{
+	struct ae_marker marker;
+	real_point3d spot;
+	long since;
+	long unit_index = ae_hint_leader(local_player_index, &since);
+
+	if (unit_index == NONE)
+		return;
+	unit_get_head_position(unit_index, &spot);
+	spot.z += MARK_ABOVE;
+	mark_on_view(&spot, &marker);
+	marker.slot = AE_MARKER_SLOT_FOLLOW;
+	marker.born = since;
+	marker.alpha = 1.0f;
+	marker.appear = ae_mark_appear_scale(game_time_get() - since);
+	marker.fade = ae_wheel_covers(local_player_index, marker.x, marker.y) ? MARK_WHEEL_FADE : 1.0f;
+	marker.glyph = AE_WAYPOINT_GLYPH_MARK_PLACE;
+	marker.pin = TRUE;
+	ustrncpy_terminated(marker.name, L"FOLLOW", NUMBEROF(marker.name));
+	ae_marker_draw(local_player_index, &marker);
+}
+
 void ae_marks_draw(short local_player_index)
 {
 	long player_index;
@@ -1903,9 +1957,12 @@ void ae_marks_draw(short local_player_index)
 	wchar_t action[AE_MARKER_NAME_SIZE];
 	boolean aiming;
 
-	if (local_player_index == NONE || !ae_marks_rule_on())
+	if (local_player_index == NONE)
 		return;
 	if (game_engine_scoreboard_shown(local_player_index) > 0.0f || game_engine_scoreboard_held(local_player_index))
+		return;
+	follow_draw(local_player_index);
+	if (!ae_marks_rule_on())
 		return;
 	player_index = local_player_get_player_index(local_player_index);
 	if (player_index == NONE)
@@ -1922,10 +1979,8 @@ void ae_marks_draw(short local_player_index)
 		struct ae_marker marker;
 		struct player_datum const *caller;
 		long age;
-		real_point3d view_position, spot;
-		real_point2d screen_position;
-		real view_width, view_height, x, y;
-		boolean off_screen, own, caller_dead, flag;
+		real_point3d spot;
+		boolean own, caller_dead, flag;
 
 		if (!mark->active)
 			continue;
@@ -1958,27 +2013,9 @@ void ae_marks_draw(short local_player_index)
 		{
 			continue;
 		}
-		matrix4x3_transform_point(&render.frustum.world_to_view, &spot, &view_position);
-		view_width = (real)(render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0);
-		view_height = (real)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0);
-		off_screen = !render_camera_view_to_screen(&render.camera, &render.frustum, &view_position, &screen_position);
-		if (off_screen)
-		{
-			x = view_position.x;
-			y = -view_position.y;
-		}
-		else
-		{
-			x = screen_position.x - (real)render.camera.viewport_bounds.x0 - view_width * 0.5f;
-			y = screen_position.y - (real)render.camera.viewport_bounds.y0 - view_height * 0.5f;
-		}
-		memset(&marker, 0, sizeof(marker));
-		marker.clamped = (boolean)(ae_mark_clamp(&x, &y, view_width * MARK_ELLIPSE_X, view_height * MARK_ELLIPSE_Y, off_screen) != 0);
+		mark_on_view(&spot, &marker);
 		marker.slot = index;
 		marker.born = mark->born;
-		marker.x = x + view_width * 0.5f;
-		marker.y = y + view_height * 0.5f;
-		marker.distance = distance3d(&render.camera.position, &spot);
 		marker.alpha = ae_mark_alpha(age);
 		marker.appear = ae_mark_appear_scale(age);
 		/* (the callout wheel is drawn over the markers: one behind a sector fades) */

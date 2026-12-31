@@ -43,10 +43,10 @@ int main(void)
 	CHECK(ae_campaign_rows_continue_case(0, 3, 0) == AE_CAMPAIGN_ROWS_CONTINUE_SPLIT);
 	/* the dialog is off in this build: A never asks */
 	CHECK(!ae_campaign_rows_dialog_enabled());
-	/* CONTINUE with an AI SQUAD set is played alone while a saved game cannot take the squad (SOLO ONLY) */
-	CHECK(!ae_campaign_rows_continue_hosts_squad(1, AE_CAMPAIGN_SAVE_TAKES_SQUAD));
-	CHECK(ae_campaign_rows_continue_hosts_squad(1, 1) && !ae_campaign_rows_continue_hosts_squad(0, 1));
-	CHECK(ae_campaign_rows_continue_case(2, 1, AE_CAMPAIGN_SAVE_TAKES_SQUAD) == AE_CAMPAIGN_ROWS_CONTINUE_SOLO_ONLY);
+	/* CONTINUE with an AI SQUAD set takes the squad into the saved game; without one the saved game is played alone */
+	CHECK(ae_campaign_rows_continue_hosts_squad(1, AE_CAMPAIGN_SAVE_TAKES_SQUAD));
+	CHECK(!ae_campaign_rows_continue_hosts_squad(0, AE_CAMPAIGN_SAVE_TAKES_SQUAD) && !ae_campaign_rows_continue_hosts_squad(1, 0));
+	CHECK(ae_campaign_rows_continue_case(2, 1, AE_CAMPAIGN_SAVE_TAKES_SQUAD) == AE_CAMPAIGN_ROWS_CONTINUE_SQUAD);
 	CHECK(!ae_campaign_rows_continue_asks(AE_CAMPAIGN_ROWS_CONTINUE_SOLO_ONLY));
 	CHECK(!ae_campaign_rows_continue_asks(AE_CAMPAIGN_ROWS_CONTINUE_SQUAD) && !ae_campaign_rows_continue_asks(AE_CAMPAIGN_ROWS_CONTINUE_PLAIN) &&
 		!ae_campaign_rows_continue_asks(AE_CAMPAIGN_ROWS_CONTINUE_SPLIT));
@@ -64,12 +64,9 @@ int main(void)
 	CHECK(!strcmp(text, "{A} continues this saved game alone. The AI squad joins a new mission, not a saved game."));
 	ae_campaign_rows_continue_help_dialog(3, text, sizeof text);
 	CHECK(!strncmp(text, "Your AI squad cannot join this saved game. {A}:", 47));
-	CHECK(ae_campaign_rows_squad_cause(0, 1) == AE_CAMPAIGN_ROWS_SQUAD_OK && ae_campaign_rows_squad_cause(1, 1) == AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP &&
-		ae_campaign_rows_squad_cause(0, 2) == AE_CAMPAIGN_ROWS_SQUAD_SPLIT && ae_campaign_rows_squad_cause(1, 3) == AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP);
+	CHECK(ae_campaign_rows_squad_cause(1) == AE_CAMPAIGN_ROWS_SQUAD_OK && ae_campaign_rows_squad_cause(2) == AE_CAMPAIGN_ROWS_SQUAD_SPLIT);
 	CHECK(!ae_campaign_rows_squad_reason(AE_CAMPAIGN_ROWS_SQUAD_OK) && !ae_campaign_rows_squad_help(AE_CAMPAIGN_ROWS_SQUAD_OK));
 	CHECK(!strcmp(ae_campaign_rows_squad_reason(AE_CAMPAIGN_ROWS_SQUAD_SPLIT), "SOLO ONLY"));
-	CHECK(!strcmp(ae_campaign_rows_workshop_reason(), "STOCK CAMPAIGN ONLY"));
-	CHECK(!strcmp(ae_campaign_rows_workshop_help(), "The AI squad joins the Halo CE campaign's missions. Workshop campaigns play without it for now."));
 	ae_campaign_rows_continue_help(AE_CAMPAIGN_ROWS_CONTINUE_PLAIN, 0, 0, text, sizeof text);
 	CHECK(!strcmp(text, "Goes on from your saved game, at its difficulty."));
 	/* the longest value fits the screen's 48-byte text */
@@ -126,6 +123,11 @@ int main(void)
 	CHECK(strstr(ae_campaign_rows_formations_help(1, 1), "forms up by itself") != NULL);
 	CHECK(strstr(ae_campaign_rows_formations_help(0, 1), "no formation of its own") != NULL);
 	CHECK(!strcmp(ae_campaign_rows_formations_help(1, 0), "Turn AI SQUAD on first: this sets whether your squad forms up by itself."));
+	/* SQUAD HINTS: ON / OFF and its help by value; dimmed without a squad; ON says it is in testing */
+	CHECK(!strcmp(ae_campaign_rows_hints_value(1), "ON") && !strcmp(ae_campaign_rows_hints_value(0), "OFF"));
+	CHECK(strstr(ae_campaign_rows_hints_help(1, 1), "In testing: it can lead you wrong") != NULL);
+	CHECK(strstr(ae_campaign_rows_hints_help(0, 1), "No hints.") != NULL);
+	CHECK(strstr(ae_campaign_rows_hints_help(1, 0), "Turn AI SQUAD on first") != NULL);
 
 	if (!failures)
 		printf("ae_campaign_rows_rules: ok\n");

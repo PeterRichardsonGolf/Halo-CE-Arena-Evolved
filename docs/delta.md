@@ -1048,7 +1048,8 @@ batch only. The host's carnage report (`/v1/report`) is a separate upload:
 it goes whenever the game is listed, and `network.report_hosted_games =
 false` (`HALO_NET_REPORT_HOSTED`) stops it and the events batch while the
 game stays listed; `network.list_hosted_games = false` (or an empty
-`network.browser_url`) stops it too, with the listing. Everything is what the host saw, so it is exact; nothing a
+`network.browser_url`) stops it too, with the listing, and the events
+batch, unless the server has a `network.events_token`. Everything is what the host saw, so it is exact; nothing a
 client says is taken. Co-op (campaign) games are never recorded.
 
 ### Players

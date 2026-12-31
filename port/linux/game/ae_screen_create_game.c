@@ -2690,7 +2690,15 @@ static void mod_confirm_picked(short choice, void *context)
 	done = mod_card.ban ? ae_moderation_ban(mod_card.machine, mod_card.name, mod_host_name(), text, sizeof(text)) :
 		ae_moderation_kick(mod_card.machine, mod_card.name, mod_host_name(), text, sizeof(text));
 	platform_log("ae create game: lobby: %s '%s': %s", mod_card.ban ? "ban" : "kick", mod_card.name, done ? "done" : text);
-	ae_sound_request(done ? AE_SOUND_FORWARD : AE_SOUND_FAILURE, 0);
+	if (done)
+	{
+		ae_sound_request(AE_SOUND_FORWARD, 0);
+		return;
+	}
+	/* (it says so, as the pause menu does; the dialog makes the failure's sound) */
+	snprintf(mod_card.title, sizeof(mod_card.title), "%s was not %s", mod_card.name, mod_card.ban ? "banned" : "kicked");
+	ae_flow_error(&lobby.flow, mod_card.title, "They are still connected, or left a moment ago. Look at the player list, then "
+		"try again.");
 }
 
 static void mod_dialog(char const *title, char const *body, char const *const *choices, short count, unsigned int strong,

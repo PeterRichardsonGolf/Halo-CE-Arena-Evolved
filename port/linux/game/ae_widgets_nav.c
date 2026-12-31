@@ -240,6 +240,13 @@ float ae_widget_pad_mark(struct ae_density const *density, int device, int butto
 	const char *words = font < 0 ? ae_prompt_key(button) : pad_cap_words(device, shown);
 	float cap, width, size, top, bottom;
 
+	if (button >= AE_MARK_DPAD_UP && button <= AE_MARK_DPAD_RIGHT)
+	{
+		if (draw)
+			ae_draw_dpad(button - AE_MARK_DPAD_UP, height, x, center_y - height * 0.5f,
+				on_bar ? AE_COLOR_SELECTION_TEXT : AE_COLOR_PROMPT_WHITE);
+		return height;
+	}
 	if (!draw || (words && !on_bar))
 		return button_mark(density, device, button, NULL, x, center_y, height, draw);
 	/* (a glyph: its ink centred on center_y, not its line (the START glyph sits low in it); on the selection bar

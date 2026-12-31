@@ -1,10 +1,10 @@
 # CAMPAIGN SCREEN rc6 ROWS: the ARENA EVOLVED group (AI SQUAD, SQUAD GEAR, PLAYER DOWN, SKIP TRAINING, AE WEAPONS), SKIP TRAINING
 # (game.campaign_skip_training: live only alone on NORMAL, else dimmed ALREADY SKIPPED), PLAYER DOWN (game.companions_player_down:
-# CHECKPOINT / RESPAWN, only with an AI SQUAD), CONTINUE with an AI SQUAD (SOLO ONLY: A continues alone, the squad joins a new
-# mission), the Workshop campaigns' dimmed squad rows and MY PARTY's count (1 + n AI). Every test opens CAMPAIGN on its scene from the
+# CHECKPOINT / RESPAWN, only with an AI SQUAD), CONTINUE with an AI SQUAD (A goes on from the saved game and the squad
+# joins it), the Workshop campaigns' dimmed squad rows and MY PARTY's count (1 + n AI). Every test opens CAMPAIGN on its scene from the
 # DEV MODE `menu campaign` line and loads no level (a made-up saved game on level 3 where it is needed, the made-up Workshop campaign).
 list campaign-rc6-rows
-revision 4
+revision 6
 title CAMPAIGN SCREEN ROWS
 
 group rows
@@ -62,21 +62,20 @@ check Menu only: PLAYER DOWN says RESPAWN
 check The help tells who a player comes back beside
 check Left / right: CHECKPOINT and its own help
 
-test continue-solo
+test continue-squad
 title CONTINUE with a squad set
 setup config game.companions 3
 setup menu campaign save 3 2 focus continue
-check Menu only: CONTINUE reads LEVEL 3 • HEROIC • SOLO ONLY, lit
+check Menu only: CONTINUE is lit, no SOLO ONLY in it
 check The A prompt says Continue
-check The help: A continues alone, the squad joins new missions
+check The help does not say the squad stays out
 
 test workshop-squad
-title Workshop campaign: the squad rows are dimmed
+title Workshop campaign: the squad rows can be set
 setup config game.companions 3
 setup menu campaign workshop demo focus squad
-check Menu only: AI SQUAD dimmed, STOCK CAMPAIGN ONLY (made-up)
-check The help says Workshop campaigns play without it for now
-check SQUAD GEAR and PLAYER DOWN say the same
+check Menu only: AI SQUAD is lit and says 3 (made-up)
+check SQUAD GEAR and PLAYER DOWN are lit too
 
 test split-squad
 title Split screen: the squad rows are dimmed

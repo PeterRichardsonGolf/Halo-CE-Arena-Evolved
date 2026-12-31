@@ -33,6 +33,7 @@ AE's CAMPAIGN glue. See ae_glue_campaign.h.
 #include "ae_glue_profiles.h"
 #include "ae_input.h"
 #include "ae_saved_game_file.h"
+#include "ae_test_start.h"
 #include "mcc_cache.h"
 #include "mcc_maps.h"
 #include "mcc_progress.h"
@@ -258,6 +259,8 @@ int ae_campaign_hosted_map_allowed(char const *map_name)
 
 void ae_campaign_hosted_loaded(void)
 {
+	unsigned long taken;
+
 	if (!hosted.take_save || !hosted.session || game_engine_running())
 		return;
 	hosted.take_save = 0;
@@ -267,7 +270,10 @@ void ae_campaign_hosted_loaded(void)
 		return;
 	}
 	platform_log("ae campaign: the hosted level reads its saved game");
+	taken = ae_test_start_loads();
 	game_state_try_and_load_from_persistent_storage();
+	platform_log(ae_test_start_loads() != taken ? "ae campaign: the hosted level goes on from its saved game" :
+		"ae campaign: the saved game was not taken: the hosted level starts anew");
 }
 
 /* a level won in a hosted game ends the round and the lobby is back with the campaign's next level chosen: a level played alone goes on

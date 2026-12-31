@@ -55,6 +55,7 @@ last name (sniper_rifle, "sniper rifle" or SNIPER RIFLE alike), else by a part o
 #include "ae_mods_list.h"
 #include "randomizer.h"
 #include "ae_companion.h"
+#include "ae_hint.h"
 #include "devices/devices.h"
 #include "devices/device_definitions.h"
 #include "ae_mark_rules.h"
@@ -4792,6 +4793,7 @@ static boolean in_tick(int id)
 	case AE_DEV_CMD_COMPANION:
 	case AE_DEV_CMD_CAMPAIGN_WEAPONS:
 	case AE_DEV_CMD_PAUSE:
+	case AE_DEV_CMD_HINT:
 		return TRUE;
 	default:
 		return FALSE;
@@ -4842,6 +4844,16 @@ static void run(struct ae_dev_cmd const *cmd, char const *line, int source)
 	case AE_DEV_CMD_GOTO:
 		command_goto(cmd, line, source);
 		break;
+	case AE_DEV_CMD_HINT:
+	{
+		char text[200];
+		int ok = cmd->words == 0 ? ae_hint_say(text, sizeof text) :
+			!strcmp(cmd->word[0], "now") ? ae_hint_now(text, sizeof text) :
+			ae_hint_tour(!strcmp(cmd->word[0], "tour") ? (int)cmd->number : 0, text, sizeof text);
+
+		answer(source, line, ok, "hint: %s", text);
+		break;
+	}
 	case AE_DEV_CMD_BOTS:
 		command_bots(cmd, line, source);
 		break;

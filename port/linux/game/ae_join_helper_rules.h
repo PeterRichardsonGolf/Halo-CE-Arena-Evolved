@@ -81,6 +81,12 @@ int ae_join_helper_retry_tries_before(int tries_made, unsigned long since_last_m
 /* whether a refusal of this cause is tried again by itself: a join to make again (can_join_again), the cause CLOSED and
 fewer than AE_JH_RETRY_TRIES tries made */
 int ae_join_helper_retry_due(int cause, int tries_made, int can_join_again);
+/* a join by address whose connection ended before the host answered it is made once more, AE_JH_ADDRESS_AGAIN_MS later:
+only when it ended within AE_JH_ADDRESS_QUICK_MS, no refusal came from the host, its game was not closed, and this join was
+not tried again already */
+#define AE_JH_ADDRESS_QUICK_MS 3000UL
+#define AE_JH_ADDRESS_AGAIN_MS 1000UL
+int ae_join_helper_address_again_due(int tried_again, int host_refused, int host_closed, unsigned long took_ms);
 /* the waiting dialog's words for the try about to be made (1 to AE_JH_RETRY_TRIES): title, reason, note ("Try 2 of 3."),
 the one action CANCEL */
 void ae_join_helper_retry_words(int try_number, struct ae_join_helper_words *words);

@@ -15,6 +15,7 @@ screen is open.
 #include "cseries/cseries_windows.h"
 #include "../src/ae_draw.h"
 #include "../src/ae_platform.h"
+#include "game/game.h"
 #include "interface/event_manager.h"
 #include "input/input.h"
 #include "randomizer.h"
@@ -275,6 +276,16 @@ boolean ae_ui_takes_pointer(
 {
 	/* (the pause of a split-screen player with a pad: the mouse stays player 1's, who plays on) */
 	return ae_ui_up() && !ae_screen_pause_leaves_pointer();
+}
+
+boolean ae_ui_opened_over_chat(
+	void)
+{
+	static boolean was_up;
+	boolean up = (boolean)(game_in_progress() && ae_ui_takes_pointer()), opened = (boolean)(up && !was_up);
+
+	was_up = up;
+	return opened;
 }
 
 void ae_ui_replace_menus(

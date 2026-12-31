@@ -731,6 +731,26 @@ static float universal_pill_width(int button, float size)
 	return measure(posix_face(POSIX_UI_FONT_BOLD), universal_pill_text_size(size), 0.04f, universal_words[button]) + size * 0.62f;
 }
 
+void ae_draw_dpad(int direction, float size, float x, float y, unsigned int rgba)
+{
+	/* (five squares: the four arms in AE_DPAD_*'s order, then the middle) */
+	static const float arms[5][2] = { { 0.0f, -1.0f }, { 0.0f, 1.0f }, { -1.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 0.0f } };
+	float arm = size * 0.23f, corner = size * 0.04f, thickness = size * 0.06f, step = size * 0.25f;
+	float middle_x = x + size * 0.5f, middle_y = y + size * 0.5f;
+	unsigned int faint = (rgba & 0xFFFFFF00u) | (((rgba & 0xFFu) * 0xC0u) / 0xFFu);
+	int index;
+
+	for (index = 0; index < 5; index++)
+	{
+		float cx = middle_x + arms[index][0] * step, cy = middle_y + arms[index][1] * step;
+
+		if (index == direction)
+			ae_draw_rect(cx - arm * 0.5f, cy - arm * 0.5f, arm, arm, corner, rgba);
+		else
+			ae_draw_outline(cx - arm * 0.5f, cy - arm * 0.5f, arm, arm, corner, thickness, faint);
+	}
+}
+
 static float universal_button(int button, float size, float x, float y, unsigned int rgba)
 {
 	static const float places[4][2] = { { 0.0f, 1.0f }, { 1.0f, 0.0f }, { -1.0f, 0.0f }, { 0.0f, -1.0f } };
@@ -756,20 +776,7 @@ static float universal_button(int button, float size, float x, float y, unsigned
 	}
 	if (button == AE_BUTTON_DPAD_LEFT || button == AE_BUTTON_DPAD_RIGHT)
 	{
-		/* (the cross: five squares, the pressed arm filled, the rest outlined) */
-		float arm = size * 0.23f, corner = size * 0.04f, thickness = size * 0.06f, step = size * 0.25f;
-		static const float arms[5][2] = { { 0.0f, 0.0f }, { -1.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, -1.0f }, { 0.0f, 1.0f } };
-		int pressed = button == AE_BUTTON_DPAD_LEFT ? 1 : 2;
-
-		for (index = 0; index < 5; index++)
-		{
-			float cx = middle_x + arms[index][0] * step, cy = middle_y + arms[index][1] * step;
-
-			if (index == pressed)
-				ae_draw_rect(cx - arm * 0.5f, cy - arm * 0.5f, arm, arm, corner, rgba);
-			else
-				ae_draw_outline(cx - arm * 0.5f, cy - arm * 0.5f, arm, arm, corner, thickness, faint);
-		}
+		ae_draw_dpad(button == AE_BUTTON_DPAD_LEFT ? AE_DPAD_LEFT : AE_DPAD_RIGHT, size, x, y, rgba);
 		return size;
 	}
 	if (universal_is_shoulder(button) || universal_is_trigger(button))

@@ -262,7 +262,9 @@ float ae_widget_button_mark(struct ae_density const *density, int button, float 
 	int on_bar, int draw);
 /* (0.7.1) the same for a pad's device, whichever device was used last (a keyboard's prompts name keys, this a pad's
 buttons); button may also be a stick's click, a drawn cap as the shoulders' */
-enum { AE_MARK_LEFT_STICK = 0x40, AE_MARK_RIGHT_STICK };
+enum { AE_MARK_LEFT_STICK = 0x40, AE_MARK_RIGHT_STICK,
+	/* (a D-pad direction: the drawn cross with that arm filled, on every pad; ae_draw_dpad's order) */
+	AE_MARK_DPAD_UP, AE_MARK_DPAD_DOWN, AE_MARK_DPAD_LEFT, AE_MARK_DPAD_RIGHT };
 float ae_widget_pad_mark(struct ae_density const *density, int device, int button, float x, float center_y,
 	float height, int on_bar, int draw);
 

@@ -17,6 +17,8 @@ weapons, vehicles' driving, flanks) do not run; a member in a vehicle's seat aim
 
 #include "ae_bots_squad_rules.h"
 #include "ae_companion.h"
+#include "ae_hint.h"
+#include "ae_hint_rules.h"
 #include "ae_companion_rules.h"
 #include "cutscene/cinematics.h"
 #include "items/equipment_definitions.h"
@@ -75,6 +77,15 @@ static struct
 		boolean grenade_going;
 		/* TAKE: the pickup was ordered by a SMART tap (it is gone for though the member is not dry) */
 		boolean pickup_ordered;
+		/* (the lead, ae_hint.h: the stage walked to, how far a stage reaches, the nearest come to it and when) */
+		boolean hint_staged, hint_straight;
+		real_point3d hint_stage;
+		real hint_reach;
+		float hint_best;
+		long hint_since;
+		/* (how often it planned again since it last came nearer the goal, and how near that was) */
+		short hint_rounds;
+		real hint_near;
 		/* COVER: the spot it took (valid), its exposure, the next check, since when it walks to it */
 		boolean cover_valid;
 		long cover_wanted_tick;
@@ -254,10 +265,12 @@ static boolean ae_squad_point_order(long slot, short *kind, real_point3d *point)
 	return TRUE;
 }
 
-/* ON THE LEASH (ae_bots_squad_on_leash): the pull to the player holds only with no point order and no vehicle it was sent to */
+/* ON THE LEASH (ae_bots_squad_on_leash): the pull to the player holds only with no point order, no vehicle it was sent to and no
+lead of the player's own (ae_hint.h) */
 static boolean ae_squad_on_leash(long slot)
 {
-	return (boolean)ae_bots_squad_on_leash(ae_squad_point_order(slot, NULL, NULL), ae_companion_mount_of(slot) != NONE);
+	return (boolean)ae_bots_squad_on_leash(ae_squad_point_order(slot, NULL, NULL), ae_companion_mount_of(slot) != NONE,
+		ae_hint_leading(slot));
 }
 
 int bots_squad_member_on_leash(long slot)
@@ -1214,6 +1227,311 @@ static int ae_squad_walk_to(struct bots_bot *bot, long slot, long unit_index, re
 	return AE_SQUAD_WALK_STAND;
 }
 
+/* THE LEAD (ae_hint.h): a long goal is walked a stage at a time, along the squad paths' walk to it, each stage searched as any
+walk of the member's is */
+#define AE_SQUAD_HINT_MAP 1
+#define AE_SQUAD_HINT_REACH 12.0f
+#define AE_SQUAD_HINT_REACH_LEAST 3.0f
+#define AE_SQUAD_HINT_WAY_MOST 256
+
+#define AE_SQUAD_HINT_RAYS (FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) | \
+	FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit) | FLAG(_collision_test_objects_vehicles_bit))
+
+/* how much of the straight way between two points a member's body has open, 0 to 1, at the knee and the chest and both shoulders;
+hit: the first object in it, NONE */
+static real ae_squad_hint_open(real_point3d const *from, real_point3d const *to, long *hit)
+{
+	static real const heights[2] = { 0.25f, 0.5f };
+	struct collision_result collision;
+	real_vector3d way;
+	real length, open = 1.0f;
+	short height, side;
+
+	way.i = to->x - from->x;
+	way.j = to->y - from->y;
+	way.k = to->z - from->z;
+	length = (real)sqrt(way.i * way.i + way.j * way.j);
+	if (length < 0.05f)
+		return 1.0f;
+	for (height = 0; height < 2; height++)
+	{
+		for (side = -1; side <= 1; side += 2)
+		{
+			real_point3d start = *from;
+
+			start.x -= way.j / length * 0.22f * side;
+			start.y += way.i / length * 0.22f * side;
+			start.z += heights[height];
+			if (collision_test_vector(AE_SQUAD_HINT_RAYS, &start, &way, NONE, &collision))
+			{
+				real x = collision.point.x - start.x, y = collision.point.y - start.y;
+				real part = (real)sqrt(x * x + y * y) / length;
+
+				if (part < open)
+				{
+					open = part;
+					if (hit)
+						*hit = collision.type == _collision_result_object ? collision.object_index : NONE;
+				}
+			}
+		}
+	}
+	return open;
+}
+
+/* a point of the walk moved off the walls beside it, to the middle when both are within a unit */
+static void ae_squad_hint_centre(real_point3d *point, real_point3d const *from)
+{
+	real x = point->x - from->x, y = point->y - from->y, length = (real)sqrt(x * x + y * y), room[2];
+	real_point3d moved, ground;
+	short side;
+
+	if (length < 0.05f)
+		return;
+	for (side = 0; side < 2; side++)
+	{
+		struct collision_result collision;
+		real_point3d start = *point;
+		real_vector3d way;
+		real sign = side ? 1.0f : -1.0f;
+
+		start.z += 0.4f;
+		way.i = -y / length * sign;
+		way.j = x / length * sign;
+		way.k = 0.0f;
+		room[side] = 1.0f;
+		if (collision_test_vector(AE_SQUAD_HINT_RAYS, &start, &way, NONE, &collision))
+			room[side] = bots_distance2d(&start, &collision.point);
+	}
+	moved = *point;
+	moved.x += -y / length * (room[1] - room[0]) * 0.5f;
+	moved.y += x / length * (room[1] - room[0]) * 0.5f;
+	if (bots_surface_below(&moved, &ground) != NONE && fabs(ground.z - point->z) < 0.5f)
+		*point = moved;
+}
+
+/* a member's body can walk straight from one point to the other */
+static boolean ae_squad_hint_clear(real_point3d const *from, real_point3d const *to)
+{
+	return (boolean)(fabs(to->z - from->z) < 0.35f * bots_distance2d(from, to) + 0.3f && ae_squad_hint_open(from, to, NULL) >= 1.0f);
+}
+
+/* the next point on the walk to the goal, up to reach ahead. straight: walked to as it is, the farthest point of the walk with a
+clear way, or, with none AE_SQUAD_HINT_FAR along, a point beside the member from which more of the walk is clear (round a corner).
+Neither: the point at reach, for a search of its own. FALSE: no walk there */
+#define AE_SQUAD_HINT_FAR 3.0f
+static int ae_squad_hint_stage(real_point3d const *position, real_point3d const *goal, real reach, real_point3d *stage,
+	boolean *straight)
+{
+	static real const lengths[3] = { 1.0f, 2.0f, 3.0f };
+	static real_point3d way[AE_SQUAD_HINT_WAY_MOST];
+	real_point3d points[24], from = *position;
+	real walked = 0.0f, along[24];
+	int count, at, kept = 0, best = -1, turn, far;
+
+	if (!ae_bots_walk_map(AE_SQUAD_HINT_MAP, goal, FALSE))
+		return FALSE;
+	count = ae_bots_walk_points(AE_SQUAD_HINT_MAP, position, way, AE_SQUAD_HINT_WAY_MOST);
+	if (!count)
+		return FALSE;
+	*straight = FALSE;
+	*stage = *goal;
+	for (at = 0; at < count && walked < reach && kept < (int)NUMBEROF(points); at++)
+	{
+		walked += bots_distance3d(&from, &way[at]);
+		/* (a point each half unit) */
+		if (walked >= reach || at == count - 1 || walked >= (kept ? along[kept - 1] : 0.0f) + 0.5f)
+		{
+			points[kept] = way[at];
+			ae_squad_hint_centre(&points[kept], &from);
+			along[kept++] = walked;
+			*stage = way[at];
+		}
+		from = way[at];
+	}
+	for (at = kept - 1; at >= 0 && best < 0; at--)
+	{
+		if (bots_distance2d(position, &points[at]) > 0.7f && ae_squad_hint_clear(position, &points[at]))
+			best = at;
+	}
+	if (best >= 0)
+	{
+		*stage = points[best];
+		*straight = TRUE;
+		if (best == kept - 1 || along[best] >= AE_SQUAD_HINT_FAR)
+			return TRUE;
+	}
+	for (turn = 0; turn < 16; turn++)
+	{
+		for (far = 0; far < 3; far++)
+		{
+			real angle = turn * BOTS_PI / 8.0f;
+			real_point3d point = *position, ground;
+
+			point.x += (real)cos(angle) * lengths[far];
+			point.y += (real)sin(angle) * lengths[far];
+			if (bots_surface_below(&point, &ground) == NONE || fabs(ground.z - position->z) > 0.6f || !ae_squad_hint_clear(position, &ground))
+				break;
+			for (at = kept - 1; at > best; at--)
+			{
+				if (ae_squad_hint_clear(&ground, &points[at]))
+				{
+					best = at;
+					*stage = ground;
+					*straight = TRUE;
+				}
+			}
+		}
+	}
+	return TRUE;
+}
+
+/* the paths know the level's own floors, not a body's width at a corner nor the things put on them: a leader that comes no nearer
+for AE_SQUAD_HINT_AGAIN_TICKS plans its stage anew from where it stands, at most AE_SQUAD_HINT_AGAIN times before it comes nearer */
+#define AE_SQUAD_HINT_AGAIN_TICKS (TICKS_PER_SECOND * 3 / 2)
+#define AE_SQUAD_HINT_AGAIN 4
+
+/* the member that leads the player: it walks to the goal, or stands and looks back to him; FALSE when it leads no one */
+static boolean ae_squad_hint_walk(struct bots_bot *bot, struct bots_tick *tick, long slot, real_point3d const *leader_at)
+{
+	float point[3];
+	real_point3d goal;
+	real direction = 0.0f;
+	int stand = 0, result;
+
+	if (!ae_hint_lead(slot, point, &stand))
+	{
+		if (ae_squad.members[slot].hint_staged)
+			ae_squad.members[slot].walk_valid = FALSE;
+		ae_squad.members[slot].hint_staged = FALSE;
+		ae_squad.members[slot].hint_reach = 0.0f;
+		ae_squad.members[slot].hint_rounds = 0;
+		ae_squad.members[slot].hint_near = 0.0f;
+		return FALSE;
+	}
+	if (stand)
+	{
+		tick->moving = FALSE;
+		bot->yaw = (real)atan2(leader_at->y - tick->position.y, leader_at->x - tick->position.x);
+		ae_squad.members[slot].hint_best = -1.0f;
+		return TRUE;
+	}
+	goal.x = point[0];
+	goal.y = point[1];
+	goal.z = point[2];
+	if (!ae_squad.members[slot].hint_staged || (bots_distance3d(&tick->position, &ae_squad.members[slot].hint_stage) <
+		(ae_squad.members[slot].hint_straight ? 0.5f : 1.2f) &&
+		bots_distance3d(&ae_squad.members[slot].hint_stage, &goal) > 0.5f))
+	{
+		if (ae_squad.members[slot].hint_reach < AE_SQUAD_HINT_REACH_LEAST)
+			ae_squad.members[slot].hint_reach = AE_SQUAD_HINT_REACH;
+		if (!ae_squad_hint_stage(&tick->position, &goal, ae_squad.members[slot].hint_reach, &ae_squad.members[slot].hint_stage,
+			&ae_squad.members[slot].hint_straight))
+		{
+			ae_hint_lead_walk(slot, 0);
+			return TRUE;
+		}
+		ae_squad.members[slot].hint_staged = TRUE;
+		ae_squad.members[slot].hint_best = -1.0f;
+		ae_squad.members[slot].walk_valid = FALSE;
+		ae_squad.members[slot].walk_failed_until = 0;
+	}
+	if (ae_squad.members[slot].hint_straight)
+	{
+		direction = (real)atan2(ae_squad.members[slot].hint_stage.y - tick->position.y, ae_squad.members[slot].hint_stage.x - tick->position.x);
+		result = AE_SQUAD_WALK_GO;
+	}
+	else
+		result = ae_squad_walk_to(bot, slot, tick->player->unit_index, &tick->position, &ae_squad.members[slot].hint_stage, &direction);
+	if (result == AE_SQUAD_WALK_FAILED)
+	{
+		/* (no path that far: a nearer stage; none near either: no way) */
+		ae_squad.members[slot].hint_reach *= 0.5f;
+		ae_squad.members[slot].hint_staged = FALSE;
+		tick->moving = FALSE;
+		if (ae_squad.members[slot].hint_reach < AE_SQUAD_HINT_REACH_LEAST)
+			ae_hint_lead_walk(slot, 0);
+		return TRUE;
+	}
+	if (result == AE_SQUAD_WALK_GO)
+	{
+		ae_squad_walk(bot, tick, slot, direction);
+		ae_hint_lead_walk(slot, 1);
+	}
+	else
+		tick->moving = FALSE;
+	if (ae_squad.members[slot].hint_near <= 0.0f || bots_distance3d(&tick->position, &goal) < ae_squad.members[slot].hint_near - 1.0f)
+	{
+		ae_squad.members[slot].hint_near = bots_distance3d(&tick->position, &goal);
+		ae_squad.members[slot].hint_rounds = 0;
+	}
+	if (result == AE_SQUAD_WALK_GO && ae_squad.members[slot].hint_best >= 0.0f && ae_squad.members[slot].hint_rounds < AE_SQUAD_HINT_AGAIN &&
+		tick->now - ae_squad.members[slot].hint_since >= AE_SQUAD_HINT_AGAIN_TICKS)
+	{
+		ae_squad.members[slot].hint_rounds++;
+		ae_squad.members[slot].hint_staged = FALSE;
+		platform_log("hint: member %ld held up at %.1f %.1f %.1f, plans again", slot + 1, tick->position.x, tick->position.y,
+			tick->position.z);
+		return TRUE;
+	}
+	/* (a shut door or a gap: it gets no nearer, and does not go on walking at it) */
+	if (bots_distance3d(&tick->position, &goal) > 1.5f &&
+		ae_hint_stalled(&ae_squad.members[slot].hint_best, &ae_squad.members[slot].hint_since,
+			bots_distance3d(&tick->position, &ae_squad.members[slot].hint_stage), tick->now))
+		ae_hint_lead_walk(slot, 0);
+	return TRUE;
+}
+
+long bots_squad_hint_unit(long slot)
+{
+	struct player_datum *player;
+
+	if (slot < 0 || slot >= AE_COMPANION_MOST || bots_globals.bots[slot].player_index == NONE)
+		return NONE;
+	player = player_try_and_get(bots_globals.bots[slot].player_index);
+	if (!player || !ae_bots_team_alive(player) || !bots_machine_is_bot(player->network_player_data.machine_index) ||
+		object_get(player->unit_index)->object.parent_object_index != NONE)
+		return NONE;
+	return player->unit_index;
+}
+
+long bots_squad_hint_nearest(union real_point3d const *at)
+{
+	long slot, best = NONE;
+	real best_distance = 0.0f;
+
+	for (slot = 0; slot < AE_COMPANION_MOST; slot++)
+	{
+		long unit_index = bots_squad_hint_unit(slot);
+		real distance;
+
+		if (unit_index == NONE)
+			continue;
+		distance = bots_distance3d(&object_get(unit_index)->object.position, at);
+		if (best == NONE || distance < best_distance)
+		{
+			best = slot;
+			best_distance = distance;
+		}
+	}
+	return best;
+}
+
+long bots_squad_hint_order(int *standing)
+{
+	long fireteam = ae_fireteam_of_brain(0), slot;
+
+	*standing = FALSE;
+	for (slot = 0; slot < AE_COMPANION_MOST; slot++)
+	{
+		if (bots_squad_hint_unit(slot) != NONE && (ae_squad_point_order(slot, NULL, NULL) || ae_squad.members[slot].pickup_ordered))
+			*standing = TRUE;
+		if (ae_companion_mount_of(slot) != NONE)
+			*standing = TRUE;
+	}
+	return fireteam != NONE ? ae_fireteam_order_serial_of(fireteam) : 0;
+}
+
 /* the tether's walk for a campaign squad member out of a fight (ae_bots_fireteam.inc): -1 when the member is not the squad's */
 static int ae_squad_walk_tether(struct bots_bot *bot, struct bots_tick *tick, real_point3d const *goal)
 {
@@ -1984,7 +2302,7 @@ boolean bots_squad_member_stalled(long slot, long now, long *ticks)
 	return (boolean)ae_bots_squad_stalled(now < ae_squad.members[slot].walk_failed_until + AE_SQUAD_WALK_FAILED_TICKS,
 		ae_squad.members[slot].cut_off, ae_squad.members[slot].track_follow, ae_squad.members[slot].cover_valid,
 		ae_squad.members[slot].walk_valid && !ae_squad.members[slot].walking && now >= ae_squad.members[slot].walk_failed_until,
-		!ae_bots_squad_warp_allowed(order, ae_squad.members[slot].order_serial != 0));
+		!ae_bots_squad_warp_allowed(order, ae_squad.members[slot].order_serial != 0, ae_hint_leading(slot)));
 }
 
 /* (ae_companion.c) whether a standing order keeps a member off a warp to the player; said once a stall's window when it did */
@@ -1998,7 +2316,7 @@ boolean bots_squad_member_order_refuses_warp(long slot, long now, char const *wa
 		return FALSE;
 	fireteam = ae_fireteam_of_brain(slot);
 	order = fireteam != NONE ? ae_fireteam_order_of(fireteam) : (short)_ae_order_none;
-	if (ae_bots_squad_warp_allowed(order, ae_squad.members[slot].order_serial != 0))
+	if (ae_bots_squad_warp_allowed(order, ae_squad.members[slot].order_serial != 0, ae_hint_leading(slot)))
 		return FALSE;
 	if (ae_bots_events_on() && (!said[slot] || now < said[slot] || now - said[slot] >= 10 * TICKS_PER_SECOND))
 	{
@@ -3738,6 +4056,9 @@ static void ae_squad_update(struct bots_bot *bot, long slot, struct player_actio
 		if (point_order)
 			ae_squad_order_does(slot, AE_SQUAD_DOES_MOUNT, 0.0f);
 	}
+	/* (THE LEAD: out of a fight and on foot, the member leading the player walks to the level's next place) */
+	else if (have_leader && !in_vehicle && ae_squad_hint_walk(bot, &tick, slot, &leader_at))
+		ae_squad.members[slot].track_walked = FALSE;
 	/* (no fetch on a deck: a step off it for a weapon is a fall) */
 	/* (under an order's point only a weapon it was sent for: no walk off its place for one of its own choosing) */
 	else if (have_leader && !deck && (!point_order || ae_squad.members[slot].pickup_ordered) && ae_squad_fetch(bot, &tick, slot, &leader_at))
@@ -3936,7 +4257,7 @@ static void ae_squad_update(struct bots_bot *bot, long slot, struct player_actio
 		ae_squad_fireteam(bot, &tick, slot, keep_pace);
 	}
 	/* (at a door the door's own facing stands) */
-	if (!in_vehicle && !tick.fighting && !tick.moving && !door_moved)
+	if (!in_vehicle && !tick.fighting && !tick.moving && !door_moved && !ae_hint_leading(slot))
 		ae_squad_face(bot, &tick, slot);
 	ae_squad.members[slot].moving = ae_squad.members[slot].walked;
 	if (!tick.fighting && tick.weapon_index != NONE && bots_weapon_loaded(tick.weapon_index) < 0.4f &&
@@ -3945,17 +4266,18 @@ static void ae_squad_update(struct bots_bot *bot, long slot, struct player_actio
 	ae_squad_weapons(&tick, bot, slot);
 	if (!in_vehicle)
 	{
-		if (!tick.fighting && !deck)
+		if (!tick.fighting && !deck && !ae_hint_leading(slot))
 			ae_squad_yield(slot, &tick);
 		if (!deck)
 			ae_squad_unstick(bot, &tick);
 	}
 
 	/* (DOOR KEEP-OUT: a member walking with the player steps out of a door's reach unless the player went through it) */
-	if (have_leader && !in_vehicle && !deck && !door_moved && !tick.fighting)
+	if (have_leader && !in_vehicle && !deck && !door_moved && !tick.fighting && !ae_hint_leading(slot))
 		(void)ae_squad_door_keep_out(&tick, slot, &leader_at);
 	/* (MAKE WAY: out of the player's way, or on ahead of him) */
-	if (have_leader && !in_vehicle && !tick.fighting)
+	/* (a leader walking on ahead is in no one's way to move) */
+	if (have_leader && !in_vehicle && !tick.fighting && !(ae_hint_leading(slot) && tick.moving))
 		ae_squad_make_way(&tick, slot);
 	if (tick.moving)
 		ae_squad_oscillation_note(&tick, slot);

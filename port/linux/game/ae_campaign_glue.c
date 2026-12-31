@@ -16,6 +16,7 @@ See ae_campaign_glue.h.
 #include "ae_companion.h"
 #include "ae_dev_cmd.h"
 #include "ae_dev_mode.h"
+#include "ae_hint.h"
 #include "ae_script_notice.h"
 #include "ae_test_start.h"
 #include "campaign_score.h"
@@ -28,6 +29,7 @@ void ae_campaign_tick(void)
 	/* (a campaign level has no game engine: its tick gives the companions' bodies their actors, and runs the DEV MODE
 	commands waiting) */
 	ae_companion_tick();
+	ae_hint_tick();
 	ae_script_notice_tick();
 	if (ae_dev_mode_on() && !game_engine_running())
 		ae_dev_cmd_tick();

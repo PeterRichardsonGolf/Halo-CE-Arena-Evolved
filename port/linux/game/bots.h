@@ -77,6 +77,15 @@ void bots_update_actions(struct player_action *actions);
 /* a campaign AI squad member's controls this tick (ae_companion.c; ae_bots_squad.inc): its slot (the bot machine's number), its
 player's datum index and the action it fills */
 void bots_squad_drive(long slot, long player_index, struct player_action *action);
+
+/* the walks over the level's walkable surfaces to one point, for the squad hints (ae_bots_travel.inc): made whole, so asked for
+seldom. A drop down a ledge, a step up and a narrow gap count as walked. ae_bots_walk_map makes one (outward: the walks from the point,
+else those to it; FALSE: no walkable ground there); ae_bots_walk_length is the walk between it and a point (negative: none; its
+ground, whether it has a floor), ae_bots_walk_points the places it goes through */
+#define AE_BOTS_WALK_MAPS 2
+int ae_bots_walk_map(int map, real_point3d const *point, int outward);
+real ae_bots_walk_length(int map, real_point3d const *from, real_point3d *ground, int *floor);
+int ae_bots_walk_points(int map, real_point3d const *from, real_point3d *points, int most);
 /* the squad brain's counts, one line of text */
 void bots_squad_report_lines(float closest_pair);
 /* the campaign squad's warp, last: whether a member's walk failed lately (its ticks since progress), a warp counted by reason
@@ -96,6 +105,11 @@ int bots_squad_member_cut_off(long slot);
 /* 1 while the member is on the player's leash (no point order, no vehicle it was sent to): only then is it brought to them */
 int bots_squad_member_on_leash(long slot);
 int bots_squad_member_fighting(long slot);
+/* the squad hints' (ae_hint.c): a member's unit when it lives, on foot (NONE); the slot of the nearest such member to a point;
+the standing order's serial, *standing when one holds the squad away from the player */
+long bots_squad_hint_unit(long slot);
+long bots_squad_hint_nearest(union real_point3d const *at);
+long bots_squad_hint_order(int *standing);
 
 /* a map's start and end (players.c) */
 void bots_initialize_for_new_map(void);

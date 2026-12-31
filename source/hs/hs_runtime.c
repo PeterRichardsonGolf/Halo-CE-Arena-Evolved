@@ -4028,3 +4028,5 @@ static boolean script_error(
 
 	return FALSE;
 }
+
+#include "../../port/linux/game/ae_hint_threads.inc" /* AE hook */

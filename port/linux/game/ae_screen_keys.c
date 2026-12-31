@@ -1709,7 +1709,7 @@ static struct
 	struct ae_list_view list;
 	char opened[AE_CUSTOM_LAYOUT_TEXT];
 	short opened_preset;
-	unsigned char opened_layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout opened_layout;
 	/* what the last bind did; what the wait told, for a moment */
 	char said[200];
 	char notice[120];
@@ -1729,22 +1729,22 @@ static struct
 	char reset_choice[48];
 } custom;
 
-static void custom_layout(short player, unsigned char layout[CONTROLLER_ACTION_COUNT])
+static void custom_layout(short player, struct ae_custom_layout *layout)
 {
 	char text[AE_CUSTOM_LAYOUT_TEXT];
 
 	if (!ae_player_setting_get(player, custom_key, text, sizeof(text)))
 		text[0] = 0;
-	controller_layout_preset(CONTROLLER_PRESET_CUSTOM, text, layout);
+	ae_custom_layout_read(text, layout);
 }
 
 void ae_screen_custom_layout_summary(short local_player, char *text, int size)
 {
-	unsigned char layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	int count;
 
-	custom_layout(local_player, layout);
-	count = ae_custom_layout_changes(layout);
+	custom_layout(local_player, &layout);
+	count = ae_custom_layout_changes(&layout);
 	if (count)
 		snprintf(text, (size_t)size, "%d CHANGED", count);
 	else
@@ -1831,20 +1831,30 @@ static int custom_mark_button(int button)
 	case CONTROLLER_BUTTON_LEFT_TRIGGER: return AE_BUTTON_LEFT_TRIGGER;
 	case CONTROLLER_BUTTON_RIGHT_TRIGGER: return AE_BUTTON_RIGHT_TRIGGER;
 	case CONTROLLER_BUTTON_LEFT_STICK: return AE_MARK_LEFT_STICK;
+	case CONTROLLER_BUTTON_DPAD_UP: return AE_MARK_DPAD_UP;
+	case CONTROLLER_BUTTON_DPAD_DOWN: return AE_MARK_DPAD_DOWN;
+	case CONTROLLER_BUTTON_DPAD_LEFT: return AE_MARK_DPAD_LEFT;
+	case CONTROLLER_BUTTON_DPAD_RIGHT: return AE_MARK_DPAD_RIGHT;
 	default: return AE_MARK_RIGHT_STICK;
 	}
 }
 
-/* a mark's height: a face button's glyph has air in its square, a drawn cap none */
+/* a mark's height: a face button's glyph and the D-pad's cross have air in their square, a drawn cap none */
 static float custom_mark_height(struct page const *page, int button)
 {
 	return pu(page, button == CONTROLLER_BUTTON_A || button == CONTROLLER_BUTTON_B || button == CONTROLLER_BUTTON_X ||
-		button == CONTROLLER_BUTTON_Y ? CUSTOM_GLYPH_U : CUSTOM_MARK_U);
+		button == CONTROLLER_BUTTON_Y || (button >= CONTROLLER_BUTTON_DPAD_UP && button <= CONTROLLER_BUTTON_DPAD_RIGHT) ?
+		CUSTOM_GLYPH_U : CUSTOM_MARK_U);
+}
+
+static char const *custom_action_title(int action)
+{
+	return action == AE_CUSTOM_LAYOUT_MARK ? "MARK / WHEEL" : controller_layout_action_title(action);
 }
 
 static void custom_action_name(int row, char *text, int size)
 {
-	upper(controller_layout_action_title(ae_custom_layout_actions[row]), text, size);
+	upper(custom_action_title(ae_custom_layout_actions[row]), text, size);
 }
 
 static void custom_button_name(int button, char *text, int size)
@@ -1866,11 +1876,11 @@ static void custom_apply(void)
 	player_ui_custom_layout_changed();
 }
 
-static int custom_write(unsigned char const layout[CONTROLLER_ACTION_COUNT])
+static int custom_write(struct ae_custom_layout const *layout)
 {
 	char text[AE_CUSTOM_LAYOUT_TEXT];
 
-	controller_layout_format(layout, text, sizeof(text));
+	ae_custom_layout_write(layout, text, sizeof(text));
 	if (!ae_player_setting_put(custom.player, custom_key, text))
 	{
 		platform_log("ae custom layout: not set (%s)", text);
@@ -1897,13 +1907,13 @@ static short custom_row_of_action(int action)
 /* the press taken: the action on its button takes the action's old one */
 static void custom_bind(short row, int button)
 {
-	unsigned char layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	char action[48], moved_name[48], name[32], other[32];
 	int moved;
 
-	custom_layout(custom.player, layout);
-	moved = controller_layout_assign(layout, ae_custom_layout_actions[row], button);
-	if (!custom_write(layout))
+	custom_layout(custom.player, &layout);
+	moved = ae_custom_layout_assign(&layout, ae_custom_layout_actions[row], button);
+	if (!custom_write(&layout))
 		return;
 	custom_action_name(row, action, sizeof(action));
 	custom_button_name(button, name, sizeof(name));
@@ -1912,14 +1922,16 @@ static void custom_bind(short row, int button)
 	{
 		custom.moved_row = custom_row_of_action(moved);
 		custom.moved_button = button;
-		upper(controller_layout_action_title(moved), moved_name, sizeof(moved_name));
-		custom_button_name(layout[moved], other, sizeof(other));
+		upper(custom_action_title(moved), moved_name, sizeof(moved_name));
+		custom_button_name(ae_custom_layout_button(&layout, moved), other, sizeof(other));
 		snprintf(custom.said, sizeof(custom.said), "%s is on %s now. %s moved to %s.", action, name, moved_name, other);
 		platform_log("ae custom layout: set %s %s (moved %s to %s)", action, name, moved_name, other);
 	}
 	else
 	{
-		snprintf(custom.said, sizeof(custom.said), "%s is on %s now.", action, name);
+		/* (D-pad Up opens text chat until an action takes it) */
+		snprintf(custom.said, sizeof(custom.said), "%s is on %s now.%s", action, name,
+			button == CONTROLLER_BUTTON_DPAD_UP ? " The controller no longer opens text chat." : "");
 		platform_log("ae custom layout: set %s %s", action, name);
 	}
 	ae_sound_request(AE_SOUND_FORWARD, 0);
@@ -1957,13 +1969,13 @@ static void custom_wait_begin(short row)
 	custom.notice[0] = 0;
 	custom.moved_row = -1;
 	ae_custom_layout_wait_begin(&custom.wait, ae_motion_now());
-	platform_log("ae custom layout: press a button for %s", controller_layout_action_key(ae_custom_layout_actions[row]));
+	platform_log("ae custom layout: press a button for %s", custom_action_title(ae_custom_layout_actions[row]));
 	ae_sound_request(AE_SOUND_FORWARD, 0);
 }
 
 static void custom_update(struct ae_screen *instance)
 {
-	unsigned char layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	unsigned long buttons;
 	int has_pad = 0, button = -1;
 	char action[48], name[32];
@@ -1974,8 +1986,8 @@ static void custom_update(struct ae_screen *instance)
 		custom.settling = 0;
 	if (!custom.waiting)
 		return;
-	custom_layout(custom.player, layout);
-	switch (ae_custom_layout_wait_step(&custom.wait, has_pad, buttons, layout[ae_custom_layout_actions[custom.wait_row]],
+	custom_layout(custom.player, &layout);
+	switch (ae_custom_layout_wait_step(&custom.wait, has_pad, buttons, ae_custom_layout_button(&layout, ae_custom_layout_actions[custom.wait_row]),
 		ae_motion_now(), &button))
 	{
 	case AE_CUSTOM_LAYOUT_BOUND:
@@ -1998,10 +2010,6 @@ static void custom_update(struct ae_screen *instance)
 	case AE_CUSTOM_LAYOUT_UNPLUGGED:
 		custom_wait_end("unplugged", "The controller was unplugged. Nothing changed.", AE_SOUND_FAILURE);
 		break;
-	case AE_CUSTOM_LAYOUT_DPAD:
-		custom_tell("The d-pad can't take an action. Press another button.");
-		ae_sound_request(AE_SOUND_FAILURE, 0);
-		break;
 	default:
 		break;
 	}
@@ -2009,17 +2017,16 @@ static void custom_update(struct ae_screen *instance)
 
 static void custom_reset(short row)
 {
-	unsigned char layout[CONTROLLER_ACTION_COUNT], fresh[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 
-	controller_layout_preset(CONTROLLER_PRESET_DEFAULT, NULL, fresh);
 	if (row < 0)
-		memcpy(layout, fresh, sizeof(layout));
+		ae_custom_layout_read("", &layout);
 	else
 	{
-		custom_layout(custom.player, layout);
-		controller_layout_assign(layout, ae_custom_layout_actions[row], fresh[ae_custom_layout_actions[row]]);
+		custom_layout(custom.player, &layout);
+		ae_custom_layout_restore(&layout, ae_custom_layout_actions[row]);
 	}
-	if (!custom_write(layout))
+	if (!custom_write(&layout))
 		return;
 	custom.moved_row = -1;
 	custom.notice[0] = 0;
@@ -2073,11 +2080,11 @@ static void custom_dialog_picked(short choice, void *context)
 static int custom_keep_ask(void)
 {
 	static const char *const choices[] = { "KEEP CHANGES", "UNDO CHANGES", "KEEP EDITING" };
-	unsigned char layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	char body[200];
 
-	custom_layout(custom.player, layout);
-	if (!memcmp(layout, custom.opened_layout, sizeof(layout)))
+	custom_layout(custom.player, &layout);
+	if (!memcmp(&layout, &custom.opened_layout, sizeof(layout)))
 		return 0;
 	snprintf(body, sizeof(body), "CUSTOM LAYOUT changed for %s. It is in use already.", custom.player_name);
 	custom.dialog = CUSTOM_DIALOG_KEEP;
@@ -2090,23 +2097,22 @@ static void custom_reset_ask(short row)
 {
 	static const char *const nothing[] = { "OK" };
 	const char *choices[3];
-	unsigned char layout[CONTROLLER_ACTION_COUNT], fresh[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	char body[200], action[48];
 	short count = 2;
 
-	custom_layout(custom.player, layout);
-	if (!ae_custom_layout_changes(layout))
+	custom_layout(custom.player, &layout);
+	if (!ae_custom_layout_changes(&layout))
 	{
 		custom.dialog = CUSTOM_DIALOG_NOTHING;
 		page_dialog(&custom.page, "Reset CUSTOM LAYOUT?", "CUSTOM LAYOUT is already the DEFAULT layout.", nothing, 1, 0, 0,
 			custom_dialog_picked);
 		return;
 	}
-	controller_layout_preset(CONTROLLER_PRESET_DEFAULT, NULL, fresh);
 	choices[0] = "CANCEL";
 	choices[1] = "RESET ALL";
 	custom.reset_row = row;
-	if (row >= 0 && layout[ae_custom_layout_actions[row]] != fresh[ae_custom_layout_actions[row]])
+	if (row >= 0 && ae_custom_layout_changed(&layout, ae_custom_layout_actions[row]))
 	{
 		custom_action_name(row, action, sizeof(action));
 		snprintf(custom.reset_choice, sizeof(custom.reset_choice), "RESET %s", action);
@@ -2157,7 +2163,7 @@ static void custom_item(void *context, short item, float x, float y, float width
 	float column = x + width - pu(page, density->metrics->pad) - pu(page, CAP_WIDTH_U) * 0.5f;
 	float mark, middle = y + height * 0.5f;
 	int kind = custom.kind, device = custom_device(kind), on_bar = (flags & AE_ROW_ON_BAR) != 0;
-	unsigned char layout[CONTROLLER_ACTION_COUNT], fresh[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	struct ae_row widget;
 	char label[48], summary[32];
 	short row;
@@ -2186,17 +2192,25 @@ static void custom_item(void *context, short item, float x, float y, float width
 		return;
 	}
 	row = (short)(item - 1);
-	custom_layout(custom.player, layout);
-	controller_layout_preset(CONTROLLER_PRESET_DEFAULT, NULL, fresh);
-	button = layout[ae_custom_layout_actions[row]];
+	custom_layout(custom.player, &layout);
+	button = ae_custom_layout_button(&layout, ae_custom_layout_actions[row]);
 	custom_action_name(row, label, sizeof(label));
 	widget.label = label;
-	if (button != fresh[ae_custom_layout_actions[row]])
+	if (ae_custom_layout_changed(&layout, ae_custom_layout_actions[row]))
 		widget.flags |= AE_ROW_CHANGED;
 	ae_widget_row(density, x, y, width, &widget, HIT_LIST, item);
 	if (custom.waiting && custom.wait_row == row)
 	{
 		custom_wait_draw(page, x, y, width, height, column);
+		return;
+	}
+	if (button < 0)
+	{
+		/* (MARK with no button of its own) */
+		float text = ae_size_text(density);
+
+		ae_draw_text(AE_FONT_ROW, text, column, cap_top(AE_FONT_ROW, text, middle), AE_ALIGN_CENTER,
+			on_bar ? AE_COLOR_SELECTION_TEXT : AE_COLOR_MUTED, "NOT SET");
 		return;
 	}
 	mark = custom_mark_height(page, button);
@@ -2244,7 +2258,7 @@ static void custom_fixed_draw(struct page const *page, struct page_parts const *
 static void custom_draw(struct ae_screen *instance)
 {
 	struct page_parts parts;
-	unsigned char layout[CONTROLLER_ACTION_COUNT];
+	struct ae_custom_layout layout;
 	int count, kind, has_pad = 0;
 	short focus;
 	char changed[32], name[48], player[16], help[200], action[48], who[20], pad[48];
@@ -2255,8 +2269,8 @@ static void custom_draw(struct ae_screen *instance)
 	page_density(&custom.page, "ae custom layout");
 	if (custom.list.list.focus < 1)
 		ae_list_set_focus(&custom.list.list, 1);
-	custom_layout(custom.player, layout);
-	count = ae_custom_layout_changes(layout);
+	custom_layout(custom.player, &layout);
+	count = ae_custom_layout_changes(&layout);
 	kind = custom.kind = custom_pad_kind();
 	custom_pad_buttons(&has_pad);
 	if (custom.notice[0] && ae_motion_now() - custom.notice_ms >= CUSTOM_NOTICE_MS)
@@ -2297,6 +2311,12 @@ static void custom_draw(struct ae_screen *instance)
 	{
 		snprintf(help, sizeof(help), "%s", custom.notice[0] ? custom.notice : custom.said);
 		first_color = AE_COLOR_ACCENT;
+	}
+	else if (focus >= 1 && focus <= CUSTOM_ROWS && ae_custom_layout_actions[focus - 1] == AE_CUSTOM_LAYOUT_MARK)
+	{
+		snprintf(help, sizeof(help), "%sTap to mark what you aim at, hold for the order wheel.", who);
+		if (ae_custom_layout_button(&layout, AE_CUSTOM_LAYOUT_MARK) < 0)
+			second = "Not set: a tap of the FLASHLIGHT button marks, and there is no wheel.";
 	}
 	else if (focus >= 1 && focus <= CUSTOM_ROWS)
 	{
@@ -2438,7 +2458,7 @@ int ae_screen_custom_layout_open(short local_player)
 		snprintf(custom.player_name, sizeof(custom.player_name), "Player %d", custom.player + 1);
 	if (!ae_player_setting_get(custom.player, custom_key, custom.opened, sizeof(custom.opened)))
 		custom.opened[0] = 0;
-	custom_layout(custom.player, custom.opened_layout);
+	custom_layout(custom.player, &custom.opened_layout);
 	custom.opened_preset = ae_profile_get_controls(custom.player, &controls).ok ? controls.layout : 0;
 	ae_list_view_init(&custom.list, CUSTOM_ITEMS, 12);
 	ae_list_set_focus(&custom.list.list, 1);

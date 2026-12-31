@@ -44,6 +44,10 @@ char const *ae_campaign_rows_door_help(int every, int squad_on);
 value and its help (squad_on: an AI squad asked for) */
 char const *ae_campaign_rows_formations_value(int on);
 char const *ae_campaign_rows_formations_help(int on, int squad_on);
+/* SQUAD HINTS (TESTING) (game.companions_hints): a squadmate leads a player who is stuck (ON) or never does (OFF); the row's value
+and its help (squad_on: an AI squad asked for) */
+char const *ae_campaign_rows_hints_value(int on);
+char const *ae_campaign_rows_hints_help(int on, int squad_on);
 
 /* the case of CONTINUE with this screen's seats and squad */
 enum
@@ -57,30 +61,28 @@ int ae_campaign_rows_continue_case(int squad_count, int players, int save_takes_
 /* the row's value: base ("LEVEL 3 \xE2\x80\xA2 HEROIC") with the case's tail; the row's help */
 void ae_campaign_rows_continue_value(char const *base, int continue_case, int squad_count, char *text, int size);
 void ae_campaign_rows_continue_help(int continue_case, int squad_count, int workshop, char *text, int size);
-/* whether the SOLO ONLY dialog is on in this build: one rule, off (the squad joins a new mission, not a saved game) */
+/* whether the SOLO ONLY dialog is on in this build: one rule, off (a saved game takes the squad) */
 int ae_campaign_rows_dialog_enabled(void);
-/* whether a saved game takes the AI squad on CONTINUE: not yet (AE_CAMPAIGN_SAVE_TAKES_SQUAD 0, CONTINUE says SOLO ONLY); and
+/* whether a saved game takes the AI squad on CONTINUE: it does (0: CONTINUE says SOLO ONLY); and
 whether a CONTINUE with the squad asked for hosts it (only where the save takes it): else the saved game is played alone */
-#define AE_CAMPAIGN_SAVE_TAKES_SQUAD 0
+#define AE_CAMPAIGN_SAVE_TAKES_SQUAD 1
 int ae_campaign_rows_continue_hosts_squad(int squad_asked, int save_takes_squad);
 /* A on CONTINUE opens the dialog: only with the dialog on, and for the SOLO ONLY case */
 int ae_campaign_rows_continue_asks(int continue_case);
 /* the SOLO ONLY help of the build with the dialog on (units keep its words) */
 void ae_campaign_rows_continue_help_dialog(int squad_count, char *text, int size);
 
-/* the starts that bring no AI squad: a Workshop campaign (a plain local game) and split screen (the pads' local co-op game); the
-squad joins only a hosted game of the stock campaign started with one player. AI SQUAD, SQUAD GEAR, PLAYER DOWN and DOOR STACK
+/* the start that brings no AI squad: split screen (the pads' local co-op game); the squad joins a hosted game, of the stock or
+a Workshop campaign, started with one player. AI SQUAD, SQUAD GEAR, PLAYER DOWN and DOOR STACK
 are dimmed there */
-enum { AE_CAMPAIGN_ROWS_SQUAD_OK = 0, AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP, AE_CAMPAIGN_ROWS_SQUAD_SPLIT };
-int ae_campaign_rows_squad_cause(int workshop, int players);
+enum { AE_CAMPAIGN_ROWS_SQUAD_OK = 0, AE_CAMPAIGN_ROWS_SQUAD_SPLIT };
+int ae_campaign_rows_squad_cause(int players);
 char const *ae_campaign_rows_squad_reason(int cause);
 char const *ae_campaign_rows_squad_help(int cause);
 /* AI SQUAD's help where the squad joins: only a new mission started alone */
 char const *ae_campaign_rows_squad_ai_help(void);
 /* the squad MY PARTY counts: none while a CONTINUE that plays alone is focused (the squad count otherwise) */
 int ae_campaign_rows_party_squad(int squad_count, int continue_focused, int continue_case);
-char const *ae_campaign_rows_workshop_reason(void);
-char const *ae_campaign_rows_workshop_help(void);
 
 /* the dialog: its title, its body for the saved level's name and difficulty, its two choices */
 char const *ae_campaign_rows_dialog_title(void);

@@ -81,6 +81,11 @@ int ae_join_helper_retry_due(int cause, int tries_made, int can_join_again)
 	return can_join_again && cause == AE_JH_CLOSED && tries_made >= 0 && tries_made < AE_JH_RETRY_TRIES;
 }
 
+int ae_join_helper_address_again_due(int tried_again, int host_refused, int host_closed, unsigned long took_ms)
+{
+	return !tried_again && !host_refused && !host_closed && took_ms <= AE_JH_ADDRESS_QUICK_MS;
+}
+
 void ae_join_helper_retry_words(int try_number, struct ae_join_helper_words *words)
 {
 	int shown = try_number < 1 ? 1 : try_number > AE_JH_RETRY_TRIES ? AE_JH_RETRY_TRIES : try_number;

@@ -55,6 +55,8 @@ boolean ae_ui_pointer(struct halo_ui_pointer const *pointer);
 /* TRUE while AE's screens are up (the flag, a screen open, a renderer, no server browser): upstream's menus then
 keep the pointer and the keys (early check A) */
 boolean ae_ui_takes_pointer(void);
+/* (social_chat.c, once a frame) TRUE once, as one of AE's menus opens over a game */
+boolean ae_ui_opened_over_chat(void);
 /* TEST RUN: closes AE's screens and reads debug.ae_test_screen again as the main menu next shows (ae_hooks.c) */
 void ae_ui_test_screen_rearm(void);
 /* TEST RUN: the test screen debug.ae_test_screen asked for is up (1) */

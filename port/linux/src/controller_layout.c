@@ -94,8 +94,7 @@ int controller_layout_movable_action(int action)
 
 int controller_layout_movable_button(int button)
 {
-	return button >= 0 && button < CONTROLLER_BUTTON_COUNT && button != START && button != BACK &&
-		(button < CONTROLLER_BUTTON_DPAD_UP || button > CONTROLLER_BUTTON_DPAD_RIGHT);
+	return button >= 0 && button < CONTROLLER_BUTTON_COUNT && button != START && button != BACK; /* AE hook */
 }
 
 int controller_layout_action_on(const unsigned char layout[CONTROLLER_ACTION_COUNT], int button)

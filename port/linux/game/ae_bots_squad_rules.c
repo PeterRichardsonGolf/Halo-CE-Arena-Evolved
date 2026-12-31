@@ -963,9 +963,9 @@ int ae_bots_squad_order_step(int fighting, float to_place, float radius, int wal
 	return to_place > (walking ? AE_SQUAD_ORDER_ARRIVE * 0.5f : AE_SQUAD_ORDER_ARRIVE) ? AE_SQUAD_ORDER_WALK : AE_SQUAD_ORDER_STAND;
 }
 
-int ae_bots_squad_on_leash(int point_order, int sent_to_vehicle)
+int ae_bots_squad_on_leash(int point_order, int sent_to_vehicle, int leading)
 {
-	return !point_order && !sent_to_vehicle;
+	return !point_order && !sent_to_vehicle && !leading;
 }
 
 int ae_bots_squad_stalled(int walk_failed_lately, int cut_off, int on_track, int in_cover, int at_slot, int on_order)
@@ -1031,9 +1031,9 @@ int ae_bots_squad_lip_note(struct ae_squad_lip_watch *watch, long now, int at_li
 	return reason;
 }
 
-int ae_bots_squad_warp_allowed(int order_kind, int held_serial)
+int ae_bots_squad_warp_allowed(int order_kind, int held_serial, int leading)
 {
-	return !held_serial && (order_kind == _ae_order_none || order_kind == _ae_order_follow || order_kind == _ae_order_regroup);
+	return !held_serial && !leading && (order_kind == _ae_order_none || order_kind == _ae_order_follow || order_kind == _ae_order_regroup);
 }
 
 int ae_bots_squad_formation_wanted(int formations_on, int picked)

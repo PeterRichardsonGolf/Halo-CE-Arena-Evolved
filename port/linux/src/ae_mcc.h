@@ -364,4 +364,6 @@ int ae_mcc_first_start_where(const char *destination);
 /* (owner 11-11) the disc question's text, short enough for a small screen (its buttons stay in view): replaces the
 upstream text in message */
 void ae_mcc_first_start_message(char *message, int size, const char *destination);
+/* the first start's page in Steam's Game Mode (ae_first_page.h): what is missing and how to add it, MCC first */
+void ae_mcc_first_start_game_mode_text(char *text, int size, const char *destination);
 #endif

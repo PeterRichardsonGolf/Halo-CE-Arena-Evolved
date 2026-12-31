@@ -22,7 +22,7 @@ see [Campaign, co-op, Firefight and Forge](#campaign-co-op-firefight-and-forge-f
 It is inspired by the grassroots Halo CE community's competitive rules, with ideas of its own.
 [Halo 1: NHE](https://halo1nhe.com/)'s own maps and gametypes stay supported as an option.
 
-> **Status: in active development.** The current release is **1.0.0-rc14.1**, a release candidate on the way to 1.0:
+> **Status: in active development.** The current release is **1.0.0-rc15**, a release candidate on the way to 1.0:
 > release candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with
 > every release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship
 > untested: they may not work.
@@ -92,8 +92,8 @@ Nothing Arena Evolved adds is forced on you. If you want Halo CE as it was:
 - **Display:** a combat HUD of its own (or Halo CE's), a match clock and campaign timer like the Master Chief
   Collection's, waypoint pictures, keyboard keys shown in the game's prompts when you play with a keyboard, a
   performance overlay, and TARGET FRAMERATE and LOW LATENCY for smoother play.
-- **Privacy first:** public game lists, stats and crash reports stay off unless you turn them on, and updates are
-  signed (AUTO UPDATE turns them off).
+- **Privacy first:** public game lists and stats stay off unless you turn them on, no crash reports are sent, and
+  updates are signed (AUTO UPDATE turns them off).
 
 Every option in detail: [features.md](docs/features.md). What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 
@@ -130,11 +130,11 @@ the zip for your system:
 | Download | For |
 | --- | --- |
 | `arena-evolved-<version>-windows64.zip` | Windows 10 or 11, 64-bit, with OpenGL 4.5. Nothing to install. |
-| `arena-evolved-<version>-linux64.zip` | Linux x86-64, most distributions (Ubuntu 22.04 and later, Mint, Zorin, Pop!_OS, Debian 12), SDL3 included. |
+| `arena-evolved-<version>-linux64.zip` | Linux x86-64, most distributions (Ubuntu 22.04 and later, Mint, Zorin, Pop!_OS, Debian 12), SDL3 included. On a Steam Deck, add your game files in Desktop Mode; Game Mode copies the maps from a disc image (`.iso`) that is in the game's folder. |
 | `arena-evolved-<version>-linux64-arch.zip` | Arch and other rolling distributions (uses the system's `sdl3`). |
 | `arena-evolved-<version>-macos.tar` | macOS 13 or later on Apple silicon. Built, untested by us. |
 | `-android-unsigned.zip` | Android 9 or later on 64-bit ARM, untested by us. |
-| `-server-linux-x64.zip`, `-server-windows-x64.zip` | The dedicated server ([server/README.md](server/README.md)). |
+| `-server-linux-x64.zip`, `-server-windows-x64.zip` | The dedicated server ([hosting.md](docs/hosting.md)). |
 
 Full requirements and versions: [dependencies.md](docs/dependencies.md). The game says its version in its window's
 title and its log.

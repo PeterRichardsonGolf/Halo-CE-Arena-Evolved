@@ -62,7 +62,7 @@ enum
 	CAMPAIGN_HIT = 0x7A00,
 	HIT_ROWS = CAMPAIGN_HIT + 1, HIT_PROMPTS, HIT_SIDE, HIT_CARDS, HIT_PARTY
 };
-enum { ROW_HEADER = AE_FLOW_ROW_HEADER, ROW_CONTINUE = AE_FLOW_ROW_OWN, ROW_COOP, ROW_LEVEL, ROW_PICK, ROW_MISSION, ROW_NOTE, ROW_COMPANIONS, ROW_SQUAD_GEAR, ROW_AE_WEAPONS, ROW_SKIP_TRAINING, ROW_PLAYER_DOWN, ROW_DOOR_STACK, ROW_FORMATIONS,
+enum { ROW_HEADER = AE_FLOW_ROW_HEADER, ROW_CONTINUE = AE_FLOW_ROW_OWN, ROW_COOP, ROW_LEVEL, ROW_PICK, ROW_MISSION, ROW_NOTE, ROW_COMPANIONS, ROW_SQUAD_GEAR, ROW_AE_WEAPONS, ROW_SKIP_TRAINING, ROW_PLAYER_DOWN, ROW_DOOR_STACK, ROW_FORMATIONS, ROW_HINTS,
 	ROW_SKULLS, ROW_SCORING, ROW_COOP_OPTIONS, ROW_SAVED_GAMES, ROW_RANDOMIZER, ROW_ITEM_SETS };
 
 /* the campaign CAMPAIGN's picker shows first: the stock one, the one with a saved game */
@@ -79,7 +79,7 @@ static struct
 	short level_of_row[AE_FLOW_ROWS];
 	char continue_text[48];
 	/* the SKIP TRAINING row's value and help, CONTINUE's help and case (ae_campaign_rows_rules.h), the dialog's body */
-	char skip_text[8], down_text[12], door_text[12], formations_text[8], skip_help[160], continue_help[160], dialog_body[320];
+	char skip_text[8], down_text[12], door_text[12], formations_text[8], hints_text[8], skip_help[160], continue_help[160], dialog_body[320];
 	int continue_case;
 	/* how many profiles of this PC have a saved game (the SAVED GAMES row is there with one), the RULES rows' values */
 	int saves_count;
@@ -160,18 +160,18 @@ static int custom_saved(void)
 	return SAVED_YES;
 }
 
-/* the AI squad the screen promises: the setting on the stock campaign with one player, none where the start brings none */
+/* the AI squad the screen promises: the setting with one player, none where the start brings none */
 static long squad_shown(void)
 {
 	long count = config_integer("game.companions");
 
-	return ae_campaign_rows_squad_cause(screen.chosen >= 0, ae_coop_players(&screen.seats)) ? 0 : count < 0 ? 0 : count > 3 ? 3 : count;
+	return ae_campaign_rows_squad_cause(ae_coop_players(&screen.seats)) ? 0 : count < 0 ? 0 : count > 3 ? 3 : count;
 }
 
-/* whether this start brings no AI squad (a Workshop campaign, split screen): its squad rows are dimmed */
+/* whether this start brings no AI squad (split screen): its squad rows are dimmed */
 static int squad_blocked(void)
 {
-	return ae_campaign_rows_squad_cause(screen.chosen >= 0, ae_coop_players(&screen.seats)) != AE_CAMPAIGN_ROWS_SQUAD_OK;
+	return ae_campaign_rows_squad_cause(ae_coop_players(&screen.seats)) != AE_CAMPAIGN_ROWS_SQUAD_OK;
 }
 
 /* how many companions the setting asks for, 0 to 3 */
@@ -256,8 +256,7 @@ static void weapons_step(short direction)
 	platform_log("ae campaign: AE weapons %s", ae_campaign_weapons_level_name(next));
 }
 
-/* whether CONTINUE takes the AI squad into the saved game: not yet, so CONTINUE says SOLO ONLY and asks once (the hosted
-CONTINUE, ae_campaign_continue, is not offered from this screen) */
+/* whether CONTINUE takes the AI squad into the saved game (ae_campaign_continue hosts the level and reads the saved game) */
 static int campaign_save_takes_squad(void)
 {
 	return AE_CAMPAIGN_SAVE_TAKES_SQUAD;
@@ -316,6 +315,19 @@ static void formations_step(void)
 	platform_log("ae campaign: formations %s", config_boolean("game.companions_formations") ? "on" : "off");
 }
 
+/* SQUAD HINTS (TESTING): OFF or ON (game.companions_hints), only while an AI SQUAD is asked for */
+static void hints_step(void)
+{
+	if (!squad_shown() || squad_blocked())
+	{
+		ae_sound_request(AE_SOUND_FAILURE, 0);
+		return;
+	}
+	config_write("game.companions_hints", config_boolean("game.companions_hints") ? "false" : "true");
+	ae_sound_request(AE_SOUND_CURSOR, 0);
+	platform_log("ae campaign: squad hints %s", config_boolean("game.companions_hints") ? "on" : "off");
+}
+
 /* why SKIP TRAINING is dimmed (ae_campaign_rows_rules.h), AE_CAMPAIGN_ROWS_SKIP_LIVE when it is not */
 static int skip_cause(void)
 {
@@ -339,7 +351,7 @@ static void skip_step(void)
 static void squad_rows_add(struct ae_flow_screen *flow, short *count, int stock)
 {
 	int cause = skip_cause(), on = config_boolean("game.campaign_skip_training");
-	int squad_cause = ae_campaign_rows_squad_cause(!stock, ae_coop_players(&screen.seats));
+	int squad_cause = ae_campaign_rows_squad_cause(ae_coop_players(&screen.seats));
 
 	companions_text_make();
 	gear_text_make();
@@ -374,6 +386,13 @@ static void squad_rows_add(struct ae_flow_screen *flow, short *count, int stock)
 	flow->rows[(*count)++] = (struct ae_flow_row){ ROW_FORMATIONS, -1, "FORMATIONS", screen.formations_text,
 		squad_cause ? ae_campaign_rows_squad_help(squad_cause) :
 		ae_campaign_rows_formations_help(config_boolean("game.companions_formations"), companions_count() > 0),
+		squad_cause ? ae_campaign_rows_squad_reason(squad_cause) : companions_count() ? NULL : ae_campaign_rows_down_reason() };
+	snprintf(screen.hints_text, sizeof(screen.hints_text), "%s",
+		ae_campaign_rows_hints_value(config_boolean("game.companions_hints")));
+	screen.level_of_row[*count] = screen.mission_of_row[*count] = -1;
+	flow->rows[(*count)++] = (struct ae_flow_row){ ROW_HINTS, -1, "SQUAD HINTS (TESTING)", screen.hints_text,
+		squad_cause ? ae_campaign_rows_squad_help(squad_cause) :
+		ae_campaign_rows_hints_help(config_boolean("game.companions_hints"), companions_count() > 0),
 		squad_cause ? ae_campaign_rows_squad_reason(squad_cause) : companions_count() ? NULL : ae_campaign_rows_down_reason() };
 	if (stock)
 	{
@@ -904,6 +923,11 @@ static void difficulty_step(short direction)
 		formations_step();
 		return;
 	}
+	if (focused_kind() == ROW_HINTS)
+	{
+		hints_step();
+		return;
+	}
 	/* (on the picker, left / right change the campaign) */
 	if (focused_kind() == ROW_PICK)
 	{
@@ -1268,6 +1292,11 @@ static void accept(short row)
 		formations_step();
 		return;
 	}
+	if (r->kind == ROW_HINTS)
+	{
+		hints_step();
+		return;
+	}
 	if (r->kind == ROW_PICK)
 	{
 		campaign_step(1);
@@ -1370,7 +1399,7 @@ static void campaign_draw(struct ae_screen *instance)
 			coop_focused() ? (ae_coop_second(&screen.seats) >= 0 ? "Remove a player" : screen.seats.adding ? "Cancel" :
 			"Add a player") : (focused_kind() == ROW_PICK || focused_kind() == ROW_COMPANIONS || focused_kind() == ROW_SQUAD_GEAR ||
 			focused_kind() == ROW_AE_WEAPONS || focused_kind() == ROW_SKIP_TRAINING || focused_kind() == ROW_PLAYER_DOWN ||
-			focused_kind() == ROW_DOOR_STACK || focused_kind() == ROW_FORMATIONS) ? "Change" :
+			focused_kind() == ROW_DOOR_STACK || focused_kind() == ROW_FORMATIONS || focused_kind() == ROW_HINTS) ? "Change" :
 			(focused_kind() == ROW_SKULLS || focused_kind() == ROW_SCORING || focused_kind() == ROW_COOP_OPTIONS ||
 			focused_kind() == ROW_SAVED_GAMES || focused_kind() == ROW_RANDOMIZER || focused_kind() == ROW_ITEM_SETS) ? "Open" :
 			(continue_focused() && screen.continue_case == AE_CAMPAIGN_ROWS_CONTINUE_SOLO_ONLY) ? "Continue" : "Play", AE_ACTION_ACCEPT);
@@ -1525,7 +1554,8 @@ int ae_screen_campaign_open(void)
 		screen.flow.rows[screen.flow.focus].kind == ROW_COMPANIONS ||
 		screen.flow.rows[screen.flow.focus].kind == ROW_SQUAD_GEAR || screen.flow.rows[screen.flow.focus].kind == ROW_AE_WEAPONS ||
 		screen.flow.rows[screen.flow.focus].kind == ROW_SKIP_TRAINING || screen.flow.rows[screen.flow.focus].kind == ROW_PLAYER_DOWN ||
-		screen.flow.rows[screen.flow.focus].kind == ROW_DOOR_STACK || screen.flow.rows[screen.flow.focus].kind == ROW_FORMATIONS);
+		screen.flow.rows[screen.flow.focus].kind == ROW_DOOR_STACK || screen.flow.rows[screen.flow.focus].kind == ROW_FORMATIONS ||
+		screen.flow.rows[screen.flow.focus].kind == ROW_HINTS);
 		screen.flow.focus++)
 		;
 	platform_log("ae campaign: open (%s)", screen.campaign.have_profile ? screen.campaign.profile : "no profile");
@@ -1605,6 +1635,8 @@ void ae_screen_campaign_stage_more(int save_level, int save_difficulty, char con
 		focus_kind(ROW_DOOR_STACK);
 	else if (!strcmp(focus, "formations"))
 		focus_kind(ROW_FORMATIONS);
+	else if (!strcmp(focus, "hints"))
+		focus_kind(ROW_HINTS);
 	else if (!strcmp(focus, "items"))
 	{
 		/* (the made-up sets and swaps: this PC's are not read) */

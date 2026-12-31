@@ -119,6 +119,19 @@ char const *ae_campaign_rows_formations_help(int on, int squad_on)
 		"Your squad makes no formation of its own: each member goes straight to its place. Orders and doors you mark still work.";
 }
 
+char const *ae_campaign_rows_hints_value(int on)
+{
+	return on ? "ON" : "OFF";
+}
+
+char const *ae_campaign_rows_hints_help(int on, int squad_on)
+{
+	if (!squad_on)
+		return "Turn AI SQUAD on first: this sets whether a squadmate shows you the way when you are stuck.";
+	return on ? "Stuck for 2 minutes? A squadmate leads you to where to go next. In testing: it can lead you wrong, or have no hint." :
+		"No hints. ON: a squadmate leads you to where to go next when you are stuck for 2 minutes.";
+}
+
 int ae_campaign_rows_continue_case(int squad_count, int players, int save_takes_squad)
 {
 	if (players > 1)
@@ -167,21 +180,19 @@ void ae_campaign_rows_continue_help_dialog(int squad_count, char *text, int size
 	snprintf(text, size, "Your AI squad cannot join this saved game. {A}: continue alone, or start the mission with your squad.");
 }
 
-int ae_campaign_rows_squad_cause(int workshop, int players)
+int ae_campaign_rows_squad_cause(int players)
 {
-	return workshop ? AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP : players > 1 ? AE_CAMPAIGN_ROWS_SQUAD_SPLIT : AE_CAMPAIGN_ROWS_SQUAD_OK;
+	return players > 1 ? AE_CAMPAIGN_ROWS_SQUAD_SPLIT : AE_CAMPAIGN_ROWS_SQUAD_OK;
 }
 
 char const *ae_campaign_rows_squad_reason(int cause)
 {
-	return cause == AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP ? ae_campaign_rows_workshop_reason() :
-		cause == AE_CAMPAIGN_ROWS_SQUAD_SPLIT ? "SOLO ONLY" : NULL;
+	return cause == AE_CAMPAIGN_ROWS_SQUAD_SPLIT ? "SOLO ONLY" : NULL;
 }
 
 char const *ae_campaign_rows_squad_help(int cause)
 {
-	return cause == AE_CAMPAIGN_ROWS_SQUAD_WORKSHOP ? ae_campaign_rows_workshop_help() :
-		cause == AE_CAMPAIGN_ROWS_SQUAD_SPLIT ? "The AI squad joins a new mission you start alone. Split screen plays without it for now." : NULL;
+	return cause == AE_CAMPAIGN_ROWS_SQUAD_SPLIT ? "The AI squad joins a new mission you start alone. Split screen plays without it for now." : NULL;
 }
 
 char const *ae_campaign_rows_squad_ai_help(void)
@@ -192,16 +203,6 @@ char const *ae_campaign_rows_squad_ai_help(void)
 int ae_campaign_rows_party_squad(int squad_count, int continue_focused, int continue_case)
 {
 	return continue_focused && continue_case == AE_CAMPAIGN_ROWS_CONTINUE_SOLO_ONLY ? 0 : squad_count;
-}
-
-char const *ae_campaign_rows_workshop_reason(void)
-{
-	return "STOCK CAMPAIGN ONLY";
-}
-
-char const *ae_campaign_rows_workshop_help(void)
-{
-	return "The AI squad joins the Halo CE campaign's missions. Workshop campaigns play without it for now.";
 }
 
 char const *ae_campaign_rows_dialog_title(void)

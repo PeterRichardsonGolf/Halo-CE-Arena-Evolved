@@ -427,6 +427,10 @@ static void rest_tests(void)
 	/* carry_skulls <who> <n> */
 	CHECK(ok("carry_skulls me 9", 1) && cmd.id == AE_DEV_CMD_CARRY_SKULLS && cmd.number == 9 && ok("carry_skulls bot 0", 1));
 	CHECK(!ok("carry_skulls me", 1) && !ok("carry_skulls 9", 1) && !ok("carry_skulls me 256", 1) && !ok("carry_skulls me -1", 1));
+	/* hint [tour [<2-60>]|stop|now] */
+	CHECK(ok("hint", 1) && cmd.id == AE_DEV_CMD_HINT && cmd.words == 0 && ok("hint tour", 1) && cmd.number == 6 &&
+		ok("hint tour 10", 1) && cmd.number == 10 && ok("hint stop", 1));
+	CHECK(!ok("hint tour 1", 1) && ok("hint now", 1) && cmd.words == 1 && !ok("hint later", 1) && !ok("hint stop 3", 1) && !ok("hint tour 5 5", 1));
 	/* join_closed [<1-4>]: the staged host refuses that many tries (none given: 4) */
 	CHECK(ok("join_closed", 1) && cmd.id == AE_DEV_CMD_JOIN_CLOSED && cmd.number == 4);
 	CHECK(ok("join_closed 2", 1) && cmd.number == 2 && !ok("join_closed 0", 1) && !ok("join_closed 5", 1) && !ok("join_closed 2 3", 1));
@@ -541,7 +545,7 @@ static void rest_tests(void)
 		refused("menu campaign seat seat error") && refused("menu campaign players"));
 	CHECK(ok("menu campaign save 3 2", 1) && ok("menu campaign save 10 0 focus continue", 1) && ok("menu campaign focus skip difficulty 2", 1) &&
 		ok("menu campaign focus squad", 1) && ok("menu campaign focus down", 1) && ok("menu campaign focus door", 1) &&
-		ok("menu campaign focus formations", 1) && ok("menu campaign save 3 2 focus dialog", 1) && refused("menu campaign save 0 1") && refused("menu campaign save 11 1") &&
+		ok("menu campaign focus formations", 1) && ok("menu campaign focus hints", 1) && ok("menu campaign save 3 2 focus dialog", 1) && refused("menu campaign save 0 1") && refused("menu campaign save 11 1") &&
 		refused("menu campaign save 3 4") && refused("menu campaign save 3") && refused("menu campaign focus other") &&
 		refused("menu campaign difficulty 4") && refused("menu campaign focus"));
 	CHECK(ok("menu campaign players 3", 1) && cmd.number == 3 && ok("menu campaign players 4 error", 1) && cmd.number == 4 &&

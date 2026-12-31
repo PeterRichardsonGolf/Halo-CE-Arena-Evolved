@@ -8,8 +8,7 @@ An MCC load's Ogg Vorbis sounds decoded and encoded to Xbox ADPCM on worker thre
 mcc_audio.c, which includes ae_mcc_audio_pool.inl at its end: the workers run that unit's own decoder and encoder
 (mcc_pcm_open, mcc_audio_store) on copies of the payloads, so each result is the bytes the game's thread would make.
 
-debug.mcc_convert_threads: 0 (the default) converts on the loading thread alone, as without this unit; N workers;
--1 as many as the processor leaves (up to 4, two processors kept for the game; none on one or two).
+debug.mcc_convert_threads: 0 converts on the loading thread alone, as without this unit; N workers; -1 (the default) as many as the processor leaves (up to 4, two processors kept for the game; none on one or two).
 
 The loading thread walks the sounds ahead of mcc_audio_prepare (the same tags, pitch ranges and permutations, in
 the same order), reads each Vorbis payload and submits it. When mcc_audio_prepare reaches that permutation,

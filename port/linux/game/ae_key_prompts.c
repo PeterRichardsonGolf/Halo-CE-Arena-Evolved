@@ -41,6 +41,7 @@ button (ae_key_prompts.h).
 #include "ae_key_prompts.h"
 #include "ae_key_prompts_rules.h"
 #include "ae_waypoint_ink.h"
+#include "ae_wheel.h"
 
 /* the platform's (port/linux/src: ae_platform.c, ae_seats.c, xinput_sdl.c; the server's stubs) and port_config.c's */
 int ae_platform_keyboard_last_used(void);
@@ -894,7 +895,7 @@ static boolean chip_pad_classic(short view, enum ae_key_style style, int action,
 		char label[16];
 		wchar_t name[16];
 		int button = action == AE_CHIP_PICK ? (icon_index == CHIP_ICON_LEFT_STICK ? CONTROLLER_BUTTON_LEFT_STICK :
-			CONTROLLER_BUTTON_RIGHT_STICK) : CONTROLLER_BUTTON_WHITE;
+			CONTROLLER_BUTTON_RIGHT_STICK) : ae_wheel_pad_mark_button(view);
 
 		strncpy(label, controller_layout_button_glyph(view_pad_kind(view), button),
 			sizeof(label) - 1);
@@ -903,12 +904,13 @@ static boolean chip_pad_classic(short view, enum ae_key_style style, int action,
 	}
 }
 
-/* the mark and pick chips of a pad: on HUD STYLE AE the view's own pad's glyph for the white button (the mark button) and the look
+/* the mark and pick chips of a pad: on HUD STYLE AE the view's own pad's glyph for the player's mark button and the look
 stick; on CLASSIC the map's pictures, as before */
 static boolean chip_pad(short view, enum ae_key_style style, int action, real x, real middle, real height, real alpha,
 	boolean draw, real *width)
 {
-	short stick = action == AE_CHIP_PICK ? remap_sticks_for_local_player(CHIP_ICON_LOOK, view) : CHIP_ICON_WHITE_BUTTON;
+	short stick = action == AE_CHIP_PICK ? remap_sticks_for_local_player(CHIP_ICON_LOOK, view) :
+		(short)ae_wheel_pad_mark_button(view);
 
 	if (style != AE_KEY_STYLE_AE)
 		return chip_pad_classic(view, style, action, x, middle, height, alpha, draw, width);

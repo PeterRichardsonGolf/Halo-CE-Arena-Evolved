@@ -136,6 +136,7 @@ void platform_share_file(FILE *file); /* port: port/linux/src/msvc_crt.c */
 #include "mcc_cache.h"
 #include "mcc_checkpoint.h"
 #include "ae_campaign_glue.h" /* AE hook */
+#include "ae_hint.h" /* AE hook */
 #include "randomizer.h" /* AE hook */
 #include "hs_console_state.h" /* port: port/linux/game/hs_console_state.inl */
 /* port: object_bounds_cache.c's */
@@ -394,6 +395,7 @@ void game_state_save(
 		network_coop_checkpoint_saved();
 		/* port: (the one a cinematic's skip goes back to) */
 		cinematic_port_checkpoint();
+		ae_hint_checkpoint(); /* AE hook */
 	}
 	main_start_time();
 	game_state_note_event("checkpoint saved");
@@ -473,6 +475,7 @@ void game_state_revert(
 		main_reset_map();
 	}
 	game_state_call_after_load_procs();
+	ae_hint_reverted(); /* AE hook */
 	/* port: the skulls found and not kept are lost (port/linux/game/skulls.c) */
 	skulls_game_state_reverted();
 	/* port: and the extra enemies' riders kept, of the game state reverted

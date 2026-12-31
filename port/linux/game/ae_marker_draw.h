@@ -17,6 +17,7 @@ Include after cseries.h, math/real_math.h and bitmaps/bitmaps.h.
 
 #define AE_MARKER_NAME_SIZE 28
 #define AE_MARKER_OK_NAMES 3
+#define AE_MARKER_SLOT_FOLLOW 16	/* the slot after the players': the squadmate a SQUAD HINT leads with */
 
 struct bitmap_data;
 

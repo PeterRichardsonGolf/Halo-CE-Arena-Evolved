@@ -1066,6 +1066,12 @@ UNITS = {
     # (AE weapons in campaign levels: the kind of a weapon tag, the swap table, the seeded share, the squad's AE loadout)
     "ae_campaign_weapons_rules_test.c": ([UI / "ae_campaign_weapons_rules.c"], ["-fsanitize=address,undefined",
         "-fno-sanitize-recover=all"], []),
+    # (squad hints: what a script waits for, a damaged script, the goal's order, the right way)
+    "ae_hint_rules_test.c": ([UI / "ae_hint_rules.c"], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
+    # (squad hints: the guide points of a level file, the next one, damaged tag data)
+    # (the first start page's line breaks)
+    "ae_first_page_rules_test.c": ([SRC / "ae_first_page_rules.c"], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
+    "ae_hint_file_rules_test.c": ([UI / "ae_hint_file_rules.c"], ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"], []),
     # (the CAMPAIGN screen's SKIP TRAINING row, CONTINUE with an AI squad, its dialog and the party count)
     "ae_campaign_rows_rules_test.c": ([UI / "ae_campaign_rows_rules.c"], ["-fsanitize=address,undefined",
         "-fno-sanitize-recover=all"], []),

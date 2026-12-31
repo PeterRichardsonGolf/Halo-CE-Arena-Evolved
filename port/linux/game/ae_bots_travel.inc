@@ -3351,6 +3351,11 @@ path this time) */
 /* the most surfaces of a way looked along for its via */
 #define AE_TRAVEL_WAY_STEPS 256
 
+/* whether a walk made crosses ledges (the squad hints'), and which way it is walked */
+enum { AE_TRAVEL_LEDGES_NONE = 0, AE_TRAVEL_LEDGES_OUTWARD, AE_TRAVEL_LEDGES_INWARD };
+/* the highest step up of one */
+#define AE_TRAVEL_LEDGE_CLIMB 0.9f
+
 struct ae_travel_way
 {
 	long goal_surface;
@@ -3361,6 +3366,13 @@ struct ae_travel_way
 	real_point3d *exit;
 };
 
+/* ground beside a walkable surface's open edge, across a gap or down a ledge: the edge's middle, the ground there */
+struct ae_travel_ledge
+{
+	long from, to;
+	real_point3d edge, landing;
+};
+
 static struct
 {
 	struct structure_bsp const *source;
@@ -3368,6 +3380,12 @@ static struct
 	/* the bots' closed surfaces when the walks were made: more closed, all made again */
 	long closed;
 	struct ae_travel_way ways[AE_TRAVEL_WAYS];
+	/* the squad hints' own (ae_bots_walk_map), made when asked for */
+	struct ae_travel_way maps[AE_BOTS_WALK_MAPS];
+	/* the ledges they cross (ae_travel_ledges_make): each surface's first in ledges, by its number; NULL not made */
+	struct ae_travel_ledge *ledges;
+	long *ledge_first;
+	long ledge_count;
 	long *heap;
 	long heap_size;
 	long tick;
@@ -3389,9 +3407,9 @@ static void ae_travel_ways_release(void)
 {
 	long index;
 
-	for (index = 0; index < AE_TRAVEL_WAYS; index++)
+	for (index = 0; index < AE_TRAVEL_WAYS + AE_BOTS_WALK_MAPS; index++)
 	{
-		struct ae_travel_way *way = &ae_travel_ways.ways[index];
+		struct ae_travel_way *way = index < AE_TRAVEL_WAYS ? &ae_travel_ways.ways[index] : &ae_travel_ways.maps[index - AE_TRAVEL_WAYS];
 
 		if (way->walk)
 			free(way->walk);
@@ -3402,6 +3420,10 @@ static void ae_travel_ways_release(void)
 	}
 	if (ae_travel_ways.heap)
 		free(ae_travel_ways.heap);
+	if (ae_travel_ways.ledges)
+		free(ae_travel_ways.ledges);
+	if (ae_travel_ways.ledge_first)
+		free(ae_travel_ways.ledge_first);
 	csmemset(&ae_travel_ways, 0, sizeof(ae_travel_ways));
 }
 
@@ -3443,7 +3465,7 @@ static long ae_travel_heap_pop(real const *walk, long *count)
 /* the walk from every surface of the goal's piece to the goal's surface: from the goal outwards over the walkable
 surfaces the bots' searches read, each surface's ring of edges as path.c walks it, the middles of the edges crossed
 (path.c's entry points). FALSE when not made */
-static boolean ae_travel_way_make(struct ae_travel_way *way, long goal_surface, real_point3d const *goal_point)
+static boolean ae_travel_way_make(struct ae_travel_way *way, long goal_surface, real_point3d const *goal_point, int ledges)
 {
 	struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&bots_paths.structure.collision_bsp, 0, struct collision_bsp);
 	long count = ae_travel_ways.count, surface, heap_count = 0;
@@ -3522,6 +3544,26 @@ static boolean ae_travel_way_make(struct ae_travel_way *way, long goal_surface, 
 				break;
 			edge_index = edge->edge_indices[right];
 		} while (edge_index != ring->first_edge_index);
+		if (ledges != AE_TRAVEL_LEDGES_NONE && ae_travel_ways.ledges)
+		{
+			long at;
+
+			for (at = ae_travel_ways.ledge_first[surface]; at < ae_travel_ways.ledge_first[surface + 1]; at++)
+			{
+				struct ae_travel_ledge const *ledge = &ae_travel_ways.ledges[at];
+				/* (the climb of whoever walks it: the walks to the point go the other way) */
+				real climb = ledges == AE_TRAVEL_LEDGES_OUTWARD ? ledge->landing.z - ledge->edge.z : ledge->edge.z - ledge->landing.z;
+				real walk = way->walk[surface] + bots_distance3d(&way->exit[surface], &ledge->edge) +
+					bots_distance3d(&ledge->edge, &ledge->landing) + 1.0f;
+
+				if (climb > AE_TRAVEL_LEDGE_CLIMB || done[ledge->to] || walk >= way->walk[ledge->to] || heap_count >= ae_travel_ways.heap_size)
+					continue;
+				way->walk[ledge->to] = walk;
+				way->next[ledge->to] = surface;
+				way->exit[ledge->to] = ledge->landing;
+				ae_travel_heap_push(way->walk, &heap_count, ledge->to);
+			}
+		}
 	}
 	free(done);
 	for (surface = 0; surface < count; surface++)
@@ -3533,16 +3575,15 @@ static boolean ae_travel_way_make(struct ae_travel_way *way, long goal_surface, 
 	return TRUE;
 }
 
-/* the walk to the goal's surface from every surface (kept for the goal while nothing more is closed); NULL when there
-is none (another made this tick, no memory) */
-static struct ae_travel_way *ae_travel_way(long goal_surface, real_point3d const *goal_point)
+/* the walks' room for the level's surfaces as they are now (new surfaces or more closed: the walks made are forgotten); FALSE
+without the surfaces */
+static boolean ae_travel_ways_ready(void)
 {
 	struct collision_bsp const *bsp;
-	long index, oldest = 0, now = game_time_get();
-	struct ae_travel_way *way;
+	long index;
 
 	if (!bots_paths.walkable || !bots_paths.source)
-		return NULL;
+		return FALSE;
 	bsp = TAG_BLOCK_GET_ELEMENT(&bots_paths.structure.collision_bsp, 0, struct collision_bsp);
 	if (ae_travel_ways.source != bots_paths.source || ae_travel_ways.closed != ae_travel_ways_closed())
 	{
@@ -3558,9 +3599,21 @@ static struct ae_travel_way *ae_travel_way(long goal_surface, real_point3d const
 		}
 		for (index = 0; index < AE_TRAVEL_WAYS; index++)
 			ae_travel_ways.ways[index].goal_surface = NONE;
+		for (index = 0; index < AE_BOTS_WALK_MAPS; index++)
+			ae_travel_ways.maps[index].goal_surface = NONE;
 		ae_travel_ways.closed = ae_travel_ways_closed();
 	}
-	if (!VALID_INDEX(goal_surface, ae_travel_ways.count))
+	return TRUE;
+}
+
+/* the walk to the goal's surface from every surface (kept for the goal while nothing more is closed); NULL when there
+is none (another made this tick, no memory) */
+static struct ae_travel_way *ae_travel_way(long goal_surface, real_point3d const *goal_point)
+{
+	long index, oldest = 0, now = game_time_get();
+	struct ae_travel_way *way;
+
+	if (!ae_travel_ways_ready() || !VALID_INDEX(goal_surface, ae_travel_ways.count))
 		return NULL;
 	for (index = 0; index < AE_TRAVEL_WAYS; index++)
 	{
@@ -3586,10 +3639,227 @@ static struct ae_travel_way *ae_travel_way(long goal_surface, real_point3d const
 		return NULL;
 	ae_travel_ways.made_this_tick++;
 	way = &ae_travel_ways.ways[oldest];
-	if (!ae_travel_way_make(way, goal_surface, goal_point))
+	if (!ae_travel_way_make(way, goal_surface, goal_point, AE_TRAVEL_LEDGES_NONE))
 		return NULL;
 	way->used_tick = now;
 	return way;
+}
+
+/* the walkable surface at a point, or a step beside it (a body on a crate, a wall's foot), and the ground there; NONE over none */
+static long ae_travel_floor(real_point3d const *point, real_point3d *ground)
+{
+	long at;
+
+	for (at = 0; at < 9; at++)
+	{
+		real_point3d probe = *point;
+		long surface;
+
+		if (at)
+		{
+			probe.x += 0.8f * (real)cos((real)(at - 1) * 0.7853982f);
+			probe.y += 0.8f * (real)sin((real)(at - 1) * 0.7853982f);
+		}
+		surface = bots_surface_below(&probe, ground);
+		if (VALID_INDEX(surface, ae_travel_ways.count) && TEST_FLAG(bots_paths.walkable[surface], BOTS_PATHFINDING_WALKABLE_BIT))
+			return surface;
+	}
+	return NONE;
+}
+
+/* the ledges of the level as loaded: from the middle of each open edge of a walkable surface outward, the first ground that is
+walkable and not a wall away. Both ways round, a climb refused when a walk is made. FALSE when not made (no memory) */
+static boolean ae_travel_ledges_make(void)
+{
+	static real const outs[] = { 0.4f, 1.0f, 1.8f };
+	struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&bots_paths.structure.collision_bsp, 0, struct collision_bsp);
+	long count = ae_travel_ways.count, room = 0, found = 0, surface, at;
+	struct ae_travel_ledge *list = NULL, *sorted;
+	long *first;
+
+	if (ae_travel_ways.ledges)
+		return TRUE;
+	for (surface = 0; surface < count; surface++)
+	{
+		struct collision_surface const *ring;
+		real_point3d middle = { { 0.0f, 0.0f, 0.0f } };
+		long edge_index;
+		short edge_count, corners = 0, pass;
+
+		if (!TEST_FLAG(bots_paths.walkable[surface], BOTS_PATHFINDING_WALKABLE_BIT))
+			continue;
+		ring = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface, struct collision_surface);
+		/* (its middle first, so that outward is known; then its edges) */
+		for (pass = 0; pass < 2; pass++)
+		{
+			edge_index = ring->first_edge_index;
+			edge_count = 0;
+			do
+			{
+				struct collision_edge const *edge;
+				real_point3d const *a, *b;
+				real_point3d edge_middle;
+				real across_x, across_y, length;
+				boolean right;
+				long other, out;
+
+				if (!collision_surface_edge_ring_continues(bsp, edge_index, edge_count))
+					break;
+				edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, struct collision_edge);
+				right = surface == edge->surface_indices[1];
+				other = edge->surface_indices[!right];
+				edge_count++;
+				edge_index = edge->edge_indices[right];
+				if (!VALID_INDEX(edge->vertex_indices[0], bsp->vertices.count) || !VALID_INDEX(edge->vertex_indices[1], bsp->vertices.count))
+					continue;
+				a = &TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[0], struct collision_vertex)->point;
+				b = &TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[1], struct collision_vertex)->point;
+				edge_middle.x = 0.5f * (a->x + b->x);
+				edge_middle.y = 0.5f * (a->y + b->y);
+				edge_middle.z = 0.5f * (a->z + b->z);
+				if (!pass)
+				{
+					middle.x += edge_middle.x;
+					middle.y += edge_middle.y;
+					corners++;
+					continue;
+				}
+				if (!corners || (VALID_INDEX(other, count) && TEST_FLAG(bots_paths.walkable[other], BOTS_PATHFINDING_WALKABLE_BIT)))
+					continue;
+				across_x = b->y - a->y;
+				across_y = a->x - b->x;
+				length = (real)sqrt(across_x * across_x + across_y * across_y);
+				if (length < 0.2f)
+					continue;
+				if (across_x * (edge_middle.x - middle.x / corners) + across_y * (edge_middle.y - middle.y / corners) < 0.0f)
+					length = -length;
+				for (out = 0; out < 3; out++)
+				{
+					struct collision_result collision;
+					real_point3d probe = edge_middle, start = edge_middle, ground;
+					real_vector3d vector = { { 0.0f, 0.0f, 0.0f } };
+					long landing;
+
+					vector.i = across_x / length * outs[out];
+					vector.j = across_y / length * outs[out];
+					start.z += 0.6f;
+					if (collision_test_vector(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit),
+						&start, &vector, NONE, &collision))
+					{
+						break;
+					}
+					probe.x += vector.i;
+					probe.y += vector.j;
+					landing = bots_surface_below(&probe, &ground);
+					if (!VALID_INDEX(landing, count) || landing == surface ||
+						!TEST_FLAG(bots_paths.walkable[landing], BOTS_PATHFINDING_WALKABLE_BIT))
+					{
+						continue;
+					}
+					if (found + 2 > room)
+					{
+						struct ae_travel_ledge *larger = (struct ae_travel_ledge *)realloc(list, sizeof(*list) * (size_t)(room * 2 + 1024));
+
+						if (!larger)
+						{
+							if (list)
+								free(list);
+							return FALSE;
+						}
+						list = larger;
+						room = room * 2 + 1024;
+					}
+					list[found].from = surface;
+					list[found].to = landing;
+					list[found].edge = edge_middle;
+					list[found++].landing = ground;
+					list[found].from = landing;
+					list[found].to = surface;
+					list[found].edge = ground;
+					list[found++].landing = edge_middle;
+					break;
+				}
+			} while (edge_index != ring->first_edge_index && edge_count < MAXIMUM_PATH_EDGES_PER_COLLISION_SURFACE);
+		}
+	}
+	/* (in the order of the surfaces they leave) */
+	first = (long *)malloc(sizeof(long) * (size_t)(count + 2));
+	sorted = (struct ae_travel_ledge *)malloc(sizeof(*sorted) * (size_t)MAX(found, 1));
+	if (!first || !sorted)
+	{
+		if (first)
+			free(first);
+		if (sorted)
+			free(sorted);
+		if (list)
+			free(list);
+		return FALSE;
+	}
+	csmemset(first, 0, sizeof(long) * (size_t)(count + 2));
+	for (at = 0; at < found; at++)
+		first[list[at].from + 2]++;
+	for (at = 2; at < count + 2; at++)
+		first[at] += first[at - 1];
+	for (at = 0; at < found; at++)
+		sorted[first[list[at].from + 1]++] = list[at];
+	if (list)
+		free(list);
+	ae_travel_ways.ledges = sorted;
+	ae_travel_ways.ledge_first = first;
+	ae_travel_ways.ledge_count = found;
+	platform_log("squad paths: %ld ledges between walkable surfaces", found / 2);
+	return TRUE;
+}
+
+int ae_bots_walk_map(int map, real_point3d const *to, int outward)
+{
+	real_point3d ground;
+	long surface;
+
+	if (map < 0 || map >= AE_BOTS_WALK_MAPS || !bots_paths_copy() || !ae_travel_ways_ready())
+		return FALSE;
+	surface = ae_travel_floor(to, &ground);
+	ae_travel_ways.maps[map].goal_surface = NONE;
+	if (surface == NONE)
+		return FALSE;
+	ae_travel_ledges_make();
+	return ae_travel_way_make(&ae_travel_ways.maps[map], surface, &ground, outward ? AE_TRAVEL_LEDGES_OUTWARD : AE_TRAVEL_LEDGES_INWARD);
+}
+
+real ae_bots_walk_length(int map, real_point3d const *from, real_point3d *ground, int *floor)
+{
+	real_point3d under;
+	long surface;
+
+	*floor = FALSE;
+	if (map < 0 || map >= AE_BOTS_WALK_MAPS || !ae_travel_ways_ready() || ae_travel_ways.maps[map].goal_surface == NONE)
+		return -1.0f;
+	surface = ae_travel_floor(from, &under);
+	if (surface == NONE)
+		return -1.0f;
+	*floor = TRUE;
+	if (ground)
+		*ground = under;
+	return ae_travel_ways.maps[map].walk[surface] < 0.0f ? -1.0f :
+		ae_travel_ways.maps[map].walk[surface] + bots_distance3d(&under, &ae_travel_ways.maps[map].exit[surface]);
+}
+
+int ae_bots_walk_points(int map, real_point3d const *from, real_point3d *points, int most)
+{
+	struct ae_travel_way const *way;
+	real_point3d ground;
+	long surface;
+	int count = 0;
+
+	if (map < 0 || map >= AE_BOTS_WALK_MAPS || !ae_travel_ways_ready() || ae_travel_ways.maps[map].goal_surface == NONE)
+		return 0;
+	way = &ae_travel_ways.maps[map];
+	for (surface = ae_travel_floor(from, &ground); count < most && VALID_INDEX(surface, ae_travel_ways.count) && way->walk[surface] >= 0.0f;
+		surface = way->next[surface])
+	{
+		points[count++] = way->exit[surface];
+	}
+	return count;
 }
 
 /* (bots.c's bots_search, after the search) a search that ended short of its goal, no nearer it by the walk (path.c

@@ -17,6 +17,8 @@ engine, the netcode, the saves and the map cache see only "mcc:\<name>.map".
 #include "platform.h"
 #include "port_config.h"
 #include "ae_mcc.h"
+/* (updater.c: whether the game runs in Steam's Game Mode) */
+int updater_gamescope(void);
 #include "ae_mcc_workshop.h"
 #include "ae_private_files.h"
 #include "ae_workshop_collections.h"
@@ -1522,6 +1524,9 @@ int ae_mcc_first_start_incomplete(const char *destination)
 	/* (not for runs nobody is watching, but a test's answers are: the log shows what a player would see) */
 	if (!test_answer && (config_boolean("debug.hidden_window") || config_real("debug.exit_after") > 0.0))
 		return 0;
+	/* (nobody could answer a message box in Steam's Game Mode: ae_mcc_first_start_game_mode_text says it on a page) */
+	if (!test_answer && updater_gamescope())
+		return 0;
 	missing = mcc.result.missing;
 	if (!test_answer && !SDL_Init(SDL_INIT_VIDEO))
 		return 0;
@@ -1603,8 +1608,11 @@ int ae_mcc_first_start_where(const char *destination)
 
 	if (asked || !config_is_first_start() || ae_mcc_use() == AE_MCC_USE_NO || ae_mcc_state() != AE_MCC_NOT_FOUND)
 		return 0;
-	if (!test_answer && (config_boolean("debug.hidden_window") || config_real("debug.exit_after") > 0.0 || !SDL_Init(SDL_INIT_VIDEO)))
+	if (!test_answer && (config_boolean("debug.hidden_window") || config_real("debug.exit_after") > 0.0 ||
+		updater_gamescope() || !SDL_Init(SDL_INIT_VIDEO)))
+	{
 		return 0;
+	}
 	asked = 1;
 	libraries = malloc(sizeof(*libraries) * AE_MCC_MAXIMUM_LIBRARIES);
 	root_list = malloc(sizeof(*root_list) * AE_MCC_MAXIMUM_ROOTS);
@@ -1722,6 +1730,37 @@ const unsigned short *ae_mcc_status_wide(void)
 	mcc.status_wide[length] = 0;
 	return mcc.status_wide;
 }
+
+#if !defined(HALO_SERVER) && !defined(HALO_ANDROID) && !defined(__EMSCRIPTEN__)
+void ae_mcc_first_start_game_mode_text(char *text, int size, const char *destination)
+{
+	char mcc_text[900];
+
+	if (ae_mcc_use() != AE_MCC_USE_NO && ae_mcc_state() != AE_MCC_NOT_FOUND && mcc.result.missing)
+	{
+		char fix[700], names[160];
+
+		first_start_piece_names(mcc.result.missing, names, sizeof(names));
+		first_start_fix_text(mcc.result.missing, fix, sizeof(fix));
+		snprintf(mcc_text, sizeof(mcc_text), "Halo: The Master Chief Collection is here, but it is missing %s. %s", names, fix);
+	}
+	else if (ae_mcc_use() != AE_MCC_USE_NO && ae_mcc_state() == AE_MCC_INCOMPLETE)
+	{
+		snprintf(mcc_text, sizeof(mcc_text), "Steam is still installing or updating Halo: The Master Chief Collection. "
+			"Wait until Steam is done, then start " HALO_PRODUCT_SHORT_NAME " again.");
+	}
+	else
+	{
+		snprintf(mcc_text, sizeof(mcc_text), "With Halo: The Master Chief Collection: install it from Steam with its two "
+			"parts " AE_MCC_PIECE_ANNIVERSARY_NAME " and " AE_MCC_PIECE_MULTIPLAYER_NAME ", then start "
+			HALO_PRODUCT_SHORT_NAME " again.");
+	}
+	snprintf(text, (size_t)size,
+		HALO_PRODUCT_SHORT_NAME " plays Halo's maps from your own copy, and found none.\n\n%s\n\n"
+		"With an Xbox disc image (.iso): switch to Desktop Mode, put it in the folder below and start "
+		HALO_PRODUCT_SHORT_NAME " again. It copies the maps by itself.\n%s", mcc_text, destination);
+}
+#endif
 
 void ae_mcc_first_start_message(char *message, int size, const char *destination)
 {

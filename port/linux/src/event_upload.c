@@ -295,6 +295,9 @@ void event_upload_moderation_drain(void)
 
 int event_upload_enabled(void)
 {
+	/* (the site takes an unlisted game's events only with a server's token: without one, nothing is recorded or sent) */
+	if (!config_boolean("network.list_hosted_games") && !config_string("network.events_token")[0]) /* AE hook */
+		return 0;
 	return config_boolean("network.report_events") && config_boolean("network.report_hosted_games") &&
 		config_string("network.browser_url")[0] && ae_community_services_on(); /* AE hook */
 }

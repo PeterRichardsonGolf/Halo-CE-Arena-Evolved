@@ -90,6 +90,9 @@ float ae_draw_units_per_pixel(void);
 y its top; returns its width */
 float ae_draw_button(int device_font, int button, float size, float x, float y, unsigned int rgba);
 float ae_draw_button_width(int device_font, int button, float size);
+/* a D-pad's cross, size wide and tall, its top left at x, y: the direction's arm filled, the rest outlined */
+enum { AE_DPAD_UP, AE_DPAD_DOWN, AE_DPAD_LEFT, AE_DPAD_RIGHT };
+void ae_draw_dpad(int direction, float size, float x, float y, unsigned int rgba);
 /* (0.3.9) a button glyph's ink, top and bottom from the y ae_draw_button takes (a glyph's ink is not centred in its
 line: the START glyph sits low); 0 (the line, 0 to size) when the device draws no glyph for it */
 int ae_draw_button_ink(int device_font, int button, float size, float *top, float *bottom);

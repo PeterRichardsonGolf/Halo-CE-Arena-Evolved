@@ -4,7 +4,7 @@ AE_GRAPHICS_PRESET.H
 (0.9.0) VIDEO's GRAPHICS PRESET and SPLIT SCREEN's rules, pure (port/linux/tests/ae_graphics_preset_test.c). A preset
 sets eight of VIDEO's settings at once: ANTI-ALIASING, ANISOTROPIC FILTERING, PER-PIXEL LIGHTING, MODEL DETAIL, SHADOW
 RESOLUTION, PARTICLE LIMIT, DYNAMIC LIGHT LIMIT and HDR (not DRAW DISTANCE: it changes what a player sees). QUALITY is
-the PC builds' defaults (port_config.c's), PERFORMANCE the Xbox's look (what Android and the browser default to) with
+a computer's best look (ae_split_graphics_rules.c), PERFORMANCE the Xbox's look (what Android and the browser default to) with
 the lowest limits that still look normal. Nothing stores the preset: the eight settings say which it is, and any other
 mix is CUSTOM. The menus (ae_screen_settings.c) show and set it; the engine takes the first four's values for split
 screen (display.split_graphics; ae_split_graphics_rules.h).
@@ -48,8 +48,8 @@ int ae_graphics_preset_of(const char *const now[AE_GRAPHICS_PRESET_ROWS]);
 /* CUSTOM's rows set by hand: those that differ from the nearer preset (QUALITY when both are as near). Returns how
 many; first (may be NULL) the first's index in ae_graphics_preset_keys, -1 for none */
 int ae_graphics_preset_hand_set(const char *const now[AE_GRAPHICS_PRESET_ROWS], int *first);
-/* the help of the row at CUSTOM: "CUSTOM: ANTI-ALIASING was set by hand. ..." or "CUSTOM: 2 rows were set by hand.
-..." */
+/* the help of the row at CUSTOM: "CUSTOM: ANTI-ALIASING was set by hand. ..." for one row, else "CUSTOM: your own
+mix. ..." */
 void ae_graphics_preset_custom_help(const char *const now[AE_GRAPHICS_PRESET_ROWS], char *text, size_t size);
 
 /* (0.9.4 QUALITY AUTO) whether a first start picks PERFORMANCE for this GPU (GL_VENDOR, GL_RENDERER; NULL as ""): a

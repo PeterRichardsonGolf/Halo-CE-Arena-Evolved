@@ -741,3 +741,5 @@ static void mcc_nav_evaluate(short function, long thread, boolean initialize)
     }
     hs_return(thread,0);
 }
+
+#include "ae_hint_guide.inc" /* AE hook */

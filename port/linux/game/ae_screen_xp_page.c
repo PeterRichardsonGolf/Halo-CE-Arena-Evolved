@@ -504,7 +504,9 @@ static void seat_draw(struct xp_seat *q, int index, struct ae_rect const *pane, 
 	rows_end = rows_top + (float)q->data.row_count * 69.0f * s - 7.0f * s;
 	art = q->end.insignia_image != 0 || q->before.insignia_image != 0;
 	panel_top = rows_top;
-	panel_bottom = art ? fy + 884.0f * s : rows_end + 80.0f * s;
+	/* (without the rank pictures the panel is as tall as its text: the name, the rank, RANK UP's line, the bar and its two
+	lines, then the lifetime columns: panel_draw) */
+	panel_bottom = art ? fy + 884.0f * s : panel_top + (q->promoted ? 384.0f : 336.0f) * s;
 	if (panel_bottom < rows_end + 80.0f * s)
 		panel_bottom = rows_end + 80.0f * s;
 	/* the total: anchored to the panel's foot */

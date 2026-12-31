@@ -136,6 +136,7 @@ are kept in memory alone, gone with the game.
 #include "debug_report.h"
 #include "crash_notice.h"
 #include "ae_killfeed.h" /* AE hook */
+#include "ae_hooks.h" /* AE hook */
 
 #include <stdio.h>
 #include <string.h>
@@ -3066,6 +3067,7 @@ void social_chat_update(
 			social_chat_open(social_chat_everyone_channel(social_chat_network_game() ? _social_chat_match :
 				_social_chat_global), port);
 	}
+	if (ae_ui_opened_over_chat()) social_chat_close(); /* AE hook */
 	social_chat_open_keys();
 	if (!social_chat.open || console_is_active())
 		return;

@@ -72,12 +72,17 @@ static void test_assign(void)
 	CHECK(layout[CONTROLLER_ACTION_MELEE] == CONTROLLER_BUTTON_LEFT_TRIGGER);
 	CHECK(layout[CONTROLLER_ACTION_GRENADE] == CONTROLLER_BUTTON_B);
 	CHECK(is_layout(layout));
-	/* Start, Back and the d-pad are not taken; the same button changes nothing */
+	/* Start and Back are not taken; the same button changes nothing */
 	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_JUMP, CONTROLLER_BUTTON_START) == -1);
-	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_JUMP, CONTROLLER_BUTTON_DPAD_UP) == -1);
 	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_BACK, CONTROLLER_BUTTON_A) == -1);
 	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_JUMP, CONTROLLER_BUTTON_A) == -1);
 	CHECK(is_layout(layout));
+	/* the d-pad is: onto a free direction nothing else moves, onto a taken one the two change places */
+	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_FLASHLIGHT, CONTROLLER_BUTTON_DPAD_UP) == -1);
+	CHECK(layout[CONTROLLER_ACTION_FLASHLIGHT] == CONTROLLER_BUTTON_DPAD_UP && is_layout(layout));
+	CHECK(controller_layout_assign(layout, CONTROLLER_ACTION_JUMP, CONTROLLER_BUTTON_DPAD_UP) == CONTROLLER_ACTION_FLASHLIGHT);
+	CHECK(layout[CONTROLLER_ACTION_JUMP] == CONTROLLER_BUTTON_DPAD_UP &&
+		layout[CONTROLLER_ACTION_FLASHLIGHT] == CONTROLLER_BUTTON_A && is_layout(layout));
 }
 
 static void test_text(void)
@@ -94,6 +99,14 @@ static void test_text(void)
 		CHECK(controller_layout_parse(text, read) == 10);
 		CHECK(!memcmp(layout, read, sizeof(layout)));
 	}
+	/* the d-pad's directions written and read back */
+	controller_layout_preset(CONTROLLER_PRESET_DEFAULT, NULL, layout);
+	controller_layout_assign(layout, CONTROLLER_ACTION_FLASHLIGHT, CONTROLLER_BUTTON_DPAD_UP);
+	controller_layout_assign(layout, CONTROLLER_ACTION_SWITCH_GRENADE, CONTROLLER_BUTTON_DPAD_RIGHT);
+	controller_layout_assign(layout, CONTROLLER_ACTION_CROUCH, CONTROLLER_BUTTON_DPAD_DOWN);
+	controller_layout_assign(layout, CONTROLLER_ACTION_ZOOM, CONTROLLER_BUTTON_DPAD_LEFT);
+	controller_layout_format(layout, text, sizeof(text));
+	CHECK(controller_layout_parse(text, read) == 10 && !memcmp(layout, read, sizeof(layout)));
 	/* other names, any case and spacing; nonsense skipped; a layout whatever it says */
 	controller_layout_parse(" Jump = white ; MELEE=r1, nothing=A, fire=nowhere, zoom", read);
 	CHECK(read[CONTROLLER_ACTION_JUMP] == CONTROLLER_BUTTON_WHITE);

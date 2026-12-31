@@ -495,6 +495,9 @@ static int row_set(short player, struct ae_settings_row const *row, const char *
 		if (!config_write(row->key, text))
 			return 0;
 		ae_target_framerate_follow(row->key);
+		/* (a LOADING SCREEN time picked: the loading screen itself on, or the time would do nothing) */
+		if (ae_settings_row_wants_loading_screen(row->key, text) && !config_boolean("display.loading_screen"))
+			config_write("display.loading_screen", "true");
 		/* (an answer given here is an answer to the current COMMUNITY SERVICES page: not asked again) */
 		if (!strcmp(row->key, "network.community_services") && (!strcmp(text, "yes") || !strcmp(text, "no")))
 			config_write("network.community_page", AE_COMMUNITY_PAGE_TEXT);
@@ -2837,18 +2840,6 @@ static void typed_row(struct ae_density const *density, struct ae_settings_row c
 	ae_hit_add(well_x, y, well_width, height, HIT_LIST, AE_PART_FIELD, item);
 }
 
-/* (0.7.7) STOCK's FOV BASE stays listed, dimmed, while FIXED makes no use of it, so the list never jumps */
-static int crosshair_row_dim(struct ae_settings_row const *row)
-{
-	char value[16];
-
-	if (strcmp(row->key, "display.reticle_fov_base"))
-		return 0;
-	value[0] = 0;
-	ae_player_setting_get(who.player, "display.reticle_scaling", value, sizeof(value));
-	return !strcmp(value, "fixed");
-}
-
 /* (0.9.3 FIND A SETTING) a result whose value Left / Right change in place: a plain spinner, toggle or slider with its
 values listed, applying now. A display row (KEEP / UNDO), a RESTART row, a sub-screen, a link, a key and a row whose
 values are read at run time only jump to their group's screen */
@@ -2895,8 +2886,6 @@ static void list_item(void *context, short item, float x, float y, float width, 
 	widget.label = ae_settings_row_label(row, &group.facts);
 	widget.value = shown;
 	widget.flags = flags;
-	if (crosshair_row_dim(row))
-		widget.flags |= AE_ROW_DISABLED;
 	/* (0.9.0 a greyed row, style A: its reason in the value's place; no dot, no struck base, no arrows) */
 	if (row_greyed(row, &grey))
 	{
@@ -3221,8 +3210,8 @@ static void group_footer(void)
 	}
 	/* (a number row's Enter types its value; a pad's A lists ALL VALUES as before) */
 	group.prompts[count++] = prompt_of(AE_BUTTON_A, row && typable(row) &&
-		ae_ui_last_device() == AE_DEVICE_KEYBOARD_MOUSE ? "Type a value" : ae_string(AE_STR_ALL_VALUES),
-		AE_ACTION_ACCEPT, 0);
+		ae_ui_last_device() == AE_DEVICE_KEYBOARD_MOUSE ? "Type a value" : ae_settings_row_accept_label(row) ?
+		ae_settings_row_accept_label(row) : ae_string(AE_STR_ALL_VALUES), AE_ACTION_ACCEPT, 0);
 	group.prompts[count++] = prompt_of(AE_BUTTON_B, group.from_search ? ae_string(AE_STR_PROMPT_BACK_TO_SEARCH) :
 		ae_string(AE_STR_BACK), AE_ACTION_BACK, 0);
 	/* (0.7.6: Left and Right change the value; nothing said so) */

@@ -23,6 +23,8 @@ pad's stick besides.
 #include "interface/player_ui.h"
 #include "saved games/player_profile.h"
 
+#include "../src/ae_config_players.h"
+#include "ae_custom_layout_rules.h"
 #include "ae_wheel.h"
 #include "ae_wheel_layout.h"
 #include "ae_wheel_rules.h"
@@ -158,12 +160,13 @@ static void wheel_clear_aim(struct wheel *wheel)
 
 /* ---------- public code */
 
-void ae_wheel_note_pad(unsigned long *player_control_flags, int gamepad_index)
+void ae_wheel_note_pad(unsigned long *player_control_flags, short local_player_index, int gamepad_index)
 {
 	struct gamepad_state const *gamepad = gamepad_index >= 0 ? input_get_gamepad_state((short)gamepad_index) : NULL;
+	int button = ae_wheel_pad_button(local_player_index);
 
 	/* (the analog button counts as down where the game's own buttons do: past its threshold) */
-	if (gamepad && gamepad->buttons[_gamepad_analog_button_white])
+	if (gamepad && button >= 0 && gamepad->buttons[button])
 		*player_control_flags |= 1ul << AE_MARK_PAD_BIT;
 	else
 		*player_control_flags &= ~(1ul << AE_MARK_PAD_BIT);
@@ -171,17 +174,52 @@ void ae_wheel_note_pad(unsigned long *player_control_flags, int gamepad_index)
 
 int ae_wheel_own_button(short button_preset)
 {
-	return button_preset == _button_preset_universal_reclaimer || button_preset == _button_preset_universal_zoom_and_shoot;
+	return button_preset == _button_preset_universal_reclaimer || button_preset == _button_preset_universal_zoom_and_shoot ||
+		button_preset == _button_preset_ce_reclaimer;
 }
 
-int ae_wheel_pad_owns(short local_player_index)
+int ae_wheel_pad_button(short local_player_index)
 {
 	struct player_profile profile;
 
 	if (!wheel_valid(local_player_index))
-		return 0;
+		return -1;
 	player_ui_get_active_player_profile(local_player_index, &profile);
-	return ae_wheel_own_button((short)profile.controller_settings.button_preset);
+	if (profile.controller_settings.button_preset == _button_preset_custom)
+	{
+		/* (asked every tick and by every prompt drawn: the text is read again only when it changed) */
+		static char read[WHEEL_PLAYERS][AE_CUSTOM_LAYOUT_TEXT];
+		static struct ae_custom_layout layouts[WHEEL_PLAYERS];
+		static int known[WHEEL_PLAYERS];
+		char text[AE_CUSTOM_LAYOUT_TEXT];
+
+		if (!ae_config_player_text(local_player_index, "controls.controller_layout", text, sizeof(text)))
+			text[0] = 0;
+		if (!known[local_player_index] || strcmp(read[local_player_index], text))
+		{
+			known[local_player_index] = 1;
+			snprintf(read[local_player_index], sizeof(read[local_player_index]), "%s", text);
+			ae_custom_layout_read(text, &layouts[local_player_index]);
+		}
+		return layouts[local_player_index].mark;
+	}
+	return ae_wheel_own_button((short)profile.controller_settings.button_preset) ? CONTROLLER_BUTTON_WHITE : -1;
+}
+
+int ae_wheel_pad_owns(short local_player_index)
+{
+	return ae_wheel_pad_button(local_player_index) >= 0;
+}
+
+int ae_wheel_pad_mark_button(short local_player_index)
+{
+	struct game_input_preferences preferences;
+	int button = ae_wheel_pad_button(local_player_index);
+
+	if (button >= 0 || !wheel_valid(local_player_index))
+		return button >= 0 ? button : CONTROLLER_BUTTON_WHITE;
+	input_abstraction_get_local_player_preferences(local_player_index, &preferences);
+	return preferences.game_control_to_xbox_buttons[CONTROLLER_ACTION_FLASHLIGHT];
 }
 
 void ae_wheel_filter(short local_player_index, real_euler_angles2d *facing_delta)

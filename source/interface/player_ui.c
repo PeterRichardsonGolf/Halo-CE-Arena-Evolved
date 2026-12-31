@@ -1526,7 +1526,7 @@ void player_ui_button_preset_preferences(
 			preferences.game_control_to_xbox_buttons[2] = _gamepad_analog_button_x;
 			preferences.game_control_to_xbox_buttons[3] = _gamepad_analog_button_y;
 			preferences.game_control_to_xbox_buttons[4] = _gamepad_analog_button_black;
-			preferences.game_control_to_xbox_buttons[5] = _gamepad_analog_button_white;
+			preferences.game_control_to_xbox_buttons[5] = _gamepad_binary_button_dpad_up; /* the left bumper is the mark's and the wheel's (ae_wheel.c) */ /* AE hook */
 			preferences.game_control_to_xbox_buttons[6] = _gamepad_analog_button_left_trigger;
 			preferences.game_control_to_xbox_buttons[7] = _gamepad_analog_button_right_trigger;
 			preferences.game_control_to_xbox_buttons[8] = _gamepad_binary_button_start;

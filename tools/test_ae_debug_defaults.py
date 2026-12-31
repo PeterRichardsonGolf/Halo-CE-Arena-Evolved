@@ -42,6 +42,8 @@ INERT = {
     "debug.benchmark_quit": "quit at the end of debug.benchmark's run (none unless debug.benchmark is set)",
     "debug.ae_lobby_countdown_ms": "CREATE GAME's START GAME countdown, its normal length (0.4.3: 5, 4, 3, 2, 1); 0, "
                                    "a start at once, is for tests",
+    "debug.mcc_convert_threads": "the worker threads that convert an MCC level's sounds, its normal mode (-1: up to 4); "
+                                 "0, one thread, gives the same bytes (not a test aid)",
     "debug.log_files": "the engine's event lines in debug.txt (upstream's default, on)",
     "debug.halo_log": "the Android and PS5 hosts' own default (no desktop build reads it)",
     "debug.gpu_draw_scissor": "the Android, Switch and PS5 builds' own default (no desktop build has the row)",

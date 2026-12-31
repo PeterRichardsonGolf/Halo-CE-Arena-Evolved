@@ -149,8 +149,8 @@ static void rows_make(void)
 		NULL, .status = running() || busy };
 	count++;
 	flow->rows[count] = (struct ae_flow_row){ ROW_FIND, -1, "WHO CAN FIND IT", choices->public_listing ? "PUBLIC" :
-		"PRIVATE", choices->public_listing ? "PUBLIC: found by its invite link and by its address (JOIN BY ADDRESS). The master servers do not list "
-		"a server started here: that takes a publisher key (the hosting guide)." :
+		"PRIVATE", choices->public_listing ? "PUBLIC: friends join by its invite link, its address (JOIN BY ADDRESS) or your network's LAN list. "
+		"It is not in the online SERVER BROWSER." :
 		"PRIVATE: your network's LAN list and its invite link. Never in the internet's lists.", NULL };
 	flow->rows[count].status = running() || busy;
 	count++;
@@ -292,7 +292,7 @@ static void panel_draw(void)
 			snprintf(value, sizeof(value), "%s  \xE2\x80\xA2  %s", map, gametype);
 			y += pair_line(x, y, inner, !strcmp(status->state, "lobby") ? "In its lobby" : "Now", value);
 		}
-		y += pair_line(x, y, inner, "Found by", ae_host_server_choices()->public_listing ? "browser, invite and LAN" :
+		y += pair_line(x, y, inner, "Found by", ae_host_server_choices()->public_listing ? "invite, address and LAN" :
 			status->invite[0] ? "invite and LAN" : "LAN");
 		snprintf(value, sizeof(value), "%d (game), %d (web page, this PC only)", run ? run->tunnel_port : 0,
 			run ? run->web_port : 0);

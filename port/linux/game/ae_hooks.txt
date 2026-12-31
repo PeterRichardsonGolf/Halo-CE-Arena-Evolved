@@ -52,6 +52,8 @@ source/interface/player_ui.c	CONTROLLER_PRESET_CUSTOM, /* AE hook */
 # (0.7.1) CUSTOM LAYOUT is per player: the player's own controls.controller_layout (their ae.toml), else config.toml's
 source/interface/player_ui.c	#include "../../port/linux/src/ae_config_players.h" /* AE hook */
 source/interface/player_ui.c	ae_config_player_leave(ae_previous_player); /* AE hook */
+# RECLAIMER (CE): the flashlight on D-pad Up, as on RECLAIMER, so the left bumper marks and opens the wheel
+source/interface/player_ui.c	preferences.game_control_to_xbox_buttons[5] = _gamepad_binary_button_dpad_up; /* the left bumper is the mark's and the wheel's (ae_wheel.c) */ /* AE hook */
 # (0.7.0) the game's main menu not drawn while AE's is about to take its place (ae_hooks.c)
 source/interface/ui_widget.c	if (ae_hooks_classic_main_menu_hidden()) return; /* AE hook */
 source/interface/ui_widget.c	#include "ae_hooks.h" /* AE hook */
@@ -741,6 +743,7 @@ port/linux/src/port_config.c	{ "bots.shooting_skill", _config_string, "\"same\""
 port/linux/src/port_config.c	{ "bots.movement_skill", _config_string, "\"same\"", "HALO_BOT_MOVEMENT_SKILL", _environment_value, _platform_all, /* AE hook */
 source/objects/damage.c	#include "ae_bots.h" /* AE hook */
 source/objects/damage.c	ae_bots_damage_note(damage->owner_player_index, object_index, damage->definition_index, damage->flags); /* AE hook */
+port/linux/src/event_upload.c	if (!config_boolean("network.list_hosted_games") && !config_string("network.events_token")[0]) /* AE hook */\nreturn 0;
 port/linux/src/port_config.c	{ "debug.bot_events", _config_boolean, "false", "HALO_BOT_EVENTS", _environment_set_is_true, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "debug.no_map_volumes", _config_boolean, "false", "HALO_NO_MAP_VOLUMES", _environment_set_is_true, _platform_all, /* AE hook */
 # debug.bot_runner (ae_bots_runner.inc, included by ae_bots_lan.inc): the host's first local player played by a bot brain, for headless fight tests
@@ -1202,7 +1205,7 @@ port/linux/game/mod_models.c	void rasterizer_vertex_buffer_delete(struct vertex_
 port/linux/game/mod_models.c	boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, short triangle_type, long count, void const *triangles); /* AE hook */
 port/linux/game/mod_models.c	void rasterizer_triangle_buffer_delete(struct triangle_buffer *triangle_buffer); /* AE hook */
 # OpenCE build-232: text chat's D-pad Up opens the chat only when player 1's layout does not bind it (input_abstraction_dpad_up_bound)
-source/input/input_abstraction.c	boolean input_abstraction_dpad_up_bound(long controller_index) { short control_index; for (control_index = 0; control_index < NUMBER_OF_GAME_CONTROLS; control_index++) if (input_abstraction_globals.player_control_preferences[controller_index].game_control_to_xbox_buttons[control_index] == _gamepad_binary_button_dpad_up) return TRUE; return FALSE; } /* AE hook */
+source/input/input_abstraction.c	boolean input_abstraction_dpad_up_bound(long controller_index) { int ae_wheel_pad_button(short local_player_index); short control_index; if (ae_wheel_pad_button((short)controller_index) == _gamepad_binary_button_dpad_up) return TRUE; for (control_index = 0; control_index < NUMBER_OF_GAME_CONTROLS; control_index++) if (input_abstraction_globals.player_control_preferences[controller_index].game_control_to_xbox_buttons[control_index] == _gamepad_binary_button_dpad_up) return TRUE; return FALSE; } /* AE hook */
 port/linux/game/network_chat.c	boolean input_abstraction_dpad_up_bound(long controller_index); /* AE hook */
 # the game setup spike: no text chat (D-pad Up's keyboard, the chat keys) while an AE screen is up (AE's lobby is a
 # network pregame with the game's widgets closed, so ui_widgets_active() was FALSE there)
@@ -2159,6 +2162,8 @@ source/main/main.c	if (ae_version_line_takes()) return; /* AE hook */
 source/main/main.c	if (ae_version_line_takes()) return TRUE; /* AE hook */
 port/linux/src/port_config.c	{ "display.performance_ping", _config_boolean, "true", "HALO_PERFORMANCE_PING", _environment_value, /* AE hook */\n_platform_all,
 # (0.7.6) PING: one PC-wide display.ping (off, number, number and bars) on the overlay line, in place of the latency meter's row;
+# a CUSTOM BUTTON LAYOUT is in force from the first match: set again once the profile's values are read
+port/linux/game/ae_glue_player_settings.c	player_ui_custom_layout_changed();
 # an earlier version's settings carry over (performance line's ping in port_config.c, a profile's meter in ae_glue_player_settings.c)
 port/linux/src/port_config.c	{ "input.ab_swap", _config_string, "\"off\"", "HALO_AB_SWAP", _environment_value, /* AE hook */\n_platform_all,
 port/linux/src/port_config.c	{ "input.button_prompts", _config_string, "\"auto\"", "HALO_BUTTON_PROMPTS", _environment_value, /* AE hook */\n_platform_all,
@@ -2279,7 +2284,7 @@ source/game/player_control.c	#include "ae_marks.h" /* AE hook */
 source/game/player_control.c	ae_marks_input(local_player_index, input.player_control_flags, &input.unit_control_flags, _unit_control_integrated_light_bit); /* AE hook */
 # the callout wheel (ae_wheel.c): the pad's left bumper noted in the blob beside the flashlight's, the view held still while the wheel is open, the mouse's raw counts before the sensitivity
 source/game/player_control.c	#include "ae_wheel.h" /* AE hook */
-source/game/player_control.c	ae_wheel_note_pad(&input->player_control_flags, gamepad_index); /* AE hook */
+source/game/player_control.c	ae_wheel_note_pad(&input->player_control_flags, local_player_index, gamepad_index); /* AE hook */
 source/game/player_control.c	ae_wheel_filter(local_player_index, &input.facing_delta); /* AE hook */
 port/linux/src/xinput_sdl.c	ae_wheel_note_mouse(x, y); /* AE hook */
 source/interface/hud.c	#include "ae_marks.h" /* AE hook */
@@ -3627,6 +3632,11 @@ port/linux/game/chat.c	top = (short)(ae_killfeed_chat_bottom(top, bottom) - line
 port/linux/game/chat.c	ae_killfeed_chat_begin(local_player_index, TRUE, anchor_y, CHAT_SCALE); /* AE hook */
 # the fork's chat box closed (its notices and new lines): out of the feed's room too, moved up whole
 port/linux/game/social_chat.c	#include "ae_killfeed.h" /* AE hook */
+# a chat box left open as one of AE's menus opens over a game is closed: its letters stayed up behind the menu
+port/linux/game/social_chat.c	#include "ae_hooks.h" /* AE hook */
+port/linux/game/social_chat.c	if (ae_ui_opened_over_chat()) social_chat_close(); /* AE hook */
+# in co-op (a campaign with an AI squad is one) D-pad Up in AE's menus opened the chat box
+port/linux/game/network_chat.c	if (network_coop_active() && ae_ui_takes_pointer()) return TRUE; /* AE hook */
 port/linux/game/social_chat.c	if (!shown_open) { short height = (short)(bottom - top); ae_killfeed_chat_begin(0, TRUE, (real)bottom, 1.0f); bottom = ae_killfeed_chat_bottom(top, bottom); top = (short)(bottom - height); } /* AE hook */
 port/linux/game/network_chat.c	#include "ae_killfeed.h" /* AE hook */
 # Headhunter's lines that AE's HUD says itself (the skulls carried, a delivery, the hills' moves) are left out of the chat of the
@@ -4549,7 +4559,7 @@ port/linux/game/mcc_audio.c	ae_mcc_audio_pool_end(); /* AE hook */
 port/linux/game/mcc_audio.c	#include "ae_mcc_audio_pool.inl" /* AE hook */
 port/linux/game/mcc_loading.c	int ae_worker_on_main(void); /* AE hook */
 port/linux/game/mcc_loading.c	if (!ae_worker_on_main()) return; /* AE hook */
-port/linux/src/port_config.c	{ "debug.mcc_convert_threads", _config_integer, "0", "HALO_MCC_CONVERT_THREADS", _environment_value, _platform_all, /* AE hook */
+port/linux/src/port_config.c	{ "debug.mcc_convert_threads", _config_integer, "-1", "HALO_MCC_CONVERT_THREADS", _environment_value, _platform_all, /* AE hook */
 port/linux/src/port_config.c	{ "debug.mcc_convert_digest", _config_boolean, "false", "HALO_MCC_CONVERT_DIGEST", _environment_set_is_true, _platform_all, /* AE hook */
 # An MCC sound kept in Xbox ADPCM as it is (compression 1 at its output rate: stereo, or mono at 22050 Hz) is only
 # checked as mcc_pcm_open would check it (ae_mcc_adpcm_check.c: same order, same failure texts), not decoded into
@@ -6114,3 +6124,18 @@ port/linux/game/headhunter.c	#include "ae_medals_glue.h" /* AE hook */
 port/linux/game/headhunter.c	ae_medals_skullamanjaro(player_index); /* AE hook */
 # DEV MODE's carry_skulls command: what a player carries, set (ae_dev_cmd.c)
 port/linux/game/headhunter.c	boolean headhunter_dev_carry(long player_index, long skulls) { long *carried = headhunter_enabled() && player_try_and_get(player_index) ? headhunter_carried(player_index) : NULL; if (!carried) return FALSE; *carried = skulls; headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = skulls > 0 ? game_time_get() + HEADHUNTER_CARRIED_TELL_TICKS : NONE; return TRUE; } /* AE hook */
+# SQUAD HINTS (ae_hint.c): where the level wants the player next, read from the scripts' waits, MCC's guide points and the HUD's nav
+# points: each accessor is included at the end of the file whose private structures it reads, and reads only
+source/hs/hs_runtime.c	#include "../../port/linux/game/ae_hint_threads.inc" /* AE hook */
+source/interface/hud_nav_points.c	#include "../../port/linux/game/ae_hint_nav.inc" /* AE hook */
+port/linux/game/mcc_campaign.c	#include "ae_hint_guide.inc" /* AE hook */
+# CUSTOM LAYOUT takes the D-pad too; a bound D-pad Up opens no text chat in the campaign either
+port/linux/src/controller_layout.c	return button >= 0 && button < CONTROLLER_BUTTON_COUNT && button != START && button != BACK; /* AE hook */
+port/linux/game/network_chat.c	(requested_port != NONE || (TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_playing())) && /* AE hook */
+source/saved games/game_state.c	#include "ae_hint.h" /* AE hook */
+source/saved games/game_state.c	ae_hint_checkpoint(); /* AE hook */
+source/saved games/game_state.c	ae_hint_reverted(); /* AE hook */
+port/linux/src/port_config.c	{ "game.companions_hints", _config_boolean, "false", "HALO_SQUAD_HINTS", _environment_value, /* AE hook */
+# the first start in Steam's Game Mode: the disc image found is taken, else a page says what is missing (ae_first_page.c)
+port/linux/src/sdl_platform.c	#include "ae_first_page.h" /* AE hook */
+port/linux/src/sdl_platform.c	return ae_first_start_game_mode(destination, image_found ? found : NULL); /* AE hook */

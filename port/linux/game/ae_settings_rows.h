@@ -93,7 +93,16 @@ enum
 	AE_SETTINGS_WHEN_CRAZY, AE_SETTINGS_WHEN_CAMPAIGN_SCORE,
 	/* (rc8, DAILY CHALLENGE) COMMUNITY SERVICES is on (network.community_services "yes"): ONLINE DAY AND BOARDS applies; ONLINE DAY AND BOARDS
 	is on as well: the online rows under it apply */
-	AE_SETTINGS_WHEN_COMMUNITY_SERVICES, AE_SETTINGS_WHEN_DAILY_ONLINE
+	AE_SETTINGS_WHEN_COMMUNITY_SERVICES, AE_SETTINGS_WHEN_DAILY_ONLINE,
+	/* greyed conditions: V-SYNC off; SOUND on; HOSTED GAME STATS on; a stick layout AIM CONTROL: MODERN acts for; RETICLE
+	SCALING FOLLOWS FOV */
+	AE_SETTINGS_WHEN_VSYNC_OFF, AE_SETTINGS_WHEN_SOUND, AE_SETTINGS_WHEN_HOSTED_STATS, AE_SETTINGS_WHEN_LISTED, AE_SETTINGS_WHEN_MODERN_STICKS,
+	AE_SETTINGS_WHEN_RETICLE_FOLLOWS_FOV,
+	/* RANDOMIZER, ALLY RETICLE, REVERB on; FORCE HIGHEST MODEL DETAIL off; VIEWMODELS on; PLAYER NAMES not NONE; TEXT
+	CHAT shown; network.map_share true */
+	AE_SETTINGS_WHEN_RANDOMIZER, AE_SETTINGS_WHEN_ALLY_RETICLE, AE_SETTINGS_WHEN_REVERB,
+	AE_SETTINGS_WHEN_NOT_FULL_DETAIL, AE_SETTINGS_WHEN_VIEWMODELS, AE_SETTINGS_WHEN_NAMES, AE_SETTINGS_WHEN_TEXT_CHAT,
+	AE_SETTINGS_WHEN_MAP_SHARE
 };
 struct ae_settings_row
 {
@@ -118,6 +127,8 @@ short ae_settings_row_count(void);
 struct ae_settings_row const *ae_settings_row(short index);
 /* the row of a key, -1 */
 short ae_settings_row_of(const char *key);
+/* whether a value written to a key needs the loading screen itself on (display.loading_screen): a least time over 0 */
+int ae_settings_row_wants_loading_screen(const char *key, const char *value);
 /* (0.9.3 FIND A SETTING) words a player would type that the row's label lacks ("FOV" for FIELD OF VIEW, "TEARING" for
 V-SYNC): about forty rows have them; "" for the rest */
 const char *ae_settings_row_keywords(struct ae_settings_row const *row);
@@ -165,6 +176,10 @@ int ae_settings_row_shown(struct ae_settings_row const *row, struct ae_settings_
 (its help names L4, R4, L5, R5 and the buttons on its front); every other row's own */
 const char *ae_settings_row_label(struct ae_settings_row const *row, struct ae_settings_facts const *facts);
 const char *ae_settings_row_help(struct ae_settings_row const *row, struct ae_settings_facts const *facts);
+
+/* the A prompt of a row whose A does not list its values: "Open" (a sub-screen; CROSSHAIR's editor), "Change key" (a
+KEY row), "Go to <GROUP>" (a LINK row); else NULL */
+const char *ae_settings_row_accept_label(struct ae_settings_row const *row);
 
 /* (0.9.0) a greyed row: shown, but it cannot apply now (style A: its reason in the value's place, it takes the focus,
 left / right do nothing, A goes to the row it needs). A row greys while its condition (an AE_SETTINGS_WHEN_*) does not

@@ -1,0 +1,61 @@
+# The AI squad joins a saved game on CONTINUE, and the game goes on saving with the squad in it.
+list squad-continue
+revision 7
+title AI SQUAD: CONTINUE with the squad
+
+group profile
+
+test profile
+title A level picked alone makes the profile
+menus
+setup config game.companions 0
+setup campaign 4
+check Silent Cartographer starts, no squad
+
+group b30
+map b30
+gametype coop
+
+test save
+title A saved game on Silent Cartographer
+setup companion 1
+setup companion wait
+setup companion off
+setup randomizer save
+check The level runs (a saved game is written)
+
+group menu
+
+test continue-squad
+title CONTINUE with the squad: you go on from the save
+menus
+setup config game.companions 2
+setup campaign continue
+check You are where the save left you, not the start
+check The squad joins beside you
+expect 1 log goes on from its saved game
+expect 1 log joined the game in progress
+
+group again
+map b30
+gametype coop
+
+test save-with-squad
+title The game saves with the squad in it
+setup companion 2
+setup companion wait
+setup goto -62.4 20.7 1.6
+setup randomizer save
+check Two squad members beside you (a saved game is written)
+expect 1 log companion(s) have a body
+
+group menu-again
+
+test continue-again
+title CONTINUE a game saved with the squad
+menus
+setup config game.companions 2
+setup campaign continue
+check You go on from the save, two squad members beside you
+expect 1 log goes on from its saved game
+expect 1 log joined the game in progress

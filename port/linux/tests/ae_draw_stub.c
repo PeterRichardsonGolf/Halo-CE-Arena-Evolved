@@ -442,6 +442,11 @@ float ae_draw_button_width(int device_font, int button, float size)
 	return button >= 0 && button < AE_NUMBER_OF_BUTTONS ? size : 0.0f;
 }
 
+void ae_draw_dpad(int direction, float size, float x, float y, unsigned int rgba)
+{
+	(void)direction; (void)size; (void)x; (void)y; (void)rgba;
+}
+
 int ae_draw_button_ink(int device_font, int button, float size, float *top, float *bottom)
 {
 	(void)device_font; (void)button;

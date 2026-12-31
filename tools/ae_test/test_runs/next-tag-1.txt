@@ -1,0 +1,101 @@
+# Squad hints, D-pad in CUSTOM LAYOUT, SHIELD LOOK, and a LOADING SCREEN time that turns the loading screen on.
+list next-tag-1
+revision 5
+title D-PAD, SHIELD LOOK, LOADING SCREEN, SQUAD HINTS
+
+group menus
+menus
+
+test dpad-bind
+title CUSTOM LAYOUT takes the D-pad
+setup menu settings row controls.controller_layout
+check Press A, put FLASHLIGHT on D-pad Up: it takes it
+check The row shows a cross with its top arm filled, easy to read
+check The line below says the controller opens no text chat now
+
+test look-row
+title The SHIELD LOOK row
+setup menu settings row display.shield_look
+check SHIELD LOOK is first under SHIELDS: CLASSIC, ENHANCED
+
+test loading-row
+title A loading time turns the loading screen on
+setup config display.loading_screen false
+setup menu settings row display.loading_screen_campaign_seconds
+check Pick 5 seconds, then start a campaign level: it shows
+
+test hints-row
+title The SQUAD HINTS row (the menu only; the next two tests lead)
+setup config game.companions 1
+setup menu campaign focus hints
+check SQUAD HINTS (TESTING) is under FORMATIONS, OFF
+check Left / right turns it ON and the help below fits
+
+group outdoor
+map a30
+gametype coop
+
+test hint-outdoor
+title A squadmate leads you outdoors
+fresh
+setup companion 1
+setup hint now
+check FOLLOW stands over the squadmate who leads, easy to spot
+check Follow it: it leads on past a checkpoint, the right way
+
+group indoor
+map d20
+gametype coop
+
+test hint-indoor
+title A squadmate leads you indoors
+fresh
+setup companion 1
+setup hint now
+check FOLLOW stands over the squadmate, also at the screen's edge
+check After a fight it leads again in about 10 seconds
+check Mark a place for it: FOLLOW goes away
+
+test chat-menu
+title D-pad Up in the pause menu
+fresh
+setup companion 1
+check Pause, press D-pad Up a few times: no chat, no letters
+check The same in SETTINGS
+
+test custom-wheel
+title The order wheel on a CUSTOM layout
+fresh
+setup companion 1
+check SETTINGS, CUSTOM LAYOUT, MARK / WHEEL: give it a button
+check Back in the game, hold that button: the wheel opens
+check Tap it: it marks
+
+test ce-reclaimer
+title The order wheel on RECLAIMER (CE)
+fresh
+setup companion 1
+check SETTINGS, BUTTON LAYOUT: pick RECLAIMER (CE)
+check Back in the game, hold LB: the wheel opens; tap LB: it marks
+check D-pad Up turns the flashlight on and off
+
+group play
+map bloodgulch
+gametype AE TEAM SLY
+
+test dpad-play
+title CUSTOM LAYOUT works in the first match
+fresh
+setup goto 78 -119.7 1 facing 180
+check At once, D-pad Up turns the flashlight on and off
+check No text chat box opens
+
+test look-play
+title SHIELD LOOK: ENHANCED on a dummy
+fresh
+setup config display.shield_look classic_with_sprinkles
+setup goto 78 -119.7 1 facing 180
+setup dummy 1 6
+check Shoot the dummy: arcs show when its shield is down
+check The shield flares as it recharges
+

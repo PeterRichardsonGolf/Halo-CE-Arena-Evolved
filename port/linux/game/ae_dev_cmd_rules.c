@@ -120,6 +120,7 @@ static struct command const commands[AE_DEV_CMD_COUNT] =
 	{ "pause", "pause [classic]", 1 },
 	{ "join_closed", "join_closed [<1-4>]", 1 },
 	{ "carry_skulls", "carry_skulls me|bot|<name> <0-255>", 1 },
+	{ "hint", "hint [tour [<2-60>]|stop|now]", 1 },
 };
 
 static const char *const skills[] = { "recruit", "easy", "normal", "heroic", "elite", "legendary", "demon", NULL };
@@ -990,6 +991,12 @@ static void check(struct ae_dev_cmd *cmd)
 		bad = n != 1 || !whole_number(cmd->word[0], 1, 4, &cmd->number);
 		break;
 	/* (join_closed [<1-4>]: the tries the staged host refuses; none given: 4, every try and the closed words after them) */
+	case AE_DEV_CMD_HINT:
+		/* (tour: number = the seconds between its steps, 6 when not given) */
+		cmd->number = 6;
+		bad = !(n == 0 || (n == 1 && (same_text(cmd->word[0], "tour") || same_text(cmd->word[0], "stop") || same_text(cmd->word[0], "now"))) ||
+			(n == 2 && same_text(cmd->word[0], "tour") && whole_number(cmd->word[1], 2, 60, &cmd->number)));
+		break;
 	case AE_DEV_CMD_CARRY_SKULLS:
 		bad = n != 2 || !whole_number(cmd->word[1], 0, 255, &cmd->number);
 		break;
@@ -1229,7 +1236,7 @@ static void check(struct ae_dev_cmd *cmd)
 					same_text(cmd->word[each + 1], "continue") || same_text(cmd->word[each + 1], "squad") ||
 					same_text(cmd->word[each + 1], "dialog") || same_text(cmd->word[each + 1], "down") ||
 					same_text(cmd->word[each + 1], "items") || same_text(cmd->word[each + 1], "door") ||
-					same_text(cmd->word[each + 1], "formations")))
+					same_text(cmd->word[each + 1], "formations") || same_text(cmd->word[each + 1], "hints")))
 					each++;
 				else if (same_text(cmd->word[each], "difficulty") && each + 1 < n && whole_number(cmd->word[each + 1], 0, 3, &scratch))
 					each++;
@@ -2390,6 +2397,7 @@ int ae_dev_cmd_runs_in_campaign(struct ae_dev_cmd const *cmd)
 	case AE_DEV_CMD_POINT:
 	case AE_DEV_CMD_UNSEEN:
 	case AE_DEV_CMD_PAUSE:
+	case AE_DEV_CMD_HINT:
 		return 1;
 	case AE_DEV_CMD_POWERUP:
 		return ae_dev_cmd_powerup_place(cmd, NULL) == AE_DEV_POWERUP_AHEAD;

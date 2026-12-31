@@ -102,7 +102,7 @@ int main(void)
 	ae_graphics_preset_custom_help(hdr_by_hand, text, sizeof(text));
 	CHECK(!strcmp(text, "CUSTOM: HDR was set by hand. Pick QUALITY or PERFORMANCE to set the eight rows again."));
 	ae_graphics_preset_custom_help(two_by_hand, text, sizeof(text));
-	CHECK(!strcmp(text, "CUSTOM: 2 rows were set by hand. Pick QUALITY or PERFORMANCE to set the eight rows again."));
+	CHECK(!strcmp(text, "CUSTOM: your own mix. QUALITY or PERFORMANCE sets these rows for you."));
 	ae_graphics_preset_custom_help(two_by_hand, text, 12);
 	CHECK(strlen(text) == 11);
 

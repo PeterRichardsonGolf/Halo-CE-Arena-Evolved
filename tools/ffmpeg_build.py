@@ -43,12 +43,14 @@ import urllib.request
 from pathlib import Path
 
 FFMPEG_VERSION = "7.1.5"
-# the release tarball, from FFmpeg first, then a mirror that keeps the same
-# file (the digest below is checked whichever answers; ffmpeg.org resets or
+# the release tarball, from FFmpeg first, then Debian's copies of the same file
+# (the digest below is checked whichever answers; ffmpeg.org resets or
 # refuses the CI runners now and then)
 FFMPEG_URLS = [
     f"https://ffmpeg.org/releases/ffmpeg-{FFMPEG_VERSION}.tar.xz",
-    f"https://ftp.osuosl.org/pub/blfs/conglomeration/ffmpeg/ffmpeg-{FFMPEG_VERSION}.tar.xz",
+    f"https://deb.debian.org/debian/pool/main/f/ffmpeg/ffmpeg_{FFMPEG_VERSION}.orig.tar.xz",
+    # (Debian's archive, by the file's SHA-1: kept after the pool moves to a newer version)
+    "https://snapshot.debian.org/file/280615051f0546371d20d8b119f3ff357e0fb948",
 ]
 FFMPEG_SHA256 = "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f"
 # (the release's own tarball: this is the digest of the file signed by the

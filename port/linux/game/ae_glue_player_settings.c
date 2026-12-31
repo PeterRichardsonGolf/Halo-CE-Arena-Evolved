@@ -221,6 +221,8 @@ void ae_player_settings_update(void)
 		{
 			players.guest[player] = guest;
 			load(player, profile);
+			/* (the profile's buttons were set before its values were read: a CUSTOM BUTTON LAYOUT takes its own now) */
+			player_ui_custom_layout_changed();
 		}
 		else if (players.dirty[player] && system_milliseconds() - players.changed_at[player] >= SETTLE_MS)
 			flush(player);

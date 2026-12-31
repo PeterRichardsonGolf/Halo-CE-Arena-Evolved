@@ -1598,7 +1598,7 @@ static void get_local_player_input_blob(
 					_unit_control_integrated_light_bit,
 					effective_buttons[_button_flashlight]);
 				ae_zoom_note_flash(&input->player_control_flags, effective_buttons[_button_flashlight] != 0, gamepad_index); /* AE hook */
-				ae_wheel_note_pad(&input->player_control_flags, gamepad_index); /* AE hook */
+				ae_wheel_note_pad(&input->player_control_flags, local_player_index, gamepad_index); /* AE hook */
 				SET_FLAG(
 					input->unit_control_flags,
 					_unit_control_jump_bit,

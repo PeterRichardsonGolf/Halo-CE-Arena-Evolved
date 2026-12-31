@@ -254,6 +254,11 @@ The command's name and its fixed words are lowercase; matching ignores case.
 	                               level; reroll forgets the seed and the roll; save writes the level's saved game as SAVE AND QUIT does (a
 	                               campaign level played alone); pack queues the tag pack's writing now (status says how far)
 	seat <driver|gunner|passenger> [<player>|actor]  (actor: the AI the last `actor` placed takes the seat)
+	hint [tour [<2-60>]|stop]      (campaign level, with a squad) where the level wants the player next, as the squad hints read it: the goal, where
+	                               it comes from, the walk there, and each candidate with why it was dropped, in the log;
+	                               tour: the player is moved from guide point to guide point of a level that has them, a step
+	                               every that many seconds (6), and at each new one the goal found without the guide points
+	                               is compared with it (a "hint tour:" line: RIGHT, WRONG or NONE); stop ends it
 	companion [<1-4>|off|reset|kill|dry|bare|nades|down|revert|won] (campaign level) that many allied marines (2 by default) made beside the host: they follow the players
 	                               (hold 3-6 wu away, catch up past 8) and fight with the level's own AI; off sends them away, reset keeps them and puts
 	                               them beside the players, kill kills their bodies (they come back), dry empties the
@@ -603,6 +608,7 @@ enum ae_dev_cmd_id
 	AE_DEV_CMD_PAUSE, /* pause: the pause menu opened as START opens it (the menus in use), a game running */
 	AE_DEV_CMD_JOIN_CLOSED, /* join_closed [<1-4>]: a join refused as closed (code 5, a host changing maps) staged that many tries running, in the menus */
 	AE_DEV_CMD_CARRY_SKULLS, /* carry_skulls me|bot|<name> <0-255>: the skulls that player carries in Headhunter, as picked up */
+	AE_DEV_CMD_HINT, /* hint [tour [<2-60>]|stop|now]: where the level wants the player next (squad hints), its guide points walked and compared, or a lead at once */
 	AE_DEV_CMD_COUNT
 };
 

@@ -51,6 +51,7 @@ static int mcc_checkpoint_capture(void *image,unsigned long bytes,unsigned long 
 static void main_stop_time(void){}
 static void main_start_time(void){}
 static void network_coop_checkpoint_saved(void){}
+static void ae_hint_checkpoint(void){}
 static void game_state_note_event(char const *note){(void)note;}
 static boolean game_state_write_to_file(void)
 {

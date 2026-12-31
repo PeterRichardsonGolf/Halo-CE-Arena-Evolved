@@ -4,6 +4,51 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc15 - 2026-12-30
+
+### Added
+
+- CUSTOM LAYOUT takes the D-pad: any action can go on a D-pad direction. With an action on D-pad Up, the controller no
+  longer opens text chat. Its new MARK / WHEEL row gives marks and the order wheel a button of their own (LB when no
+  action is on it); before, no CUSTOM layout could open the wheel.
+- SETTINGS > VIEW: SHIELD LOOK picks the CLASSIC or the ENHANCED shield effect. Online, the host's choice.
+- CAMPAIGN: SQUAD HINTS (TESTING), off by default. With the AI squad, a player who gets nowhere for 2 minutes is led
+  by a squadmate to where the level wants them next. FOLLOW stands over the squadmate who leads. After a fight on the
+  way, the squadmate leads on. In testing: a hint can lead the wrong way, and some places have none. It works best
+  with Halo: The Master Chief Collection installed.
+
+### Changed
+
+- CAMPAIGN: AI SQUAD and its rows can be set for Workshop campaigns too. The squad already joined them, but the menu
+  said it did not.
+- SERVICE XP and CAREER XP after a game: the rank bar and the totals no longer lie on top of each other when the rank
+  pictures are missing.
+- MCC and Workshop maps with many sounds load faster: the sounds are converted on up to 4 processor cores, not one.
+  One big Workshop level's sounds took 3 seconds where they took 11.
+- Privacy: with LIST HOSTED GAMES off, SHARE HOSTED STATS sends nothing. It still sent the game's events, with names
+  and positions, and the stats site refused them. Both hosted stats rows are greyed until LIST HOSTED GAMES is on.
+- RECLAIMER (CE): LB marks and opens the order wheel, as on RECLAIMER, and the flashlight is on D-pad Up.
+- D-pad Up in the pause menu and SETTINGS no longer opens text chat in co-op or in a campaign with an AI squad, and an
+  open chat box closes when a menu opens.
+- CONTINUE takes the AI squad along. Before, a saved game went on without it.
+- Picking a LOADING SCREEN time turns the loading screen on. Before, the time did nothing while the loading screen was
+  off.
+- A join by address whose connection ends at once, with no answer from the host, is tried once more by itself.
+- SETTINGS: a row that another setting switches off is greyed and says why. The A button takes you to that setting.
+- SETTINGS: the A button's prompt says Open, Change key or Go to HUD where it does not list values.
+
+### Fixed
+
+- A CUSTOM button layout works from the first match after the game starts. Before, the first match used the default
+  buttons until the layout was picked again. (#32)
+- Steam Deck Game Mode: a first start without game files no longer closes without a word. It copies the maps from an
+  Xbox disc image in the game's folder, or shows a page that says what is missing.
+- HOST A SERVER no longer says that a PUBLIC server is found in the online browser. Friends join it by invite, by
+  address or on the LAN.
+- The lobby says so when a KICK or BAN did not work. It only made a sound.
+- SETTINGS: corrected help texts, among them what the two stats sharing rows send, STICK LAYOUT's LEGACY and GRAPHICS
+  PRESET. WEAPON PACKS says that the game restarts to change it.
+
 ## 1.0.0-rc14.1 - 2026-12-29
 
 ### Fixed

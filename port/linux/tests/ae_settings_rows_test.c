@@ -12,7 +12,7 @@ static int failures;
 /* a player's settings as a test has them */
 static const char *mouse_style = "classic", *zoom_mode = "toggle", *mouse_zoom = "toggle", *clock = "down",
 	*glow = "false", *panel = "true", *callouts = "off";
-enum { SETS = 32 };
+enum { SETS = 96 };
 static struct { const char *key, *value; } sets[SETS];
 
 static const char *value(void *context, const char *key)
@@ -104,6 +104,18 @@ int main(void)
 	CHECK(ae_settings_group(AE_SETTINGS_SYSTEM)->built && ae_settings_row_of("display.arena_menus") >= 0 &&
 		ae_settings_row(ae_settings_row_of("display.arena_menus"))->group == AE_SETTINGS_SYSTEM &&
 		(ae_settings_row(ae_settings_row_of("display.arena_menus"))->flags & AE_SETTINGS_RESTART));
+	/* a LOADING SCREEN time over 0 needs the loading screen on; 0 and every other row leave it */
+	CHECK(ae_settings_row_wants_loading_screen("display.loading_screen_campaign_seconds", "5") &&
+		ae_settings_row_wants_loading_screen("display.loading_screen_multiplayer_seconds", "1"));
+	CHECK(!ae_settings_row_wants_loading_screen("display.loading_screen_campaign_seconds", "0") &&
+		!ae_settings_row_wants_loading_screen("display.vsync", "1"));
+	/* SHIELD LOOK: this PC's, in VIEW */
+	{
+		struct ae_settings_row const *look = ae_settings_row(ae_settings_row_of("display.shield_look"));
+
+		CHECK(look && look->group == AE_SETTINGS_VIEW && (look->flags & AE_SETTINGS_THIS_PC) &&
+			ae_settings_value_count(look) == 2);
+	}
 	/* (0.3.9: and OPEN GAMETYPES FOLDER, an action: A opens the folder, no value) */
 	CHECK(ae_settings_row_of("action.gametypes_folder") >= 0 &&
 		ae_settings_row(ae_settings_row_of("action.gametypes_folder"))->group == AE_SETTINGS_SYSTEM &&
@@ -311,7 +323,7 @@ int main(void)
 	CHECK(ae_settings_row_of("display.vehicle_camera_recenter") >= 0 &&
 		ae_settings_row(ae_settings_row_of("display.vehicle_camera_recenter"))->group == AE_SETTINGS_VIEW &&
 		ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.vehicle_camera_recenter"))) == 2);
-	CHECK(rows_of(AE_SETTINGS_VIEW, &pad) == 19); /* (0.7.8: RAGDOLLS: PLAYERS and AI; rc8: SPLIT SCREEN FOV; rc12: VEHICLE CAMERA RECENTER) */
+	CHECK(rows_of(AE_SETTINGS_VIEW, &pad) == 20); /* (0.7.8: RAGDOLLS: PLAYERS and AI; rc8: SPLIT SCREEN FOV; rc12: VEHICLE CAMERA RECENTER) */
 	/* (0.4.0: ALLY RETICLE, DEAD ALLY MARKERS; MARK PROMPT; MEDALS; MEDAL STYLE; KILL FEED; 0.7.7: CROSSHAIR, EDIT CROSSHAIR, WEAPONS, RETICLE SIZE / SCALING / COLOR; FOV BASE, RETICLE MOTION; 0.7.8: ENEMY COLOR, ALLY COLOR) */
 	CHECK(rows_of(AE_SETTINGS_HUD, &pad) == 50); /* (rc8: SPLIT SCREEN HUD; CUSTOM HUD; rc12 CAMPAIGN HUD; CALL LINES) */
 	/* a pad-only player: no MOUSE, no KEYBOARD, no DUALSENSE (no DualSense); ZOOM HOLD TIME only with BOTH */
@@ -669,6 +681,123 @@ int main(void)
 		}
 		/* (what the row says is sent) */
 		CHECK(strstr(online->help, "install key") && strstr(online->help, "nothing leaves"));
+	}
+	/* greyed rows: each with its reason and the row it needs; live again once that row holds */
+	{
+		static const struct { const char *key, *other, *off, *on, *reason; } cases[] =
+		{
+			{ "audio.volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.music_volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "action.menu_music", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.effects_volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.dialogue_volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.arena_menus_volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.output_device", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.channels", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.voice_volume", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "game.callouts", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "game.callout_detail", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "game.callout_voice", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "game.announcer", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.mark_ping", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.reverb", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.reverb_level", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.nhe_sound_filter", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.hrtf", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.stereo_doppler", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.resampler", "audio.enabled", "false", "true", "Needs SOUND: ON" },
+			{ "audio.reverb_level", "audio.reverb", "false", "true", "Needs REVERB: ON" },
+			{ "network.list_hosted_games", "network.community_services", "ask", "yes", "Needs COMMUNITY SERVICES: ON" },
+			{ "network.report_hosted_games", "network.community_services", "no", "yes", "Needs COMMUNITY SERVICES: ON" },
+			{ "network.report_events", "network.community_services", "no", "yes", "Needs COMMUNITY SERVICES: ON" },
+			{ "network.report_joined_games", "network.community_services", "no", "yes", "Needs COMMUNITY SERVICES: ON" },
+			{ "network.report_events", "network.report_hosted_games", "false", "true", "Needs HOSTED GAME STATS: ON" },
+			{ "network.report_hosted_games", "network.list_hosted_games", "false", "true", "Needs LIST HOSTED GAMES: ON" },
+			{ "network.report_events", "network.list_hosted_games", "false", "true", "Needs LIST HOSTED GAMES: ON" },
+			{ "display.max_fps", "display.vsync", "true", "false", "Needs V-SYNC: OFF" },
+			{ "input.aim_control", "profile.joystick_preset", "2", "0", "Not with STICK LAYOUT: LEGACY" },
+			{ "input.look_acceleration", "profile.joystick_preset", "3", "1", "Not with STICK LAYOUT: LEGACY" },
+			{ "input.look_sensitivity_vertical", "profile.joystick_preset", "2", "0", "Not with STICK LAYOUT: LEGACY" },
+			{ "input.look_radial_deadzone", "profile.joystick_preset", "2", "0", "Not with STICK LAYOUT: LEGACY" },
+			{ "display.reticle_fov_base", "display.reticle_scaling", "fixed", "fov", "Needs RETICLE SCALING: FOLLOWS FOV" },
+			{ "game.randomizer_crazy", "game.randomizer", "false", "true", "Needs RANDOMIZER: ON" },
+			{ "game.randomizer_crazy_weapons", "game.randomizer", "false", "true", "Needs RANDOMIZER: ON" },
+			{ "game.randomizer_crazy_enemies", "game.randomizer", "false", "true", "Needs RANDOMIZER: ON" },
+			{ "game.randomizer_crazy_flamethrower", "game.randomizer", "false", "true", "Needs RANDOMIZER: ON" },
+			{ "game.randomizer_crazy_pods", "game.randomizer", "false", "true", "Needs RANDOMIZER: ON" },
+			{ "display.reticle_ally_color", "display.ally_reticle", "false", "true", "Needs ALLY RETICLE: ON" },
+			{ "display.model_detail", "display.full_model_detail", "true", "false",
+				"Needs FORCE HIGHEST MODEL DETAIL: OFF" },
+			{ "display.viewmodel_fov", "display.viewmodel_visible", "false", "true", "Needs VIEWMODELS: ON" },
+			{ "display.viewmodel_sway", "display.viewmodel_visible", "false", "true", "Needs VIEWMODELS: ON" },
+			{ "display.viewmodel_shield", "display.viewmodel_visible", "false", "true", "Needs VIEWMODELS: ON" },
+			{ "display.pistol_color", "display.viewmodel_visible", "false", "true", "Needs VIEWMODELS: ON" },
+			{ "display.pistol_trim", "display.viewmodel_visible", "false", "true", "Needs VIEWMODELS: ON" },
+			{ "display.player_name_scale", "display.player_names", "none", "all", "Needs PLAYER NAMES" },
+			{ "display.chat_style", "display.text_chat", "false", "true", "Needs TEXT CHAT: SHOW" },
+			{ "network.map_share_internet", "network.map_share", "false", "true", "Map sharing is off" },
+		};
+		static const char *const clear[] = { "audio.enabled", "audio.reverb", "network.community_services",
+			"network.list_hosted_games", "network.report_hosted_games", "display.vsync", "profile.joystick_preset", "display.reticle_scaling",
+			"game.randomizer", "display.ally_reticle", "display.full_model_detail", "display.viewmodel_visible",
+			"display.player_names", "display.text_chat", "network.map_share" };
+		static const char *const clear_on[] = { "true", "true", "yes", "true", "true", "false", "0", "fov", "true", "true", "false",
+			"true", "all", "true", "true" };
+		struct ae_settings_grey grey;
+		int which, at;
+
+		for (which = 0; which < (int)(sizeof(cases) / sizeof(cases[0])); which++)
+		{
+			struct ae_settings_row const *row = ae_settings_row(ae_settings_row_of(cases[which].key));
+
+			for (at = 0; at < (int)(sizeof(clear) / sizeof(clear[0])); at++)
+				set(clear[at], clear_on[at]);
+			set(cases[which].other, cases[which].off);
+			CHECK(row && ae_settings_row_greyed(row, &pad, &grey) && !strcmp(grey.reason, cases[which].reason));
+			/* (map sharing has no row to go to) */
+			if (row && ae_settings_row_greyed(row, &pad, &grey))
+				CHECK(!grey.needs ? !strcmp(cases[which].other, "network.map_share") :
+					!strcmp(grey.needs, cases[which].other) && strstr(grey.help, "{A} goes to"));
+			set(cases[which].other, cases[which].on);
+			CHECK(row && !ae_settings_row_greyed(row, &pad, NULL));
+		}
+		/* (the microphone has its own stream: live with SOUND OFF) */
+		set("audio.enabled", "false");
+		CHECK(!ae_settings_row_greyed(ae_settings_row(ae_settings_row_of("audio.voice_chat")), &pad, NULL));
+		CHECK(!ae_settings_row_greyed(ae_settings_row(ae_settings_row_of("audio.enabled")), &pad, NULL));
+		set("audio.enabled", "true");
+	}
+	/* the A prompt of a row whose A does not list values */
+	{
+		static const struct { const char *key, *label; } prompts[] = { { "controls.bindings", "Open" },
+			{ "action.crosshair_edit", "Open" }, { "xh.main", "Open" }, { "controls.push_to_talk", "Change key" } };
+		int which;
+		short at;
+
+		for (which = 0; which < 4; which++)
+		{
+			const char *label = ae_settings_row_accept_label(ae_settings_row(ae_settings_row_of(prompts[which].key)));
+
+			CHECK(label && !strcmp(label, prompts[which].label));
+		}
+		for (at = 0; at < ae_settings_row_count(); at++)
+		{
+			if (ae_settings_row(at)->kind == AE_SETTINGS_LINK && ae_settings_row(at)->group == AE_SETTINGS_ACCESSIBILITY &&
+				!strcmp(ae_settings_row(at)->key, "display.player_name_scale"))
+				CHECK(ae_settings_row_accept_label(ae_settings_row(at)) &&
+					!strcmp(ae_settings_row_accept_label(ae_settings_row(at)), "Go to HUD"));
+		}
+		CHECK(!ae_settings_row_accept_label(ae_settings_row(ae_settings_row_of("display.fov"))));
+	}
+	/* rows that are this PC's say so */
+	{
+		static const char *const keys[] = { "display.viewmodel_sway", "game.ragdoll_players", "game.ragdoll_ai",
+			"controls.bindings" };
+		int which;
+
+		for (which = 0; which < 4; which++)
+			CHECK(ae_settings_row(ae_settings_row_of(keys[which]))->flags & AE_SETTINGS_THIS_PC);
+		CHECK(ae_settings_row(ae_settings_row_of("game.weapon_packs"))->flags & AE_SETTINGS_RESTART);
 	}
 	/* every group built (phase B) */
 	for (index = 0; index < AE_SETTINGS_GROUPS; index++)

@@ -3114,6 +3114,7 @@ static boolean chat_hidden(
 {
 	if (chat_between_rounds())
 		return chat_between_rounds_hidden();
+	if (network_coop_active() && ae_ui_takes_pointer()) return TRUE; /* AE hook */
 	if (network_coop_active())
 		return ui_widgets_active();
 	return chat_view_hidden();
@@ -3328,7 +3329,7 @@ void network_chat_update(
 	D-pad Up (the touch controls' too) and the controls' chat actions open
 	the fork's chat box, as T and Y on the keyboard do (social_chat.c) */
 	if (!chat_network_game() && game_in_progress() && social_chat_replaces_upstream() && !social_chat_typing() &&
-		(requested_port != NONE || (TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !network_replay_playing())) &&
+		(requested_port != NONE || (TEST_FLAG(pad_pressed, HALO_CHAT_PAD_UP) && !input_abstraction_dpad_up_bound(0) && !network_replay_playing())) && /* AE hook */
 		!chat_hidden() && !console_is_active() && !overlay_menu_open())
 	{
 		social_chat_open(social_chat_everyone_channel(_social_chat_global), requested_port != NONE ? requested_port : 0);

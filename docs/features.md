@@ -259,7 +259,8 @@ On HUD STYLE AE, what you can pick up, swap for, enter or flip is named over wha
 
 ## Team calls
 
-Tell your team what you see with one button. On AE's controller layouts it is LB, on the keyboard the mark key:
+Tell your team what you see with one button. On RECLAIMER, RECLAIMER (CE) and ZOOM & SHOOT it is LB, on a
+CUSTOM LAYOUT the button you give MARK / WHEEL, on the keyboard the mark key:
 
 - **Tap:** the smart mark. It takes what you aim at: an enemy, a weapon, a vehicle, an objective or the ground. A word and
   the button over the target say what a press would do. On a teammate's mark it answers OK or DIBS; on your own it cancels.
@@ -301,8 +302,8 @@ and colour rows still apply). Only what your machine draws changes; nothing is s
 ## Your own controller layout
 
 **SETTINGS > CONTROLS > CUSTOM LAYOUT** lists the ten actions with their buttons. A on one waits 8 seconds for a press, and
-the action already on that button takes the old one, so no button is lost or doubled. START and BACK can't move, and the
-d-pad can't take an action. START, BACK, Esc or a click cancels. The icons follow the pad: PlayStation and Nintendo pads show
+the action already on that button takes the old one, so no button is lost or doubled. START and BACK can't move.
+The D-pad can take actions too; with an action on D-pad Up, the pad no longer opens text chat. START, BACK, Esc or a click cancels. The icons follow the pad: PlayStation and Nintendo pads show
 their own.
 
 Each player keeps their own in their `ae.toml` (`controls.controller_layout`); one with none reads `config.toml`'s. The first

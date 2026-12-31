@@ -83,6 +83,8 @@ static const char *const vertical_values[] = { "0", "0.1", "0.15", "0.25", "0.4"
 static const char *const keys_texts[] = { "21 ACTIONS" };
 static const char *const keys_values[] = { "" };
 static const char *const custom_layout_texts[] = { "NO CHANGES" };
+static const char *const shield_look_texts[] = { "CLASSIC", "ENHANCED" };
+static const char *const shield_look_values[] = { "classic", "classic_with_sprinkles" };
 static const char *const shield_texts[] = { "DEFAULT", "WHITE", "BLACK", "RED", "BLUE", "GRAY", "YELLOW", "GREEN",
 	"PINK", "PURPLE", "CYAN", "COBALT", "ORANGE", "TEAL", "SAGE", "BROWN", "TAN", "MAROON", "SALMON" };
 static const char *const shield_values[] = { "default", "white", "black", "red", "blue", "gray", "yellow", "green",
@@ -510,7 +512,7 @@ static struct ae_settings_row const rows[] =
 		"UNIVERSAL: a white disc with the button's place marked.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "STICK LAYOUT", AE_SETTINGS_SPINNER, "profile.joystick_preset",
 		stick_texts, layout_values, COUNT(stick_texts), AE_SETTINGS_ALWAYS,
-		"SOUTHPAW swaps the sticks. LEGACY moves with the right stick and looks with the left.", 0 },
+		"SOUTHPAW swaps the sticks. LEGACY: left walks and turns, right sidesteps and looks up and down.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "LOOK SENSITIVITY", AE_SETTINGS_SLIDER, "profile.look_sensitivity",
 		look_texts, look_texts, COUNT(look_texts), AE_SETTINGS_ALWAYS,
 		"How fast the right stick turns you. Halo CE's own scale.", 0 },
@@ -530,17 +532,19 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "INVERT LOOK", AE_SETTINGS_TOGGLE, "profile.invert_look", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Push up to look down.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "INVERT FLIGHT", AE_SETTINGS_TOGGLE, "profile.flight_inversion", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Push up to dive in a Banshee or Ghost, like a flight stick.", 0 },
+		AE_SETTINGS_ALWAYS, "Push up to dive in a Banshee, like a flight stick.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "AUTO-CENTER LOOK", AE_SETTINGS_TOGGLE, "profile.autocenter", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Your view drifts back to level while you walk and don't look up or down.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "VIBRATION", AE_SETTINGS_TOGGLE, "profile.vibration", ON_OFF,
 		AE_SETTINGS_ALWAYS, "The controller rumbles when you fire, get hit or drive.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "LEFT STICK DEADZONE", AE_SETTINGS_SLIDER, "input.left_stick_deadzone",
 		deadzone_texts, deadzone_values, DEADZONE_STEPS, AE_SETTINGS_ALWAYS,
-		"How far the stick moves before you do. DEFAULT is the game's 27 % (12.5 % with MODERN). Raise it if you drift.", 0 },
+		"How far the stick moves before you do. DEFAULT is the game's 27 % (12.5 % with MODERN, unless the layout is "
+		"LEGACY). Raise it if you drift.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "RIGHT STICK DEADZONE", AE_SETTINGS_SLIDER, "input.right_stick_deadzone",
 		deadzone_texts, deadzone_values, DEADZONE_STEPS, AE_SETTINGS_ALWAYS,
-		"How far the stick moves before your view turns. DEFAULT is the game's 27 % (12 % with MODERN). Lower is quicker to aim, higher stops drift.", 0 },
+		"How far the stick moves before your view turns. DEFAULT is the game's 27 % (12 % with MODERN, unless the layout "
+		"is LEGACY). Lower is quicker to aim.", 0 },
 	{ AE_SETTINGS_CONTROLS, "CONTROLLER", "ZOOM", AE_SETTINGS_SPINNER, "input.zoom_mode",
 		VALUES(zoom_texts, zoom_values), AE_SETTINGS_ALWAYS,
 		"The controller's zoom. TOGGLE: press to zoom. HOLD: zoom while held. BOTH: a tap toggles, a hold holds.", 0 },
@@ -617,7 +621,7 @@ static struct ae_settings_row const rows[] =
 		"With BOTH: how long a click must be to count as a hold.", 0 },
 	{ AE_SETTINGS_CONTROLS, "KEYBOARD", "KEY BINDINGS", AE_SETTINGS_SUBSCREEN, "controls.bindings",
 		VALUES(keys_texts, keys_values), AE_SETTINGS_WHEN_KEYBOARD,
-		"Two keys for every action. {LB} and {RB} change the page there.", 0 },
+		"Two keys for every action. {LB} and {RB} change the page there.", AE_SETTINGS_THIS_PC },
 	{ AE_SETTINGS_CONTROLS, "KEYBOARD", "KEYBOARD PROMPTS", AE_SETTINGS_TOGGLE, "input.keyboard_prompts", ON_OFF,
 		AE_SETTINGS_WHEN_KEYBOARD, "Show your keys, not a controller's buttons, in AE's HUD and menus and the game's hints. "
 		"The game's own HUD shows your keys too (KEYBOARD GLYPHS in config.toml).", 0 },
@@ -635,7 +639,7 @@ static struct ae_settings_row const rows[] =
 		AE_SETTINGS_ALWAYS, "Show your weapon and hands.", 0 },
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "VIEWMODEL SWAY", AE_SETTINGS_SPINNER, "display.viewmodel_sway",
 		VALUES(sway_texts, sway_values), AE_SETTINGS_ALWAYS,
-		"How far your weapon leans as you turn and walk. OFF keeps it locked to the crosshair.", 0 },
+		"How far your weapon leans as you turn and walk. OFF keeps it locked to the crosshair.", AE_SETTINGS_THIS_PC },
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "LEGS", AE_SETTINGS_TOGGLE, "display.first_person_legs", ON_OFF,
 		AE_SETTINGS_ALWAYS, "See your legs when you look down.", 0 },
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "ARM SHIELDS", AE_SETTINGS_TOGGLE, "display.viewmodel_shield", ON_OFF,
@@ -643,7 +647,7 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "ZOOM BLUR", AE_SETTINGS_TOGGLE, "display.zoom_blur", ON_OFF,
 		AE_SETTINGS_ALWAYS, "The short blur as you zoom in and out.", 0 },
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "PASSENGER THIRD PERSON", AE_SETTINGS_TOGGLE, "display.passenger_third_person",
-		ON_OFF, AE_SETTINGS_ALWAYS, "Third person while you ride in a vehicle you don't drive.", 0 },
+		ON_OFF, AE_SETTINGS_ALWAYS, "Campaign: third person as a Warthog or Scorpion passenger.", 0 },
 	{ AE_SETTINGS_VIEW, "FIRST PERSON", "VEHICLE CAMERA RECENTER", AE_SETTINGS_TOGGLE, "display.vehicle_camera_recenter",
 		ON_OFF, AE_SETTINGS_ALWAYS, "The vehicle camera swings back behind you when you let go of free look. OFF leaves it where you put it, until you change seat.", 0 },
 	{ AE_SETTINGS_VIEW, "WEAPON COSMETICS", "PISTOL COLOR", AE_SETTINGS_SPINNER, "display.pistol_color",
@@ -658,10 +662,14 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_VIEW, "PLAYERS", "RAGDOLLS: PLAYERS (TESTING)", AE_SETTINGS_SPINNER, "game.ragdoll_players",
 		VALUES(ragdoll_texts, ragdoll_values), AE_SETTINGS_ALWAYS,
 		"Testing, still being tuned. How players' and bots' bodies fall: MIXED plays the death animation, then goes "
-		"limp. NONE is the original.", 0 },
+		"limp. NONE is the original.", AE_SETTINGS_THIS_PC },
 	{ AE_SETTINGS_VIEW, "PLAYERS", "RAGDOLLS: AI (TESTING)", AE_SETTINGS_SPINNER, "game.ragdoll_ai",
 		VALUES(ragdoll_texts, ragdoll_values), AE_SETTINGS_ALWAYS,
-		"Testing, still being tuned. How the campaign's enemies and allies fall. Only this PC sees it.", 0 },
+		"Testing, still being tuned. How the campaign's enemies and allies fall. Only this PC sees it.", AE_SETTINGS_THIS_PC },
+	{ AE_SETTINGS_VIEW, "SHIELDS", "SHIELD LOOK", AE_SETTINGS_SPINNER, "display.shield_look",
+		VALUES(shield_look_texts, shield_look_values), AE_SETTINGS_ALWAYS,
+		"ENHANCED adds a flare, electric arcs and a recharge animation to players' shields. Online, the host's choice.",
+		AE_SETTINGS_THIS_PC },
 	{ AE_SETTINGS_VIEW, "SHIELDS", "SHIELD COLOR", AE_SETTINGS_SPINNER, "display.shield_color",
 		VALUES(shield_texts, shield_values), AE_SETTINGS_ALWAYS, "The colour your shield flashes when it is hit.", 0 },
 	{ AE_SETTINGS_VIEW, "SHIELDS", "SHIELD GLOW", AE_SETTINGS_TOGGLE, "display.shield_glow", ON_OFF,
@@ -771,7 +779,7 @@ static struct ae_settings_row const rows[] =
 		VALUES(name_size_texts, name_size_values), AE_SETTINGS_ALWAYS, "How big the names over heads are.", 0 },
 	{ AE_SETTINGS_HUD, "NAMES", "ENEMY NAME COLOR", AE_SETTINGS_SPINNER, "display.enemy_name_color",
 		VALUES(enemy_texts, enemy_values), AE_SETTINGS_ALWAYS,
-		"RED shows enemies' names in red. In multiplayer, HUD STYLE AE always does.", 0 },
+		"RED shows enemies' names in red. CLASSIC does not.", 0 },
 	{ AE_SETTINGS_HUD, "NAMES", "DEAD ALLY MARKERS", AE_SETTINGS_TOGGLE, "display.dead_ally_markers", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Team games: a cross where a teammate fell, until they respawn.", 0 },
 	{ AE_SETTINGS_HUD, "SCOREBOARD", "SCOREBOARD LAYOUT", AE_SETTINGS_SPINNER, "display.scoreboard_team_layout",
@@ -828,7 +836,7 @@ static struct ae_settings_row const rows[] =
 		AE_SETTINGS_WHEN_WINDOWED, "The window's size.", 0 },
 	{ AE_SETTINGS_VIDEO, "DISPLAY", "RESOLUTION SCALING", AE_SETTINGS_SPINNER, "display.resolution_scaling",
 		VALUES(scaling_texts, scaling_values), AE_SETTINGS_ALWAYS,
-		"ORIGINAL draws at Halo PC's size and stretches it, for an older look or a slow PC.", 0 },
+		"ORIGINAL draws at the Xbox's size and stretches it, for an older look or a slow PC.", 0 },
 	{ AE_SETTINGS_VIDEO, "DISPLAY", "V-SYNC", AE_SETTINGS_TOGGLE, "display.vsync", ON_OFF, AE_SETTINGS_ALWAYS,
 		"Waits for the screen: no tearing, a little more delay.", 0 },
 	{ AE_SETTINGS_VIDEO, "DISPLAY", "FRAME RATE LIMIT", AE_SETTINGS_SPINNER, "display.max_fps",
@@ -848,9 +856,8 @@ static struct ae_settings_row const rows[] =
 	/* (0.9.0) GRAPHICS PRESET first, the rows it sets follow it */
 	{ AE_SETTINGS_VIDEO, "GRAPHICS", "GRAPHICS PRESET", AE_SETTINGS_SPINNER, AE_SETTINGS_PRESET_KEY,
 		VALUES(preset_texts, preset_values), AE_SETTINGS_ALWAYS,
-		"Sets ANTI-ALIASING, ANISOTROPIC FILTERING, PER-PIXEL LIGHTING, MODEL DETAIL, SHADOW RESOLUTION, PARTICLE LIMIT, "
-		"DYNAMIC LIGHT LIMIT and HDR at once, for one player. QUALITY is this PC's defaults. PERFORMANCE holds the frame "
-		"rate on a laptop. It leaves DRAW DISTANCE alone. SPLIT SCREEN has its own.", 0 },
+		"Sets anti-aliasing, filtering, lighting, model detail, shadows, particles and lights at once. QUALITY looks "
+		"best, PERFORMANCE runs fastest. SPLIT SCREEN has its own.", 0 },
 	{ AE_SETTINGS_VIDEO, "GRAPHICS", "ANTI-ALIASING", AE_SETTINGS_SPINNER, "display.anti_aliasing",
 		VALUES(aa_texts, aa_values), AE_SETTINGS_ALWAYS,
 		"Smooths jagged edges. SSAA looks best and costs the most.", 0 },
@@ -1032,11 +1039,12 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_ONLINE, "PRIVACY", "LIST HOSTED GAMES", AE_SETTINGS_TOGGLE, "network.list_hosted_games", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Games you host show in the server browser.", 0 },
 	{ AE_SETTINGS_ONLINE, "PRIVACY", "HOSTED GAME STATS", AE_SETTINGS_TOGGLE, "network.report_hosted_games", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Send your hosted games' scores to the stats site.", 0 },
+		AE_SETTINGS_ALWAYS, "Send the scores of games you host and list to the stats site.", 0 },
 	{ AE_SETTINGS_ONLINE, "PRIVACY", "SHARE HOSTED STATS", AE_SETTINGS_TOGGLE, "network.report_events", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Also each kill and pickup in your hosted games.", 0 },
+		AE_SETTINGS_ALWAYS, "Also kills, pickups, medals and where players moved, with their names, from games you host and "
+		"list.", 0 },
 	{ AE_SETTINGS_ONLINE, "PRIVACY", "SHARE GAME STATS", AE_SETTINGS_TOGGLE, "network.report_joined_games", ON_OFF,
-		AE_SETTINGS_ALWAYS, "Send the scores of games you join.", 0 },
+		AE_SETTINGS_ALWAYS, "Send the scores of games you join, with this copy's player key. They go on your profile.", 0 },
 	{ AE_SETTINGS_ONLINE, "PRIVACY", "DISCORD: SHOW GAME", AE_SETTINGS_TOGGLE, "discord.show_server", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Show the game's name and players on Discord, and let friends join. Off: only what you play.", 0 },
 	{ AE_SETTINGS_ONLINE, "HOSTING", "SHIELD EFFECTS", AE_SETTINGS_SPINNER, "network.shield_effects",
@@ -1107,7 +1115,8 @@ static struct ae_settings_row const rows[] =
 	{ AE_SETTINGS_SYSTEM, "FILES", "MAPS & MODS", AE_SETTINGS_SUBSCREEN, "action.maps_hub", NULL, NULL, 0,
 		AE_SETTINGS_ALWAYS, "Your maps, the files they need, new maps and mods.", 0 },
 	{ AE_SETTINGS_SYSTEM, "FILES", "WEAPON PACKS", AE_SETTINGS_TOGGLE, "game.weapon_packs", ON_OFF, AE_SETTINGS_ALWAYS,
-		"Read the packs folder's weapons (battle rifle, EVO RIFLE, DMR and more). OFF plays stock weapons and cannot join a pack game.", 0 },
+		"Read the packs folder's weapons (BR, EVO RIFLE, DMR and more). OFF: stock weapons, no pack games. The game "
+		"restarts to change it.", AE_SETTINGS_RESTART },
 	{ AE_SETTINGS_SYSTEM, "FILES", "MODDED DISC", AE_SETTINGS_SPINNER, "game.disc", NULL, NULL, 0,
 		AE_SETTINGS_ALWAYS, "A modded disc's maps replace the stock maps it has. The game restarts to play it.",
 		AE_SETTINGS_RESTART },
@@ -1538,6 +1547,13 @@ int ae_settings_row_takes_empty(struct ae_settings_row const *row)
 
 /* ---------- what shows */
 
+int ae_settings_row_wants_loading_screen(const char *key, const char *value)
+{
+	if (strcmp(key, "display.loading_screen_campaign_seconds") && strcmp(key, "display.loading_screen_multiplayer_seconds"))
+		return 0;
+	return value && atoi(value) > 0;
+}
+
 static int value_is(struct ae_settings_facts const *facts, const char *key, const char *value)
 {
 	const char *now = facts && facts->value ? facts->value(facts->context, key) : NULL;
@@ -1602,6 +1618,21 @@ static int when_holds(short when, struct ae_settings_facts const *facts)
 	case AE_SETTINGS_WHEN_DAILY_ONLINE: return value_is(facts, "network.community_services", "yes") && value_is(facts, "community.enabled", "true");
 	case AE_SETTINGS_WHEN_VSYNC: return !value_is(facts, "display.vsync", "false");
 	case AE_SETTINGS_WHEN_SMOOTH_MOTION: return !value_is(facts, "display.interpolation", "false");
+	case AE_SETTINGS_WHEN_VSYNC_OFF: return value_is(facts, "display.vsync", "false");
+	case AE_SETTINGS_WHEN_SOUND: return !value_is(facts, "audio.enabled", "false");
+	case AE_SETTINGS_WHEN_LISTED: return value_is(facts, "network.list_hosted_games", "true");
+	case AE_SETTINGS_WHEN_HOSTED_STATS: return !value_is(facts, "network.report_hosted_games", "false");
+	case AE_SETTINGS_WHEN_MODERN_STICKS: /* (profile.joystick_preset: 2 and 3 are LEGACY and LEGACY SOUTHPAW) */
+		return !value_is(facts, "profile.joystick_preset", "2") && !value_is(facts, "profile.joystick_preset", "3");
+	case AE_SETTINGS_WHEN_RETICLE_FOLLOWS_FOV: return !value_is(facts, "display.reticle_scaling", "fixed");
+	case AE_SETTINGS_WHEN_RANDOMIZER: return !value_is(facts, "game.randomizer", "false");
+	case AE_SETTINGS_WHEN_ALLY_RETICLE: return !value_is(facts, "display.ally_reticle", "false");
+	case AE_SETTINGS_WHEN_REVERB: return !value_is(facts, "audio.reverb", "false");
+	case AE_SETTINGS_WHEN_NOT_FULL_DETAIL: return !value_is(facts, "display.full_model_detail", "true");
+	case AE_SETTINGS_WHEN_VIEWMODELS: return !value_is(facts, "display.viewmodel_visible", "false");
+	case AE_SETTINGS_WHEN_NAMES: return !value_is(facts, "display.player_names", "none");
+	case AE_SETTINGS_WHEN_TEXT_CHAT: return !value_is(facts, "display.text_chat", "false");
+	case AE_SETTINGS_WHEN_MAP_SHARE: return !value_is(facts, "network.map_share", "false");
 	case AE_SETTINGS_WHEN_TOP_AND_BOTTOM:
 	{
 		const char *two = facts && facts->value ? facts->value(facts->context, "display.split_two_players") : NULL;
@@ -1620,6 +1651,8 @@ int ae_settings_row_shown(struct ae_settings_row const *row, struct ae_settings_
 
 /* (0.9.0) the greyed rows: a row, the condition it needs, why (as the row shows it), the row that makes it apply, the
 help while greyed. The standard for every row that cannot apply now (owner 2026-11-11): greyed, never hidden */
+#define SOUND_GREY(key) { key, AE_SETTINGS_WHEN_SOUND, { "Needs SOUND: ON", "audio.enabled", \
+	"SOUND is off: no sound plays. {A} goes to SOUND." } }
 static const struct
 {
 	const char *key;
@@ -1627,6 +1660,89 @@ static const struct
 	struct ae_settings_grey grey;
 } greys[] =
 {
+	/* (SOUND OFF: no sound is played. The microphone has its own stream, so VOICE CHAT, INPUT DEVICE and PUSH TO TALK stay) */
+	SOUND_GREY("audio.volume"),
+	SOUND_GREY("audio.music_volume"),
+	SOUND_GREY("action.menu_music"),
+	SOUND_GREY("audio.effects_volume"),
+	SOUND_GREY("audio.dialogue_volume"),
+	SOUND_GREY("audio.arena_menus_volume"),
+	SOUND_GREY("audio.output_device"),
+	SOUND_GREY("audio.channels"),
+	SOUND_GREY("audio.voice_volume"),
+	SOUND_GREY("game.callouts"),
+	SOUND_GREY("game.callout_detail"),
+	SOUND_GREY("game.callout_voice"),
+	SOUND_GREY("game.announcer"),
+	SOUND_GREY("audio.mark_ping"),
+	SOUND_GREY("audio.reverb"),
+	SOUND_GREY("audio.reverb_level"),
+	SOUND_GREY("audio.nhe_sound_filter"),
+	SOUND_GREY("audio.hrtf"),
+	SOUND_GREY("audio.stereo_doppler"),
+	SOUND_GREY("audio.resampler"),
+	/* (nothing goes to the stats site without COMMUNITY SERVICES; a hosted game's events go only with its scores) */
+	{ "network.list_hosted_games", AE_SETTINGS_WHEN_COMMUNITY_SERVICES, { "Needs COMMUNITY SERVICES: ON", "network.community_services",
+		"No game is listed until COMMUNITY SERVICES is on. {A} goes to COMMUNITY SERVICES." } },
+	{ "network.report_hosted_games", AE_SETTINGS_WHEN_COMMUNITY_SERVICES, { "Needs COMMUNITY SERVICES: ON", "network.community_services",
+		"Nothing goes to the stats site until COMMUNITY SERVICES is on. {A} goes to COMMUNITY SERVICES." } },
+	{ "network.report_events", AE_SETTINGS_WHEN_COMMUNITY_SERVICES, { "Needs COMMUNITY SERVICES: ON", "network.community_services",
+		"Nothing goes to the stats site until COMMUNITY SERVICES is on. {A} goes to COMMUNITY SERVICES." } },
+	{ "network.report_joined_games", AE_SETTINGS_WHEN_COMMUNITY_SERVICES, { "Needs COMMUNITY SERVICES: ON", "network.community_services",
+		"Nothing goes to the stats site until COMMUNITY SERVICES is on. {A} goes to COMMUNITY SERVICES." } },
+	{ "network.report_hosted_games", AE_SETTINGS_WHEN_LISTED, { "Needs LIST HOSTED GAMES: ON", "network.list_hosted_games",
+		"Nothing is sent for games you do not list. {A} goes to LIST HOSTED GAMES." } },
+	{ "network.report_events", AE_SETTINGS_WHEN_LISTED, { "Needs LIST HOSTED GAMES: ON", "network.list_hosted_games",
+		"Nothing is sent for games you do not list. {A} goes to LIST HOSTED GAMES." } },
+	{ "network.report_events", AE_SETTINGS_WHEN_HOSTED_STATS, { "Needs HOSTED GAME STATS: ON", "network.report_hosted_games",
+		"These are sent only with HOSTED GAME STATS on. {A} goes to HOSTED GAME STATS." } },
+	/* (V-SYNC on: the screen paces the frames and display.max_fps is not read) */
+	{ "display.max_fps", AE_SETTINGS_WHEN_VSYNC_OFF, { "Needs V-SYNC: OFF", "display.vsync",
+		"With V-SYNC on, your screen sets the frame rate. {A} goes to V-SYNC." } },
+	/* (MODERN acts for the DEFAULT and SOUTHPAW stick layouts alone) */
+	{ "input.aim_control", AE_SETTINGS_WHEN_MODERN_STICKS, { "Not with STICK LAYOUT: LEGACY", "profile.joystick_preset",
+		"AIM CONTROL: MODERN does nothing with a LEGACY stick layout. {A} goes to STICK LAYOUT." } },
+	{ "input.look_acceleration", AE_SETTINGS_WHEN_MODERN_STICKS, { "Not with STICK LAYOUT: LEGACY", "profile.joystick_preset",
+		"AIM CONTROL: MODERN does nothing with a LEGACY stick layout. {A} goes to STICK LAYOUT." } },
+	{ "input.look_sensitivity_vertical", AE_SETTINGS_WHEN_MODERN_STICKS, { "Not with STICK LAYOUT: LEGACY", "profile.joystick_preset",
+		"AIM CONTROL: MODERN does nothing with a LEGACY stick layout. {A} goes to STICK LAYOUT." } },
+	{ "input.look_radial_deadzone", AE_SETTINGS_WHEN_MODERN_STICKS, { "Not with STICK LAYOUT: LEGACY", "profile.joystick_preset",
+		"AIM CONTROL: MODERN does nothing with a LEGACY stick layout. {A} goes to STICK LAYOUT." } },
+	{ "display.reticle_fov_base", AE_SETTINGS_WHEN_RETICLE_FOLLOWS_FOV, { "Needs RETICLE SCALING: FOLLOWS FOV", "display.reticle_scaling",
+		"FIXED keeps the reticle's size, so FOV BASE has nothing to change. {A} goes to RETICLE SCALING." } },
+	{ "game.randomizer_crazy", AE_SETTINGS_WHEN_RANDOMIZER, { "Needs RANDOMIZER: ON", "game.randomizer",
+		"GO CRAZY is part of the randomizer. {A} goes to RANDOMIZER." } },
+	{ "game.randomizer_crazy_weapons", AE_SETTINGS_WHEN_RANDOMIZER, { "Needs RANDOMIZER: ON", "game.randomizer",
+		"This is part of the randomizer. {A} goes to RANDOMIZER." } },
+	{ "game.randomizer_crazy_enemies", AE_SETTINGS_WHEN_RANDOMIZER, { "Needs RANDOMIZER: ON", "game.randomizer",
+		"This is part of the randomizer. {A} goes to RANDOMIZER." } },
+	{ "game.randomizer_crazy_flamethrower", AE_SETTINGS_WHEN_RANDOMIZER, { "Needs RANDOMIZER: ON", "game.randomizer",
+		"This is part of the randomizer. {A} goes to RANDOMIZER." } },
+	{ "game.randomizer_crazy_pods", AE_SETTINGS_WHEN_RANDOMIZER, { "Needs RANDOMIZER: ON", "game.randomizer",
+		"This is part of the randomizer. {A} goes to RANDOMIZER." } },
+	{ "display.reticle_ally_color", AE_SETTINGS_WHEN_ALLY_RETICLE, { "Needs ALLY RETICLE: ON", "display.ally_reticle",
+		"The reticle takes no colour over an ally with ALLY RETICLE off. {A} goes to ALLY RETICLE." } },
+	{ "audio.reverb_level", AE_SETTINGS_WHEN_REVERB, { "Needs REVERB: ON", "audio.reverb",
+		"REVERB is off, so there is no level to set. {A} goes to REVERB." } },
+	{ "display.model_detail", AE_SETTINGS_WHEN_NOT_FULL_DETAIL, { "Needs FORCE HIGHEST MODEL DETAIL: OFF", "display.full_model_detail",
+		"FORCE HIGHEST MODEL DETAIL draws every model at its most detailed. {A} goes to it." } },
+	{ "display.viewmodel_fov", AE_SETTINGS_WHEN_VIEWMODELS, { "Needs VIEWMODELS: ON", "display.viewmodel_visible",
+		"Your weapon and hands are not drawn with VIEWMODELS off. {A} goes to VIEWMODELS." } },
+	{ "display.viewmodel_sway", AE_SETTINGS_WHEN_VIEWMODELS, { "Needs VIEWMODELS: ON", "display.viewmodel_visible",
+		"Your weapon and hands are not drawn with VIEWMODELS off. {A} goes to VIEWMODELS." } },
+	{ "display.viewmodel_shield", AE_SETTINGS_WHEN_VIEWMODELS, { "Needs VIEWMODELS: ON", "display.viewmodel_visible",
+		"Your weapon and hands are not drawn with VIEWMODELS off. {A} goes to VIEWMODELS." } },
+	{ "display.pistol_color", AE_SETTINGS_WHEN_VIEWMODELS, { "Needs VIEWMODELS: ON", "display.viewmodel_visible",
+		"Your weapon and hands are not drawn with VIEWMODELS off. {A} goes to VIEWMODELS." } },
+	{ "display.pistol_trim", AE_SETTINGS_WHEN_VIEWMODELS, { "Needs VIEWMODELS: ON", "display.viewmodel_visible",
+		"Your weapon and hands are not drawn with VIEWMODELS off. {A} goes to VIEWMODELS." } },
+	{ "display.player_name_scale", AE_SETTINGS_WHEN_NAMES, { "Needs PLAYER NAMES", "display.player_names",
+		"PLAYER NAMES is NONE, so there are no names to size. {A} goes to PLAYER NAMES." } },
+	{ "display.chat_style", AE_SETTINGS_WHEN_TEXT_CHAT, { "Needs TEXT CHAT: SHOW", "display.text_chat",
+		"TEXT CHAT is HIDE, so no chat is drawn. {A} goes to TEXT CHAT." } },
+	/* (network.map_share has no row) */
+	{ "network.map_share_internet", AE_SETTINGS_WHEN_MAP_SHARE, { "Map sharing is off", NULL,
+		"Map sharing is off in config.toml (network.map_share), so no maps are sent." } },
 	{ "display.custom_hud", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
 		"CUSTOM HUD changes AE's HUD, so it needs HUD STYLE AE. {A} goes to HUD STYLE." } },
 	{ "display.campaign_hud", AE_SETTINGS_WHEN_AE_HUD, { "Needs HUD STYLE: AE", "display.hud_style",
@@ -1737,6 +1853,25 @@ const char *ae_settings_row_help(struct ae_settings_row const *row, struct ae_se
 	if (row && row->key && !strcmp(row->key, "input.back_left") && facts && (facts->steam_pad == 1 || facts->steam_pad == 2))
 		return "Give L4, R4, L5, R5, the right trackpad click, the Steam button and quick access (...) a button each.";
 	return row ? row->help : "";
+}
+
+const char *ae_settings_row_accept_label(struct ae_settings_row const *row)
+{
+	static char label[48];
+	struct ae_settings_row const *to;
+
+	if (!row || !row->key)
+		return NULL;
+	if (row->kind == AE_SETTINGS_SUBSCREEN || !strcmp(row->key, "xh.main"))
+		return "Open";
+	if (row->kind == AE_SETTINGS_KEY)
+		return "Change key";
+	if (row->kind == AE_SETTINGS_LINK && (to = ae_settings_row(ae_settings_row_of(row->key))) != NULL && to != row)
+	{
+		snprintf(label, sizeof(label), "Go to %s", groups[to->group].name);
+		return label;
+	}
+	return NULL;
 }
 
 short ae_settings_entries(short group, struct ae_settings_facts const *facts, short *entries, short maximum)

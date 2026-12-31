@@ -2268,6 +2268,11 @@ static const struct config_setting config_settings[] =
 		"tight halls, a stagger, a wedge outdoors, a halt), stacks at any closed door the player waits at with\n"
 		"game.companions_door_stack every, and moves as one on an order. false: no formation of its own; each\n"
 		"member goes to its own place, and the squad stacks only at a door the player marks." },
+	{ "game.companions_hints", _config_boolean, "false", "HALO_SQUAD_HINTS", _environment_value, /* AE hook */
+		_platform_all,
+		"Campaign AI squad: a player with no progress for 2 minutes is led by a squad member, by voice and on\n"
+		"foot, to where the level wants them next (port/linux/game/ae_hint.c). A testing feature: the place is\n"
+		"sometimes wrong, and some places give no hint." },
 	{ "game.companions_loadout", _config_string, "\"standard\"", "HALO_COMPANIONS_LOADOUT", _environment_value, /* AE hook */
 		_platform_all,
 		"Campaign AI squad, bot brain: what each squad member carries. standard: the level's co-op start\n"
@@ -2790,7 +2795,7 @@ static const struct config_setting config_settings[] =
 	{ "debug.grenade_stand_in", _config_boolean, "false", "HALO_GRENADE_STAND_IN", _environment_set_is_true, _platform_all, /* AE hook */
 		"A test aid: without the grenade pack, an AE grenade type plays with the\n"
 		"map's frag grenade's tags (its effects run; it looks and throws as a frag)." },
-	{ "debug.mcc_convert_threads", _config_integer, "0", "HALO_MCC_CONVERT_THREADS", _environment_value, _platform_all, /* AE hook */
+	{ "debug.mcc_convert_threads", _config_integer, "-1", "HALO_MCC_CONVERT_THREADS", _environment_value, _platform_all, /* AE hook */
 		"Worker threads that convert an MCC map's Ogg Vorbis sounds while it\n"
 		"loads, beside the loading thread: 0 none (all on the loading thread); N\n"
 		"workers (at most 8); -1 as many as the processor leaves, up to 4 (two\n"
@@ -3425,7 +3430,8 @@ static const struct config_setting config_settings[] =
 		"names, never a hardware ID or an address; an OpenCE player is only their\n"
 		"name, team, score, place, kills and deaths. False (this build's default:\n"
 		"an opt-in, Settings > Network; ChupathingyCE's is true) records and sends\n"
-		"no events; a listed game's carnage report still goes (list_hosted_games)." },
+		"no events; a listed game's carnage report still goes (list_hosted_games).\n"
+		"A game that is not listed records and sends none, unless events_token is set." },
 	{ "network.events_token", _config_string, "\"\"", "HALO_EVENTS_TOKEN", _environment_value, _platform_all,
 		"A dedicated server's Delta Stats token, from the game list's operator." },
 	{ "network.events_positions", _config_integer, "2", "HALO_EVENTS_POSITIONS", _environment_value, _platform_all,

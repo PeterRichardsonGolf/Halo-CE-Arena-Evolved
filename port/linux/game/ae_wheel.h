@@ -13,15 +13,20 @@ flashlight is on the d-pad; on the keyboard it is the mark key. Other layouts ke
 #ifndef __AE_WHEEL_H
 #define __AE_WHEEL_H
 
-/* the input blob's player control flags past the engine's (ae_zoom.h has 12 and 13): the left bumper is down */
+/* the input blob's player control flags past the engine's (ae_zoom.h has 12 and 13): the mark's own button is down */
 #define AE_MARK_PAD_BIT 14
 
-/* (player_control.c, where the blob's flashlight bit is set) records whether the pad's left bumper is down */
-void ae_wheel_note_pad(unsigned long *player_control_flags, int gamepad_index);
-/* whether the layout leaves the left bumper to the mark and the wheel */
+/* (player_control.c, where the blob's flashlight bit is set) records whether the player's own mark button is down */
+void ae_wheel_note_pad(unsigned long *player_control_flags, short local_player_index, int gamepad_index);
+/* whether the layout leaves the left bumper to the mark and the wheel (RECLAIMER, ZOOM & SHOOT, RECLAIMER (CE)) */
 int ae_wheel_own_button(short button_preset);
 /* whether this local player's layout does (their profile's) */
 int ae_wheel_pad_owns(short local_player_index);
+/* the button of its own the mark and the wheel have on this local player's layout (controller_layout.h's CONTROLLER_BUTTON_*):
+the left bumper, or a CUSTOM LAYOUT's MARK; -1 none */
+int ae_wheel_pad_button(short local_player_index);
+/* the button a prompt names for a mark: that one, else the flashlight's, whose tap marks */
+int ae_wheel_pad_mark_button(short local_player_index);
 
 /* (player_control.c, once the blob is final) while the wheel is open the view holds still: only the facing is zeroed,
 so moving, firing, grenades, melee, jump and the zoom's button stay live */

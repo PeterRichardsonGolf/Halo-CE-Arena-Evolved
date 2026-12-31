@@ -96,13 +96,13 @@ static struct marker_state
 	unsigned long flash_ms;			/* when the last new answer came; 0 for none */
 	real eased[MARKER_VIEWS];		/* each view's glyph size (1080 lines' pixels), on its way to its target */
 	unsigned long eased_ms[MARKER_VIEWS];
-} states[MARKER_PLAYERS];
+} states[MARKER_PLAYERS + 1];	/* (the last: AE_MARKER_SLOT_FOLLOW) */
 
 static struct marker_state *state_get(struct ae_marker const *marker, unsigned long now)
 {
 	struct marker_state *state;
 
-	if (marker->slot < 0 || marker->slot >= MARKER_PLAYERS)
+	if (marker->slot < 0 || marker->slot > MARKER_PLAYERS)
 		return NULL;
 	state = &states[marker->slot];
 	if (!state->used || state->born != marker->born)

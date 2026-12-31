@@ -123,8 +123,8 @@ void ae_graphics_preset_custom_help(const char *const now[AE_GRAPHICS_PRESET_ROW
 		snprintf(text, size, "CUSTOM: %s was set by hand. Pick QUALITY or PERFORMANCE to set the eight rows again.",
 			ae_graphics_preset_labels[first]);
 	else
-		snprintf(text, size, "CUSTOM: %d rows were set by hand. Pick QUALITY or PERFORMANCE to set the eight rows again.",
-			count);
+		/* (a new install's defaults are neither preset: nothing was set by hand) */
+		snprintf(text, size, "CUSTOM: your own mix. QUALITY or PERFORMANCE sets these rows for you.");
 }
 
 int ae_split_two_players_side_by_side(const char *two_players, long width, long height)

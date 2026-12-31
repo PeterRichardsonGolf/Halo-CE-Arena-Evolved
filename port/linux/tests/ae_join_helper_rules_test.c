@@ -112,6 +112,11 @@ int main(void)
 	CHECK(!strcmp(AE_JH_MCC_STORE_LINK, "steam://store/976730"));
 	ae_join_helper_workshop_item("a@ws123456789012345678901234567890", item, 6);
 	CHECK(strlen(item) == 5);
+	/* a join by address that ended at once: once more, never after the host's own answer */
+	CHECK(ae_join_helper_address_again_due(0, 0, 0, 0UL) && ae_join_helper_address_again_due(0, 0, 0, AE_JH_ADDRESS_QUICK_MS));
+	CHECK(!ae_join_helper_address_again_due(1, 0, 0, 0UL) && !ae_join_helper_address_again_due(0, 1, 0, 0UL) &&
+		!ae_join_helper_address_again_due(0, 0, 1, 0UL) &&
+		!ae_join_helper_address_again_due(0, 0, 0, AE_JH_ADDRESS_QUICK_MS + 1));
 	/* THE GAME IS CHANGING MAPS: code 5 is tried again by itself 3 times, 4 s apart; then the closed words */
 	CHECK(AE_JH_RETRY_TRIES == 3 && AE_JH_RETRY_WAIT_MS == 4000UL);
 	CHECK(ae_join_helper_retry_due(ae_join_helper_cause_of_rejection(5), 0, 1));

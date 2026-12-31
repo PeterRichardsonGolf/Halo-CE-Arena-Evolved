@@ -546,7 +546,10 @@ int main(void)
 		CHECK(ae_bots_squad_order_step(1, 7.0f, ae_bots_squad_order_radius(0), 0) == AE_SQUAD_ORDER_WALK);
 		CHECK(ae_bots_squad_order_step(1, 7.0f, ae_bots_squad_order_radius(1), 0) == AE_SQUAD_ORDER_FIGHT);
 		/* the leash to the player: only with no point order and no vehicle it was sent to */
-		CHECK(ae_bots_squad_on_leash(0, 0) && !ae_bots_squad_on_leash(1, 0) && !ae_bots_squad_on_leash(0, 1));
+		CHECK(ae_bots_squad_on_leash(0, 0, 0) && !ae_bots_squad_on_leash(1, 0, 0) && !ae_bots_squad_on_leash(0, 1, 0));
+		/* leading the player somewhere (squad hints): off the leash, and never warped */
+		CHECK(!ae_bots_squad_on_leash(0, 0, 1) && !ae_bots_squad_warp_allowed(_ae_order_none, 0, 1) &&
+			!ae_bots_squad_warp_allowed(_ae_order_follow, 0, 1));
 	}
 	/* (a report line: written when its text changed, when AE_SQUAD_REPORT_QUIET_TICKS passed since it was last written, or when
 	the game's time went back (a new level); not otherwise) */
@@ -607,11 +610,11 @@ int main(void)
 		CHECK(ae_bots_squad_lip_note(&w, 10, 1, 0.0f) == AE_SQUAD_LIP_RESET_CLOCK && w.ticks == 1);
 	}
 	/* (a warp to the player only with no order, FOLLOW or REGROUP; MOVE, DEFEND, ATTACK, WATCH, and a held post, refuse it) */
-	CHECK(ae_bots_squad_warp_allowed(_ae_order_none, 0) && ae_bots_squad_warp_allowed(_ae_order_follow, 0) &&
-		ae_bots_squad_warp_allowed(_ae_order_regroup, 0));
-	CHECK(!ae_bots_squad_warp_allowed(_ae_order_defend, 0) && !ae_bots_squad_warp_allowed(_ae_order_attack, 0) &&
-		!ae_bots_squad_warp_allowed(_ae_order_watch, 0) && !ae_bots_squad_warp_allowed(_ae_order_go, 0));
-	CHECK(!ae_bots_squad_warp_allowed(_ae_order_follow, 1));
+	CHECK(ae_bots_squad_warp_allowed(_ae_order_none, 0, 0) && ae_bots_squad_warp_allowed(_ae_order_follow, 0, 0) &&
+		ae_bots_squad_warp_allowed(_ae_order_regroup, 0, 0));
+	CHECK(!ae_bots_squad_warp_allowed(_ae_order_defend, 0, 0) && !ae_bots_squad_warp_allowed(_ae_order_attack, 0, 0) &&
+		!ae_bots_squad_warp_allowed(_ae_order_watch, 0, 0) && !ae_bots_squad_warp_allowed(_ae_order_go, 0, 0));
+	CHECK(!ae_bots_squad_warp_allowed(_ae_order_follow, 1, 0));
 	/* (a door: a machine of the door kind, or a platform the level names a door (a10's doors); a lift or a gear is none) */
 	CHECK(ae_bots_squad_machine_is_door(AE_SQUAD_MACHINE_DOOR, "levels\\b30\\devices\\hatch"));
 	CHECK(ae_bots_squad_machine_is_door(AE_SQUAD_MACHINE_PLATFORM, "levels\\a10\\devices\\doors\\door small no glass\\door small no glass"));

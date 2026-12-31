@@ -600,7 +600,7 @@ float ae_bots_squad_order_radius(int attack);
 int ae_bots_squad_order_step(int fighting, float to_place, float radius, int walking);
 /* whether a member is on the player's leash (the pull to the player: the track, the cut-off walk, the catch-up warps): only with
 no point order and no vehicle it was sent to */
-int ae_bots_squad_on_leash(int point_order, int sent_to_vehicle);
+int ae_bots_squad_on_leash(int point_order, int sent_to_vehicle, int leading);
 
 /* THE WARP, LAST: a member's standing still is a stall only while its walk to the player failed lately, it is cut off or it walks
 his track; never while it holds a cover place or stands at its slot, which it does on purpose, nor on an order away from the
@@ -642,7 +642,7 @@ none with 0). left: the way left to the player (0 with no way known) */
 int ae_bots_squad_lip_note(struct ae_squad_lip_watch *watch, long now, int at_lip, float left);
 /* a standing order that keeps a member where it was sent: whether a warp to the player may take it off its post (only with no
 order, FOLLOW or REGROUP, the squad's FALL IN); held_serial: it holds a point order's place */
-int ae_bots_squad_warp_allowed(int order_kind, int held_serial);
+int ae_bots_squad_warp_allowed(int order_kind, int held_serial, int leading);
 /* a door for the squad: a machine of the door kind, or a platform the level names a door (its tag's name has "door" in it: a10
 builds its doors as platforms); a lift or a gear is none */
 #define AE_SQUAD_MACHINE_DOOR 0

@@ -35,6 +35,7 @@ there (ae_lobby_take_pregame_ui) shows AE's pregame screen instead.
 #include "../src/ae_resolve.h"
 #include "halo_port_limits.h"
 #include "ae_join_helper.h"
+#include "ae_join_helper_rules.h"
 #include "ae_glue_lobby.h"
 #include "ae_glue_profiles.h"
 #include "ae_invite_rules.h"
@@ -110,6 +111,9 @@ static struct
 	the host's internet-play tunnel at that port: asked for its invite (JOIN_TUNNEL_ASK), joined through it */
 	unsigned long address_net;
 	int tunnel_tried, tunnel_reason;
+	/* the classic connect made again once (its first ended at once, no answer from the host), not before again_at */
+	int address_again;
+	unsigned long again_at;
 	unsigned long tunnel_since, tunnel_sent;
 	/* (a name being looked up, on a thread of its own, before the client is made) */
 	char address_host[128];
@@ -865,7 +869,7 @@ static void join_host_found(unsigned long network_order)
 	lobby.address_port = port;
 	lobby.address_join = TRUE;
 	lobby.address_net = network_order;
-	lobby.tunnel_tried = FALSE;
+	lobby.tunnel_tried = lobby.address_again = FALSE;
 	platform_log("ae lobby: reaching %lu.%lu.%lu.%lu:%u", (address >> 24) & 0xFF, (address >> 16) & 0xFF,
 		(address >> 8) & 0xFF, address & 0xFF, (unsigned)port);
 }
@@ -1031,6 +1035,22 @@ static int tunnel_fallback(unsigned long now, int reason)
 #endif
 }
 
+/* a join by address whose connection ended at once, with no answer from the host: made once more, a second later. 1 if
+it is, the join goes on; 0 otherwise (the caller tries the tunnel, or fails the join) */
+static int address_again(unsigned long now, int host_closed)
+{
+	if (!lobby.address_join || lobby.download || !ae_join_helper_address_again_due(lobby.address_again,
+		ae_join_helper_refusal_recent(), host_closed, now - lobby.join_since))
+		return 0;
+	/* (a client that can't be made has failed the join itself) */
+	if (!join_client(JOIN_ADDRESS))
+		return 1;
+	lobby.address_join = lobby.address_again = TRUE;
+	lobby.again_at = now + AE_JH_ADDRESS_AGAIN_MS;
+	platform_log("ae lobby: the connection ended at once, trying it once more");
+	return 1;
+}
+
 /* (0.7.7) a join by address that may still go through the internet-play tunnel (the classic connect is tried first and
 its own error comes at its timeout; the tunnel fallback joins two seconds later): the game's errors wait, and the join's
 own failure, if both ways fail, says it */
@@ -1187,7 +1207,7 @@ void ae_lobby_update(unsigned long now)
 		to the address once this machine's client searches) */
 		if (!client)
 			join_failed(failed_result("join", AE_STR_ERR_NO_GAME));
-		else
+		else if (!lobby.address_again || (long)(now - lobby.again_at) >= 0)
 		{
 			long started = ae_network_game_client_join_address(lobby.address, lobby.address_port);
 
@@ -1225,6 +1245,10 @@ void ae_lobby_update(unsigned long now)
 			if (!tunnel_fallback(now, AE_STR_ERR_NO_ANSWER))
 				join_failed(failed_result("join", AE_STR_ERR_NO_ANSWER));
 		}
+		/* (ended at once with no word from the host: once more, before the tunnel) */
+		else if ((!client || network_game_client_get_error(client)) &&
+			address_again(now, client && network_game_client_get_error(client) == AE_CLIENT_ERROR_SERVER_SHUTDOWN))
+			;
 		/* (0.7.7: the classic connect to an address failed at once: the tunnel is tried before it is given up) */
 		else if (lobby.address_join && !lobby.tunnel_tried && !ae_join_helper_refusal_recent() &&
 			(!client || (network_game_client_get_error(client) &&
