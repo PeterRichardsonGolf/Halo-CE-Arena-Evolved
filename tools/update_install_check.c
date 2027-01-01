@@ -75,6 +75,11 @@ void build_identity_watermark_update(const char *version, const char *where)
 	(void)where;
 }
 
+/* (the game's note that the session ended well: port/linux/game/crash_notice.c) */
+void crash_notice_end(void)
+{
+}
+
 int config_boolean(const char *name)
 {
 	return !strcmp(name, "update.auto");

@@ -77,7 +77,8 @@ def builds(keys, tmp_path_factory):
              "port/windows/src/win32_update.c", "port/linux/src/update_manifest.c",
              "port/linux/src/update_signature.c", *library, str(package / "lib/x64/SDL3.lib"), *LIBRARIES],
             capture_output=True, text=True, cwd=ROOT)
-        assert built.returncode == 0, built.stderr
+        # (the linker names a missing symbol on its standard output)
+        assert built.returncode == 0, built.stdout + built.stderr
         programs[version] = program
     programs["SDL3.dll"] = package / "lib/x64/SDL3.dll"
     return programs
