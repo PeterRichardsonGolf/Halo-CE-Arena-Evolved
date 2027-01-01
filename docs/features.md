@@ -3,15 +3,15 @@
 Every option, in detail. The [README](../README.md) has the short version; the gametypes are in
 [gametypes.md](gametypes.md), LAN play in [lan.md](lan.md).
 
-**The battle rifle** is a starting weapon: in a gametype's **ITEM OPTIONS**, with STARTING WEAPONS on CUSTOM, BATTLE
-RIFLE is the last choice of PRIMARY and SECONDARY (three-round bursts, a 3x scope, its own reticle). It comes as a
-weapon pack, the `packs` folder beside the game's `maps` (in the Windows, Linux 64-bit and macOS downloads; the Mac game copies it into its data folder, refer to port/macos/README.md); Settings > Game
-Options > WEAPON PACKS turns packs off on a machine. Where the pack is not (packs off, or a map it cannot be added
+**The battle rifle** is a starting weapon: in **GAME OPTIONS**, with LOADOUT on CUSTOM, BATTLE RIFLE is a choice of
+PRIMARY WEAPON and SECONDARY WEAPON (three-round bursts, a 3x scope, its own reticle). It comes as a
+weapon pack, the `packs` folder beside the game's `maps` (in the Windows, Linux 64-bit and macOS downloads; the Mac game copies it into its data folder, refer to port/macos/README.md); SETTINGS >
+SYSTEM > WEAPON PACKS turns packs off on a machine. Where the pack is not (packs off, or a map it cannot be added
 to) the slot plays an assault rifle. While a game's gametype gives the rifle, only Arena Evolved 0.2.5 or later with
 the pack can join it.
 
-**Gametype options** (a gametype's **ARENA OPTIONS** screen, in the gametype
-editor and in Server Setup)
+**Gametype options** (**GAME OPTIONS** in CREATE GAME; in the CLASSIC menus, a gametype's **ARENA OPTIONS** screen, in
+the gametype editor and in Server Setup)
 
 | Option | What it does |
 | --- | --- |
@@ -32,14 +32,14 @@ the gametype is switched on is removed). With both NORMAL, everyone joins as bef
 included, starts with both NORMAL. The options are only how a sound plays on each machine; the game itself is the
 same.
 
-Plus, in the gametype's indicator options: **TIMERS** and **TRAINING**.
+Plus, in GAME OPTIONS > HUD & AIDS: **TIMERS** and **TRAINING**.
 TIMERS shows the power list only: the next spawns of the rockets, sniper
 rifle, shotgun, overshield and camo, as a column stacked over the match clock in the
 bottom right corner of every view (one view and split screen alike), the
 soonest at the foot, NAME and TIME in two aligned columns ("R/B SNIPER 1:50",
 R and B in the bases' colours); at most four lines, "+N" for more; hidden
 while that view's scoreboard shows. With one view, `display.power_list`
-`"top_left"` keeps the earlier single line in the top left corner. The match clock is its own setting (below).
+`"top_left"` keeps the earlier single line in the top left corner, and `"off"` lists nothing (the waypoints stay). The match clock is its own setting (below).
 TRAINING adds, as Halo 1: NHE's Training mode did: a waypoint over each power
 item (rockets, sniper rifle, shotgun, overshield, camo) from 30 seconds before it spawns
 to 15 seconds after, and green markers on the floor (or the crate or platform a spawn stands on) at the player spawns this
@@ -54,7 +54,7 @@ power list too (RED SNIPER, BLUE SNIPER on Blood Gulch); an item a map has twice
 the screen's edge share one list of labels, and items spawning at the same
 time share a line ("0:07 ROCKETS · OS/CAMO · RED SNIPER").
 
-With TRAINING, SPAWN HEAT (Settings > Game Options; MINE by default) colours
+With TRAINING, SPAWN HEAT (SETTINGS > HUD > SPAWN HEAT; MINE by default) colours
 each spawn marker by how likely you are to spawn there next, by CE's own
 spawn rules worked out on your machine: cold blue-grey is unlikely, hot
 orange-red the likeliest (it pulses), dark red with a cross can't be picked
@@ -72,7 +72,7 @@ gametype says. What their own game draws and how their own shots spread is
 up to their build.
 
 **Split screen**
-- **SPLIT SCREEN** in the PC menus' Multiplayer: a game on this PC for up to four players and up to 15 bots. First a
+- **SPLIT SCREEN** in the PC menus' Multiplayer: a game on this PC for up to four players and up to 31 bots. First a
   JOIN screen: the first device to press START (ENTER or SPACE on the keyboard) is PLAYER 1, the next PLAYER 2, so the
   keyboard and mouse can be any player. Each player picks their own profile there with their own LEFT and RIGHT (NEW
   PROFILE makes one), B or ESC leaves the seat, and CONTINUE goes on to the map, the gametype and GAME SETUP (the
@@ -86,12 +86,12 @@ up to their build.
   each of this PC's players (two or more) has the same CONTROLLER and ASSIGN on their row, in a split screen game
   and when you host a LAN or internet game (there the keyboard stays player 1's). The mouse can use every arrow,
   value and button.
-- **PLAYFIGHT** (Settings > Game Options > BOTS): bots that move and aim but never shoot, for practice.
+- **PLAYFIGHT** (BOT SETUP in the lobby): bots that move and aim but never shoot, for practice.
 - **BOT NAMES FILE**: put `bot_names.txt` in the save root (or its `private` folder), one name a line (`#` lines and blank lines ignored, 11 characters at most), and the host's bots take those names in order before the built-in Marines; past the last name they repeat with a number. No file, or an empty one: the built-in names.
 - Split screen in System Link and online lobbies (ADD PLAYER), and a lobby
   you can start on your own.
-- **Bots** (0.3.0, Settings > Game Options > BOTS): up to 15 in a split
-  screen game, and (0.3.7) in any LAN or internet game you host, up to 120
+- **Bots** (0.3.0; BOTS and BOT SKILL in the lobby, BOTS in the pause menu): up to 31 in a
+  game on one PC, and (0.3.7) in any LAN or internet game you host, up to 120
   ("BOT " before their names, the teams filled evenly); RECRUIT (for
   new and young players), EASY, NORMAL, HEROIC, ELITE, LEGENDARY or DEMON (0.3.5: the
   LEGENDARY of before, above a new LEGENDARY halfway from HEROIC; ELITE sits between HEROIC and LEGENDARY). Each level
@@ -127,7 +127,7 @@ up to their build.
   a team game), pulses while an overshield charges, dims with active
   camouflage and flashes when you become the juggernaut; or, with LIGHTBAR
   on SHIELD, it shows your shield as the HUD's meter does. The player lights
-  show your split-screen number. Settings > Gamepads: ADAPTIVE TRIGGERS,
+  show your split-screen number. SETTINGS > CONTROLS: ADAPTIVE TRIGGERS,
   TRIGGER STRENGTH (LIGHT, NORMAL, STRONG) and LIGHTBAR (OFF, PLAYER COLOR,
   SHIELD), on by default; other controllers are never touched. On Linux
   without Steam, see [DualSense on Linux without
@@ -141,7 +141,7 @@ up to their build.
 - 14 controller layouts, including the Anniversary set and MCC's Universal
   Reclaimer, Zoom & Shoot, Bump & Jump and Green Fingers; layouts that put
   actions on the d-pad don't also move you with it.
-- A performance overlay in the HUD's style (Settings > Video > GRAPHICS >
+- A performance overlay in the HUD's style (SETTINGS > HUD >
   PERFORMANCE: FPS, or FPS with frame times and draws; top left or top
   right).
 - A match clock, as in the Master Chief Collection (Settings > HUD >
@@ -156,7 +156,7 @@ up to their build.
   in the same corner as the match clock. It counts game time, so it stops in
   the pause menu; cutscenes count. Reverting to a checkpoint does not take
   time back, and starting the level again starts it at 0:00.
-- Spoken callouts (Settings > Game Options > CALLOUTS: OFF, ITEMS, ITEMS +
+- Spoken callouts (SETTINGS > AUDIO > CALLOUTS: OFF, ITEMS, ITEMS +
   CLOCK or ITEMS + COUNTDOWN), as Halo 1: NHE's voice timer: the power items' calls (where the
   gametype's TIMERS show the items, or with TRAINING) 10 seconds before they spawn ("rockets in ten"), five to one before
   the rockets and "rockets are up" as they spawn; ITEMS + CLOCK adds NHE's
@@ -167,9 +167,9 @@ up to their build.
   the 10-second mark, the clock's "ten" gives way to an item's call due
   then, and "is up" comes before the minute. CALLOUT DETAIL picks how much
   a wave says: MINIMAL (one line, the first item up, no beeps), STANDARD
-  or VERBOSE (every item named). VOICE picks a voice pack in `voices/`. The default voice is
-  Cori, a beta voice that ships with every build (made with Piper and the
-  public-domain en_GB-cori-high voice; the clips are CC0). NHE's own clips
+  or VERBOSE (every item named). CALLOUT VOICE picks a voice pack in `voices/`. The default voice is
+  Cori, a beta voice that ships with every build (made with Qwen3-TTS, a clone of
+  Cori Samuel's public-domain LibriVox reading; the clips are CC0). NHE's own clips
   are an optional import (`tools/import_nhe_voice.py`; none ships).
 
 **Maps**
@@ -199,7 +199,7 @@ up to their build.
 
 **Modded discs**
 - A modded disc is a whole set of maps made for the Xbox (Halo 1: NHE, CE+ X,
-  Patch Edition). Settings > Game Options > MODDED DISCS picks a folder in
+  Patch Edition). SETTINGS > SYSTEM > MODDED DISC picks a folder in
   `discs/`; its `maps` are played over the game's own, and the game restarts
   into it (`game.disc` in config.toml). Discs that earlier releases kept in
   `mods/` are still found and played from there; nothing is moved. `mods/` is
@@ -214,8 +214,8 @@ up to their build.
   Custom Edition shared files, `bitmaps.map`, `sounds.map` and `loc.map`,
   from your own Halo PC install or from Halo: The Master Chief Collection on
   Steam, `halo1/maps/custom_edition`, which AE finds and can read in place:
-  it asks the first time such a map needs them, and Settings > MAP FILES sets
-  it), HaloMD maps in `maps_md` and your
+  it asks the first time such a map needs them, and SETTINGS > SYSTEM > MCC FILES
+  changes the answer), HaloMD maps in `maps_md` and your
   Halo PC disc's maps in `maps_pc`. The older `maps/ce` and `md_maps`, and
   OpenCE's `custom_maps`, still play from where they are; at its first
   start nothing is moved; `game.move_old_map_folders = "ask"` offers to move
@@ -229,13 +229,14 @@ up to their build.
   BOTH), their size set by WAYPOINT SIZE (50% to 100%).
 
 **Privacy**
-- Internet games you host start PUBLIC, as upstream's do: they show in the
-  in-game Server Browser unless you set LISTING to PRIVATE in Server Setup.
+- Internet games you host start INVITE ONLY: only players you send your invite to can join. Turn PUBLIC on in CREATE
+  GAME (with NETWORK on HOST ONLINE) to show them in the in-game Server Browser. In the CLASSIC menus they start
+  PUBLIC, as upstream's do (LISTING in Server Setup sets it).
   Listing them on the website game list, reporting the games you join to a
   stats site, and Delta Stats (what happens in the games you host: kills
   with positions, accuracy, medals, sent to that site; on by default in
-  ChupathingyCE) stay off unless you turn them on (Settings > Network).
-- SERVER PINGS (Settings > Network, off by default): the Server Browser
+  ChupathingyCE) stay off unless you turn them on (SETTINGS > ONLINE).
+- SERVER PINGS (SETTINGS > ONLINE, off by default): the Server Browser
   shows each listed game's ping. Timing a ping makes the same connection a
   join makes, so every host in the list sees your address. Off, no host is
   contacted until you join one.

@@ -33,6 +33,9 @@ struct browser_view
 	boolean ascending;
 	long players, bots;
 	char const *map;
+	/* (a Custom Edition map whose picture previews keep: a community map's,
+	or one of its own) */
+	char const *ce_map;
 	wchar_t const *source, *mode, *status;
 	wchar_t notice[128], reason[128];
 };

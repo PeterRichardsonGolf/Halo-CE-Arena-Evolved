@@ -56,7 +56,7 @@ k <vertex code> <flags> <packed mask> <pixel key number>
   coverage alpha, 118 per-pixel lighting, 119 the alpha test's samples, 120
   point thresholds, 121 the Light effects, 122 the environment lightmap pass's
   bump attenuation, 123 the source blend (AE's), 124 a Custom Edition meter's shared-sheet channels (AE's), 125 the modern shadows' mode, 126 the shadow filter, 127 the
-  additive z-sprite (Content Evolved's). A new field takes the next number, and a number is never
+  additive z-sprite (Content Evolved's), 128 the surface bloom's second output. A new field takes the next number, and a number is never
   used again, so an older list still reads: a slot a build doesn't know is
   skipped, and a field a list doesn't give is 0.
 - `map` starts one map's keys, by its file's name. A map's own list has no

@@ -263,8 +263,9 @@ def _generate(n: Writer, sln: Any, target: LinuxGuest, config_path: Path, third_
         host_objects.append(obj)
     # the self-updater's download (posix_update.c) and internet play's DTLS
     # with browsers (posix_dtls.c), with port/third_party/mbedtls
-    mbedtls_cflags = " ".join([host_cflags, f"-I{MBEDTLS_DIR / 'include'}"])
-    for name in ("posix_update.c", "posix_dtls.c"):
+    mbedtls_cflags = " ".join([host_cflags, f"-I{MBEDTLS_DIR / 'include'}",
+                               "-DMBEDTLS_THREADING_C", "-DMBEDTLS_THREADING_PTHREAD"])
+    for name in ("posix_update.c", "posix_dtls.c", "posix_tls.c"):
         n.build(outputs=host_obj_dir / (name + ".o"), rule=host_cc,
                 inputs=LINUX_DIR / "src" / name, variables={"cflags": mbedtls_cflags})
         host_objects.append(host_obj_dir / (name + ".o"))

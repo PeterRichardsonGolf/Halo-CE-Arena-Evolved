@@ -148,18 +148,19 @@ static void description_set(void)
 	{
 	case ITEM_SEAT:
 		if (party.controllers[focus] == 0)
-			snprintf(party.description, sizeof(party.description), "Player 1 on this PC. A changes your profile.");
+			snprintf(party.description, sizeof(party.description), "Player 1 on this PC. {A} changes your profile.");
 		else
-			snprintf(party.description, sizeof(party.description), "Player %d on controller %d. A: a new profile, "
-				"picked on their controller. Y: remove them. B on their own controller asks to leave.",
-				party.controllers[focus] + 1, party.controllers[focus] + 1);
+			snprintf(party.description, sizeof(party.description), "Player %d on controller %d. {A}: a new profile, "
+				"picked on their controller. {Y}: remove them. %s on their own controller asks to leave.",
+				party.controllers[focus] + 1, party.controllers[focus] + 1,
+				ae_pad_button_word(ae_ui_last_device(), AE_BUTTON_B));
 		break;
 	case ITEM_BOT:
-		snprintf(party.description, sizeof(party.description), "%s plays on your team in every search. Y: remove it from the party.",
+		snprintf(party.description, sizeof(party.description), "%s plays on your team in every search. {Y}: remove it from the party.",
 			party.others[party.controllers[focus]].name);
 		break;
 	case ITEM_RECENT:
-		snprintf(party.description, sizeof(party.description), "A: party up with %s. It joins your next search and stays for the games after it.",
+		snprintf(party.description, sizeof(party.description), "{A}: party up with %s. It joins your next search and stays for the games after it.",
 			party.recent[party.controllers[focus]]->name);
 		break;
 	case ITEM_ADD:
@@ -408,9 +409,10 @@ static void party_draw(struct ae_screen *instance)
 		ae_party_panel_state(flow, x, y + ae_flow_u(flow, 12.0f), width, ae_party_panel_limit());
 	/* (the foot: a rule, the focused item's description in 2 lines) */
 	{
-		char lines[2][160];
+		char lines[2][160], expanded[256];
 		float line = ae_flow_u(flow, 30.0f), foot = bottom - pad - line * 2.0f;
-		int count_lines = ae_wrap_text(AE_FONT_BODY, body, party.description, width, lines, 2), at;
+		int count_lines = ae_wrap_text(AE_FONT_BODY, body, ae_help_expand(party.description, expanded, sizeof(expanded)), width,
+			lines, 2), at;
 
 		ae_draw_rect(x, foot - ae_flow_u(flow, 14.0f), width, ae_flow_u(flow, AE_FLOW_RULE_U), 0.0f, AE_COLOR_RULE);
 		for (at = 0; at < count_lines; at++)

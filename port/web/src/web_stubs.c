@@ -45,6 +45,50 @@ void posix_upnp_cancel(void)
 {
 }
 
+/* ---------- the Steam client's TLS (posix_tls.c): Steam refuses other
+sites' pages, so steam_cm.c never opens a connection here */
+
+int posix_tls_open(const char *host)
+{
+	(void)host;
+	return -1;
+}
+
+void posix_tls_close(int handle)
+{
+	(void)handle;
+}
+
+int posix_tls_input(int handle, const void *data, int size)
+{
+	(void)handle; (void)data; (void)size;
+	return 0;
+}
+
+int posix_tls_output(int handle, void *buffer, int size)
+{
+	(void)handle; (void)buffer; (void)size;
+	return 0;
+}
+
+int posix_tls_handshake(int handle, char *error, int error_size)
+{
+	(void)handle; (void)error; (void)error_size;
+	return -1;
+}
+
+int posix_tls_receive(int handle, void *buffer, int size)
+{
+	(void)handle; (void)buffer; (void)size;
+	return -1;
+}
+
+int posix_tls_send(int handle, const void *data, int size)
+{
+	(void)handle; (void)data; (void)size;
+	return 0;
+}
+
 /* ---------- MSVC (scenario.c): a compiler barrier, an intrinsic clang knows
 only on x86 and ARM */
 

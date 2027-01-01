@@ -1124,6 +1124,7 @@ static void songs_draw(struct ae_screen *instance)
 	struct ae_mcc_music_now now;
 	float left, width, y, clip_bottom, right_x, right_width, chips_height;
 	char help[200], expanded[320], lines_text[2][160], name[64], game[48];
+	char hint[96];
 	short focus_entry;
 	int index, lines;
 
@@ -1266,7 +1267,7 @@ static void songs_draw(struct ae_screen *instance)
 				pu(flow, 862.0f - 240.0f) - pu(flow, 6.0f), order_item, &rows, HIT_ORDER_ITEMS);
 		else
 			text_at(flow, AE_FONT_BODY, 21.0f, right_x + pu(flow, 20.0f), y + head_h + pu(flow, 40.0f), AE_ALIGN_LEFT,
-				AE_COLOR_MUTED, "Empty. Add songs with A on the left.");
+				AE_COLOR_MUTED, ae_help_expand("Empty. Add songs with {A} on the left.", hint, sizeof(hint)));
 		/* (the PREVIEW card, LAST GAME's place) */
 		{
 			float card_y = ae_frame_y(&flow->frame, 862.0f / 1080.0f), inset = pu(flow, CARD_INSET_U);
@@ -1303,7 +1304,7 @@ static void songs_draw(struct ae_screen *instance)
 			}
 			else
 				text_at(flow, AE_FONT_BODY, 18.0f, right_x + inset, card_y + pu(flow, 70.0f), AE_ALIGN_LEFT, AE_COLOR_MUTED,
-					"Y plays a preview of the focused song.");
+					ae_help_expand("{Y} plays a preview of the focused song.", hint, sizeof(hint)));
 		}
 	}
 

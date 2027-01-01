@@ -1362,6 +1362,8 @@ static void social_chat_say_full(
 	short team = social_chat_team();
 	struct social_chat_peer const *peer = peer_to ? peer_to : social_chat_peer_picked();
 	boolean fork = social_chat_online() && social_account_code()[0];
+	boolean fork_busy;
+	boolean upstream;
 	struct social_chat_line *line;
 	short index;
 	real red;
@@ -1373,13 +1375,18 @@ static void social_chat_say_full(
 		;
 	if (!text[index])
 		return;
-	/* (one line on its way at a time: the server's rate is a few a second) */
-	if (fork && social_chat.send_ticket)
+	/* (one line on its way to the fork's chat at a time: the server's rate is
+	a few a second. The game's own chat never waits on it: a fork's server
+	slow to answer, or not answering, held every line of the match's chat
+	until it timed out) */
+	upstream = !invite && (channel == _social_chat_match || channel == _social_chat_team) && network_chat_available();
+	fork_busy = fork && social_chat.send_ticket;
+	if (fork_busy && !upstream)
 	{
 		social_chat_notice("Still sending the last line: try again");
 		return;
 	}
-	if (!invite && (channel == _social_chat_match || channel == _social_chat_team) && network_chat_available())
+	if (upstream)
 	{
 		network_chat_say(channel == _social_chat_team ? _chat_channel_team : _chat_channel_everyone, text);
 		SET_FLAG(sources, _social_chat_upstream_bit, TRUE);
@@ -1390,7 +1397,7 @@ static void social_chat_say_full(
 		return;
 	}
 	social_chat_room(social_chat.room, sizeof(social_chat.room));
-	if (fork &&
+	if (fork && !fork_busy &&
 		(channel == _social_chat_global || channel == _social_chat_private ||
 			(social_chat.room[0] && (channel == _social_chat_match || team != NONE))))
 	{

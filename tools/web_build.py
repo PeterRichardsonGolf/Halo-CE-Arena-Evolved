@@ -116,6 +116,7 @@ WEB_EXCLUDE = {
     "posix_upnp.c",         # internet play's router (port/web/src/web_stubs.c)
     "posix_trace_marker.c", # a Linux GPU driver's trace markers
     "posix_dtls.c",         # internet play's WebRTC: the browser's own
+    "posix_tls.c",          # the Steam client's: Steam refuses pages (port/web/src/web_stubs.c)
     "p2p_webrtc.c",         # (port/web/src/web_p2p.c)
 }
 

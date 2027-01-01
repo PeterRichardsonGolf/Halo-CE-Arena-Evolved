@@ -1252,10 +1252,12 @@ enum
 	MCC_WEAPON_HUD_ELEMENT_METER_OFFSET = 0x24,
 };
 
+boolean mod_bitmaps_replace(long tag_index); /* AE hook */
+
 static void mcc_meter_channels_keep(
 	struct meter_hud_element_definition const *meter)
 {
-	if (meter->meter_flags & MCC_METER_XBOX_CHANNELS_BIT)
+	if ((meter->meter_flags & MCC_METER_XBOX_CHANNELS_BIT) && !mod_bitmaps_replace(meter->meter_bitmap.index)) /* AE hook */
 	{
 		custom_edition_reordered_bitmaps_override(meter->meter_bitmap.index, meter->sequence_index,
 			_custom_edition_channels_hud_meter_xbox);
@@ -1293,7 +1295,7 @@ static void mcc_bundles_channels_keep(
 
 				memcpy(&flags, root + MCC_SHADER_MODEL_FLAGS_OFFSET, sizeof(flags));
 				memcpy(&multipurpose, root + MCC_SHADER_MODEL_MULTIPURPOSE_MAP_INDEX_OFFSET, sizeof(multipurpose));
-				if ((flags & MCC_SHADER_MODEL_XBOX_MULTIPURPOSE_BIT) && multipurpose != NONE)
+				if ((flags & MCC_SHADER_MODEL_XBOX_MULTIPURPOSE_BIT) && multipurpose != NONE && !mod_bitmaps_replace(multipurpose)) /* AE hook */
 					custom_edition_reordered_bitmaps_override(multipurpose, NONE, _custom_edition_channels_xbox);
 			}
 			else if (group_tag == UNIT_HUD_INTERFACE_DEFINITION_TAG)
@@ -6214,6 +6216,13 @@ long tag_injector_tags_load(
 
 	return root_count;
 }
+
+ /* AE hook */
+void tag_injector_channels_keep(void) /* AE hook */
+{ /* AE hook */
+	if (tag_injector_level.bitmaps_added && tag_injector_level.grown_instances) /* AE hook */
+		mcc_bundles_channels_keep(tag_injector_level.saved_count); /* AE hook */
+} /* AE hook */
 
 long tag_injector_level_profile(
 	void)

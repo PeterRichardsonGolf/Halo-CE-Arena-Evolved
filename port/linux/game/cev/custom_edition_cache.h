@@ -37,7 +37,7 @@ where the map was written for, halo_port_window.h) */
 /* Custom Edition maps and their resource maps (bitmaps.map, sounds.map,
 loc.map) are kept apart from the game's own maps: in the data root's
 custom_maps folder, then a Halo Custom Edition install's maps folder (the
-platform's h:\ drive, when paths.custom_edition names one). */
+platform's h:\ drive, when an installation is configured or found). */
 /* (this build keeps Custom Edition maps in maps\ce of the data folder) */
 #define CUSTOM_EDITION_MAP_DIRECTORY "d:\\maps\\ce\\"
 #define CUSTOM_EDITION_INSTALL_MAP_DIRECTORY "h:\\maps\\"
@@ -188,6 +188,10 @@ characters); FALSE if none has it. */
 boolean custom_edition_resource_map_file_path(
 	short type,
 	char *path);
+/* whether this machine has that resource map at all: as above, or in an
+installed MCC (steam_workshop.c), which it plays from but does not share */
+boolean custom_edition_resource_map_present(
+	short type);
 /* The resource maps the level's map needs (a bit, 1 << type, for each
 resource map its tags are held in: cache_file_resource_maps_needed); 0 if
 it has no file, or none. */
@@ -233,7 +237,7 @@ boolean custom_edition_cache_source_loads(
 (_scenario_type_solo, played alone or as network co-op) or a multiplayer
 map's, or another; NONE if it is no Custom Edition cache (nor an Xbox
 multiplayer map: custom_xbox_map_level); *xbox_map (NULL: not asked) whether it
-is an Xbox map. `path` is the file a folder's listing found
+is an Xbox map, *checksum its header's. `path` is the file a folder's listing found
 (custom_edition_maps.c), opened once. */
 /* port: the display name a map Forge saved has in its header (Forge's
 map settings, port/forge/src/forge_map_settings.c), into `name` (`size`
@@ -244,7 +248,23 @@ boolean custom_edition_cache_file_forge_name(
 	long size);
 short custom_edition_cache_file_scenario_type(
 	char const *path,
-	boolean *xbox_map);
+	boolean *xbox_map,
+	unsigned long *checksum);
+
+/* ---------- Community Maps' downloads (map_download.c) */
+
+/* custom_maps' folders and the maps in them, valid until
+custom_edition_map_paths_forget */
+struct custom_edition_folders const *custom_edition_map_folders(void);
+/* whether no map (or description) has the name of the file <name>.map */
+boolean custom_edition_download_available(
+	char const *filename);
+/* Check a staged file before giving it a level name. */
+boolean custom_edition_download_valid(
+	char const *path,
+	unsigned long bytes,
+	unsigned long checksum,
+	boolean *campaign);
 
 /* Loads the Custom Edition map `map_name` names into its tag cache and
 converts its tags for this build, copying its cache header to `header`
@@ -254,8 +274,7 @@ struct cache_file_tag_header *custom_edition_cache_tags_load(
 	char const *map_name,
 	void *header);
 
-/* whether a Halo Custom Edition install's maps folder is to be looked in
-(paths.custom_edition) */
+/* whether a Halo Custom Edition install's maps folder is to be looked in */
 boolean custom_edition_install_present(
 	void);
 

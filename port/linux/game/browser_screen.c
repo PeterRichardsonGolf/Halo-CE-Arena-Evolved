@@ -23,7 +23,7 @@ PC's ui.map), else a card with its name in its family's color. It is
 joined only with the map in its family's folders (and on a build with Halo
 PC map support, HALO_CUSTOM_EDITION): else its details say what is missing,
 and A says so rather than join. A Custom Edition map can instead be
-downloaded from the community map repositories (map_download.c, as
+downloaded from the community map repositories (ae_ce_map_fetch.c, as
 network.map_downloads says): A joins the game's invite, and once its host
 advertises the game, the screen offers the map (Yes, No, Don't ask again),
 downloads it with its progress shown (B cancels), checks it against the
@@ -86,7 +86,7 @@ the right button is B.
 #include "ae_glue_mcc_maps.h" /* AE hook */
 #include "ae_map_kind.h" /* AE hook */
 #include "ae_coop_rules.h" /* AE hook */
-#include "../src/map_download.h"
+#include "../src/ae_ce_map_fetch.h"
 #include "ae_map_repo.h" /* AE hook */
 #include "../src/ui_overlay.h"
 #include "halo_ui_map_list.h"
@@ -141,7 +141,7 @@ enum
 	_ce_map_unsupported,
 };
 
-/* a Custom Edition map offered for the game being joined (map_download.c) */
+/* a Custom Edition map offered for the game being joined (ae_ce_map_fetch.c) */
 enum
 {
 	_offer_none,
@@ -392,14 +392,14 @@ static short ce_map_state(
 }
 
 /* whether a game's missing map may be downloaded (a Custom Edition map,
-as network.map_downloads says: map_download.c) */
+as network.map_downloads says: ae_ce_map_fetch.c) */
 static boolean ce_map_downloadable(
 	struct browser_game const *game)
 {
 	char file[BROWSER_MAP_LENGTH];
 
 	return map_file(game->map, file, sizeof(file)) == _map_family_custom_edition &&
-		ce_map_state(game, FALSE) == _ce_map_missing && map_download_possible(file);
+		ce_map_state(game, FALSE) == _ce_map_missing && ae_map_fetch_possible(file);
 }
 
 /* whether a game's missing map is one of Halo PC's own (map_archive.h):
@@ -491,7 +491,7 @@ static void rejoin_given_up(
 	browser_screen.connecting = FALSE;
 	browser_screen.rejoin_pending = FALSE;
 	browser_screen.active = FALSE;
-	map_download_reset();
+	ae_map_fetch_reset();
 	/* (the words the error has without the downloader: why the download
 	failed is in the log, the dialog having no room for more) */
 	snprintf(text, sizeof(text), "You don't have the %s map %.31s. Copy %.31s.map into %s.",
@@ -506,10 +506,10 @@ static void rejoin_given_up(
 static void start_offered_download(
 	void)
 {
-	if (map_download_start(browser_screen.offer_file, (unsigned int)browser_screen.offer_version))
+	if (ae_map_fetch_start(browser_screen.offer_file, (unsigned int)browser_screen.offer_version))
 	{
 		browser_screen.offer = _offer_downloading;
-		map_download_get(&browser_screen.offer_progress);
+		ae_map_fetch_get(&browser_screen.offer_progress);
 	}
 	else if (browser_screen.rejoin_pending)
 		rejoin_given_up("another download is running");
@@ -566,8 +566,8 @@ static void offer_map(
 	browser_screen.offer_version = version;
 	browser_screen.offer_dont_ask = FALSE;
 	browser_screen.offer_time = system_milliseconds();
-	map_download_reset();
-	if (map_download_setting() == MAP_DOWNLOADS_ALWAYS)
+	ae_map_fetch_reset();
+	if (ae_map_fetch_setting() == MAP_DOWNLOADS_ALWAYS)
 		start_offered_download();
 	else
 		browser_screen.offer = _offer_asking;
@@ -588,7 +588,7 @@ static void offer_given_up(
 	browser_screen.offer = _offer_none;
 	browser_screen.connecting = FALSE;
 	browser_screen.rejoin_pending = FALSE;
-	map_download_reset();
+	ae_map_fetch_reset();
 	if (why)
 		set_status(why);
 	else
@@ -626,12 +626,12 @@ static void follow_download(
 {
 	char text[96];
 
-	map_download_get(&browser_screen.offer_progress);
+	ae_map_fetch_get(&browser_screen.offer_progress);
 	switch (browser_screen.offer_progress.state)
 	{
 	case MAP_DOWNLOAD_DONE:
 		browser_screen.offer = _offer_none;
-		map_download_reset();
+		ae_map_fetch_reset();
 		/* (the map's folder asked again: it is there now) */
 		browser_screen.ce_map_time = system_milliseconds() - CE_MAP_CHECK_INTERVAL - 1;
 		snprintf(text, sizeof(text), "Downloaded %s.map", browser_screen.offer_display);
@@ -668,13 +668,13 @@ static void offer_button(
 		if (button == _gamepad_analog_button_a)
 		{
 			if (browser_screen.offer_dont_ask)
-				map_download_set_setting(MAP_DOWNLOADS_ALWAYS);
+				ae_map_fetch_set_setting(MAP_DOWNLOADS_ALWAYS);
 			start_offered_download();
 		}
 		else if (button == _gamepad_analog_button_b)
 		{
 			if (browser_screen.offer_dont_ask)
-				map_download_set_setting(MAP_DOWNLOADS_NEVER);
+				ae_map_fetch_set_setting(MAP_DOWNLOADS_NEVER);
 			offer_given_up(NULL);
 		}
 		else if (button == _gamepad_analog_button_y)
@@ -682,7 +682,7 @@ static void offer_button(
 		break;
 	case _offer_downloading:
 		if (button == _gamepad_analog_button_b)
-			map_download_cancel();
+			ae_map_fetch_cancel();
 		break;
 	case _offer_failed:
 		if (button == _gamepad_analog_button_a || button == _gamepad_analog_button_b)
@@ -850,7 +850,7 @@ static void wait_for_host(
 				return;
 			}
 			if (family == _map_family_custom_edition && !ui_map_list_family_present(family, file) &&
-				map_download_possible(file))
+				ae_map_fetch_possible(file))
 			{
 				offer_map(file, advertisement.map_version);
 				return;
@@ -1173,7 +1173,7 @@ void browser_screen_map_missing(
 		browser_screen.stock_pending = TRUE;
 		return;
 	}
-	if (!map_download_possible(file))
+	if (!ae_map_fetch_possible(file))
 		return;
 	csstrncpy(browser_screen.offer_file, file, sizeof(browser_screen.offer_file) - 1);
 	browser_screen.offer_file[sizeof(browser_screen.offer_file) - 1] = 0;

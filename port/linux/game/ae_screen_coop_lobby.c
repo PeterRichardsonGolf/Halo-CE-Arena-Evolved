@@ -139,7 +139,7 @@ static void rows_make(void)
 	if (coop.joiner)
 		flow->rows[count++] = (struct ae_flow_row){ ROW_WAIT, -1,
 			ae_countdown_running(&coop.countdown) ? coop.start_text : "WAITING FOR THE HOST TO START", NULL,
-			"The host starts the level. B leaves the game.", NULL, 1, 0, 1 };
+			"The host starts the level. {B} leaves the game.", NULL, 1, 0, 1 };
 	else
 		flow->rows[count++] = (struct ae_flow_row){ ROW_START, -1, counting ? coop.start_text : "START GAME", NULL,
 			counting ? coop.count_help : "Starts the level for everyone in the lobby.", NULL, 1 };
@@ -585,7 +585,8 @@ static void invite_copy(void)
 {
 	if (coop.joiner || !ae_invite_share_copy())
 	{
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		ae_flow_error(&coop.flow, "The invite was not copied", coop.joiner ? "Only the host can invite." :
+			"This game has no invite link yet. Wait until the lobby is online, then try again.");
 		return;
 	}
 	platform_log("ae coop lobby: invite copied");

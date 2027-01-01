@@ -195,6 +195,32 @@ int main(void)
 		CHECK(ae_variant_ext_is_v1(&side));
 	}
 
+	/* STARTING PLASMAS: byte 49, the count plus one, out of range the game's own; the frag count goes with it as it is */
+	{
+		struct ae_variant_ext grenades;
+		unsigned char frags = 9, plasmas = 9;
+
+		CHECK(offsetof(struct ae_variant_ext, starting_plasmas) == 49);
+		ae_variant_ext_default(&grenades);
+		ae_ext_starting_grenades(&grenades, 3, &frags, &plasmas);
+		CHECK(frags == 0 && plasmas == 0);
+		grenades.starting_plasmas = 5;
+		CHECK(ae_variant_ext_sanitize(&grenades) && !ae_variant_ext_is_v1(&grenades) && !ae_variant_ext_is_default(&grenades));
+		ae_ext_starting_grenades(&grenades, 0, &frags, &plasmas);
+		CHECK(frags == 0 && plasmas == 5);
+		ae_ext_starting_grenades(&grenades, 2, &frags, &plasmas);
+		CHECK(frags == 3 && plasmas == 5);
+		ae_ext_starting_grenades(&grenades, 255, &frags, &plasmas);
+		CHECK(frags == 0 && plasmas == 5);
+		grenades.starting_plasmas = 1;
+		ae_ext_starting_grenades(&grenades, 4, &frags, &plasmas);
+		CHECK(frags == 5 && plasmas == 1);
+		grenades.starting_plasmas = AE_EXT_STARTING_PLASMAS_COUNT;
+		ae_ext_starting_grenades(&grenades, 4, &frags, &plasmas);
+		CHECK(frags == 0 && plasmas == 0);
+		CHECK(!ae_variant_ext_sanitize(&grenades) && grenades.starting_plasmas == 0);
+	}
+
 	if (failures)
 		return 1;
 	printf("ae_variant_ext_rules_test: ok\n");

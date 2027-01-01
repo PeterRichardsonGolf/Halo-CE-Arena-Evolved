@@ -6,7 +6,7 @@
  *
  *   driver sign <seed byte> <list file> <signature file>     prints the public key (64 hex digits)
  *   driver <base> <key hex> <maps folder> <cache folder> <command words ...>
- *     start | query <text> | get <file> | getover <file> | getcancel <file> <bytes> | limits <stall ms> <deadline ms> <free bytes>
+ *     start | query <text> | get <file> | getover <file> | getbackup <file> | getcancel <file> <bytes> | limits <stall ms> <deadline ms> <free bytes>
  *     config <enabled 0|1> <consent 0|1> | poll | status | wait <ms> */
 #include <errno.h>
 #include <fcntl.h>
@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "ae_ce_archive.h"
+#include "browser_http.h"
 #include "monocypher.h"
 #include "monocypher-ed25519.h"
 #include "posix.h"
@@ -69,6 +70,17 @@ int update_https_request(char const *method, char const *url, char const *header
 	snprintf(error, (size_t)error_size, "https is not available in this test");
 	return 0;
 }
+
+int posix_browser_download_open(char const *url, char const *user_agent, int *status, int *length, char *error, int error_size)
+{
+	(void)url; (void)user_agent;
+	*status = 0;
+	*length = -1;
+	snprintf(error, (size_t)error_size, "https is not available in this test");
+	return 0;
+}
+int posix_browser_download_read(int download, void *buffer, int size) { (void)download; (void)buffer; (void)size; return -1; }
+void posix_browser_download_close(int download) { (void)download; }
 
 int posix_socket(int family, int type, int protocol) { return socket(family, type, protocol); }
 int posix_socket_close(int s) { return close(s); }
@@ -278,11 +290,12 @@ int main(int argc, char **argv)
 				printf("%s%s%s", place ? "," : "", row.file, row.installed ? "*" : "");
 			printf("\n");
 		}
-		else if ((!strcmp(word, "get") || !strcmp(word, "getover")) && at + 1 < argc)
+		else if ((!strcmp(word, "get") || !strcmp(word, "getover") || !strcmp(word, "getbackup")) && at + 1 < argc)
 		{
 			char const *file = argv[++at];
 
-			if (!ae_ce_archive_download(file, !strcmp(word, "getover"), why, (int)sizeof(why)))
+			if (!strcmp(word, "getbackup") ? !ae_ce_archive_download_backup(file, 0, why, (int)sizeof(why)) :
+				!ae_ce_archive_download(file, !strcmp(word, "getover"), why, (int)sizeof(why)))
 			{
 				printf("get refused: %s\n", why);
 				continue;

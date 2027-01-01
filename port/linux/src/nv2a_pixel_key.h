@@ -66,6 +66,8 @@ struct nv2a_pixel_shader_key
 	unsigned char shadow_filter;
 	/* a z-sprite draw whose only observable output is additive RGB */
 	unsigned char additive_zsprite;
+	/* the lightmap pass writes a second output after the first sand draw (the desktop OpenGL renderer's alone) */
+	unsigned char surface_bloom;
 };
 
 #endif

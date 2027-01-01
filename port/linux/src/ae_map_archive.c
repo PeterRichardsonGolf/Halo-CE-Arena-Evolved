@@ -2,7 +2,7 @@
 MAP_ARCHIVE.C
 
 A Custom Edition map from the community map repositories (ae_map_archive.h,
-map_download.c): its name checked before it is asked for, the zip archive
+ae_ce_map_fetch.c): its name checked before it is asked for, the zip archive
 the repositories send it in unpacked, and its cache file's header checked.
 
 Nothing in a download is trusted. The archive is read by its central

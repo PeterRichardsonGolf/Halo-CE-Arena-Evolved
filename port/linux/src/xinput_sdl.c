@@ -88,6 +88,8 @@ extern unsigned char network_vote_pad_open(void);
 (co-op, or split screen in a network game) */
 extern unsigned char pc_menu_split_players(void);
 extern unsigned char ui_widget_map_selection_active(void);
+extern unsigned char ui_widget_community_maps_active(void);
+extern unsigned char menu_community_dialog(void);
 /* port/linux/game/network_test.c: the game's time in seconds while one runs,
 else -1 */
 extern double network_test_game_seconds(void);
@@ -804,7 +806,18 @@ static void keyboard_gamepad(const struct platform_input_state *input, XINPUT_GA
 	if (overlay_menu_typing())
 		return;
 
-	if (k[SDL_SCANCODE_D]) x++;
+	/* (the search field itself takes typed characters above) */
+	if ((k[SDL_SCANCODE_F] || k[SDL_SCANCODE_SLASH] || k[SDL_SCANCODE_D]) && ui_widget_community_maps_active())
+	{
+		/* D must neither confirm a prompt as Start nor move its selection as Right. */
+		if (!menu_community_dialog())
+		{
+			pad->bAnalogButtons[XINPUT_GAMEPAD_X] |= analog(k[SDL_SCANCODE_F]);
+			pad->bAnalogButtons[XINPUT_GAMEPAD_Y] |= analog(k[SDL_SCANCODE_SLASH]);
+			if (k[SDL_SCANCODE_D]) pad->wButtons |= XINPUT_GAMEPAD_START;
+		}
+	}
+	else if (k[SDL_SCANCODE_D]) x++;
 	if (k[SDL_SCANCODE_A]) x--;
 	if (k[SDL_SCANCODE_W]) y++;
 	if (k[SDL_SCANCODE_S]) y--;
@@ -908,6 +921,7 @@ static const char *const binding_settings[NUMBER_OF_HALO_KEYBOARD_ACTIONS] =
 	"controls.squad_ride", /* AE hook */
 	"controls.squad_going", /* AE hook */
 	"controls.squad_watch", /* AE hook */
+	"controls.teammate_names",
 };
 
 static const struct
@@ -1216,6 +1230,20 @@ static void chat_escape_update(const struct platform_input_state *input)
 unsigned long long halo_keyboard_actions(short controller_index) /* AE hook */
 {
 	return controller_index == ae_seats_keyboard_controller() ? keyboard_actions_held : 0; /* AE hook */
+}
+
+/* shared by split-screen views and kept across maps until the game exits */
+int halo_teammate_names_shown(void)
+{
+	static BOOL hidden = FALSE;
+	static BOOL was_down = FALSE;
+	BOOL down = (halo_keyboard_actions(0) & (1ULL << HALO_KEYBOARD_TEAMMATE_NAMES)) != 0; /* AE hook */
+
+	/* (DEV MODE's other shoulder has the same key by default: it is the camera's there) */
+	if (down && !was_down && !(config_boolean("system.dev_mode") && (halo_keyboard_actions(0) & (1ULL << HALO_KEYBOARD_DEV_SHOULDER)))) /* AE hook */
+		hidden = !hidden;
+	was_down = down;
+	return !hidden;
 }
 
 unsigned long halo_keyboard_menu_chat_actions(void)

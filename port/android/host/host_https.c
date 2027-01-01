@@ -38,10 +38,14 @@ int host_https_request(int post, const char *url, const char *headers, const cha
 int host_https_get(const char *url, char *headers, char *body, char *error, struct host_https_sizes *sizes)
 {
 	struct update_response response;
+	char range[64];
 
+	/* (numbers, as the guest's pointers are not the host's) */
+	snprintf(range, sizeof(range), "Range: bytes=%d-%d\r\n", sizes->range_first,
+		sizes->range_first + sizes->range_length - 1);
 	sizes->status = 0;
 	sizes->body_size = 0;
-	if (!update_https_request("GET", url, NULL, NULL, 0, (unsigned long)sizes->body_capacity, &response, error,
+	if (!update_https_request("GET", url, sizes->range_length > 0 ? range : NULL, NULL, 0, (unsigned long)sizes->body_capacity, &response, error,
 		sizes->error_size))
 	{
 		return 0;

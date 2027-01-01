@@ -30,7 +30,7 @@ keyboard, which holds 31 characters), with Windows' line ends.
 #include "map_pictures.h"
 #include "map_manager.h"
 #include "network_replay.h"
-#include "../src/map_archive.h"
+#include "../src/map_archive.h" /* AE hook */
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -367,7 +367,7 @@ static void shared_look(
 	short index;
 
 	for (index = 0; index < SHARED_FILE_COUNT; index++)
-		manager.shared[index] = custom_edition_resource_map_file_path(shared_file_types[index], path);
+		manager.shared[index] = custom_edition_resource_map_present(shared_file_types[index]);
 }
 
 static short shared_missing(
@@ -447,7 +447,7 @@ static void rows_build(
 		if (manager.can_import)
 			row_add(_row_import, 0);
 		row_add(_row_manage, 0);
-		if (map_archive_available())
+		if (map_archive_available()) /* AE hook: its page is the map archive's */
 			row_add(_row_browse, 0);
 		break;
 	case _list_manage:
@@ -685,6 +685,12 @@ static void map_move(
 		!path_in_folder(folder, file.name, ".map", to, sizeof(to)))
 	{
 		message_set("Its name is too long to move it.");
+		return;
+	}
+	/* (a map map sharing downloaded keeps its scripts' tighter rules there) */
+	if (!map_share_preserve_download(from, to))
+	{
+		message_set("It could not be moved: custom_maps cannot be written.");
 		return;
 	}
 	if (!MoveFileA(from, to))
@@ -1347,7 +1353,7 @@ void map_manager_details(
 			break;
 		case _row_browse:
 			snprintf(title, (size_t)title_size, "Browse maps");
-			snprintf(about, sizeof(about), "The Custom Edition maps of FractumSeraph's map archive: search them, "
+			snprintf(about, sizeof(about), "The Custom Edition maps of FractumSeraph's map archive: search them, " /* AE hook */
 				"filter them by type, and download them into custom_maps. A map you have already says INSTALLED.");
 			break;
 		case _row_new_folder:

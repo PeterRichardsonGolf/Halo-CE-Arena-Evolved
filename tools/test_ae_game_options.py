@@ -137,11 +137,11 @@ CASE_ENV = {"packs-third": {"HALO_AE_TEST_SET": "SMG PACK=1;CARBINE PACK=1"},
 # ae_screen_game_options.c; the harness types no text): name, SET, NAME, what the file must hold
 SAVES = (
     # (AE TEAM SLY has seven packs on since seed revision 29, the NEEDLER the eighth since revision 31)
-    ("save-packs", "BATTLE RIFLE PACK=1;SMG PACK=1;PACK WEAPONS ON MAP=1;STARTING GRENADES=3;BOTTOMLESS CLIP=1;"
+    ("save-packs", "BATTLE RIFLE PACK=1;SMG PACK=1;PACK WEAPONS ON MAP=1;STARTING FRAGS=3;STARTING PLASMAS=2;BOTTOMLESS CLIP=1;"
      "LOADOUT=1;PRIMARY WEAPON=12;SECONDARY WEAPON=13", "GORS TEST",
      {"BATTLE RIFLE PACK": 1, "SMG PACK": 1, "SUPPRESSED SMG PACK": 1, "CARBINE PACK": 1, "SUPPRESSED AR PACK": 1,
       "DMR PACK": 1, "EVO RIFLE PACK": 1,
-      "PACK WEAPONS ON MAP": 1, "STARTING GRENADES": 3, "BOTTOMLESS CLIP": 1, "PRIMARY WEAPON": 12,
+      "PACK WEAPONS ON MAP": 1, "STARTING FRAGS": 3, "STARTING PLASMAS": 2, "BOTTOMLESS CLIP": 1, "PRIMARY WEAPON": 12,
       "SECONDARY WEAPON": 13, "LOADOUT": 1}),
     # (the BR joins a game whose loadout names the SMG and the carbine: both keep their weapon, the carbine now the
     # third pack on, which starts as well since any pack on can start: rank 3 in universal_variant.flags' later bits)

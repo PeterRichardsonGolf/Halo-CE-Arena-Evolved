@@ -158,7 +158,10 @@ def test_dynamic_lighting_menu_and_config_on_every_platform():
     spec = port_settings.SCREENS['video_settings/dynamic_lighting']
     category = next(row for row in port_settings.SCREENS['video_settings/graphics']['categories']
                     if row[1] == 'video_settings/dynamic_lighting')
+    # (on every platform: the Vulkan and deko3d renderers light too)
     assert len(category) == 3
+    assert re.search(r'\{ "display\.bloom", _config_string, "\\"off\\"", [^\n]*_platform_all,', config)
+    assert re.search(r'\{ "display\.surface_bloom", _config_boolean, "false", [^\n]*_platform_all,', config)
     shadow_rows = port_settings.SCREENS['video_settings/shadows']['rows']
     assert shadow_rows[1][1] == 'display.shadow_resolution' and shadow_rows[1][4] is None
     assert shadow_rows[1][2] == [(str(size), str(size)) for size in (128, 256, 512, 1024, 2048)]
@@ -170,11 +173,6 @@ def test_dynamic_lighting_menu_and_config_on_every_platform():
     assert tint[4] == 'desktop'
     assert re.search(r'\{ "display\.sun_colour_tint", _config_boolean, "true", [^\n]*_platform_desktop,', config)
     for _, setting, _, _, platform in [*spec['rows'], shadow_rows[0]]:
-        # (bloom is the OpenGL renderer's: no row on the Switch and the PS5)
-        if setting == 'display.bloom':
-            assert platform == 'desktop android web'
-            assert re.search(r'\{ "display\.bloom", _config_string, "\\"off\\"", [^\n]*_platform_all,', config)
-            continue
         # (Modern Dynamic Shadows on every renderer: the point lights' everywhere, the sun's and the rest the desktop
         # OpenGL renderer's alone, which the menu hides elsewhere by modern_shadows_renderer_available)
         assert platform is None
@@ -191,27 +189,32 @@ def test_dynamic_lighting_menu_and_config_on_every_platform():
             else:
                 assert '"false"' in declaration or member == 'display.shield_glow_intensity'
     for name, lines in port_settings.settings_files().items():
-        if name.endswith(('video_settings.xml', 'graphics.xml', 'dynamic_lighting.xml', 'shadows.xml')):
+        if name.endswith(('video_settings.xml', 'graphics.xml', 'dynamic_lighting.xml', 'shadows.xml', 'screen_effects.xml')):
             assert (ROOT / 'port/assets/menus/ce' / name).read_text() == '\n'.join(lines)
             widgets = ET.fromstring('\n'.join(lines))
-            visible_on = set()
-            for child in widgets.iter('child'):
-                if child.get('widget', '').endswith('/op_dynamic_lighting'):
-                    visible_on.update(child.get('platform', 'desktop android web').split())
             if name.endswith('graphics.xml'):
-                assert visible_on == {'desktop', 'android', 'switch', 'ps5', 'web'}
-                assert any(c.get('widget', '').endswith('/op_shadows') for c in widgets.iter('child'))
-            elif name.endswith('dynamic_lighting.xml'):
                 options = next(w for w in widgets.iter('widget') if w.get('name', '').endswith('/options_menu'))
-                android_rows = [c.get('widget').split('/')[-1] for c in options.findall('child')
-                                if 'android' in c.get('platform', 'android').split()]
-                # (Android has the whole page, as the desktop does, since build-156: bloom first, the bar last)
-                assert android_rows[0] == 'op_bloom' and android_rows[-1] == 'button_bar' and 'op_plasma_lighting' in android_rows
-                assert 'Default is the recommended choice for Bloom.' in [
+                for platform in ('desktop', 'web', 'android'):
+                    rows = [c for c in options.findall('child') if platform in c.get('platform', platform).split()]
+                    names = [c.get('widget').split('/')[-1] for c in rows]
+                    assert 'op_dynamic_lighting' in names
+                    assert names[-3:] == ['op_shadows', 'op_screen_effects', 'button_bar']
+                    assert int(rows[-2].get('y')) == int(rows[-3].get('y')) + 30
+            elif name.endswith('dynamic_lighting.xml'):
+                assert not any(w.get('setting') in ('display.bloom', 'display.surface_bloom')
+                               for w in widgets.iter('widget'))
+            elif name.endswith('screen_effects.xml'):
+                options = next(w for w in widgets.iter('widget') if w.get('name', '').endswith('/options_menu'))
+                rows = [c.get('widget').split('/')[-1] for c in options.findall('child')
+                        if 'android' in c.get('platform', 'android').split()]
+                assert rows == ['op_bloom', 'op_surface_bloom', 'button_bar']
+                surface = next(w for w in widgets.iter('widget') if w.get('setting') == 'display.surface_bloom')
+                assert list(zip(surface.get('strings').split('|'), surface.get('values').split('|'))) == port_settings.ON_OFF
+                assert r'Adds a soft glow around bright highlights.\nDefault is the recommended choice for Bloom.' in [
                     item.get('text') for item in widgets.iter('string')]
                 spinner = next(w for w in widgets.iter('widget') if w.get('setting') == 'display.bloom')
                 assert list(zip(spinner.get('strings').split('|'), spinner.get('values').split('|'))) == [
                     ('OFF', 'off'), ('DEFAULT', 'default'), ('STRONG', 'strong'), ('STRONGER', 'stronger')]
             elif name.endswith('video_settings.xml'):
-                assert not any(c.get('widget', '').endswith(('/op_dynamic_lighting', '/op_shadows'))
+                assert not any(c.get('widget', '').endswith(('/op_dynamic_lighting', '/op_shadows', '/op_screen_effects'))
                                for c in widgets.iter('child'))

@@ -42,6 +42,7 @@ void port_tag_profiles_shared_path(char const *name, char *path, unsigned long s
 long port_tag_profiles_share_manifest(char const *share_folder, char const *id, char const *owner, long revision,
 	int unreliable, char const *const *authors, int author_count, char *text, unsigned long text_size);
 long port_tag_profiles_share_delta_build(char const *share_folder, long const *tags, long count, char const *archive);
+unsigned long long port_tag_profiles_share_delta_estimate(char const *share_folder, long const *tags, long count);
 long port_tag_profiles_downloaded_find(char const *id);
 /* port_tag_store.c's */
 void port_tag_store_lock_init(void);
@@ -144,6 +145,8 @@ static struct
 {
 	/* (the host) its share's hash and manifest (its length; 0: none) */
 	byte hosted_hash[TAG_MULTIPLAYER_HASH_BYTES];
+	/* (... and its archive's bytes: a delta as big is not built) */
+	unsigned long hosted_size;
 	char text[MANIFEST_MAXIMUM_BYTES];
 	unsigned long length;
 	/* ... each client's delta (made: its hash and size) */
@@ -359,7 +362,8 @@ void tag_share2_reset(
 
 void tag_share2_hosted(
 	long profile,
-	byte const *share_hash)
+	byte const *share_hash,
+	unsigned long share_size)
 {
 	char const *authors[MANIFEST_MAXIMUM_AUTHORS];
 	int author_count = 0;
@@ -368,6 +372,7 @@ void tag_share2_hosted(
 	/* (a delta being built reads the share's folder: it is finished first) */
 	delta_jobs_update(TRUE);
 	host.length = 0;
+	host.hosted_size = share_size;
 	csmemset(host.deltas, 0, sizeof(host.deltas));
 	csmemset(host.asks, 0, sizeof(host.asks));
 	if (!tag_share2_on() || profile == NONE || !share_hash || !port_tag_profiles_id(profile)[0])
@@ -475,6 +480,20 @@ static unsigned long __stdcall delta_job_run(
 	return 0;
 }
 
+/* (the host) no delta for a client's ask: it downloads the share whole */
+static void delta_none_send(
+	long machine_index,
+	byte const *share_hash)
+{
+	struct delta_offer_message offer;
+
+	csmemset(&offer, 0, sizeof(offer));
+	csmemcpy(offer.share_hash, share_hash, sizeof(offer.share_hash));
+	error(_error_silent, "tag share: no delta for machine %ld: it downloads the share whole", machine_index);
+	share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
+	network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
+}
+
 /* (the host) a delta built: offered to its client (or none, and it
 downloads the share whole) */
 static void delta_job_offer(
@@ -548,6 +567,9 @@ static void delta_jobs_update(
 	for (machine_index = 0; machine_index < MANIFEST_MACHINES; machine_index++)
 	{
 		char name[32];
+		long tags[MANIFEST_MAXIMUM_TAGS];
+		unsigned long long estimate;
+		short index;
 
 		if (!host.asks[machine_index].waiting)
 			continue;
@@ -555,6 +577,21 @@ static void delta_jobs_update(
 		if (!share2_hosting() || !host.length || csmemcmp(host.asks[machine_index].share_hash, host.hosted_hash,
 			sizeof(host.hosted_hash)))
 		{
+			continue;
+		}
+		/* (a delta's bundles are whole, their file data expanded and each its
+		own copy of what they share, where the share's pack holds it once and
+		compressed: one at least as big as the share, already made, is not
+		built. A host built 1.2 GB for 31 tags of a 650 MB share, a minute
+		of its disk and the game slowed, and the client had timed out) */
+		for (index = 0; index < (short)host.asks[machine_index].count; index++)
+			tags[index] = host.asks[machine_index].tags[index];
+		estimate = port_tag_profiles_share_delta_estimate("host", tags, host.asks[machine_index].count);
+		if (host.hosted_size && estimate >= host.hosted_size)
+		{
+			error(_error_silent, "tag share: machine %ld asked for %d tags: %lu MB as a delta, the share %lu MB",
+				machine_index, host.asks[machine_index].count, (unsigned long)(estimate >> 20), host.hosted_size >> 20);
+			delta_none_send(machine_index, host.asks[machine_index].share_hash);
 			continue;
 		}
 		csmemset(&delta_job, 0, sizeof(delta_job));
@@ -616,13 +653,7 @@ static void host_delta_requested(
 	}
 	if (!host.length || csmemcmp(request->share_hash, host.hosted_hash, sizeof(host.hosted_hash)))
 	{
-		struct delta_offer_message offer;
-
-		csmemset(&offer, 0, sizeof(offer));
-		csmemcpy(offer.share_hash, request->share_hash, sizeof(offer.share_hash));
-		error(_error_silent, "tag share: no delta for machine %ld: it downloads the share whole", machine_index);
-		share2_header(&offer.header, _distributed_message_tag_delta_offer, (word)sizeof(offer));
-		network_distributed_server_send_to_machine_reliably(machine_index, &offer, (word)sizeof(offer));
+		delta_none_send(machine_index, request->share_hash);
 		return;
 	}
 	host.asks[machine_index].waiting = TRUE;

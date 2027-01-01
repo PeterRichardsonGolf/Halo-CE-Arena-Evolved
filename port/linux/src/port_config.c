@@ -456,11 +456,15 @@ static const struct config_setting config_settings[] =
 		"false draws the maps' own bitmaps." },
 	{ "display.hud_button_style", _config_string, "\"classic\"", "HALO_HUD_BUTTON_STYLE", _environment_value, _platform_all,
 		"Manual high-res gameplay button style, preserved while automatic detection\n"
-		"is on. Xbox: classic, gems, menu_gems (dark gems), xbox_modern.\n"
-		"PlayStation: ps_classic, ps_gems, ps_dark_gems, ps_modern.\n"
-		"Switch: switch_classic, switch_gems, switch_modern. Requires high_res_hud." },
+		"is on. Xbox: classic, gems, xbox_modern (Classic Flat), xbox_duke, xbox_slim, xbox_360, xbox_one.\n"
+		"PlayStation: ps_classic (Default), ps_modern, ps_gems, ps_dark_gems.\n"
+		"Switch: switch_classic (Default), switch_modern, switch_gems. Controllers require high_res_hud.\n"
+		"keyboard selects binding-aware gameplay keycaps independently of high_res_hud." },
 	{ "display.menu_button_glyphs", _config_boolean, "false", "HALO_MENU_BUTTON_GLYPHS", _environment_value, _platform_all,
 		"Use the selected keyboard/controller style in PC-menu face-button legends." },
+	{ "display.menu_glyph_style", _config_string, "\"xbox_default\"", "HALO_MENU_GLYPH_STYLE", _environment_value, _platform_all,
+		"Xbox menu A/B/X/Y buttons: xbox_default (Dark Gems), xbox_duke, xbox_slim, xbox_360 or xbox_one.\n"
+		"Requires menu_button_glyphs and a detected or manually selected Xbox style. Slim and 360 share artwork." },
 	{ "display.map_selection_layout", _config_string, MAP_SELECTION_LAYOUT, "HALO_MAP_SELECTION_LAYOUT", _environment_value, _platform_all,
 		"Levels, maps, gametypes, profiles and multiplayer colours. original lists names, filmstrip shows five rows with pictures, xbox shows three cards." },
 	{ "display.map_thumbnail_style", _config_string, "\"default\"", "HALO_MAP_THUMBNAIL_STYLE", _environment_value, _platform_all,
@@ -471,9 +475,20 @@ static const struct config_setting config_settings[] =
 		"keyboard/mouse activity. Off preserves existing prompts. Manual keyboard\n"
 		"style works with detection off. Menu legends require menu_button_glyphs." },
 	{ "display.hud_bumper_style", _config_string, "\"original\"", "HALO_HUD_BUMPER_STYLE", _environment_value, _platform_all,
-		"Xbox Classic, Gems and Dark Gems bumpers: original (black/white) or modern\n"
-		"(LB/RB). Shared by local players, including automatic button detection.\n"
-		"Requires high_res_hud; other button styles keep their own artwork." },
+		"Xbox Classic and Classic Gems bumpers: original or slim (black/white),\n"
+		"or modern (LB/RB). Shared by local players, including automatic detection." },
+	{ "display.hud_bumper_style_duke", _config_string, "\"original\"", "HALO_HUD_BUMPER_STYLE_DUKE", _environment_value, _platform_all,
+		"Xbox Duke bumpers: original or slim (black/white), or modern (LB/RB)." },
+	{ "display.hud_start_back_style_duke", _config_string, "\"original\"", "HALO_HUD_START_BACK_STYLE_DUKE", _environment_value, _platform_all,
+		"Xbox Duke Start and Back: original (labels), slim (dark arrows) or xbox_360 (silver arrows)." },
+	{ "display.hud_bumper_style_slim", _config_string, "\"slim\"", "HALO_HUD_BUMPER_STYLE_SLIM", _environment_value, _platform_all,
+		"Xbox Slim bumpers: original or slim (black/white), or modern (LB/RB)." },
+	{ "display.hud_start_back_style_slim", _config_string, "\"slim\"", "HALO_HUD_START_BACK_STYLE_SLIM", _environment_value, _platform_all,
+		"Xbox Slim Start and Back: original (labels), slim (dark arrows) or xbox_360 (silver arrows)." },
+	{ "display.hud_bumper_style_360", _config_string, "\"modern\"", "HALO_HUD_BUMPER_STYLE_360", _environment_value, _platform_all,
+		"Xbox 360 bumpers: original or slim (black/white), or modern (LB/RB)." },
+	{ "display.hud_start_back_style_360", _config_string, "\"xbox_360\"", "HALO_HUD_START_BACK_STYLE_360", _environment_value, _platform_all,
+		"Xbox 360 Start and Back: original (labels), slim (dark arrows) or xbox_360 (silver arrows)." },
 	{ "input.auto_button_detection", _config_boolean, "true", "HALO_AUTO_BUTTON_DETECTION", _environment_value, _platform_all,
 		"Limit Button Style to the assigned controller's family. Unknown devices\n"
 		"keep the manual choice. Device detection itself is always available." },
@@ -492,11 +507,11 @@ static const struct config_setting config_settings[] =
 	{ "input.controller_p4", _config_string, "\"\"", "HALO_CONTROLLER_P4", _environment_value, _platform_all,
 		"P4 custom controller buttons, same format as controller_p1. Empty uses the profile." },
 	{ "display.hud_button_style_xbox", _config_string, "\"classic\"", "HALO_HUD_BUTTON_STYLE_XBOX", _environment_value, _platform_all,
-		"Remembered automatic Xbox style: classic, gems, menu_gems, xbox_modern." },
+		"Remembered automatic Xbox style: classic, gems, xbox_modern (Classic Flat), xbox_duke, xbox_slim, xbox_360, xbox_one." },
 	{ "display.hud_button_style_ps", _config_string, "\"ps_classic\"", "HALO_HUD_BUTTON_STYLE_PS", _environment_value, _platform_all,
-		"Remembered automatic PlayStation style: ps_classic, ps_gems, ps_dark_gems, ps_modern." },
+		"Remembered automatic PlayStation style: ps_classic (Default), ps_modern, ps_gems, ps_dark_gems." },
 	{ "display.hud_button_style_switch", _config_string, "\"switch_classic\"", "HALO_HUD_BUTTON_STYLE_SWITCH", _environment_value, _platform_all,
-		"Remembered automatic Switch style: switch_classic, switch_gems, switch_modern." },
+		"Remembered automatic Switch style: switch_classic (Default), switch_modern, switch_gems." },
 	{ "display.ally_reticle", _config_boolean, "true", "HALO_ALLY_RETICLE", _environment_value, _platform_all, /* AE hook */
 		"ALLY RETICLE: your reticle turns green when you aim at an ally (a\n"
 		"teammate, a co-op partner, a marine), as it turns red over an enemy.\n"
@@ -760,7 +775,13 @@ static const struct config_setting config_settings[] =
 		"messages, and the game's pickup lines (ammo, grenades, weapons, power-\n"
 		"ups) are not shown. In split screen a line in each player's messages.\n"
 		"Off: the game's kill messages and pickup lines. Only what this machine\n"
-		"draws changes." },
+		"draws changes. In a network game the host can turn it off for everyone\n"
+		"(network.kill_feed)." },
+	{ "display.kill_feed_lines", _config_boolean, "false", "HALO_KILL_FEED_LINES", _environment_value, _platform_all, /* AE hook */
+		"Multiplayer: the game's messages say who killed whom for every death, as\n"
+		"Halo PC does, whatever the HUD. Off: your own kills and deaths. The\n"
+		"AE HUD's own feed is display.kill_feed. In a network game the host can\n"
+		"turn both off for everyone (network.kill_feed)." },
 	{ "display.call_lines", _config_string, "\"all\"", "HALO_CALL_LINES", _environment_value, _platform_all, /* AE hook */
 		"CALL LINES: your team's marks and wheel calls as lines in your view\n"
 		"(\"Jenkins: Rockets here\"): \"all\", \"people\" (none of the bots'; in a\n"
@@ -781,9 +802,9 @@ static const struct config_setting config_settings[] =
 		"between projecting the one kept where its object is now. Less GPU time\n"
 		"with many shadows in view. False: each shadow's map each frame." },
 	{ "display.menu_language", _config_string, "\"maps\"", "HALO_MENU_LANGUAGE", _environment_value, _platform_all,
-		"The PC menus' language: \"maps\" for the language of the Custom Edition\n"
-		"whose loc.map is in custom_maps (as that edition shows them; English\n"
-		"without one), \"english\" for English. The port's own lines are English." },
+		"The PC menus' language. \"maps\" uses loc.map from custom_maps, Custom\n"
+		"Edition or MCC (English without one). \"english\" uses English. The\n"
+		"port's own lines are English." },
 	{ "display.player_names", _config_string, "\"all\"", "HALO_PLAYER_NAMES", _environment_value, _platform_all,
 		"In multiplayer, whose names are drawn above their heads: \"all\",\n"
 		"\"allies\", \"enemies\" or \"none\"." },
@@ -821,6 +842,9 @@ static const struct config_setting config_settings[] =
 		_platform_all,
 		"A team game's scoreboard: \"teams\" (a column for each team) or \"score\"\n"
 		"(everyone in order of score)." },
+	{ "display.scoreboard_stats", _config_boolean, "false", "HALO_SCOREBOARD_STATS", _environment_value,
+		_platform_all, "Show kills and deaths on the full-screen multiplayer scoreboard (in co-op\n"
+		"the enemies each player killed)." },
 	{ "display.scoreboard_background", _config_boolean, "true", "HALO_SCOREBOARD_BACKGROUND", _environment_value,
 		_platform_all,
 		"Draw a panel behind the multiplayer scoreboard." },
@@ -873,7 +897,8 @@ static const struct config_setting config_settings[] =
 		"Where the gametype's TIMERS and TRAINING list the power items' next\n"
 		"spawns with one player: \"clock\" a column over the match clock in the\n"
 		"bottom right corner, the soonest at the foot, or \"top_left\" one line in\n"
-		"the top left corner. Split screen's views always have the column." },
+		"the top left corner. \"off\" lists nothing; the waypoints stay\n"
+		"(display.waypoint_style). Split screen's views have the column." },
 	{ "display.campaign_timer", _config_boolean, "false", "HALO_CAMPAIGN_TIMER", _environment_value, _platform_all,
 		"A clock in the bottom right corner of each view in the campaign, as the\n"
 		"Master Chief Collection's: the time played on the level, in game time\n"
@@ -1024,8 +1049,22 @@ static const struct config_setting config_settings[] =
 		"Gulch's base) stay apart at any distance in place of flickering\n"
 		"through each other. false: 24 bits, as the Xbox's. Taken up when the\n"
 		"game starts." },
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	{ "display.color_depth", _config_integer, "8", "HALO_COLOR_DEPTH", _environment_value, _platform_desktop,
+		"Colour depth at startup. 8 as on Xbox, or 10 for smoother skies, fog\n"
+		"and glows. If the launch display only takes 8 bits, place the pointer\n"
+		"on a 10-bit display before starting to use it instead. Otherwise the\n"
+		"game falls back to 8 bits. Experimental: 10 can show black blocks for\n"
+		"a moment on some graphics cards, so the menus only show it once set." },
+	{ "display.dithering", _config_boolean, "false", "HALO_DITHERING", _environment_value, _platform_desktop,
+		"Draw the picture in 16 bits a channel and hide the steps between the\n"
+		"window's shades in a fine, still grain: smoother skies, fog and glows on\n"
+		"any display. Twice the back buffer's memory at 8 bits." },
+#endif
 	{ "display.bloom", _config_string, "\"off\"", "HALO_BLOOM", _environment_value, _platform_all,
 		"Glow around bright highlights in SDR and HDR: off, default, strong or stronger." },
+	{ "display.surface_bloom", _config_boolean, "false", "HALO_SURFACE_BLOOM", _environment_value, _platform_all,
+		"Glow from brightly lit sand at the selected Bloom strength. Requires Bloom." },
 	{ "display.hdr", _config_boolean, "false", "HALO_HDR", _environment_value, _platform_all,
 		"Draw the 3D view into a floating-point back buffer, which keeps what\n"
 		"the game's additive effects (explosions, plasma, lights, the sun's\n"
@@ -1230,6 +1269,10 @@ static const struct config_setting config_settings[] =
 	{ "network.allow_shield_look", _config_boolean, "false", "HALO_NET_ALLOW_SHIELD_LOOK", _environment_value, _platform_all,
 		"Allow each player to use display.shield_look in multiplayer. Otherwise\n"
 		"everyone sees Classic. Co-op always uses each player's own choice." },
+	{ "network.kill_feed", _config_boolean, "true", "HALO_NET_KILL_FEED", _environment_value, _platform_all,
+		"Host: let each player have the kill feed (display.kill_feed). false\n"
+		"turns it off for everyone: they see only their own kills and deaths, as\n"
+		"in the Xbox game." },
 	{ "network.fire_origins", _config_boolean, "true", "HALO_NET_FIRE_ORIGINS", _environment_value, _platform_all,
 		"Host: whether a reported hit the shooter's camera had no line of sight\n"
 		"to may still count from where their machine says the shot left, when\n"
@@ -1614,6 +1657,11 @@ static const struct config_setting config_settings[] =
 		"The callout wheel's slice as a key (a campaign squad's order): move here." },
 	{ "controls.squad_watch", _config_string, "\"Keypad 7\"", "HALO_KEY_SQUAD_WATCH", _environment_value, _platform_all, /* AE hook */
 		"The callout wheel's slice as a key (a campaign squad's order): watch here." },
+	{ "controls.teammate_names", _config_string, "\"F3\"", "HALO_KEY_TEAMMATE_NAMES", _environment_value, _platform_all,
+		"Hide teammates' names above their heads, and show them again, as in\n"
+		"Custom Edition. They show when the game starts; display.player_names\n"
+		"says whose names show at all." },
+	/* (port/android/host/host_packed_maps.c, told by port/linux/game/packed_maps.c) */
 	{ "game.pack_maps", _config_string, "\"off\"", "HALO_PACK_MAPS", _environment_value, _platform_all,
 		"Keep the maps packed with zstd on the storage, which loads them faster\n"
 		"from a slow card and takes about half the room: \"loaded\" packs a map\n"
@@ -2149,6 +2197,15 @@ static const struct config_setting config_settings[] =
 		_platform_all,
 		"A saved setup of the randomizer's pages (SETUPS on its screen): a name, then each page's settings, separated\n"
 		"by semicolons. Written by the screen; the oldest of the eight is dropped for a ninth." },
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	{ "game.custom_edition_discovery", _config_boolean, "true", "HALO_CUSTOM_EDITION_DISCOVERY",
+		_environment_value, _platform_desktop,
+		"Find Halo Custom Edition automatically when paths.custom_edition is empty.\n"
+		"Windows checks the registry and Program Files. Linux checks Wine prefixes.\n"
+		"If no installation is found, look for bitmaps.map, sounds.map and loc.map\n"
+		"in MCC's halo1/maps/custom_edition folder through Steam (paths.steam).\n"
+		"On by default. Set to false to disable both searches. Restart after changes." },
+#endif
 	{ "game.tag_injection", _config_boolean, "false", "HALO_TAG_INJECTION", _environment_value, _platform_all, /* AE hook */
 		"true: a campaign level played alone is given the tags of an item set (game.randomizer_tag_profile): weapons and\n"
 		"actors taken from Custom Edition maps. The randomizer screen's ITEM SET turns it on." },
@@ -2217,8 +2274,11 @@ static const struct config_setting config_settings[] =
 		"FILES > MODDED DISC (the PC menus': Game Options > MODDED DISCS) chooses it, and the game starts again with it." },
 	{ "game.mod", _config_string, "\"\"", "HALO_MOD", _environment_value, _platform_none, /* AE hook */
 		"Earlier releases' name of game.disc, read into it once (config_carry_over)." },
+	{ "paths.mcc_maps", _config_string, "\"\"", "HALO_MCC_MAPS_ROOT", _environment_value, _platform_desktop,
+		"The folder for local MCC maps, packages, shared resources and downloads.\n"
+		"Leave empty for mcc_maps in the data folder. Steam stays separate." },
 	{ "paths.steam", _config_string, "\"\"", "HALO_STEAM_ROOT", _environment_value, _platform_desktop,
-		"A Steam folder (or Steam library) to check first for subscribed Halo CE\n"
+		"A Steam folder (or Steam library) to check first for MCC resources and\n"
 		"Workshop items. Empty uses automatic discovery: Windows registry, Linux\n"
 		"Steam/XDG hints, usual folders and their libraries. Windows paths use single\n"
 		"quotes: 'D:\\Steam'." },
@@ -2874,9 +2934,11 @@ static const struct config_setting config_settings[] =
 		"Where saved games and profiles go; empty for the usual place\n"
 		"(~/.local/share/halo-linux, or %APPDATA%\\halo on Windows)." },
 	{ "paths.custom_edition", _config_string, "\"\"", "HALO_CUSTOM_EDITION_ROOT", _environment_value, _platform_desktop,
-		"A Halo Custom Edition install whose maps folder is looked in after the\n"
-		"custom_maps folder for Custom Edition maps and their bitmaps.map,\n"
-		"sounds.map and loc.map (game.custom_edition); empty for none." },
+		"The Halo Custom Edition folder containing maps. OpenCE checks it after\n"
+		"custom_maps for maps, bitmaps.map, sounds.map and loc.map. Leave empty\n"
+		"for automatic discovery, including MCC resources (game.custom_edition_discovery).\n"
+		"A path overrides both searches. Use single quotes for Windows paths,\n"
+		"for example 'D:\\Games\\Halo Custom Edition'." },
 	{ "paths.logs", _config_string, "\"\"", "HALO_LOG_ROOT", _environment_value, _platform_desktop,
 		"Where the logs go (debug.txt, halo.log and crash reports waiting to be\n"
 		"sent); empty for the data folder itself, beside maps (Arena Evolved)." },
@@ -3113,8 +3175,10 @@ static const struct config_setting config_settings[] =
 	{ "network.map_share", _config_boolean, "true", "HALO_NET_MAP_SHARE", _environment_value, _platform_all,
 		"Hosting: send a player who joins without the game's Custom Edition map\n"
 		"the map (from maps_ce or custom_maps), and the resource maps it needs\n"
-		"that the player lacks (bitmaps.map, sounds.map, loc.map). The game's other\n"
-		"players help (network.map_seed)." },
+		"that the player lacks (bitmaps.map, sounds.map, loc.map), from\n"
+		"custom_maps or Custom Edition. MCC's own files are never sent. The\n"
+		"game's other players help (network.map_seed). For MCC maps, joiners\n"
+		"must supply matching base resources." },
 	{ "network.map_share_upload", _config_integer, DEFAULT_MAP_SHARE_UPLOAD, "HALO_NET_MAP_SHARE_UPLOAD", _environment_value,
 		_platform_all,
 		"Hosting: the most kilobytes a second the host sends of maps (16 to\n"
@@ -3146,6 +3210,15 @@ static const struct config_setting config_settings[] =
 		"(network.map_share), with no question; in the lobby the host's other\n"
 		"maps follow, up to network.map_download_limit. false: nothing is\n"
 		"downloaded, and a game on a map you lack is left, saying which map." },
+	{ "game.community_maps_online", _config_boolean, "true", "HALO_COMMUNITY_MAPS_ONLINE", _environment_value, _platform_all,
+		"Refresh Community Maps using FractumSeraph's signed index on GitHub,\n"
+		"its HaloMaps archive and previews, and the HaloNet (HAC2) map list.\n"
+		"The server browser, lobbies and map votes can fetch Custom Edition\n"
+		"previews even for maps you haven't installed.\n"
+		"Online, you can also choose Community Maps when joining a game\n"
+		"if the host offers a map matching a signed listing.\n"
+		"Native builds can also try HaloNet and its mirrors for the same version.\n"
+		"Off uses installed maps and cached listings and previews." },
 	{ "network.map_archive", _config_boolean, "true", "HALO_NET_MAP_ARCHIVE", _environment_value, _platform_all,
 		"When joining a game on a Custom Edition map this machine does not\n"
 		"have (network.map_download on): look for the host's version of it in\n"
@@ -5371,6 +5444,34 @@ static int config_text_has_key(const char *text, const char *name, int commented
 	return 0;
 }
 
+/* an older controls file may already use F3 in either binding */
+static int config_f3_bound(size_t teammate_names)
+{
+	size_t index;
+
+	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
+	{
+		const char *key = config_values[index].string;
+
+		if (index == teammate_names || strncmp(config_settings[index].name, "controls.", 9) || !key ||
+			!strncmp(config_settings[index].name, "controls.dev_", 13)) /* AE hook */
+			continue;
+		while (*key)
+		{
+			key += strspn(key, " ,");
+			if ((key[0] == 'F' || key[0] == 'f') && key[1] == '3')
+			{
+				const char *end = key + 2 + strspn(key + 2, " ");
+
+				if (!*end || *end == ',')
+					return 1;
+			}
+			key += strcspn(key, ",");
+		}
+	}
+	return 0;
+}
+
 /* the settings of this build that text (the file, parsed as table) lacks,
 neither a value nor commented out at a default, added to it in their
 sections (commented out), keeping the rest as it is: a newer version's
@@ -5384,6 +5485,7 @@ static char *config_add_missing(const char *text, toml_datum_t table)
 	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
 	{
 		const struct config_setting *setting = &config_settings[index];
+		struct config_setting upgrade;
 		const char *dot = strchr(setting->name, '.');
 		const char *current = result ? result : text;
 		struct config_text block = { NULL, 0, 0 };
@@ -5395,6 +5497,13 @@ static char *config_add_missing(const char *text, toml_datum_t table)
 		if (!(setting->platforms & CONFIG_PLATFORM) || !dot || toml_seek(table, setting->name).type != TOML_UNKNOWN ||
 			config_pending[index] || config_text_has_key(current, setting->name, 1))
 			continue;
+		if (!strcmp(setting->name, "controls.teammate_names") &&
+			config_values[index].string && !config_values[index].string[0])
+		{
+			upgrade = *setting;
+			upgrade.default_value = "\"\"";
+			setting = &upgrade;
+		}
 		snprintf(header, sizeof(header), "[%.*s]", (int)(dot - setting->name), setting->name);
 		/* the end of the section's last line that is not blank */
 		for (line = current; *line; )
@@ -6572,13 +6681,20 @@ static const struct
 	{ "display.split_two_players", { "auto", "top_and_bottom", "side_by_side", NULL }, "\"auto\"" }, /* AE hook */
 	{ "display.split_hud", { "compact", "one_player", NULL }, "\"compact\"" }, /* AE hook */
 	{ "display.anti_aliasing", { "off", "fxaa", "smaa", "ssaa2x", "msaa2x", "msaa4x", "msaa8x", NULL }, NULL },
-	{ "display.menus", { "xbox", "pc", "gearbox", NULL }, NULL },
+	{ "display.menus", { "xbox", "pc", "gearbox", NULL }, "\"pc\"" },
 	{ "display.player_names", { "all", "allies", "allys", "enemies", "none", NULL }, "\"all\"" },
 	{ "display.scoreboard_team_layout", { "teams", "score", NULL }, "\"teams\"" },
-	{ "display.hud_button_style", { "classic", "gems", "menu_gems", "dark_gems", "xbox_modern",
-		"ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", "switch_classic", "switch_gems", "switch_modern", NULL }, NULL },
-	{ "display.hud_button_style_xbox", { "classic", "gems", "menu_gems", "dark_gems", "xbox_modern", NULL }, NULL },
-	{ "display.hud_bumper_style", { "original", "modern", NULL }, NULL },
+	{ "display.menu_glyph_style", { "xbox_default", "xbox_duke", "xbox_slim", "xbox_360", "xbox_one", NULL }, NULL },
+	{ "display.hud_button_style", { "classic", "gems", "xbox_modern", "xbox_duke", "xbox_slim", "xbox_360", "xbox_one",
+		"ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", "switch_classic", "switch_gems", "switch_modern", "keyboard", NULL }, NULL },
+	{ "display.hud_button_style_xbox", { "classic", "gems", "xbox_modern", "xbox_duke", "xbox_slim", "xbox_360", "xbox_one", NULL }, NULL },
+	{ "display.hud_bumper_style", { "original", "modern", "slim", NULL }, NULL },
+	{ "display.hud_bumper_style_duke", { "original", "slim", "modern", NULL }, NULL },
+	{ "display.hud_start_back_style_duke", { "original", "slim", "xbox_360", NULL }, NULL },
+	{ "display.hud_bumper_style_slim", { "original", "slim", "modern", NULL }, NULL },
+	{ "display.hud_start_back_style_slim", { "original", "slim", "xbox_360", NULL }, NULL },
+	{ "display.hud_bumper_style_360", { "original", "slim", "modern", NULL }, NULL },
+	{ "display.hud_start_back_style_360", { "original", "slim", "xbox_360", NULL }, NULL },
 	{ "display.map_selection_layout", { "original", "filmstrip", "xbox", NULL }, NULL },
 	{ "display.map_thumbnail_style", { "default", "original", NULL }, NULL },
 	{ "display.hud_button_style_ps", { "ps_classic", "ps_gems", "ps_dark_gems", "ps_modern", NULL }, NULL },
@@ -6645,6 +6761,10 @@ static const struct
 	const char *word;
 } config_old_words[] =
 {
+	{ "display.hud_button_style", "menu_gems", "gems" },
+	{ "display.hud_button_style", "dark_gems", "gems" },
+	{ "display.hud_button_style_xbox", "menu_gems", "gems" },
+	{ "display.hud_button_style_xbox", "dark_gems", "gems" },
 	{ "network.join_from_clipboard", "true", "always" },
 	{ "network.join_from_clipboard", "false", "never" },
 };
@@ -6720,6 +6840,13 @@ static void config_check_words(void)
 			snprintf(list + strlen(list), sizeof(list) - strlen(list), " or empty");
 		platform_log("settings: %s = \"%s\" is not %s; using %s", config_words[word_index].name, value->string, list,
 			config_words[word_index].otherwise);
+		/* (the menus: another game that shares this file writes its own menus' name, which would open the Xbox's
+		here; the file keeps what it says) */
+		if (!strcmp(config_words[word_index].name, "display.menus"))
+		{
+			free(value->string);
+			value->string = strdup("pc");
+		}
 	}
 }
 
@@ -7387,6 +7514,12 @@ if (!text && ae_config_file_there(path)) { config_unreadable = 1; platform_log("
 					config_unquote(config_pending_old[index], old, sizeof(old));
 					config_set_from_text(&config_values[index], config_settings[index].type, old);
 				}
+			}
+			index = config_setting_index("controls.teammate_names");
+			if (toml_seek(result.toptab, "controls.teammate_names").type == TOML_UNKNOWN &&
+				config_values[index].string && config_f3_bound(index))
+			{
+				config_values[index].string[0] = 0;
 			}
 			config_report_unknown_keys(result.toptab);
 			platform_log("settings: %s", path);

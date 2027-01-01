@@ -328,9 +328,9 @@ void ae_is_failed_words(char const *failed, char *text, int size)
 void ae_is_failed_todo(char const *failed, char *text, int size)
 {
 	if (failed && same(failed, "too large"))
-		copy(text, size, "Turn off items this set can do without, then A turns it on to try again. Y removes it.");
+		copy(text, size, "Turn off items this set can do without, then {A} turns it on to try again. {Y} removes it.");
 	else
-		copy(text, size, "A turns it on to try again. Y removes it from the set.");
+		copy(text, size, "{A} turns it on to try again. {Y} removes it from the set.");
 }
 
 int ae_is_plays_in(int game, int randomizer_on)

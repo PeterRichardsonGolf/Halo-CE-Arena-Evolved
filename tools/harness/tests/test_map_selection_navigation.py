@@ -42,7 +42,7 @@ def navigation(fault=None):
         function(drawing, "menu_map_selection_tab"), function(menu, "selection_first_visible"),
         function(drawing, "menu_player_selection_rows"), function(drawing, "menu_player_selection_bounds"),
         *(function(menu, name) for name in (
-            "descendant", "named", "focused_row", "gametype_edit_profile", "focus_row", "visible_set", "map_kind_rows_update", "sibling_index", "menu_style_rows_show",
+            "descendant", "named", "focused_row", "gametype_edit_profile", "focus_row", "visible_set", "map_kind_rows_update", "sibling_index",
             "map_kind_singleplayer", "map_kind_format", "map_selection_kind_allowed", "map_selection_format_usable", "map_selection_formats", "map_kind_has_maps", "map_selection_categories",
             "map_selection_format_tabs", "map_kind_tab", "map_kind_scroll", "map_kind_mcc",
             "map_kind_focus", "mcc_browser_focus", "gametype_profile_list", "gametype_selection_screen", "gametype_selection_banks", "gametype_selection_tabs",
@@ -60,7 +60,7 @@ def navigation(fault=None):
     return build("map_selection_navigation", (("under_test.inc", code),))
 
 
-@pytest.mark.parametrize("case", ["tabs", "scroll", "folder", "empty", "controller", "back", "pointer", "players", "difficulty", "gametype", "editor", "editor-empty", "styles", "xbox", "progress"])
+@pytest.mark.parametrize("case", ["tabs", "scroll", "folder", "empty", "controller", "back", "pointer", "players", "difficulty", "gametype", "editor", "editor-empty", "xbox", "progress"])
 def test_map_navigation(case):
     status, output = run(navigation(), case)
     assert status == 0, output

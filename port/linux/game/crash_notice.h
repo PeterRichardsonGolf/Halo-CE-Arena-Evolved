@@ -30,6 +30,13 @@ however this one ends */
 void crash_notice_fault(
 	void);
 
+/* the player quits, or the game starts another copy of itself: the session
+ended well, whatever the ways out registered later (the sockets', the
+drivers') then make of it. Called right before exit(); exit() alone does it
+too, but last of them all */
+void crash_notice_end(
+	void);
+
 /* the window left, or in front again (sdl_platform.c) */
 void crash_notice_focus(
 	int focused);

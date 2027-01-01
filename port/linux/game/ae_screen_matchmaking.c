@@ -603,7 +603,7 @@ static void rows(void)
 	{
 		struct ae_mm_playlist const *p = &mm.playlists[index];
 
-		snprintf(help[index], sizeof(help[index]), "%s A joins with your whole party (%d player%s).", p->description,
+		snprintf(help[index], sizeof(help[index]), "%s {A} joins with your whole party (%d player%s).", p->description,
 			party_size(), party_size() == 1 ? "" : "s");
 		flow->rows[count] = (struct ae_flow_row){ ROW_PLAYLIST, -1, p->label,
 			mm.state != MM_IDLE && index == mm.current ? "JOINING" : NULL, help[index], NULL };

@@ -576,7 +576,7 @@ static void status_draw(float x, float y, float width)
 {
 	struct ae_flow_screen *flow = &lobby.flow;
 	struct ae_social_lobby const *l = &lobby.lobby;
-	char head[48], sub[96], clock[16];
+	char head[48], sub[96], expanded[128], clock[16];
 	long seconds = l->elapsed / 1000, left;
 	float bar_h = ae_flow_u(flow, 6.0f), fraction = 0.0f;
 	int joined = ae_social_lobby_joined(l), warn = 0;
@@ -608,7 +608,7 @@ static void status_draw(float x, float y, float width)
 			if (ae_still_there_asking(&lobby.pg.still))
 			{
 				snprintf(head, sizeof(head), "STILL THERE?");
-				snprintf(sub, sizeof(sub), "Press A to play the next game.");
+				snprintf(sub, sizeof(sub), "Press {A} to play the next game.");
 				fraction = 1.0f;
 				break;
 			}
@@ -643,7 +643,7 @@ static void status_draw(float x, float y, float width)
 	default:
 		left = ae_social_lobby_countdown_ms(l);
 		snprintf(head, sizeof(head), "STARTING IN %ld", (left + 999) / 1000);
-		snprintf(sub, sizeof(sub), "Teams are set. A starts now.");
+		snprintf(sub, sizeof(sub), "Teams are set. {A} starts now.");
 		fraction = 1.0f - (float)left / (float)AE_SOCIAL_LOBBY_STARTING_MS;
 		break;
 	}
@@ -660,7 +660,8 @@ static void status_draw(float x, float y, float width)
 	/* (the elapsed clock belongs to the search: from FOUND on the stage's own numbers are the ones that matter) */
 	if (l->stage == AE_SOCIAL_STAGE_SEARCHING)
 		ctext(flow, AE_FONT_BODY, 18.0f, x + width, y + ae_flow_u(flow, 16.0f), AE_ALIGN_RIGHT, AE_COLOR_MUTED, clock);
-	ctext(flow, AE_FONT_BODY, 21.0f, x, y + ae_flow_u(flow, 56.0f), AE_ALIGN_LEFT, AE_COLOR_TEXT, sub);
+	ctext(flow, AE_FONT_BODY, 21.0f, x, y + ae_flow_u(flow, 56.0f), AE_ALIGN_LEFT, AE_COLOR_TEXT,
+		ae_help_expand(sub, expanded, sizeof(expanded)));
 	/* (FOUND, VOTE and STARTING: the bar fills from the left as the stage goes on) */
 	if (l->stage >= AE_SOCIAL_STAGE_FOUND)
 	{
@@ -902,9 +903,12 @@ static void vote_card_draw(float x, float y, float width)
 				at == 0 && lobby.pg.news_accent ? AE_COLOR_ACCENT : AE_COLOR_TEXT, lobby.pg.news[at]);
 		return;
 	}
-	snprintf(text, sizeof(text), "%s", lobby.plan.roster.humans > 1 ?
-		"Each player votes with their own controller: the frame in your colour is your choice, A votes. A bot counts half." :
-		"A votes for the lit map; you can change it until the time is up. The most votes wins, a bot counts half, and a tie is drawn at random.");
+	if (lobby.plan.roster.humans > 1)
+		snprintf(text, sizeof(text), "Each player votes with their own controller: the frame in your colour is your choice, %s "
+			"votes. A bot counts half.", ae_pad_button_word(ae_ui_last_device(), AE_BUTTON_A));
+	else
+		ae_help_expand("{A} votes for the lit map; you can change it until the time is up. The most votes wins, a bot counts "
+			"half, and a tie is drawn at random.", text, sizeof(text));
 	lines = ae_wrap_text(AE_FONT_BODY, ae_flow_u(flow, 21.0f), text, width, wrapped, 3);
 	for (at = 0; at < lines; at++)
 		ae_draw_text(AE_FONT_BODY, ae_flow_u(flow, 21.0f), x, y + height + ae_flow_u(flow, 24.0f + 31.0f * (float)at), AE_ALIGN_LEFT,
@@ -1225,9 +1229,9 @@ static void lobby_update(struct ae_screen *instance)
 			return;
 		}
 		/* (the game did not open: back to MATCHMAKING with the lobby gone) */
-		ae_sound_request(AE_SOUND_FAILURE, 0);
 		lobby.open = 0;
 		ae_ui_remove(&lobby);
+		ae_flow_error(&lobby.flow, "The game did not start", "The match could not be opened on this PC. Search again.");
 	}
 }
 

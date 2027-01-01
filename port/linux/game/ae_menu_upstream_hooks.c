@@ -12,6 +12,8 @@ did before them.
 #include "interface/ui_widget.h"
 #include "menu_map_selection.h"
 #include "menu_map_vote.h"
+#include "menu_mods.h"
+#include "menu_community_maps.h"
 #include "menu_button_glyphs.h"
 
 boolean pc_menu_map_selection_active(struct widget_instance *screen)
@@ -79,20 +81,6 @@ unsigned char pc_menu_map_vote_scroll(struct widget_instance *widget, long steps
 	return FALSE;
 }
 
-/* Content Evolved's mod_bitmaps.c (a map's tags\...\name.hires.png HUD pictures and flag team textures) is not built
-in Arena Evolved (#if 0 there): no mod picture is ever found */
-long mod_bitmaps_hires_file_at(unsigned long address)
-{
-	(void)address;
-	return NONE;
-}
-
-boolean mod_bitmaps_have_flag_teams(long tag_index)
-{
-	(void)tag_index;
-	return FALSE;
-}
-
 /* Content Evolved's PC menus' panels and Xbox-style controller prompts (its menu_functions.c, menu_map_vote.c and
 menu_map_selection.c), which its menu_button_glyphs.c draws the post-game and error prompts with: Arena Evolved's
 menus draw their own, so these draw nothing and handle nothing */
@@ -149,4 +137,49 @@ void menu_panel_name(rectangle2d const *bounds, wchar_t const *text, short align
 	real scale, pixel32 color, boolean align_capitals, boolean selected)
 {
 	(void)bounds; (void)text; (void)alignment; (void)scale; (void)color; (void)align_capitals; (void)selected;
+}
+
+/* Content Evolved's Installed Mods, Community Maps and Workshop tabs (its menu_mods.c and menu_community_maps.c, not
+linked: Arena Evolved's mod list, map archive and Steam pages are its own) are never the screen shown */
+boolean pc_menu_mods_active(struct widget_instance *screen)
+{
+	(void)screen;
+	return FALSE;
+}
+
+boolean pc_menu_mods_buttons(struct widget_instance *screen)
+{
+	(void)screen;
+	return FALSE;
+}
+
+boolean menu_mods_community(void)
+{
+	return FALSE;
+}
+
+boolean menu_mods_details(void)
+{
+	return FALSE;
+}
+
+boolean menu_mods_button(short button)
+{
+	(void)button;
+	return FALSE;
+}
+
+void menu_mods_hover(short x, short y)
+{
+	(void)x; (void)y;
+}
+
+void menu_mods_stick(short x, short y)
+{
+	(void)x; (void)y;
+}
+
+boolean menu_community_dialog(void)
+{
+	return FALSE;
 }

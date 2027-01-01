@@ -230,11 +230,12 @@ def test_stock_list_whole():
 def test_slots_match_the_game():
     """the tool's and the README's slots are the game's (xgpu_shader_keys.c)."""
     source = SOURCE.read_text()
-    assert "_slot_texture_modes = 100," in source and "_slot_additive_zsprite,\n\t_slot_last = _slot_additive_zsprite" in source
+    assert "_slot_texture_modes = 100," in source and "_slot_surface_bloom,\n\t_slot_last = _slot_surface_bloom" in source
     readme = (ROOT / "port" / "assets" / "shaders" / "README.md").read_text()
     assert "121 the Light effects" in readme.replace("\n  ", " ") and "123 the source blend" in readme.replace("\n  ", " ") and \
         "124 a Custom Edition meter" in readme.replace("\n  ", " ") and \
-        "125 the modern shadows" in readme.replace("\n  ", " ") and "127 the additive z-sprite" in readme.replace("\n  ", " ")
+        "125 the modern shadows" in readme.replace("\n  ", " ") and "127 the additive z-sprite" in readme.replace("\n  ", " ") and \
+        "128 the surface bloom" in readme.replace("\n  ", " ")
 
 
 def test_embedded_in_every_build():

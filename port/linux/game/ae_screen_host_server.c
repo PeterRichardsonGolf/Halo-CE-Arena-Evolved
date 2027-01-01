@@ -134,7 +134,7 @@ static void rows_make(void)
 	flow->rows[count++] = (struct ae_flow_row){ AE_FLOW_ROW_HEADER, -1, "SERVER", NULL, NULL, NULL };
 	snprintf(flow->value_texts[count], sizeof(flow->value_texts[count]), "%s", choices->name);
 	flow->rows[count] = (struct ae_flow_row){ ROW_NAME, -1, "SERVER NAME", flow->value_texts[count],
-		"Its name in lists and in the game: 15 characters. A types it.", NULL, .subscreen = 1 };
+		"Its name in lists and in the game: 15 characters. {A} types it.", NULL, .subscreen = 1 };
 	flow->rows[count].status = running() || busy;
 	if (flow->rows[count].status)
 		flow->rows[count].subscreen = 0;
@@ -145,7 +145,7 @@ static void rows_make(void)
 	else
 		snprintf(flow->value_texts[count], sizeof(flow->value_texts[count]), "THE SERVER'S 3 GAMES");
 	flow->rows[count] = (struct ae_flow_row){ ROW_PLAYLIST, -1, "PLAYLIST", flow->value_texts[count],
-		"The playlist in use: its games, its order and its map vote are the server's. A opens PLAYLISTS.",
+		"The playlist in use: its games, its order and its map vote are the server's. {A} opens PLAYLISTS.",
 		NULL, .status = running() || busy };
 	count++;
 	flow->rows[count] = (struct ae_flow_row){ ROW_FIND, -1, "WHO CAN FIND IT", choices->public_listing ? "PUBLIC" :
@@ -513,7 +513,10 @@ static void row_accept(short row)
 			note_set("Its web page opens in your browser (this PC only).");
 		}
 		else
+		{
 			ae_sound_request(AE_SOUND_FAILURE, 0);
+			note_set(ae_host_server_web_url()[0] ? "No browser could be opened on this PC." : "The server has no web page yet.");
+		}
 		return;
 	case ROW_STOP:
 		ae_sound_request(AE_SOUND_FORWARD, 0);

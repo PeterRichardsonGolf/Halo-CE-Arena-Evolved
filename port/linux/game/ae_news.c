@@ -21,6 +21,7 @@ void platform_log(const char *format, ...) __attribute__((format(printf, 1, 2)))
 int community_net_enabled(void);
 int ae_community_services_on(void);
 long community_build_number(void);
+const char *ae_help_expand(const char *text, char *out, size_t size);
 
 static char const SOURCE_CE[] =
 	"From Content Evolved's release notes on GitHub (github.com/Watanoge/halo-content-evolved). "
@@ -35,7 +36,7 @@ static char const PAGE_OFF[] =
 static char const PAGE_ONLINE_OFF[] =
 	"Content Evolved's release notes come from GitHub, with the community services. ONLINE DAY AND BOARDS is off on "
 	"this PC.\n\n"
-	"To see them: press Y for SOCIAL, then SETTINGS, and turn ONLINE DAY AND BOARDS on.\n\n"
+	"To see them: press {Y} for SOCIAL, then SETTINGS, and turn ONLINE DAY AND BOARDS on.\n\n"
 	"Asking GitHub sends it this PC's internet address (IP), as any web page would. Nothing else: no account, name "
 	"or profile.";
 static char const PAGE_ASKING[] = "Asking GitHub for the release notes...";
@@ -110,7 +111,11 @@ static int arena_index_ok(short index)
 static char const *ce_page(void)
 {
 	if (!community_net_enabled())
-		return ae_community_services_on() ? PAGE_ONLINE_OFF : PAGE_OFF;
+	{
+		static char expanded[sizeof(PAGE_ONLINE_OFF) + 16];
+
+		return ae_community_services_on() ? ae_help_expand(PAGE_ONLINE_OFF, expanded, sizeof(expanded)) : PAGE_OFF;
+	}
 	return ce_news_progress() == 2 ? PAGE_FAILED : PAGE_ASKING;
 }
 

@@ -1351,6 +1351,7 @@ static void team_change(short controller)
 
 	if (!team_game())
 	{
+		note_set("The next game has no teams.");
 		ae_sound_request(AE_SOUND_FAILURE, 0);
 		return;
 	}
@@ -1367,6 +1368,7 @@ static void team_change(short controller)
 	if (!ae_lobby_change_team(controller))
 	{
 		platform_log("ae server lobby: team change refused: not sent (controller %d)", controller + 1);
+		note_set("The server can't be asked for the other team now.");
 		ae_sound_request(AE_SOUND_FAILURE, 0);
 		return;
 	}
@@ -1802,7 +1804,9 @@ static int split_screen_press(struct ae_event const *event)
 	{
 		struct ae_result result = ae_lobby_join_controller(controller);
 
-		platform_log("ae server lobby: controller %d joins: %s", controller + 1, result.ok ? "in" : "refused");
+		platform_log("ae server lobby: controller %d joins: %s", controller + 1, result.ok ? "in" : result.reason);
+		if (!result.ok)
+			note_set(result.reason[0] ? result.reason : "That controller can't join now.");
 		ae_sound_request(result.ok ? AE_SOUND_FORWARD : AE_SOUND_FAILURE, 0);
 		return 1;
 	}

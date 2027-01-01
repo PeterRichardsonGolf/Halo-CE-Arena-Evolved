@@ -26,6 +26,7 @@ PLAYER: with two or more pads the lobby looked stuck (the pad whose player had l
 #include "../src/ae_lan_hint.h"
 #include "ae_glue_lan.h"
 #include "ae_split_screen.h"
+#include "ae_widgets.h"
 #include "ae_lan_bots.h"
 
 void platform_log(char const *format, ...);
@@ -178,7 +179,16 @@ unsigned char ae_lobby_server_rehost(struct widget_instance *widget, struct even
 
 int ae_lobby_server_gone(void)
 {
-	display_error_text_deferred(L"The game closed. Press B and host the game again.", NONE);
+	/* (kept: the dialog is made later from this same buffer) */
+	static wchar_t shown[96];
+	char expanded[96];
+	int at;
+
+	ae_help_expand("The game closed. Press {B} and host the game again.", expanded, sizeof(expanded));
+	for (at = 0; expanded[at]; at++)
+		shown[at] = (wchar_t)expanded[at];
+	shown[at] = 0;
+	display_error_text_deferred(shown, NONE);
 	platform_log("ae lobby: Server Setup's START GAME with no game hosted (it closed after the lobby was left)");
 	return FALSE;
 }

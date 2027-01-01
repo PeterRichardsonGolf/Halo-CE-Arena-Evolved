@@ -577,6 +577,21 @@ SDL_WindowFlags SDL_GetWindowFlags(SDL_Window *window)
 	return (SDL_WindowFlags)host_sdl_get_window_flags(WINDOW(window));
 }
 
+/* (the host's handle, a number of the window's own) */
+SDL_WindowID SDL_GetWindowID(SDL_Window *window)
+{
+	return (SDL_WindowID)WINDOW(window);
+}
+
+/* (what the driver gave the window, for the log alone: not asked of the
+host) */
+bool SDL_GL_GetAttribute(SDL_GLAttr attribute, int *value)
+{
+	(void)attribute;
+	(void)value;
+	return false;
+}
+
 bool SDL_SetWindowFullscreen(SDL_Window *window, bool fullscreen)
 {
 	return host_sdl_set_window_fullscreen(WINDOW(window), fullscreen) != 0;

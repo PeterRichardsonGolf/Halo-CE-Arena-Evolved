@@ -266,6 +266,7 @@ static void records_draw(struct ae_screen *screen)
 	struct ae_density density;
 	struct frame_metrics f;
 	char text[96];
+	char expanded[192];
 	float w;
 
 	(void)screen;
@@ -284,7 +285,8 @@ static void records_draw(struct ae_screen *screen)
 	draw_list(&f, BOTS, LEFT + LIST_W + GAP);
 	draw_card(&f, LEFT + 2.0f * (LIST_W + GAP));
 	put(&f, AE_FONT_BODY, 17, LEFT, 800.0f, AE_ALIGN_LEFT, AE_COLOR_TEXT,
-		"One record for everyone this PC has played with or against. A opens it; inside, LT / RT steps through this list.");
+		ae_help_expand("One record for everyone this PC has played with or against. {A} opens it; inside, LT / RT steps through "
+		"this list.", expanded, sizeof(expanded)));
 	records.prompt_count = 0;
 	memset(records.prompts, 0, sizeof(records.prompts));
 	if (list_count(records.list) > 0)

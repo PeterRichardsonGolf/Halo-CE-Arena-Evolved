@@ -226,18 +226,18 @@ int main(void)
 	status = make(AE_STEAM_SESSION_IN);
 	status.downloading = -1;
 	ae_steam_progress_line(&status, text, sizeof(text));
-	CHECK(!strcmp(text, "Asking Steam... A cancels."));
+	CHECK(!strcmp(text, "Asking Steam... {A} cancels."));
 	status.size = 1126ull * 1024 * 1024;
 	status.done = 412ull * 1024 * 1024;
 	status.speed = (unsigned long long)(18.4 * 1024 * 1024);
 	ae_steam_progress_line(&status, text, sizeof(text));
-	CHECK(!strcmp(text, "412 MB of 1.1 GB (18.4 MB/s). A cancels."));
+	CHECK(!strcmp(text, "412 MB of 1.1 GB (18.4 MB/s). {A} cancels."));
 	status.speed = 0;
 	ae_steam_progress_line(&status, text, sizeof(text));
-	CHECK(!strcmp(text, "412 MB of 1.1 GB. A cancels."));
+	CHECK(!strcmp(text, "412 MB of 1.1 GB. {A} cancels."));
 	status.queue_count = 2;
 	ae_steam_progress_line(&status, text, sizeof(text));
-	CHECK(!strcmp(text, "412 MB of 1.1 GB. A cancels. 2 queued."));
+	CHECK(!strcmp(text, "412 MB of 1.1 GB. {A} cancels. 2 queued."));
 
 	/* sizes and counts as the card shows them */
 	ae_steam_size_text(38ull * 1024 * 1024 + 1000, text, sizeof(text));

@@ -880,8 +880,8 @@ static void keys_side(struct ae_pvem_rows *r, float x, float width)
 	else if (K.note[0] && K.note_row == (kind >= 0 && kind < AE_FORGE_KEYS_ACTIONS ? kind : -1))
 		side_body(flow, x, width, 306.0f, K.note, 3);
 	else if (kind >= 0 && kind < AE_FORGE_KEYS_ACTIONS)
-		side_body(flow, x, width, 306.0f, "A starts the capture for the cell you are on; left and right pick the key or the "
-			"controller button. X clears it.", 4);
+		side_body(flow, x, width, 306.0f, "{A} starts the capture for the cell you are on; left and right pick the key or the "
+			"controller button. {X} clears it.", 4);
 	else
 		side_body(flow, x, width, 306.0f, "Left and right change the speed in steps of 25 %.", 3);
 	side_body(flow, x, width, 410.0f, "Some actions share a button on purpose: Forge tells them apart by whether you hold something.", 3);
@@ -991,7 +991,7 @@ static void mm_build(struct ae_pvem_rows *r)
 			break;
 		upper_ascii_text(map->name, value, (int)sizeof(mm_values[0]));
 		flow->rows[n] = (struct ae_flow_row){ .kind = AE_FLOW_ROW_OWN, .option = -1, .label = value,
-			.help = map->readable ? "A edits it in Forge. X plays it. Y has rename, copy and delete." :
+			.help = map->readable ? "{A} edits it in Forge. {X} plays it. {Y} has rename, copy and delete." :
 				"This map's saved state can't be read: its file is damaged or not one this game plays." };
 		if (!map->readable)
 			flow->rows[n].reason = "CAN'T BE READ";
@@ -1372,7 +1372,7 @@ static void mm_side(struct ae_pvem_rows *r, float x, float width)
 		ae_field_well(&flow->density, x, top + 300.0f * u, width, &field, &mm_well);
 		ae_widget_field(&flow->density, x, top + 300.0f * u, width, &field, MAPS_HIT);
 		side_body(flow, x, width, 410.0f, mm_notice_bad && mm_notice[0] ? mm_notice :
-			"Letters, numbers and _, up to 48. A keeps the name. B cancels.", 3);
+			"Letters, numbers and _, up to 48. {A} keeps the name. {B} cancels.", 3);
 		return;
 	}
 	if (!map)

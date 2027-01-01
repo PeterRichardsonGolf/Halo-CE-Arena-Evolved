@@ -140,8 +140,8 @@ BOOL platform_import_file_pick(const char *inbox, char *picked, int size);
 BOOL platform_import_file_pick_available(void);
 /* the folder holding mcc_maps: game.mcc.path's, else the data root (xbox_files.c) */
 const char *platform_mcc_root(void);
-/* the Halo Custom Edition install the Xbox drive h:\ is (paths.custom_edition),
-or "" when none is set or it has no maps folder */
+/* the configured (paths.custom_edition) or detected Halo Custom Edition install,
+the Xbox drive h:\, or "" when there is none or it has no maps folder */
 const char *platform_custom_edition_root(void);
 /* on the desktop, when the data root has no maps folder: offers to copy it
 out of an Xbox disc image into destination (sdl_platform.c), and quits if

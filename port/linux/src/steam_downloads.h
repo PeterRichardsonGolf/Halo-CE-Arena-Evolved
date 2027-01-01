@@ -80,8 +80,8 @@ short *steam_downloads_first(void);
 short *steam_downloads_chosen(void);
 void steam_downloads_row(int place, char *name, int name_size, char *state, int state_size);
 void steam_downloads_details(int place, char *title, int title_size, char *text, int text_size);
-/* A on a row */
-void steam_downloads_choose(int place);
+/* A on a row: 1 when it opens the browser (BROWSE WORKSHOP: steam_browse_open) */
+int steam_downloads_choose(int place);
 /* B: nonzero when it was taken (a sign-in under way cancelled, a list left
 for the hub, or, at the hub, the screen kept while downloads are under way
 or queued: A on a Workshop item while one downloads queues it, A on a
@@ -89,10 +89,10 @@ queued one takes it out) */
 int steam_downloads_back(void);
 
 /* the list shown: 0 the hub (MANAGE ACCOUNT, MCC FILE STATUS, BROWSE
-WORKSHOP, SERVER LISTS; signed out, the two ways to sign in and SERVER
-LISTS), 1 the account, 2 MCC's files and the installed Workshop items, 3 the
-Workshop, 4 the servers' curated lists (the community server's: api-opence's
-/workshop/lists), 5 one of them, its maps */
+WORKSHOP, SERVER LISTS; signed out, the two ways to sign in), 1 the account,
+2 MCC's files and the installed Workshop items, 3 the servers' curated lists
+(the community server's: api-opence's /workshop/lists), 4 one of them, its
+maps */
 int steam_downloads_view(void);
 
 /* the chosen row's preview picture (a Workshop item's), 256 by 256
@@ -100,7 +100,7 @@ int steam_downloads_view(void);
 id, or 0 while there is none */
 int steam_downloads_picture(unsigned long long *key, unsigned long *pixels);
 
-/* text the screen is to have typed (the on-screen keyboard: a search, the
+/* text the screen is to have typed (the on-screen keyboard: the
 account's name, its password, a Steam Guard code): its kind (0: none),
 asked for once, with the text to start from and whether it is a secret;
 and what was typed (saved: OK pressed, not cancelled) */
@@ -113,6 +113,106 @@ void steam_downloads_text_typed(int kind, char const *text, int saved);
 whether a module is dark; serial changes with the code */
 int steam_downloads_qr_size(unsigned *serial);
 int steam_downloads_qr_dark(int x, int y);
+
+/* ---------- the browser (BROWSE WORKSHOP: menu_workshop.c, on the Mods
+screen, as Community Maps is). The whole Workshop is one list, in Steam's
+order, its pages fetched as the places shown need them; steam_downloads_poll
+is to be called each frame, as the screen's. All of it memory only */
+
+enum
+{
+	/* the places copied out at once */
+	STEAM_BROWSE_ROWS = 12,
+	STEAM_BROWSE_MAXIMUM = 32000,
+	STEAM_BROWSE_SEARCH_SIZE = 48,
+	STEAM_BROWSE_SORTS = 4,
+	STEAM_BROWSE_PICTURE_WIDTH = 512,
+	STEAM_BROWSE_PICTURE_HEIGHT = 256
+};
+
+/* the kinds, and the sorts (a search has Steam's own order) */
+enum { STEAM_BROWSE_ALL, STEAM_BROWSE_MULTIPLAYER, STEAM_BROWSE_CAMPAIGN };
+enum { STEAM_BROWSE_TRENDING, STEAM_BROWSE_SUBSCRIBED, STEAM_BROWSE_NEWEST, STEAM_BROWSE_TOP_RATED };
+
+/* (compared whole: cleared before it is filled in) */
+struct steam_browse_filter
+{
+	int type;
+	int sort;
+	/* the items in mcc_maps alone, by their titles */
+	int installed;
+	char search[STEAM_BROWSE_SEARCH_SIZE];
+};
+
+enum
+{
+	STEAM_BROWSE_AVAILABLE,
+	STEAM_BROWSE_NO_FILES,
+	STEAM_BROWSE_QUEUED,
+	STEAM_BROWSE_DOWNLOADING,
+	STEAM_BROWSE_INSTALLED,
+	STEAM_BROWSE_UPDATE
+};
+
+struct steam_browse_item
+{
+	/* (0: none) */
+	unsigned long long id;
+	/* in bytes; 0 not known */
+	unsigned long long size;
+	/* seconds since 1970; 0 not known */
+	unsigned long updated;
+	unsigned long subscriptions;
+	int state;
+	/* its turn in the download queue, from 1 */
+	int queued;
+	int campaign, multiplayer;
+	char title[96];
+	/* "" until Steam has said */
+	char author[100];
+	char description[600];
+};
+
+struct steam_browse_status
+{
+	/* the list's items, 0 until Steam has answered */
+	int count;
+	int loading;
+	int signed_in, connecting;
+	/* the download under way (0 none, -1 MCC's shared files, 1 an item),
+	those waiting behind it, and its bytes (size 0: not told yet) */
+	int downloading, waiting;
+	unsigned long long done, size, speed;
+	int removing;
+	/* the last download over: a serial that changes with it, its item, and
+	how it went (1 installed, 0 failed, -1 cancelled) */
+	unsigned finished;
+	unsigned long long finished_id;
+	int finished_how;
+	/* why the list could not be had ("" when it was), and the last thing
+	said about a download or a removal */
+	char error[160];
+	char message[256];
+};
+
+void steam_browse_open(void);
+void steam_browse_close(void);
+/* what is listed; the list starts over when it is not as before */
+void steam_browse_filter(struct steam_browse_filter const *filter);
+/* the places in sight, for the next polls: the first, how many, the one
+chosen, and whether every one shows its picture (else the chosen one alone) */
+void steam_browse_show(int first, int rows, int chosen, int pictures);
+struct steam_browse_status const *steam_browse_status(void);
+/* the item at a place in sight, NULL while it is loading */
+struct steam_browse_item const *steam_browse_item(int place);
+/* an item's preview, once it is here: 1 with its RGBA pixels (room for the
+largest), 0 not yet, -1 it has none */
+int steam_browse_picture(unsigned long long id, unsigned char *rgba, int *width, int *height);
+/* queued (an update, or the same again, alike): 0 refused, the status'
+message says why; and taken out of the queue or stopped. Its removal is
+steam_downloads_remove_item */
+int steam_browse_download(unsigned long long id);
+void steam_browse_cancel(unsigned long long id);
 
 /* the Workshop item (its decimal id; title for the messages, may be "") a
 host's game is on that this machine lacks (mcc_share.c's DOWNLOAD WITH

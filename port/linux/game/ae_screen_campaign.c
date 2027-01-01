@@ -467,6 +467,19 @@ static void rules_rows_add(struct ae_flow_screen *flow, short *count)
 	}
 }
 
+/* SPLIT SCREEN's help: the button of who holds the menu, then the other player's pad button (a pad word on any device) */
+static char const *split_help(void)
+{
+	static char help[160];
+	char const *back = ae_pad_button_word(ae_ui_last_device(), AE_BUTTON_B);
+
+	if (ae_coop_second(&screen.seats) >= 0)
+		snprintf(help, sizeof(help), "{A} sends the last player away; a player's own pad %s does too.", back);
+	else
+		snprintf(help, sizeof(help), "{A} adds a player on a pad (its START joins too, up to four); a pad's %s leaves.", back);
+	return help;
+}
+
 static void rows_make(void)
 {
 	struct ae_flow_screen *flow = &screen.flow;
@@ -503,8 +516,7 @@ static void rows_make(void)
 			ae_coop_players_text(ae_coop_players(&screen.seats)));
 		screen.level_of_row[count] = screen.mission_of_row[count] = -1;
 		flow->rows[count++] = (struct ae_flow_row){ ROW_COOP, -1, "SPLIT SCREEN", screen.players_text,
-			ae_coop_second(&screen.seats) >= 0 ? "A sends the last player away; a player's own pad B does too." :
-			"A adds a player on a pad (its START joins too, up to four); a pad's B leaves.", NULL, 0, 1 };
+			split_help(), NULL, 0, 1 };
 		squad_rows_add(flow, &count, 0);
 		rules_rows_add(flow, &count);
 		screen.level_of_row[count] = screen.mission_of_row[count] = -1;
@@ -529,8 +541,7 @@ static void rows_make(void)
 	snprintf(screen.players_text, sizeof(screen.players_text), "%s", ae_coop_players_text(ae_coop_players(&screen.seats)));
 	screen.level_of_row[count] = screen.mission_of_row[count] = -1;
 	flow->rows[count++] = (struct ae_flow_row){ ROW_COOP, -1, "SPLIT SCREEN", screen.players_text,
-		ae_coop_second(&screen.seats) >= 0 ? "A sends the last player away; a player's own pad B does too." :
-		"A adds a player on a pad (its START joins too, up to four); a pad's B leaves.", NULL, 0, 1 };
+		split_help(), NULL, 0, 1 };
 	squad_rows_add(flow, &count, 1);
 	rules_rows_add(flow, &count);
 	screen.level_of_row[count] = screen.mission_of_row[count] = -1;
@@ -1084,9 +1095,12 @@ static int seat_press(struct ae_event const *event)
 static void coop_error(int error)
 {
 	char const *title, *body;
+	char expanded[256];
 
 	ae_coop_error_text(error, &title, &body);
-	ae_flow_error(&screen.flow, title, body);
+	/* (a button named here is on another player's controller: a pad's word, whatever drove the menus last) */
+	ae_flow_error(&screen.flow, title, ae_help_expand_for(ae_ui_last_device() == AE_DEVICE_KEYBOARD_MOUSE ? AE_DEVICE_XBOX :
+		ae_ui_last_device(), body, expanded, sizeof(expanded)));
 }
 
 /* a start that was asked for: the level loads (no AE screen over it, and the main menu does not open again in the frames

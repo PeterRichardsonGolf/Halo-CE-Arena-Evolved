@@ -13,28 +13,28 @@ static void actions_and_list(void)
 {
 	short entries[AE_KEYS_ENTRIES], count, place;
 
-	CHECK(ae_keys_action_count() == 43 && ae_keys_action_count() <= AE_KEYS_ACTIONS);
+	CHECK(ae_keys_action_count() == 44 && ae_keys_action_count() <= AE_KEYS_ACTIONS);
 	CHECK(ae_keys_action_of("controls.jump") == 4 && !strcmp(ae_keys_action(4)->label, "JUMP"));
 	CHECK(ae_keys_action_of("controls.chat_all") == -1 && ae_keys_action_of("controls.controller_layout") == -1);
-	/* (the classic menus' 22 in 4 sections: 6, 7, 6, 3; CHAT LOG only with ChupathingyCE's chat on) */
+	/* (the classic menus' 23 in 4 sections: 6, 7, 7, 3; CHAT LOG only with ChupathingyCE's chat on) */
 	count = ae_keys_entries(0, entries, AE_KEYS_ENTRIES);
-	CHECK(count == 32 + 6);
+	CHECK(count == 33 + 6);
 	CHECK(ae_keys_entry_is_header(entries[0]) && ae_keys_section_at(entries, count, 0) == 0);
 	CHECK(ae_keys_section_rows(entries, count, 0) == 6 && ae_keys_section_rows(entries, count, 1) == 7);
-	CHECK(ae_keys_section_rows(entries, count, 2) == 6 && ae_keys_section_rows(entries, count, 3) == 3 &&
+	CHECK(ae_keys_section_rows(entries, count, 2) == 7 && ae_keys_section_rows(entries, count, 3) == 3 &&
 		ae_keys_section_rows(entries, count, 4) == 2 && ae_keys_section_rows(entries, count, 5) == 8);
-	CHECK(ae_keys_section_place(entries, count, 1) == 7 && ae_keys_section_place(entries, count, 3) == 22);
+	CHECK(ae_keys_section_place(entries, count, 1) == 7 && ae_keys_section_place(entries, count, 3) == 23);
 	CHECK(!strcmp(ae_keys_section_name(3), "CHAT") && !strcmp(ae_keys_section_name(5), "SQUAD"));
 	/* (rc12: the squad's eight order keys, last in the table, the wheel's slices in its order, in their own SQUAD section) */
-	CHECK(ae_keys_action_of("controls.squad_smart") == 35 && ae_keys_action_of("controls.squad_watch") == 42);
+	CHECK(ae_keys_action_of("controls.squad_smart") == 35 && ae_keys_action_of("controls.squad_watch") == 42 && ae_keys_action_of("controls.teammate_names") == 43);
 	CHECK(!strcmp(ae_keys_action(35)->label, "SQUAD SMART") && !strcmp(ae_keys_action(38)->label, "SQUAD FALL IN") &&
 		ae_keys_action(35)->section == 5);
-	CHECK(ae_keys_entries(1, entries, AE_KEYS_ENTRIES) == 33 + 6);
+	CHECK(ae_keys_entries(1, entries, AE_KEYS_ENTRIES) == 34 + 6);
 	/* (DEV MODE's three cameras and TEST RUN's seven verdict keys in ACTIONS, only with it on; with the chat too, all
 	of them in 4 sections) */
 	count = ae_keys_entries(AE_KEYS_WITH_DEV_MODE, entries, AE_KEYS_ENTRIES);
-	CHECK(count == 42 + 6 && ae_keys_section_rows(entries, count, 2) == 16);
-	CHECK(ae_keys_entries(AE_KEYS_WITH_DEV_MODE | AE_KEYS_WITH_CHUPA_CHAT, entries, AE_KEYS_ENTRIES) == 43 + 6);
+	CHECK(count == 43 + 6 && ae_keys_section_rows(entries, count, 2) == 17);
+	CHECK(ae_keys_entries(AE_KEYS_WITH_DEV_MODE | AE_KEYS_WITH_CHUPA_CHAT, entries, AE_KEYS_ENTRIES) == 44 + 6);
 	CHECK(ae_keys_action_of("controls.dev_free_camera") == 25);
 	count = ae_keys_entries(0, entries, AE_KEYS_ENTRIES);
 	/* (steps skip headers; the ends stay) */

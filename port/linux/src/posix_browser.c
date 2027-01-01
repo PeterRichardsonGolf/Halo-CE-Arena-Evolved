@@ -621,7 +621,7 @@ static int request_as(const char *url, const char *body_data, size_t body_length
 }
 
 
-/* ---------- downloads (map_download.c): a response's body read as it comes */
+/* ---------- downloads (ae_ce_map_fetch.c): a response's body read as it comes */
 
 enum
 {

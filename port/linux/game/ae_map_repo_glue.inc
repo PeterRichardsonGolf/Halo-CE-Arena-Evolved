@@ -111,7 +111,7 @@ void browser_screen_ae_offer_answer(
 		browser_screen.connecting = FALSE;
 		browser_screen.rejoin_pending = FALSE;
 		browser_screen.active = FALSE;
-		map_download_reset();
+		ae_map_fetch_reset();
 		return;
 	}
 	switch (browser_screen.offer)

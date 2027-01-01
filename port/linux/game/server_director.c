@@ -53,6 +53,7 @@ Called from the main loop every frame (main.c).
 #include "ae_server_playlist.h" /* AE hook */
 #include "server_director.h"
 #include "bots.h" /* port: port/linux/game/bots.c */
+#include "ae_map_share.h" /* AE hook: custom_edition_maps_look_again */
 #include "mcc_server.h"
 #include "mcc_ui_network.h" /* port: port/linux/game/mcc_ui_network.h */
 #include "server_gametypes.h"
@@ -682,6 +683,9 @@ static boolean server_apply_entry(
 
 	if (!network_server)
 		return FALSE;
+	/* (the rotation can name a file added or moved since the last game) */
+	if (entry->map_kind == _server_map_custom)
+		custom_edition_maps_look_again();
 	csmemset(&variant, 0, sizeof(variant));
 	if (!strcmp(entry->gametype, "coop"))
 	{

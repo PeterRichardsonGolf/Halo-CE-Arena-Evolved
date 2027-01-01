@@ -820,7 +820,8 @@ static void again_picked(short choice, void *context)
 			ae_sound_request(AE_SOUND_FORWARD, 0);
 		}
 		else
-			ae_sound_request(AE_SOUND_FAILURE, 0);
+			ae_flow_error(&S.flow, "The map was not removed", in_use ? "It is in use by the lobby or game you are in. Leave it first." :
+				"Its files could not be removed.");
 		return;
 	}
 	if (choice != 1 || S.list.list.focus < 0)
@@ -1158,14 +1159,14 @@ static char const *help_text(void)
 		switch (ae_steam_shared_state(&S.status))
 		{
 		case AE_STEAM_SHARED_DOWNLOADING:
-			return "A cancels it. While it runs, B asks first: wait for it, or cancel it, to leave this screen.";
+			return "{A} cancels it. While it runs, {B} asks first: wait for it, or cancel it, to leave this screen.";
 		case AE_STEAM_SHARED_READY:
-			return S.armed ? "A again downloads them anew." :
-				"MCC's shared files are in mcc_maps/_shared. A twice downloads them again.";
+			return S.armed ? "{A} again downloads them anew." :
+				"MCC's shared files are in mcc_maps/_shared. {A} twice downloads them again.";
 		case AE_STEAM_SHARED_NOT_OWNED:
 			return "Steam gives these files only to an account that owns Halo: The Master Chief Collection.";
 		default:
-			return "Downloads the three shared files from Steam into mcc_maps/_shared. A again cancels it.";
+			return "Downloads the three shared files from Steam into mcc_maps/_shared. {A} again cancels it.";
 		}
 	case IT_WORKSHOP:
 		return S.page == AE_STEAM_PAGE_IN ? "Search the Halo 1 Workshop and install maps into mcc_maps." :
@@ -1173,7 +1174,7 @@ static char const *help_text(void)
 	case IT_SEARCH:
 		return "A name or word of the Workshop item. An empty search clears it.";
 	case IT_SORT:
-		return "A changes the order. A search lists by relevance.";
+		return "{A} changes the order. A search lists by relevance.";
 	case IT_LIST:
 		return "Installs into mcc_maps/<item>; AE lists it with MCC's maps. The publisher is the Steam name that published it.";
 	default:
@@ -1329,7 +1330,7 @@ static float card_paint(struct card const *card, float x, float y, float width, 
 		cy += u(18.0f);
 		if (going)
 		{
-			char words[160];
+			char words[160], expanded[192];
 			float fraction = S.status.size ? (float)S.status.done / (float)S.status.size : 0.0f;
 
 			if (fraction > 1.0f)
@@ -1342,7 +1343,8 @@ static float card_paint(struct card const *card, float x, float y, float width, 
 			cy += u(20.0f);
 			ae_steam_progress_line(&S.status, words, sizeof(words));
 			if (draw)
-				ae_draw_text(AE_FONT_BODY, body, x + inset, cy, AE_ALIGN_LEFT, AE_COLOR_TEXT, words);
+				ae_draw_text(AE_FONT_BODY, body, x + inset, cy, AE_ALIGN_LEFT, AE_COLOR_TEXT,
+					ae_help_expand(words, expanded, sizeof(expanded)));
 			cy += line;
 		}
 	}
@@ -1590,6 +1592,7 @@ static void draw_account_left(float x, float y, float width)
 	struct ae_density const *d = &S.flow.density;
 	float gap = u(d->metrics->gap), height;
 	char value[64], reason[64];
+	char cancels[32];
 	char const *error = NULL;
 	int kind = ae_steam_message_kind(S.status.message);
 	unsigned int flags;
@@ -1616,7 +1619,8 @@ static void draw_account_left(float x, float y, float width)
 				"SIGNING IN...", NULL, 0, NULL);
 			ae_draw_text(AE_FONT_BODY, ae_size_minor(d), x + width - u(20.0f),
 				ae_flow_cap_top(AE_FONT_BODY, ae_size_minor(d), y + height * 0.5f), AE_ALIGN_RIGHT,
-				S.focus == IT_CANCEL ? AE_COLOR_SELECTION_MUTED : AE_COLOR_MUTED, "B CANCELS");
+				S.focus == IT_CANCEL ? AE_COLOR_SELECTION_MUTED : AE_COLOR_MUTED,
+				ae_help_expand("{B} CANCELS", cancels, sizeof(cancels)));
 			y += height + u(24.0f);
 		}
 		else

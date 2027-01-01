@@ -46,8 +46,9 @@ boolean tag_share2_on(void);
 /* a new game: nothing of the last one's host or clients */
 void tag_share2_reset(void);
 
-/* (the host) its share made, of this profile, with that hash (none: NONE) */
-void tag_share2_hosted(long profile, byte const *share_hash);
+/* (the host) its share made, of this profile, with that hash and size
+(none: NONE) */
+void tag_share2_hosted(long profile, byte const *share_hash, unsigned long share_size);
 /* (the host) each frame: a client's delta, built on a thread of its own,
 offered to it when it is */
 void tag_share2_update(void);

@@ -944,7 +944,8 @@ void server_rotation_resolve(struct server_entry *entry)
 		}
 		if (custom_map_file(folder, entry->map_name, path, sizeof(path)) ||
 			(platform_custom_edition_root()[0] &&
-				(snprintf(folder, sizeof(folder), "%s/maps", platform_custom_edition_root()),
+				/* (Wine can keep another spelling of the maps folder) */
+				(platform_translate_path("h:\\maps", folder, sizeof(folder)),
 				map_file(folder, entry->map_name, path, sizeof(path)))) ||
 			ae_server_preview_ce_find(entry->map_name, path, sizeof(path))) /* AE hook */
 		{
@@ -964,7 +965,8 @@ void server_rotation_resolve(struct server_entry *entry)
 	{
 		if (custom_map_file(folder, entry->map_name, path, sizeof(path)) ||
 			(platform_custom_edition_root()[0] &&
-				(snprintf(folder, sizeof(folder), "%s/maps", platform_custom_edition_root()),
+				/* (Wine can keep another spelling of the maps folder) */
+				(platform_translate_path("h:\\maps", folder, sizeof(folder)),
 				map_file(folder, entry->map_name, path, sizeof(path)))) ||
 			ae_server_preview_ce_find(entry->map_name, path, sizeof(path))) /* AE hook */
 		{

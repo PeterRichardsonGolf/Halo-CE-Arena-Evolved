@@ -105,6 +105,7 @@ symbols in this file:
 #include "sound/sound_manager.h"
 #include "ae_saved_game_file.h" /* AE hook */
 #include "custom_campaigns.h" /* port: port/linux/game/custom_campaigns.c */
+#include "mcc_cache.h" /* port: port/linux/game/mcc_cache.h */
 #include <xtl.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -453,11 +454,13 @@ boolean game_state_read_from_file(
 		146,
 		xbox_game_state_globals.file_valid_for_read || recover_saved_games_hack);
 
-	/* this file's checkpoint is in memory (game_state_snapshot). It is this
-	process's own game state, taken as it was saved, so it is not checked as
-	an image read from a file is */
+	/* port: MCC keeps object names and other state outside the game state.
+	Restore them as for a file, or scripts can refer to objects created
+	after the checkpoint. */
 	if (game_state_snapshot.snapshot_valid)
 	{
+		if (mcc_cache_tags_loaded())
+			return game_state_image_accept(game_state_snapshot.snapshot, xbox_game_state_globals.buffer_size);
 		memcpy(xbox_game_state_globals.buffer, game_state_snapshot.snapshot, xbox_game_state_globals.buffer_size);
 		return TRUE;
 	}

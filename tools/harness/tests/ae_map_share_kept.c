@@ -49,6 +49,26 @@ static struct map_share_files_globals
 	long job_owner;
 } map_share_files_globals;
 
+/* every path is one the share may read (map_share_native_path_allowed has its own test) */
+static void platform_translate_path(char const *path, char *native, int size)
+{
+	snprintf(native, (size_t)size, "%s", path);
+}
+
+enum { _error_silent };
+
+static void error(short priority, char const *format, ...)
+{
+	(void)priority;
+	(void)format;
+}
+
+static int map_share_native_path_allowed(char const *native)
+{
+	(void)native;
+	return 1;
+}
+
 /* every file is there, 1000 bytes long */
 static boolean file_stamp(char const *path, unsigned long *size, unsigned long *modified)
 {

@@ -210,9 +210,14 @@ static const char *const packs_all_help[] = { "No weapon pack is added to the ma
 	"only some players have keeps those players out." };
 static const char *const frags_values[] = { "GAME'S OWN", "NONE", "1", "2", "3", "4" };
 static const char *const frags_help[] = { "Players start with the game's own number of frag grenades.",
-	"Players start with no grenades at all.", "Players start with one frag grenade.",
+	"Players start with no frag grenades, and no plasma grenades unless STARTING PLASMAS gives them.",
+	"Players start with one frag grenade.",
 	"Players start with two frag grenades.", "Players start with three frag grenades.",
 	"Players start with four frag grenades." };
+static const char *const plasmas_help[] = { "Players start with the game's own number of plasma grenades.",
+	"Players start with no plasma grenades.", "Players start with one plasma grenade.",
+	"Players start with two plasma grenades.", "Players start with three plasma grenades.",
+	"Players start with four plasma grenades." };
 static const char *const bottomless_help[] = { "A shot takes a round from the magazine, as in Halo CE.",
 	"A shot takes nothing from the magazine and adds no heat; you still reload when you like." };
 static const char *const grenades_help[] = { "Everyone has an unlimited supply of grenades.",
@@ -645,7 +650,8 @@ static struct ae_setup_row const rows[AE_SETUP_OPTIONS] =
 	[AE_SO_PACKS_ON_MAP] = PAGE_ROW("PACK WEAPONS ON MAP", AE_SETUP_PAGE_PACKS, off_on, packs_on_map_help),
 	[AE_SO_PACKS_ALL] = PAGE_ROW("WEAPON PACKS", AE_SETUP_PAGE_PACKS, off_on, packs_all_help),
 	[AE_SO_STARTING_EQUIPMENT] = ROW("STARTING EQUIPMENT", AE_SG_LOADOUT, 0, 0, AE_SRC_CLASSIC, equipment_values, equipment_help),
-	[AE_SO_STARTING_GRENADES] = ROW("STARTING GRENADES", AE_SG_LOADOUT, 0, 0, AE_SRC_AE, frags_values, frags_help),
+	[AE_SO_STARTING_GRENADES] = ROW("STARTING FRAGS", AE_SG_LOADOUT, 0, 0, AE_SRC_AE, frags_values, frags_help),
+	[AE_SO_X_STARTING_PLASMAS] = ROW("STARTING PLASMAS", AE_SG_LOADOUT, 0, 0, AE_SRC_AE, frags_values, plasmas_help),
 	[AE_SO_LOADOUT] = ROW("LOADOUT", AE_SG_LOADOUT, 0, 0, AE_SRC_CLASSIC, loadout_values, loadout_help),
 	[AE_SO_PRIMARY] = { "PRIMARY WEAPON", AE_SG_LOADOUT, 0, 0, 0, VALUES(loadout_weapon_values), VALUES(primary_help),
 		AE_SETUP_PAGE_BOTH },
@@ -847,7 +853,7 @@ static const short display_order[] = {
 	AE_SO_LIVES, AE_SO_RESPAWN_TIME, AE_SO_RESPAWN_GROWTH, AE_SO_SUICIDE_PENALTY, AE_SO_X_RESPAWN_MODIFIER, AE_SO_SPAWNS, AE_SO_SPAWN_HEAT,
 	AE_SO_SHIELDS, AE_SO_MAXIMUM_HEALTH, AE_SO_HEALTH, AE_SO_X_SHIELD_BLEED, AE_SO_X_MELEE, AE_SO_X_PLAYER_MODEL, AE_SO_HARDCORE, AE_SO_FALL_DAMAGE, AE_SO_X_FALL_STUN, AE_SO_JUMP, AE_SO_X_GRAVITY, AE_SO_X_PLAYER_SPEED, AE_SO_ACTIVE_CAMO,
 	AE_SO_MOTION_SENSOR, AE_SO_SENSOR_RANGE, AE_SO_X_DAMAGE_RESISTANCE, AE_SO_X_EXTRA_DAMAGE, AE_SO_X_OVERSHIELDS,
-	AE_SO_LOADOUT, AE_SO_PRIMARY, AE_SO_SECONDARY, AE_SO_STARTING_GRENADES, AE_SO_STARTING_EQUIPMENT,
+	AE_SO_LOADOUT, AE_SO_PRIMARY, AE_SO_SECONDARY, AE_SO_STARTING_GRENADES, AE_SO_X_STARTING_PLASMAS, AE_SO_STARTING_EQUIPMENT,
 	AE_SO_WEAPON_SET, AE_SO_MAP_WEAPONS, AE_SO_GRENADES_ON_MAP, AE_SO_X_SHOOTABLE_GRENADES, AE_SO_WEAPON_PACKS, AE_SO_AE_WEAPONS,
 	AE_SO_AE_WEAPON_SET, AE_SO_X_SPAWNER_LOOK, AE_SO_X_SPAWNER_RANDOMIZE, AE_SO_PACK_BATTLE_RIFLE,
 	AE_SO_PACK_SMG, AE_SO_PACK_SMG_SILENCED, AE_SO_PACK_CARBINE, AE_SO_PACK_AR_SILENCED, AE_SO_PACK_DMR,

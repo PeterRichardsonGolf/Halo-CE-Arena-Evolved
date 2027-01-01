@@ -1047,7 +1047,7 @@ port/linux/game/bots.c	if (ae_bots_standing()) { action->throttle.i = action->th
 # HUD STYLE AE has no name under the reticle (owner 2026-10-16: "out of place"; the names over heads are AE's)
 source/game/game_engine.c	#include "ae_hud_style.h" /* AE hook */
 source/game/game_engine.c	if (ae_hud_style_is_ae()) return; /* AE hook */
-source/interface/ui_widget_event_handler_functions.c	if (global_network_game_server_get() && (network_game_should_accept_remote_connections() == TRUE || ae_split_screen_hosting())) /* AE hook */
+source/interface/ui_widget_event_handler_functions.c	pc_menu_tag(widget->definition_tag_index) || ae_split_screen_hosting())) /* AE hook */
 # a gametype's own STARTING GRENADES (1-4) are not cut by CE's player-count rule (1 at 9+ players), only by the map's maximum (owner 2026-10-16: AE gametypes with bots started with 1)
 source/game/game_engine.c	if (global_variant.universal_variant.starting_frags >= 1 && global_variant.universal_variant.starting_frags <= 4) { fragmentation_grenade_count = MAX(fragmentation_grenade_count, MIN(starting_fragmentation_grenade_count, fragmentation_grenade->maximum_count)); plasma_grenade_count = MAX(plasma_grenade_count, MIN(starting_plasma_grenade_count, plasma_grenade->maximum_count)); } /* AE hook */
 # Bots play the objective modes (notes/specs/2026-10-16-bots-infinite.md area 1; ae_bots_objective.c, .inc, the pure
@@ -1190,10 +1190,8 @@ source/cache/xbox_texture_cache.c	#include "ae_wide_bitmaps.h" /* AE hook */
 source/cache/xbox_texture_cache.c	ae_wide_bitmap_prepare(bitmap); /* AE hook */
 source/cache/xbox_texture_cache.c	if (mod_bitmaps_read(bitmap, base_address) || ae_wide_bitmap_read(bitmap, base_address)) /* AE hook */
 source/cache/xbox_texture_cache.c	texture->Common = ae_weapon_pack_texture_common(bitmap, texture->Common); /* AE hook */\nIDirect3DBaseTexture8_Register(texture, xbox_pointer(bitmap->base_address));
-# OpenCE build-220 merge: mods (bitmaps left out: ae_mod_bitmaps.c; many-node models refused), the resampler's earlier key, the texture cache's pitch rule
+# OpenCE build-220 merge: mods (many-node models refused), the resampler's earlier key, the texture cache's pitch rule
 source/cache/xbox_texture_cache.c	(row_pitch%D3DTEXTURE_PITCH_ALIGNMENT==0 || any_pitch || /* AE hook */
-port/linux/game/mod_bitmaps.c	#if 0 /* AE hook */
-port/linux/game/mod_bitmaps.c	#endif /* AE hook */
 port/linux/game/mod_models.c	if (palettes) { *reason = "it has 44 nodes or more, whose parts Arena Evolved's renderer cannot draw yet"; return FALSE; } /* AE hook */
 port/linux/src/port_config.c	{ "audio.resampling", _config_string, "\"\"", "HALO_AUDIO_RESAMPLING", _environment_value, _platform_none, /* AE hook */
 port/linux/src/port_config.c	static void ae_config_carry_over_resampling(void) /* AE hook */
@@ -2634,7 +2632,7 @@ source/game/game_engine.c	if (!team_change) dead_player->respawn_timer = ae_h2_m
 source/game/game_engine.c	if (!team_change) ae_h2_match_player_killed(killing_player_index, dead_player_index, friendly_fire); /* AE hook */
 source/game/game_engine.c	if (equipment && ae_h2_match_powerup_banned(equipment->equipment.powerup_type)) return NONE; /* AE hook */
 source/game/game_engine.c	return ae_h2_match_item_respawn_period(respawn_period); /* AE hook */
-source/game/game_engine.c	if ((game_time_get() + item_timers_equipment_phase(equipment_index)) % respawn_period == 0 || ae_h2_match_items_reset_now()) /* AE hook */
+source/game/game_engine.c	if (((game_time_get() + item_timers_equipment_phase(equipment_index)) % respawn_period == 0 || ae_h2_match_items_reset_now()) && !forge_session_item_waits(equipment_index)) /* AE hook */
 # (0.7.5) the NEW MODES preset gametypes (ae_h2_presets.c): the chosen gametype's AE block (a preset's by its name, a file's
 # when the picker chose a file), and the AE block written into a built-in preset's file
 source/interface/player_ui.c	#include "ae_h2_presets.h" /* AE hook */
@@ -5987,6 +5985,7 @@ port/linux/src/p2p_lobby.c	listing->map_format = ae_listing_build_older_source(b
 port/linux/src/p2p_lobby.c	listing->ce_mod_version = listing->ce_modded && bytes[offset + 1] > P2P_MAP_MCC ? bytes[offset + 1] : 0; /* AE hook */
 port/linux/src/xinput_sdl.c	static unsigned long long keyboard_menu_chat_held; /* AE hook */
 port/linux/src/xinput_sdl.c	held & ((1ULL << HALO_KEYBOARD_CHAT) | (1ULL << HALO_KEYBOARD_TEAM_CHAT)) : 0; /* AE hook */
+port/linux/src/xinput_sdl.c	BOOL down = (halo_keyboard_actions(0) & (1ULL << HALO_KEYBOARD_TEAMMATE_NAMES)) != 0; /* AE hook */
 port/linux/src/hud_hires.c	#include <stdint.h> /* AE hook */
 port/android/host/steam_cm.c	{ /* AE hook */
 port/android/host/steam_cm.c	} /* AE hook */
@@ -5997,7 +5996,12 @@ port/linux/game/network_distributed.h	NUMBER_OF_DISTRIBUTED_MESSAGES = 221 /* AE
 port/linux/game/server_director.c	long wanted = PIN(config_integer("server.map_vote_choices"), 2, NETWORK_MAP_VOTE_BALLOT_CHOICES - 1); /* AE hook: room for SAME AGAIN */
 port/linux/game/server_director.c	if (server.map_vote_count > 0) /* AE hook: SAME AGAIN's level, as the others' */
 port/linux/src/hud_hires.c	return mod_bitmaps_hires_file_at((unsigned long)(uintptr_t)pixels); /* AE hook: 64-bit */
-source/game/game_engine.c	_starting_grenades_game, /* AE hook: Arena Evolved's options keep no starting grenades */
+source/game/game_engine.c	ae_starting_frags, /* AE hook */
+source/game/game_engine.c	ae_starting_plasmas, /* AE hook */
+source/game/game_engine.c	unsigned char ae_starting_frags, ae_starting_plasmas; /* AE hook */
+source/game/game_engine.c	ae_ext_starting_grenades(ae_variant_ext_game(), global_variant.universal_variant.starting_frags, &ae_starting_frags, &ae_starting_plasmas); /* AE hook: STARTING FRAGS and STARTING PLASMAS */
+source/game/game_engine.c	column_width = SCOREBOARD_FIREFIGHT_BOARD_WIDTH; /* AE hook */
+source/game/game_engine.c	!ae_killfeed_replaces_message(player->local_player_index, message)) /* AE hook */
 source/networking/network_client_manager.c	unsigned int ae_network_game_client_join_version(void) { return network_game_client_join_version; } /* AE hook: ae_net_kinds.c */
 port/linux/src/xbox_textures.c	if (glTexStorage2D && target == GL_TEXTURE_2D && !description->compressed && /* AE hook: none on macOS's OpenGL 4.1 */
 port/linux/game/network_map_vote.c	char const *levels[NETWORK_MAP_VOTE_MAXIMUM_CHOICES]; /* AE hook */
@@ -6135,10 +6139,47 @@ source/saved games/game_state.c	#include "ae_hint.h" /* AE hook */
 source/saved games/game_state.c	ae_hint_checkpoint(); /* AE hook */
 source/saved games/game_state.c	ae_hint_reverted(); /* AE hook */
 port/linux/src/port_config.c	{ "game.companions_hints", _config_boolean, "false", "HALO_SQUAD_HINTS", _environment_value, /* AE hook */
+port/linux/src/port_config.c	!strncmp(config_settings[index].name, "controls.dev_", 13)) /* AE hook */
 # the first start in Steam's Game Mode: the disc image found is taken, else a page says what is missing (ae_first_page.c)
 port/linux/src/sdl_platform.c	#include "ae_first_page.h" /* AE hook */
 port/linux/src/sdl_platform.c	return ae_first_start_game_mode(destination, image_found ? found : NULL); /* AE hook */
-# a map a host sent is named in the list of downloaded maps before it is put in the maps folder
+# the build-160 merge: the map browser's page stays, a shared level's name, the game's own kill lines (display.kill_feed_lines) apart from the
+# AE HUD's feed, MARK's label on the classic controls page, a host's word never turns a Forge session on
+source/interface/ui_widget.c	L"PAUSE MENU", L"VOTE YES", L"VOTE NO", L"TEAMMATE NAMES", L"MARK" /* AE hook */
+port/linux/src/port_config.c	{ "display.kill_feed_lines", _config_boolean, "false", "HALO_KILL_FEED_LINES", _environment_value, _platform_all, /* AE hook */
+port/linux/src/xinput_sdl.c	if (down && !was_down && !(config_boolean("system.dev_mode") && (halo_keyboard_actions(0) & (1ULL << HALO_KEYBOARD_DEV_SHOULDER)))) /* AE hook */
+port/linux/game/map_manager.c	#include "../src/map_archive.h" /* AE hook */
+port/linux/game/map_manager.c	if (map_archive_available()) /* AE hook: its page is the map archive's */
+port/linux/game/map_manager.c	snprintf(about, sizeof(about), "The Custom Edition maps of FractumSeraph's map archive: search them, " /* AE hook */
+source/networking/network_client_manager.c	!_strnicmp(map_name, CUSTOM_EDITION_LEVEL_NAME_PREFIX, sizeof(CUSTOM_EDITION_LEVEL_NAME_PREFIX) - 1)) /* AE hook: a shared level can have the Xbox's form of name */
+source/game/game_engine.c	return config_boolean("display.kill_feed_lines") && network_kill_feed_allowed(); /* AE hook: display.kill_feed is the AE HUD's feed */
+port/forge/src/forge_hooks.c	!forge_network_game_is_forge()) /* AE hook: the host's word turns a session off, never on */
 port/linux/game/map_share.c	#include "ae_downloaded_maps.h" /* AE hook */
 port/linux/game/map_share.c	if (file->kind == _map_share_file_map && !ae_downloaded_maps_file_mark(file->final_path))
 port/linux/game/map_families.c	return ae_marks_append(DOWNLOADED_MAPS_LIST, map_name, NULL, 0) != 0; /* AE hook */
+# mods' bitmaps: OpenCE's mod_bitmaps.c through the cev/ Custom Edition copy, its pointers Xbox addresses in the
+# 64-bit game; a file's HUD scale flags replaced by the map's; the MCC bundles' channel orders given back
+port/linux/game/mod_bitmaps.c	#include "cev/cev_names.h" /* AE hook */
+port/linux/game/mod_bitmaps.c	#include "cev/custom_edition_cache.h" /* AE hook */
+port/linux/game/mod_bitmaps.c	void halo_custom_edition_texels_forget(void); /* AE hook */\nvoid tag_injector_channels_keep(void); /* AE hook */
+port/linux/game/mod_bitmaps.c	bitmap->hardware_format = 0; /* AE hook */\nbitmap->base_address = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	struct bitmap_group_sprite const *sprite = (struct bitmap_group_sprite const *)xbox_pointer(sequence->sprites.address) + index; /* AE hook */
+port/linux/game/mod_bitmaps.c	/* (the HUD reads these scale flags on any map: the map's own, not the file's) */ /* AE hook */\ngroup->flags = (group->flags & ~(FLAG(CUSTOM_EDITION_BITMAP_HALF_HUD_SCALE_BIT) | FLAG(CUSTOM_EDITION_BITMAP_QUARTER_HUD_SCALE_BIT))) | /* AE hook */\n(map_group->flags & (FLAG(CUSTOM_EDITION_BITMAP_HALF_HUD_SCALE_BIT) | FLAG(CUSTOM_EDITION_BITMAP_QUARTER_HUD_SCALE_BIT))); /* AE hook */
+port/linux/game/mod_bitmaps.c	sequence->sprites.address = count ? XBOX_ADDRESS(bitmap->sprites + sprite_count) : 0; /* AE hook */\nsequence->sprites.definition = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	group->import_bitmap.address = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	group->pixel_data.address = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	group->sequences.address = sequence_count ? XBOX_ADDRESS(bitmap->sequences) : 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	group->bitmaps.address = XBOX_ADDRESS(bitmap->bitmaps); /* AE hook */
+port/linux/game/mod_bitmaps.c	made->bitmaps[index].hardware_format = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	made->bitmaps[index].hardware_format = 0; /* AE hook */\nmade->bitmaps[index].base_address = 0; /* AE hook */
+port/linux/game/mod_bitmaps.c	tag_injector_channels_keep(); /* AE hook */
+port/linux/game/mod_bitmaps.c	if (mod_bitmaps_globals.orders_found) /* AE hook */\nhalo_custom_edition_texels_forget(); /* AE hook */
+port/linux/game/mod_bitmaps.c	if ((unsigned long)(uintptr_t)xbox_pointer(bitmap->base_address) != address) /* AE hook */
+port/linux/game/mod_bitmaps.c	/* AE hook */\nboolean mod_bitmaps_replace(long tag_index) /* AE hook */\n{ /* AE hook */\nstruct mod_bitmap_override const *override = override_get(tag_index); /* AE hook */
+port/linux/game/mod_bitmaps.c	return override && override->bitmap && override->bitmap->tag_index == tag_index; /* AE hook */\n} /* AE hook */
+port/linux/game/cev/tag_injector.c	boolean mod_bitmaps_replace(long tag_index); /* AE hook */
+port/linux/game/cev/tag_injector.c	if ((meter->meter_flags & MCC_METER_XBOX_CHANNELS_BIT) && !mod_bitmaps_replace(meter->meter_bitmap.index)) /* AE hook */
+port/linux/game/cev/tag_injector.c	if ((flags & MCC_SHADER_MODEL_XBOX_MULTIPURPOSE_BIT) && multipurpose != NONE && !mod_bitmaps_replace(multipurpose)) /* AE hook */
+port/linux/game/cev/tag_injector.c	/* AE hook */\nvoid tag_injector_channels_keep(void) /* AE hook */\n{ /* AE hook */\nif (tag_injector_level.bitmaps_added && tag_injector_level.grown_instances) /* AE hook */\nmcc_bundles_channels_keep(tag_injector_level.saved_count); /* AE hook */\n} /* AE hook */
+port/linux/game/mods.h	int port_mods_file_xbox_channels(long file); /* AE hook */
+port/linux/game/mods.h	boolean mod_bitmaps_replace(long tag_index); /* AE hook */

@@ -10,7 +10,6 @@ test_ae_ce_archive.py needs game data
 test_ae_ce_maps.py needs a built binary and game data
 test_ae_change_gametype.py needs a built binary
 test_ae_change_map.py needs a built binary and game data
-test_ae_community.py needs a built binary
 test_ae_create_game.py needs a built binary and game data
 test_ae_crosshair_editor.py needs a built binary
 test_ae_crosshair_screen.py needs a built binary

@@ -2,7 +2,7 @@
 MAP_ARCHIVE.H
 
 What a Custom Edition map downloaded from the community map repositories
-is checked and unpacked by (ae_map_archive.c, for map_download.c): the name it
+is checked and unpacked by (ae_map_archive.c, for ae_ce_map_fetch.c): the name it
 is asked for by, the zip archive it comes in, its cache file's header, the
 hashed names other builds give shared maps, and network.map_downloads's
 words. No file, network or game dependency (zlib, and Monocypher's

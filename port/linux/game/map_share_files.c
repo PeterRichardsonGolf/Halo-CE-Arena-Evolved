@@ -37,6 +37,9 @@ hashing thread allocates what the game's thread frees) */
 #undef free
 #undef realloc
 
+/* (src/xbox_files.c's) */
+void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+
 /* (p2p_crypto.c's) */
 void p2p_blake2b_256(const void *data, unsigned long size, unsigned char *digest);
 
@@ -358,6 +361,29 @@ static boolean file_stamp(
 
 /* ---------- the catalog */
 
+/* Whether the file at a host path may be sent to other players. A setting or
+a folder of the player's own can lead to an MCC installation, whose stock maps
+and resources are never shared: a copy of Custom Edition's own (custom_maps, its
+installation) is. */
+static int map_share_native_path_allowed(
+	char const *native)
+{
+	char path[1024];
+	char *cursor;
+
+	if (!native[0] || strlen(native) >= sizeof(path))
+		return 0;
+	strcpy(path, native);
+	for (cursor = path; *cursor; cursor++)
+	{
+		if (*cursor == '\\')
+			*cursor = '/';
+		else if (*cursor >= 'A' && *cursor <= 'Z')
+			*cursor += 'a' - 'A';
+	}
+	return !strstr(path, "/mcc_maps/_shared/") && !strstr(path, "/halo1/maps/");
+}
+
 static short map_share_file_hash_unlocked(
 	char const *path,
 	short kind)
@@ -367,7 +393,18 @@ static short map_share_file_hash_unlocked(
 	unsigned long size;
 	unsigned long modified;
 	short index;
+	char native[1024];
 
+	/* (no path: a resource map of an MCC installation, which this machine
+	plays with and never sends: custom_edition_resource_map_file_path) */
+	if (!path[0])
+		return NONE;
+	platform_translate_path(path, native, sizeof(native));
+	if (!map_share_native_path_allowed(native))
+	{
+		error(_error_silent, "map sharing: '%s' is MCC's own, not shared", path);
+		return NONE;
+	}
 	if (!file_stamp(path, &size, &modified) || size > MAXIMUM_FILE_BYTES)
 		return NONE;
 	for (index = 0; index < MAXIMUM_SHARE_FILES; index++)
@@ -830,6 +867,11 @@ static boolean rename_beside(
 	}
 	csprintf(from_path, "%s%s%s", folder, from, extension);
 	csprintf(to_path, "%s%s%s", folder, to, extension);
+	if (!csstrcmp(extension, ".map") && !map_share_preserve_download(from_path, to_path))
+	{
+		error(_error_silent, "map sharing: could not preserve the download record for %s", from_path);
+		return FALSE;
+	}
 	return MoveFileA(from_path, to_path) != 0;
 }
 

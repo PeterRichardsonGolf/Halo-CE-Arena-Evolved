@@ -239,12 +239,13 @@ void ae_pve_menus_ui_text(struct ae_flow_screen const *flow, int font, float siz
 int ae_pve_menus_ui_paragraph(struct ae_flow_screen const *flow, float size_u, float pitch_u, float x, float center_y, float width,
 	int lines, unsigned int color, const char *text)
 {
-	char wrapped[6][160];
+	char wrapped[6][160], expanded[960];
 	int count, each;
 
 	if (lines > 6)
 		lines = 6;
-	count = ae_wrap_text(AE_FONT_BODY, ae_flow_u(flow, size_u), text, width, wrapped, lines);
+	count = ae_wrap_text(AE_FONT_BODY, ae_flow_u(flow, size_u), ae_help_expand(text, expanded, sizeof(expanded)), width, wrapped,
+		lines);
 	for (each = 0; each < count; each++)
 		ae_pve_menus_ui_text(flow, AE_FONT_BODY, size_u, x, center_y + pitch_u * ae_flow_u(flow, 1.0f) * (float)each, AE_ALIGN_LEFT,
 			color, wrapped[each]);

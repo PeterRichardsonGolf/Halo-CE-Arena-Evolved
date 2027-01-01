@@ -489,12 +489,12 @@ def test_community_maps_are_not_stock(harness, name):
 
 
 def test_downloader_never_asks_for_stock_maps():
-    """map_download_possible and map_download_start both refuse them, before
+    """ae_map_fetch_possible and ae_map_fetch_start both refuse them, before
     any repository is asked"""
-    download = (SOURCE / "map_download.c").read_text(encoding="utf-8")
-    possible = download[download.index("int map_download_possible("):download.index("int map_download_start(")]
+    download = (SOURCE / "ae_ce_map_fetch.c").read_text(encoding="utf-8")
+    possible = download[download.index("int ae_map_fetch_possible("):download.index("int ae_map_fetch_start(")]
     assert "!map_archive_stock_name(name)" in possible
-    start = download[download.index("int map_download_start("):]
+    start = download[download.index("int ae_map_fetch_start("):]
     refused = start.index("map_archive_stock_name(name)")
     assert refused < start.index("pthread_create")
     assert "is one of the game's own maps; not downloaded" in start[:start.index("pthread_create")]

@@ -74,11 +74,13 @@ static boolean crash_notice_faulted(
 	return crash_notice.faulted || (crash_notice_read(state, &process, &began) && !strcmp(state, "fault"));
 }
 
-static void crash_notice_exit(
+void crash_notice_end(
 	void)
 {
 	if (crash_notice.ours && !crash_notice_faulted())
 		remove(CRASH_NOTICE_PATH);
+	/* (nothing later, a window's focus lost, writes it again) */
+	crash_notice.ours = FALSE;
 }
 
 void crash_notice_begin(
@@ -110,7 +112,7 @@ void crash_notice_begin(
 	alone is kept) */
 	crash_notice_write("running");
 #endif
-	atexit(crash_notice_exit);
+	atexit(crash_notice_end);
 }
 
 void crash_notice_fault(

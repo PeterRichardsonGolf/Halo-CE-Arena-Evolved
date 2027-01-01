@@ -1,0 +1,32 @@
+# STARTING PLASMAS beside STARTING FRAGS, and the backup servers a failed map download can be asked of.
+list rc16-2
+revision 1
+title RC16: GRENADES, BACKUP SERVERS
+
+group menus
+menus
+
+test backup-ask
+title A failed map asks first
+setup menu maps browse failed
+check A on FAILED asks: TRY AGAIN or USE BACKUP SERVERS
+check The question names the server and fits its box
+check B closes it and nothing downloads
+
+test plasma-row
+title The new grenade row
+setup menu game_options all
+check LOADOUT has STARTING FRAGS, then STARTING PLASMAS
+
+group play
+map bloodgulch
+gametype AE CTF
+
+test plasma-spawn
+title Four plasmas, one frag
+fresh
+setup option starting_frags 1
+setup option starting_plasmas 4
+setup kill me
+setup respawn
+check You hold 1 frag and 4 plasma grenades

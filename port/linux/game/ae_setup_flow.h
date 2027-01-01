@@ -111,6 +111,8 @@ short ae_flow_rows_pointer(struct ae_flow_screen *flow, struct ae_pointer const 
 /* a muted row's refusal: the error sound and the row nudged 2 u (120 ms; none with REDUCE MOTION) */
 void ae_flow_nudge(struct ae_flow_screen *flow, short row);
 /* an error dialog over the frame (the glue's reason as it is) */
+/* the same dialog for a screen that is no flow screen: its own density and place */
+void ae_error_dialog(struct ae_density const *density, struct ae_rect const *bounds, const char *title, const char *body);
 void ae_flow_error(struct ae_flow_screen *flow, const char *title, const char *body);
 
 #endif

@@ -685,7 +685,11 @@ int host_https_get(const char *url, char *headers, char *body, char *error, stru
 	const char *path;
 	struct memory_body memory;
 	int status;
+	char range[64];
 
+	/* (numbers, as the guest's pointers are not the host's) */
+	snprintf(range, sizeof(range), "Range: bytes=%d-%d\r\n", sizes->range_first,
+		sizes->range_first + sizes->range_length - 1);
 	sizes->status = 0;
 	sizes->body_size = 0;
 	if (error_size)
@@ -700,7 +704,7 @@ int host_https_get(const char *url, char *headers, char *body, char *error, stru
 	memory.response = body;
 	memory.size = (size_t)(sizes->body_capacity > 0 ? sizes->body_capacity : 0) + 1;
 	memory.length = 0;
-	status = request(host, path, "GET", NULL, NULL, 1, memory_body, &memory, NULL, 0, headers,
+	status = request(host, path, "GET", sizes->range_length > 0 ? range : NULL, NULL, 1, memory_body, &memory, NULL, 0, headers,
 		sizes->headers_size > 0 ? (size_t)sizes->headers_size : 0, error, error_size);
 	if (status <= 0)
 	{

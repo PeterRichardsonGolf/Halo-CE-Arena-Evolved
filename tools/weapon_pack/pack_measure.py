@@ -192,7 +192,7 @@ def backpack_fit(tag_path):
     text = source("port/linux/game/ae_backpack_rules.c") or ""
     block = re.search(r"ae_backpack_fits\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
     lowered = tag_path.lower()
-    for part, turn, out, lean in re.findall(r'\{\s*"([^"]+)",\s*\{\s*([-\d.]+)f,\s*([-\d.]+)f,\s*([-\d.]+)f\s*\}\s*\}',
+    for part, turn, out, lean in re.findall(r'\{\s*"([^"]+)",\s*\{\s*([-\d.]+)f,\s*([-\d.]+)f,\s*([-\d.]+)f\s*[,}]',
                                             block.group(1) if block else ""):
         if part.replace("\\\\", "\\").lower() in lowered:
             return {"turn": float(turn), "out": float(out), "lean": float(lean)}

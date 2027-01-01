@@ -113,6 +113,7 @@ int ae_variant_ext_sanitize(struct ae_variant_ext *ext)
 	kept &= clamp_byte(&ext->spawner_look, AE_EXT_SPAWNER_LOOK_COUNT);
 	kept &= clamp_byte(&ext->spawner_randomize, AE_EXT_SPAWNER_RANDOMIZE_COUNT);
 	kept &= clamp_byte(&ext->mode_variant, AE_EXT_MODE_VARIANT_COUNT);
+	kept &= clamp_byte(&ext->starting_plasmas, AE_EXT_STARTING_PLASMAS_COUNT);
 	/* (Floodfection's bits are each read within their range: infection.c; the last byte has six) */
 	if (ext->floodfection[3] & 0xC0)
 		ext->floodfection[3] &= 0x3F, kept = 0;
@@ -132,6 +133,15 @@ int ae_variant_ext_sanitize(struct ae_variant_ext *ext)
 		}
 	}
 	return kept;
+}
+
+void ae_ext_starting_grenades(struct ae_variant_ext const *ext, unsigned char starting_frags, unsigned char *frags,
+	unsigned char *plasmas)
+{
+	*frags = 0;
+	*plasmas = ext->starting_plasmas < AE_EXT_STARTING_PLASMAS_COUNT ? ext->starting_plasmas : 0;
+	if (*plasmas && starting_frags >= 1 && starting_frags <= 4)
+		*frags = (unsigned char)(starting_frags + 1);
 }
 
 int ae_ext_rounds_count(struct ae_variant_ext const *ext)

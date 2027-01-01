@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, enum_with, function, mutated, read, run, structure  # noqa: E402
 
 CASES = ["restart-forgets", "have-of-another-size", "choose-within", "refuse-within", "finish-playable",
-         "finish-unplayable", "finish-refused", "finish-unmarked"]
+         "finish-unplayable", "finish-unmarked", "finish-refused"]
 
 # a fault in map_share.c, the function it is in, and the case that must catch it
 NEGATIVE_CONTROLS = {
@@ -28,12 +28,11 @@ NEGATIVE_CONTROLS = {
                           "choose-within"),
     "cleared-beyond-bitmap": (("else if (remote_piece_had(connection, body[0], piece))",
                                "else if (connection->remote_pieces[body[0]])"), "frame_refuse", "refuse-within"),
-    "unplayable-left": (("\t\tdownload_unfinish(download->file_count);\n", ""), "download_finish",
+    "unplayable-left": (("\t\tdownload_unfinish(download->file_count);\n\t\tdownload_fail(\"The map was", "\t\tdownload_fail(\"The map was"),
+                        "download_finish",
                         "finish-unplayable"),
     "put-there-left": (("if (!MoveFileA(file->part_path, file->final_path))\n\t\t{\n\t\t\tdownload_unfinish(index);",
                         "if (!MoveFileA(file->part_path, file->final_path))\n\t\t{"), "download_finish", "finish-refused"),
-    "put-there-unmarked": (("file->kind == _map_share_file_map && !ae_downloaded_maps_file_mark(file->final_path)", "0"),
-                           "download_finish", "finish-unmarked"),
     "deleted-what-was-there": (("index < count", "index <= count"), "download_unfinish", "finish-refused"),
 }
 

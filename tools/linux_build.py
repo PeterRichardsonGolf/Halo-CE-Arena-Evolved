@@ -91,7 +91,10 @@ UNLINKED_GAME_SOURCES = ("bots_roles.c", "bots_routes.c", "bots_team.c", "bots_v
                          "pgbots.c", "pgbots_director.c", "pgbots_drive.c", "pgbots_map.c",
                          # (Content Evolved's PC menus' lobby, map selection and vote screens, which its
                          # menu_functions.c calls; Arena Evolved's menu_functions.c draws its own)
-                         "menu_lobby.c", "menu_map_selection.c", "menu_map_vote.c")
+                         "menu_lobby.c", "menu_map_selection.c", "menu_map_vote.c",
+                         # (its Community Maps and Workshop screens, and their choice as a game is joined)
+                         "community_maps.c", "map_share_community.c", "menu_community_maps.c", "menu_mods.c",
+                         "menu_workshop.c")
 
 
 def port_game_sources(config: Dict[str, Any]) -> List[Path]:
@@ -871,7 +874,7 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     for source in sorted(platform_dir.glob("*.c")):
         if source.as_posix() in units.excluded:
             continue
-        if source.name in ("posix_update.c", "posix_browser.c", "posix_dtls.c"):
+        if source.name in ("posix_update.c", "posix_browser.c", "posix_dtls.c", "posix_tls.c"):
             add_object(source, f"{posix_cflags} {mbedtls_include}", posix=True)
         elif source.name == "posix_upnp.c":
             add_object(source, f"{posix_cflags} -I{MINIUPNPC_DIR / 'include'} -DMINIUPNP_STATICLIB", posix=True)

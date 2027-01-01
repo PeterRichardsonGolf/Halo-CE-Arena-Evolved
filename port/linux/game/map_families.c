@@ -742,7 +742,7 @@ static boolean find_version(
 	{
 		/* (another version of the map beside the one of its name, named
 		for its hash: <file>_<8 hex digits>.map, the version's, as a
-		download beside it is named: map_download.c) */
+		download beside it is named: ae_ce_map_fetch.c) */
 		for (index = 0; index < count; index++)
 		{
 			char folder[256];
@@ -977,7 +977,7 @@ held to tighter rules (hs.c, hs_scenario_functions_check): they may not call
 what changes the player's settings or other players' games, nor set the
 globals that outlive the map. A map is downloaded if the downloader marked
 it so (map_downloaded_remember: Custom Edition maps from the community map
-repositories, port/linux/src/map_download.c, listed in
+repositories, port/linux/src/ae_ce_map_fetch.c, listed in
 maps_ce/downloaded_maps.txt for the next runs), or if game.downloaded_maps
 names it (or is "*", every map). */
 
@@ -986,7 +986,7 @@ enum
 	DOWNLOADED_MAP_NAME_LENGTH = 64,
 };
 
-/* the maps the downloader put in maps_ce, one name a line (map_download.c):
+/* the maps the downloader put in maps_ce, one name a line (ae_ce_map_fetch.c):
 they stay downloaded maps when the game starts again */
 #define DOWNLOADED_MAPS_LIST "d:\\maps_ce\\downloaded_maps.txt"
 

@@ -971,6 +971,7 @@ static void draw_first_start(void)
 	struct ae_density content;
 	float scale = ae_settings_ui_scale(), fit, x, width, y0, panel_x, panel_width, help_baseline, room, card_height;
 	char const *help;
+	char expanded[160];
 
 	ae_draw_current_layout(&layout);
 	x = ae_flow_left_x(flow);
@@ -994,8 +995,9 @@ static void draw_first_start(void)
 	first_card(&content, 1, panel_x, y0, panel_width);
 	help = screen.typing ? (screen.renaming ? "Enter renames it. Esc puts the name back." :
 		"Enter makes the profile. Esc puts the name back.") :
-		"A name is needed to go on. A opens the keyboard; on a keyboard, type and press Enter.";
-	first_put(&flow->density, AE_FONT_BODY, ae_flow_u(flow, 21.0f), x, help_baseline, AE_COLOR_TITLE, help, 0.0f);
+		"A name is needed to go on. {A} opens the keyboard; on a keyboard, type and press Enter.";
+	first_put(&flow->density, AE_FONT_BODY, ae_flow_u(flow, 21.0f), x, help_baseline, AE_COLOR_TITLE,
+		ae_help_expand(help, expanded, sizeof(expanded)), 0.0f);
 }
 
 /* ---------- the screen */

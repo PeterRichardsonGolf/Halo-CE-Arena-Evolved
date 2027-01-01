@@ -416,8 +416,11 @@ struct host_https_sizes
 	/* the answer: its status, and how much of the body came */
 	int status;
 	int body_size;
+	/* the bytes asked for (a Range header), all of them for a length of 0 */
+	int range_first;
+	int range_length;
 };
-typedef char host_https_sizes_size_check[sizeof(struct host_https_sizes) == 20 ? 1 : -1];
+typedef char host_https_sizes_size_check[sizeof(struct host_https_sizes) == 28 ? 1 : -1];
 int host_https_get(const char *url, char *headers, char *body, char *error, struct host_https_sizes *sizes);
 /* how many seconds the clock of the servers asked is ahead of this
 console's (behind if negative), from the last answer; 0 if none has come */

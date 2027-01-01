@@ -61,6 +61,7 @@ static long port_tag_profiles_share_manifest(char const *f, char const *id, char
 { (void)f; (void)id; (void)o; (void)r; (void)u; (void)a; (void)c; (void)t; (void)s; return -1; }
 static int builds;
 static long port_tag_profiles_share_delta_build(char const *f, long const *t, long c, char const *a) { (void)f; (void)t; (void)c; (void)a; builds++; return 3; }
+static unsigned long long port_tag_profiles_share_delta_estimate(char const *f, long const *t, long c) { (void)f; (void)t; (void)c; return 0; }
 static int port_tag_profiles_downloaded_apply(long p, char const *d) { (void)p; (void)d; return 1; }
 static int port_tag_profiles_downloaded_identity(long p, char const *id, char const *o, char const *const *a, int c, long r, int u, char const *s)
 { (void)p; (void)id; (void)o; (void)a; (void)c; (void)r; (void)u; (void)s; return 1; }
@@ -320,7 +321,7 @@ int main(int argc, char **argv)
         CHECK(builds == 0 && offers == 0 && !host.asks[3].waiting && !threads, "a request read: %d builds, %d offers", builds, offers);
         tag_share2_manifest_send(3);
         CHECK(offers == 0, "a manifest sent");
-        tag_share2_hosted(3, hosted);
+        tag_share2_hosted(3, hosted, 4000); /* AE hook */
         CHECK(host.length == 0, "a manifest of the host's share made");
         connection = _game_connection_network_client;
         manifest_send(good, 4000);

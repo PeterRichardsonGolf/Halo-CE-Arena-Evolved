@@ -283,7 +283,11 @@ enum ae_ext_split_join
 (ae_biped_pack_rules.h: AE_BIPED_PACK_SLOTS), which every player spawns as. Zero is Halo CE's */
 enum { AE_EXT_PLAYER_MODEL_COUNT = 5 };
 
-/* the block's 48 bytes, each a byte so the struct is its own wire and file form */
+/* STARTING PLASMAS (starting_plasmas): zero is the game's own number, else the plasma grenades a player spawns with plus
+one, 0 to 4 */
+enum { AE_EXT_STARTING_PLASMAS_COUNT = 6 };
+
+/* the block's bytes, each a byte so the struct is its own wire and file form */
 struct ae_variant_ext
 {
 	unsigned char rounds;               /* enum ae_ext_rounds */
@@ -336,7 +340,8 @@ struct ae_variant_ext
 	mode itself) */
 	unsigned char floodfection[4];
 	unsigned char mode_variant;         /* enum ae_ext_mode_variant */
-	unsigned char reserved[AE_VARIANT_EXT_SIZE - 49];
+	unsigned char starting_plasmas;     /* STARTING PLASMAS: 0 the game's own, else the count plus one (ae_ext_starting_grenades) */
+	unsigned char reserved[AE_VARIANT_EXT_SIZE - 50];
 };
 
 typedef char ae_variant_ext_size_check[sizeof(struct ae_variant_ext) == AE_VARIANT_EXT_SIZE ? 1 : -1];
@@ -347,6 +352,11 @@ int ae_variant_ext_is_v1(struct ae_variant_ext const *ext);
 /* Content Evolved's Floodfection settings and mode variant (the last five bytes of the first 0x2C of its options, which
 this build keeps elsewhere: ae_ce_host_rules.h) into the block's fields, sanitized; the others are left as they are */
 void ae_variant_ext_set_ce_bytes(struct ae_variant_ext *ext, unsigned char const *floodfection, unsigned char mode_variant);
+/* the grenades of each kind a gametype gives over the player count's, the weapon set's and the map's, each 0 for the
+game's own or the count plus one: from STARTING FRAGS (the variant's starting_frags, 1-4 a count) and STARTING PLASMAS.
+Without STARTING PLASMAS both are 0 and starting_frags' own rule stands; with it, a frag count is given as it is too */
+void ae_ext_starting_grenades(struct ae_variant_ext const *ext, unsigned char starting_frags, unsigned char *frags,
+	unsigned char *plasmas);
 /* every field Halo CE's play */
 void ae_variant_ext_default(struct ae_variant_ext *ext);
 /* 1 when every field is zero (no block is needed) */

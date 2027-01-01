@@ -6,6 +6,10 @@ The main menu's switch between the Xbox's menus and the PC version's
 display.menus chooses as its tags load (menu_tags.c), so switching loads
 ui.map again, as coming back from a game does.
 
+Content Evolved offers no choice of menus yet: port_config.c reads any
+display.menus as "pc" and Video Setup has no MAIN MENU, so nothing below
+switches until a selector writes the setting again.
+
 - The PC version's menus choose with Video Setup > User Interface > Main Menu
   (tools/port_settings.py). OK writes display.menus, and the menus switch
   once the main menu's own screen has the focus again: not while Settings

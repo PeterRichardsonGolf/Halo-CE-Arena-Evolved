@@ -1921,6 +1921,10 @@ float ae_draw_button(int device_font, int button, float size, float x, float y, 
 	(void)device_font; (void)button; (void)size; (void)x; (void)y; (void)rgba;
 	return 0.0f;
 }
+void ae_draw_dpad(int direction, float size, float x, float y, unsigned int rgba)
+{
+	(void)direction; (void)size; (void)x; (void)y; (void)rgba;
+}
 float ae_draw_button_width(int device_font, int button, float size)
 {
 	(void)device_font; (void)button; (void)size;

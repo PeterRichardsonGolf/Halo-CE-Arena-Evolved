@@ -360,6 +360,7 @@ static struct encoding const encodings[AE_SETUP_OPTIONS] =
 	[AE_SO_X_MIXED_VEHICLES] = EXT(mixed_vehicles, 0xFF, 2, AE_EXT_MIXED_VEHICLES_OFF, AE_EXT_MIXED_VEHICLES_ON),
 	[AE_SO_X_SHIELD_BLEED] = EXT(shield_bleed, 0xFF, 2, AE_EXT_SHIELD_BLEED_CLASSIC, AE_EXT_SHIELD_BLEED_HALO2),
 	[AE_SO_X_MELEE] = EXT(melee_rule, 0xFF, 2, AE_EXT_MELEE_CLASSIC, AE_EXT_MELEE_AE),
+	[AE_SO_X_STARTING_PLASMAS] = EXT(starting_plasmas, 0xFF, AE_EXT_STARTING_PLASMAS_COUNT, 0, 1, 2, 3, 4, 5),
 	[AE_SO_X_FALL_STUN] = EXT(fall_stun, 0xFF, 2, AE_EXT_FALL_STUN_ON, AE_EXT_FALL_STUN_OFF),
 	/* (percents of the map's own, 100% stored as 0: ae_traits_rules.h) */
 	[AE_SO_X_GRAVITY] = EXT(gravity_percent, 0xFF, 16, 50, 60, 70, 80, 90, 0, 110, 120, 130, 140, 150, 160, 170, 180, 190,

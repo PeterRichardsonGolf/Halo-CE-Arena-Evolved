@@ -102,10 +102,12 @@ static struct map_share_file *map_share_file_get(short index)
 	return index == 0 ? &fake_file : NULL;
 }
 
+static int hashed_wrongly;
+
 static short map_share_file_hash(char const *path, short kind)
 {
-	(void)path;
-	(void)kind;
+	if (!strcmp(path, "h:\\maps\\bitmaps.map") != (kind == _map_share_file_bitmaps))
+		hashed_wrongly++;
 	return 0;
 }
 
@@ -127,8 +129,24 @@ static void map_share_level_to_wire(char *wire, char const *level_name)
 #define custom_edition_level_name(level_name) (!strncmp(level_name, "custom_maps\\", 12))
 #include "ae_map_share_stubs.h" /* AE hook */
 #define custom_edition_map_file_path(level_name, path) (strcpy(path, "d:\\custom_maps\\hugeass.map"), 1)
-#define custom_edition_resource_map_file_path(kind, path) 0
-#define custom_edition_map_resource_maps_needed(level_name) 0UL
+/* (this machine's own bitmaps.map; its sounds.map an MCC installation's, which
+it plays with and never sends: present, without a path) */
+static unsigned long needed_resources;
+#define custom_edition_resource_map_file_path(kind, path) \
+	((kind) == _map_share_file_bitmaps && (strcpy(path, "h:\\maps\\bitmaps.map"), 1))
+#define custom_edition_resource_map_present(kind) \
+	((kind) == _map_share_file_bitmaps || (kind) == _map_share_file_sounds)
+#define custom_edition_shared_level_name(level_name) custom_edition_level_name(level_name)
+#define custom_halo_pc_map_level(level_name) 0
+/* (no tag profile is shared here) */
+#define tag_multiplayer_share_file_for(machine_index, path, path_size, hash, size) 0
+#define map_share_file_version(path, hash) map_share_hash_version(hash)
+#define custom_edition_map_resource_maps_needed(level_name) needed_resources
+/* custom_maps' Xbox multiplayer maps, and the capability their games need
+(network_extensions.h): none here */
+#define custom_xbox_map_level(level_name) 0
+#define network_extension_agreed(machine_index, key, version) 1
+#define NETWORK_CAPABILITY_CUSTOM_XBOX_MULTIPLAYER_MAPS "custom_xbox_multiplayer_maps"
 /* (map_share_files.c's: the hash's first 32 bits) */
 #define map_share_hash_version(hash) \
 	((unsigned long)(hash)[0] << 24 | (unsigned long)(hash)[1] << 16 | (unsigned long)(hash)[2] << 8 | (hash)[3])
@@ -433,6 +451,21 @@ int main(int argc, char **argv)
 		host_update();
 		CHECK(fake_offers == 2 && fake_offer_result == _offer_unavailable,
 			"a map of another version than the game's was offered");
+		return 0;
+	}
+	/* each file sent is read from its own path, never the map's under a
+	resource map's name, and MCC's own is not sent */
+	CASE("resources-own-paths")
+	{
+		struct distributed_map_share_request request = { 0 };
+
+		host_setup();
+		needed_resources = FLAG(_map_share_file_bitmaps) | FLAG(_map_share_file_sounds);
+		strcpy(request.level_name, fake_game.map.name);
+		request.wanted = FLAG(_map_share_file_map) | needed_resources;
+		host_request(3, &request);
+		CHECK(!hashed_wrongly, "a resource map was read from another file's path");
+		CHECK(map_share_globals.machines[3].file_count == 2, "MCC's own resource map was offered");
 		return 0;
 	}
 	CASE("requests-apart")

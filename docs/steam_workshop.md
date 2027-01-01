@@ -69,11 +69,14 @@ CRC32 instructions (`host_mcc_hash.c`) and kept on the card
 
 ## How it reaches Steam
 
-- **Connection:** a TCP session with one of Steam's connection servers, found
-  through `ISteamDirectory` over HTTPS.
-  - The channel key is sent encrypted under Steam's public universe RSA key,
-    then every message is AES-encrypted with HMAC-derived IVs, as SteamKit does.
-  - A server lookup that was tampered with can't read or change the session.
+- **Connection:** a secure WebSocket (`wss://<server>/cmsocket/`) to one of
+  Steam's connection servers, found through `ISteamDirectory`
+  (`cmtype=websockets`), or one of those the build knows when the directory
+  can't be read. TLS is `posix_tls.c`'s, with Mbed TLS and the authorities in
+  `tls_roots.h`, the same on every build. Steam's older TCP transport still
+  accepts connections, and QR sign-in works on it, but since 2026-12-15 it
+  answers every logon with result 20 (ServiceUnavailable), so don't go back to
+  it: result 20 from every server means the transport, not a busy Steam.
 - **Downloads:** a depot's manifest comes over HTTPS alone, since the chunks
   are checked against its hashes. Chunks come from the content servers over
   plain HTTP on kept-alive connections, as Steam's own client fetches them.

@@ -213,7 +213,7 @@ static void side(struct ae_pvem_rows *r, float x, float width)
 	ae_pve_menus_ui_plate(flow, x, width, 176.0f, 560.0f);
 	ae_pve_menus_ui_text(flow, AE_FONT_ROW, 30.0f, x, top + 218.0f * u, AE_ALIGN_LEFT, AE_COLOR_TITLE, "FOR GAMES YOU HOST");
 	ae_pve_menus_ui_text(flow, AE_FONT_BODY, 15.0f, x, top + 250.0f * u, AE_ALIGN_LEFT, AE_COLOR_MUTED,
-		"ONLINE CO-OP \xE2\x80\xA2 X IN THE LOBBY HOSTS");
+		ae_help_expand("ONLINE CO-OP \xE2\x80\xA2 {X} IN THE LOBBY HOSTS", text, sizeof(text)));
 	ae_draw_rect(x, top + 272.0f * u, width, u, 0.0f, AE_COLOR_RULE);
 	for (players = 2; players <= 4; players += 2)
 	{

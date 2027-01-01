@@ -64,6 +64,7 @@ campaign squad's orders; the keypad) */
 	{ "controls.squad_ride", "SQUAD MOUNT", 5, "The wheel's MOUNT in one press: the squad gets in the vehicle you aim at. In multiplayer, NEED A RIDE.", 0 },
 	{ "controls.squad_going", "SQUAD MOVE", 5, "The wheel's MOVE in one press: the squad goes where you aim. In multiplayer, GOING HERE.", 0 },
 	{ "controls.squad_watch", "SQUAD WATCH", 5, "The wheel's WATCH in one press: the squad watches where you aim.", 0 },
+	{ "controls.teammate_names", "TEAMMATE NAMES", 2, "Hides the names over your teammates, and shows them again.", 0 },
 };
 
 short ae_keys_action_count(void)

@@ -115,7 +115,8 @@ def checkpoint_tool(tmp_path_factory):
     (work / "saved games/game_state.h").write_text(
         "#pragma once\n#include <stdint.h>\nstruct game_state_header {uint32_t allocation_checksum;"
         "char map_name[256],build_number[32];short player_count,difficulty;"
-        "uint32_t cache_file_checksum,layout_address,image_shift,mcc_tag_shift,unused[4],checksum;};\n")
+        # The fake window lives at a host address, including on 64-bit test hosts.
+        "uint32_t cache_file_checksum;unsigned long layout_address;uint32_t image_shift,mcc_tag_shift,unused[4],checksum;};\n")
     native = read("source/saved games/game_state.c")
     (work / "ai").mkdir()
     encounters = read("source/ai/encounters.c")
@@ -168,6 +169,8 @@ struct encounter_definition {
         "extern struct data_array *object_header_data;\n")
     funcs = "\n".join(function(native, name) for name in
                       ("game_state_save", "game_state_save_core", "game_state_image_accept"))
+    # Exercise the in-memory branch. Reaching the file fallback fails this test.
+    snapshot = function(read("source/saved games/game_state_xbox.c"), "game_state_read_from_file")
     data_source = (ROOT / "source/memory/data.c").read_text()
     objects = (ROOT / "source/objects/objects.c").read_text()
     grenades = (ROOT / "port/linux/game/mcc_grenades.c").read_text()
@@ -306,6 +309,19 @@ int game_state_image_lruv_cache_valid(void *image,void *address,struct game_stat
 #define object_header_try_and_get(index) ((struct object_header_datum *)datum_try_and_get(object_header_data,index))
 #define unit_try_and_get(index) object_try_and_get_and_verify_type(index,_object_mask_unit)
 ''' + real_units + "\n" + grenade_units + "\n" + funcs + r'''
+static struct { int snapshot_valid; void *snapshot; } game_state_snapshot = {1, saved};
+static struct {
+    int buffer_allocated, file_open, file_valid_for_read, handle;
+    void *buffer;
+    unsigned long buffer_size;
+} xbox_game_state_globals = {1, 1, 1, -1, live, sizeof(live)};
+#define INVALID_HANDLE_VALUE (-1)
+#define INVALID_SET_FILE_POINTER (-1)
+#define SetFilePointer(...) (abort(), -1)
+#define ReadFile(handle, image, size, count, flags) (*(count) = 0, 0)
+#define match_vassert(file,line,test,message) match_assert(file,line,test)
+#define recover_saved_games_hack 0
+''' + snapshot + r'''
 #include <assert.h>
 #ifndef _WIN32
 #include <strings.h>
@@ -319,7 +335,6 @@ int game_state_image_lruv_cache_valid(void *image,void *address,struct game_stat
 #define csstrncpy memcpy
 #define ai_script_squad_separator '/'
 #define TAG_BLOCK_GET_ELEMENT(block,i,type) ((type *)(block)->address + (i))
-#define match_vassert(file,line,test,message) match_assert(file,line,test)
 #define csmemset memset
 #define data_make_valid(array) ((void)0)
 #define datum_new(array) (next_encounter++)
@@ -548,9 +563,13 @@ int main(int argc,char **argv) {
         if(!mcc_checkpoint_capture(live,sizeof(live),used,GAME_STATE_CPU_SIZE))return 21;
         memcpy(saved,live,sizeof(live));
         name_tail=mcc_checkpoint_names_tail(saved,used,GAME_STATE_CPU_SIZE,name_bytes);
-        if(!strcmp(argv[1],"names_roundtrip")||!strcmp(argv[1],"names_maximum")) {
+        if(!strcmp(argv[1],"names_revert")||!strcmp(argv[1],"names_roundtrip")||!strcmp(argv[1],"names_maximum")) {
             memset(name_state,0,name_bytes);
-            if(!game_state_image_accept(saved,sizeof(saved)))return 22;
+            if(!strcmp(argv[1],"names_revert")) {
+                if(!game_state_read_from_file() || mcc_checkpoint_word(name_state+513*4)!=0x00010000)return 22;
+                mcc_checkpoint_put(name_state+513*4,0x00020000);
+                if(!game_state_read_from_file())return 22;
+            } else if(!game_state_image_accept(saved,sizeof(saved)))return 22;
             if(mcc_checkpoint_word(name_state+513*4)!=0x00010000 || mcc_checkpoint_word(name_state)!=0xFFFFFFFFu)return 23;
             mcc_checkpoint_dispose();
             return 0;
@@ -569,6 +588,8 @@ int main(int argc,char **argv) {
     if(!strcmp(argv[1],"stock")) {
         loaded=0;strcpy(header->map_name,"levels\\a10\\a10");
         game_state_save();result=game_state_image_accept(saved,sizeof(saved));
+        live[4095]^=1;
+        if(!game_state_read_from_file() || live[4095]!=saved[4095] || console_restores!=1)return 4;
         if(checkpoint_notifications!=1||captures||restores||memcmp(tail,saved+(tail-live),MCC_CHECKPOINT_SLOT_BYTES))return 3;
     } else if(!strcmp(argv[1],"capacity")) {
         game_state_globals.cpu_allocation_size=GAME_STATE_CPU_SIZE-MCC_CHECKPOINT_SLOT_BYTES+1;
@@ -686,7 +707,7 @@ int main(int argc,char **argv) {
                                       "console_capture", "console_core_capture", "console_validate", "console_restore_order",
                                       "roundtrip", "core", "cleanup", "payload", "footer", "version",
                                       "reserved", "ambient_invalid", "footer_crc", "name", "checksum", "highwater", "native", "handles",
-                                      "unit_salt", "unit_type", "unit_pointer", "unit_array", "v1", "campaign", "campaign_v1", "campaign_v4", "campaign_v5", "names_roundtrip", "names_maximum", "names_crc", "names_missing", "names_salt", "unit_v2", "unit_v2_slot"])
+                                      "unit_salt", "unit_type", "unit_pointer", "unit_array", "v1", "campaign", "campaign_v1", "campaign_v4", "campaign_v5", "names_revert", "names_roundtrip", "names_maximum", "names_crc", "names_missing", "names_salt", "unit_v2", "unit_v2_slot"])
 def test_mcc_checkpoint_and_native_hooks(checkpoint_tool, case):
     result = subprocess.run([str(checkpoint_tool), case], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr + f" ({case}: {result.returncode})"

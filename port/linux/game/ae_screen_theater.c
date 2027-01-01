@@ -180,14 +180,13 @@ static const char *a_word(struct ae_pvem_rows *r, int row)
 /* Y: recording on or off, from the next game */
 static void record_toggle(struct ae_pvem_rows *r)
 {
-	(void)r;
 	if (config_write_boolean("network.record_replays", !recording_on()))
 	{
 		platform_log("ae theater: recording %s", recording_on() ? "on" : "off");
 		ae_sound_request(AE_SOUND_FORWARD, 0);
 	}
 	else
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		ae_flow_error(&r->flow, "Recording was not changed", "The settings file could not be written.");
 }
 
 /* ---------- delete */
@@ -204,7 +203,7 @@ static void delete_picked(short choice, void *context)
 		ae_sound_request(AE_SOUND_BACK, 0);
 	}
 	else
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		ae_flow_error(&r->flow, "The recording was not deleted", "Its file could not be removed. Another program may have it open.");
 	list_read();
 	if (r->flow.focus >= r->flow.count)
 		r->flow.focus = (short)(r->flow.count > 0 ? r->flow.count - 1 : 0);
@@ -318,7 +317,7 @@ static void side(struct ae_pvem_rows *r, float x, float width)
 	}
 	ae_pve_menus_ui_paragraph(flow, 15.0f, 20.0f, x, top + 462.0f * u, width, 2, AE_COLOR_MUTED,
 		recording_on() ? "RECORD is ON: the network games you play are recorded, from the next one on." :
-		"RECORD is OFF. Turn it on with Y to record the network games you play, from the next one on.");
+		"RECORD is OFF. Turn it on with {Y} to record the network games you play, from the next one on.");
 }
 
 static int open_over(void)

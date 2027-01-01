@@ -39,6 +39,7 @@ Its log: "ae change map: open (filter <name>)", "filter <name>: N of M", "folder
 #include "ae_sound.h"
 #include "ae_stage_map.h"
 #include "ae_strings.h"
+#include "ae_setup_flow.h"
 #include "ae_ui.h"
 #include "ae_widgets.h"
 
@@ -484,7 +485,13 @@ static void accept(short entry)
 		entry = ae_setup_map_chosen(&maps, entry);
 	if (!map_take(entry))
 	{
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		if (maps.maps[entry].unavailable || maps.maps[entry].list_index < 0)
+			ae_error_dialog(&screen.density, &screen.frame.rect, "This map can't be picked yet", "Steam is updating it. Try again "
+				"when the download is done.");
+		else if (!ae_stage_map_file_present(maps.maps[entry].file))
+			ae_error_dialog(&screen.density, &screen.frame.rect, "This map is not on this PC", "Its map file is missing.");
+		else
+			ae_error_dialog(&screen.density, &screen.frame.rect, "This map can't be picked", "Pick another map.");
 		return;
 	}
 	ae_sound_request(AE_SOUND_FORWARD, 0);

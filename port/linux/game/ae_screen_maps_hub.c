@@ -370,7 +370,7 @@ static void mods_stage(void)
 		if (!strcmp(made_up[each].name, "sharper_hud"))
 		{
 			/* (asks to load after HD Audio, sits above it) */
-			snprintf(item->note, sizeof(item->note), "It asks to load after HD Audio, but sits above it: Y, then down, moves it under HD Audio.");
+			snprintf(item->note, sizeof(item->note), "It asks to load after HD Audio, but sits above it: {Y}, then down, moves it under HD Audio.");
 		}
 		if (!strcmp(made_up[each].name, "old_maps_only"))
 		{
@@ -798,10 +798,11 @@ static float card_body(float x, float y, float width, char const *text, int line
 {
 	struct ae_density const *d = &H.flow.density;
 	float inset = U(AE_FLOW_INSET_U), body = ae_size_text(d) * 0.88f, line = U(31.0f);
-	char wrapped[8][160];
+	char wrapped[8][160], expanded[1280];
 	int count, each;
 
-	count = ae_wrap_text(AE_FONT_BODY, body, text, width - 2.0f * inset, wrapped, lines > 8 ? 8 : lines);
+	count = ae_wrap_text(AE_FONT_BODY, body, ae_help_expand(text, expanded, sizeof(expanded)), width - 2.0f * inset, wrapped,
+		lines > 8 ? 8 : lines);
 	for (each = 0; each < count; each++)
 		ae_draw_text(AE_FONT_BODY, body, x + inset, y + line * (float)each, AE_ALIGN_LEFT, color, wrapped[each]);
 	return line * (float)count;
@@ -1035,9 +1036,10 @@ static void draw_installed(float x, float y, float width, float card_x, float ca
 			H.search.text[0] ? "No map matches that search." :
 			H.show[AE_HUB_TAB_INSTALLED] == AE_HUB_SHOW_COMMUNITY ?
 			"No community Xbox maps in your maps folders." :
-			"No Custom Edition maps yet. BROWSE CE MAPS installs them, or copy .map files into the maps_ce folder (Y opens it).";
-		char wrapped[4][160];
-		int count = ae_wrap_text(AE_FONT_BODY, ae_size_text(d) * 0.9f, sentence, width - U(20.0f), wrapped, 4), each;
+			"No Custom Edition maps yet. BROWSE CE MAPS installs them, or copy .map files into the maps_ce folder ({Y} opens it).";
+		char wrapped[4][160], expanded[320];
+		int count = ae_wrap_text(AE_FONT_BODY, ae_size_text(d) * 0.9f, ae_help_expand(sentence, expanded, sizeof(expanded)),
+			width - U(20.0f), wrapped, 4), each;
 
 		for (each = 0; each < count; each++)
 			ae_draw_text(AE_FONT_BODY, ae_size_text(d) * 0.9f, x + U(10.0f), y + U(8.0f) + U(31.0f) * (float)each, AE_ALIGN_LEFT,
@@ -1176,7 +1178,7 @@ static void consent_card(float x, float y, float width, float height)
 	cy = y + U(24.0f);
 	ae_draw_text(AE_FONT_ROW, U(30.0f), x + U(AE_FLOW_INSET_U), cy, AE_ALIGN_LEFT, AE_COLOR_TITLE, "Custom Edition maps online");
 	cy += U(52.0f);
-	cy += card_body(x, cy, width, "Thousands of Custom Edition maps from a community map archive: search them and install one with A. "
+	cy += card_body(x, cy, width, "Thousands of Custom Edition maps from a community map archive: search them and install one with {A}. "
 		"They go to the maps folder and show on INSTALLED.", 3, AE_COLOR_TEXT) + U(14.0f);
 	cy += card_label(x, cy, "WHAT THIS PAGE CONTACTS");
 	snprintf(hosts, sizeof(hosts), "The archive's map list: %s. Its files: %s. They see this PC's internet address, as any website does. "
@@ -1264,7 +1266,8 @@ static void draw_browse(float x, float y, float width, float card_x, float card_
 		count_line(x, y, width, "NO MAP LIST", "");
 		y += U(32.0f);
 		ae_draw_text(AE_FONT_BODY, ae_size_text(d) * 0.9f, x + U(10.0f), y + U(8.0f), AE_ALIGN_LEFT, AE_COLOR_MUTED,
-			H.state == AE_HUB_STATE_BAD_LIST ? "No map list is in use." : "No map list yet. A asks the archive again.");
+			ae_help_expand(H.state == AE_HUB_STATE_BAD_LIST ? "No map list is in use." : "No map list yet. {A} asks the archive again.",
+			line, sizeof(line)));
 		if (H.state == AE_HUB_STATE_BAD_LIST)
 			error_card(card_x, card_y, card_width, height, "The map list was refused",
 				"The archive's list didn't pass its check, so none of it is used.", "Try again later. Your installed maps and the other pages work as usual.");
@@ -1275,7 +1278,7 @@ static void draw_browse(float x, float y, float width, float card_x, float card_
 			if (browse_real() && H.archive.error[0] && H.archive.state == AE_CE_ARCHIVE_FAILED)
 				snprintf(line, sizeof(line), "%s: %s.", archive_list_host()[0] ? archive_list_host() : "The archive", H.archive.error);
 			error_card(card_x, card_y, card_width, height, "Can't reach the map archive", line,
-				"Check this PC's internet, then A tries again. Your installed maps and the other pages work as usual.");
+				"Check this PC's internet, then {A} tries again. Your installed maps and the other pages work as usual.");
 		}
 		return;
 	}
@@ -1338,12 +1341,13 @@ static void draw_browse(float x, float y, float width, float card_x, float card_
 		snprintf(line, sizeof(line), "It needs %s; the maps folder's drive has 12 MB free.", size);
 		cy += card_title(card_x, cy, card_width, "Not enough room");
 		cy += card_body(card_x, cy, card_width, line, 2, AE_COLOR_TEXT) + U(8.0f);
-		card_body(card_x, cy, card_width, "Delete maps you don't play on INSTALLED, or free space on that drive, then A tries again.", 3, AE_COLOR_TEXT);
+		card_body(card_x, cy, card_width, "Delete maps you don't play on INSTALLED, or free space on that drive, then {A} tries again.", 3, AE_COLOR_TEXT);
 	}
 	else if (H.state == AE_HUB_STATE_FAILED)
 	{
 		cy += card_body(card_x, cy, card_width, browse_real() && H.download.error[0] ? H.download.error :
-			"The file that came didn't match the archive's list, so it was thrown away. A tries again.", 3, AE_COLOR_WARNING);
+			"The file that came didn't match the archive's list, so it was thrown away.", 3, AE_COLOR_WARNING) + U(8.0f);
+		card_body(card_x, cy, card_width, "{A} tries again, or asks the backup servers.", 2, AE_COLOR_TEXT);
 	}
 	else if (browse_downloading() && (browse_real() ? same_text(H.download.file, file_name) : place == 3))
 	{
@@ -1362,14 +1366,14 @@ static void draw_browse(float x, float y, float width, float card_x, float card_
 		ae_draw_rect(card_x + inset, cy, bar_w, U(6.0f), 0.0f, AE_COLOR_RULE);
 		ae_draw_rect(card_x + inset, cy, bar_w * (fraction > 1.0f ? 1.0f : fraction), U(6.0f), 0.0f, AE_COLOR_ACCENT);
 		cy += U(26.0f);
-		card_body(card_x, cy, card_width, "It keeps going while you use other pages. A cancels it.", 2, AE_COLOR_MUTED);
+		card_body(card_x, cy, card_width, "It keeps going while you use other pages. {A} cancels it.", 2, AE_COLOR_MUTED);
 	}
 	else
 	{
-		cy += card_body(card_x, cy, card_width, installed && !update ? "This map is on this PC. A asks before it installs it again." :
-			update ? "A installs the newer file over the one on this PC." : "A installs it into the maps folder.", 3, AE_COLOR_TEXT);
+		cy += card_body(card_x, cy, card_width, installed && !update ? "This map is on this PC. {A} asks before it installs it again." :
+			update ? "{A} installs the newer file over the one on this PC." : "{A} installs it into the maps folder.", 3, AE_COLOR_TEXT);
 		if (browse_downloading())
-			card_body(card_x, cy + U(8.0f), card_width, "Another map is installing. A cancels that one.", 2, AE_COLOR_MUTED);
+			card_body(card_x, cy + U(8.0f), card_width, "Another map is installing. {A} cancels that one.", 2, AE_COLOR_MUTED);
 	}
 }
 
@@ -1442,7 +1446,7 @@ static void mod_state_text(struct ae_mods_item const *item, char *text, int size
 		snprintf(text, (size_t)size, "%s", item->reason[0] ? item->reason : "CAN'T BE PLAYED");
 		*kind = 1;
 	}
-	else if (item->note[0] && strstr(item->note, "Y, then"))
+	else if (item->note[0] && strstr(item->note, "{Y}, then"))
 	{
 		snprintf(text, (size_t)size, "ORDER");
 		*kind = 3;
@@ -1459,7 +1463,7 @@ static void mods_card(float x, float y, float width, float height)
 	struct ae_mods_item const *item = H.list.list.focus >= 0 && H.list.list.focus < H.mods.count ? &H.mods.items[H.list.list.focus] : NULL;
 	char line[240], text[160];
 	float cy;
-	int warning = item && item->note[0] && strstr(item->note, "Y, then");
+	int warning = item && item->note[0] && strstr(item->note, "{Y}, then");
 
 	if (!item)
 	{
@@ -1774,6 +1778,7 @@ static void overlay_draw_name(void)
 	float width = U(620.0f), height = U(190.0f);
 	float x = H.flow.frame.rect.x + (H.flow.frame.rect.width - width) * 0.5f, y = H.flow.frame.rect.y + (H.flow.frame.rect.height - height) * 0.5f;
 	struct ae_field field;
+	char hint[64];
 
 	ae_draw_rect(H.flow.frame.rect.x, H.flow.frame.rect.y, H.flow.frame.rect.width, H.flow.frame.rect.height, 0.0f, AE_COLOR_SCRIM);
 	ae_draw_rect(x, y, width, height, 0.0f, AE_COLOR_POPOVER);
@@ -1790,7 +1795,7 @@ static void overlay_draw_name(void)
 	ae_field_well(d, x + U(24.0f), y + U(76.0f), width - U(48.0f), &field, &H.name_well);
 	ae_widget_field(d, x + U(24.0f), y + U(76.0f), width - U(48.0f), &field, HIT_POP);
 	ae_draw_text(AE_FONT_BODY, ae_size_minor(d) * 0.9f, x + width - U(24.0f), y + height - U(34.0f), AE_ALIGN_RIGHT, AE_COLOR_MUTED,
-		"A moves the map there. B cancels.");
+		ae_help_expand("{A} moves the map there. {B} cancels.", hint, sizeof(hint)));
 }
 
 static void overlay_draw(void)
@@ -1979,10 +1984,10 @@ static char const *help_text(int *warning)
 		if (H.ctl == CTL_SHOW)
 			return "Left and right pick which maps are listed, by where they came from.";
 		if (H.ctl == CTL_SORT)
-			return "A changes the order of the list.";
+			return "{A} changes the order of the list.";
 		if (map)
 		{
-			snprintf(text, sizeof(text), "A: play %s, move it to a folder or delete it. Y opens its folder; X searches your maps.", map->name);
+			snprintf(text, sizeof(text), "{A}: play %s, move it to a folder or delete it. {Y} opens its folder; {X} searches your maps.", map->name);
 			return text;
 		}
 		return "Maps this PC has, from every source the game reads.";
@@ -1992,46 +1997,46 @@ static char const *help_text(int *warning)
 			*warning = 1;
 			return "A file is missing: STEAM ACCOUNT downloads MCC's copy, or copy it into the maps folder. AE looks again when you come back here.";
 		}
-		return "Everything Custom Edition and MCC maps need is here. X looks again.";
+		return "Everything Custom Edition and MCC maps need is here. {X} looks again.";
 	case AE_HUB_TAB_BROWSE:
 		switch (H.state)
 		{
 		case AE_HUB_STATE_CONSENT:
-			return "NOT NOW keeps it off (B does too). TURN ON BROWSING asks the archive for its list now.";
+			return "NOT NOW keeps it off ({B} does too). TURN ON BROWSING asks the archive for its list now.";
 		case AE_HUB_STATE_OFFLINE:
 			*warning = 1;
-			return "The map archive didn't answer. Check this PC's internet, then A tries again.";
+			return "The map archive didn't answer. Check this PC's internet, then {A} tries again.";
 		case AE_HUB_STATE_BAD_LIST:
 			*warning = 1;
 			return "The archive's list didn't pass its check, so none of it is used. Try again later.";
 		case AE_HUB_STATE_DISK_FULL:
 			*warning = 1;
-			return "Not enough room for that map: free space on the maps folder's drive, then A tries again.";
+			return "Not enough room for that map: free space on the maps folder's drive, then {A} tries again.";
 		case AE_HUB_STATE_FAILED:
 			*warning = 1;
-			return "That download didn't finish. A tries again.";
+			return "That download didn't finish. {A} tries again, or asks the backup servers.";
 		case AE_HUB_STATE_DOWNLOAD:
 			return "Installing a map. Leave this page any time: MAPS & MODS on the main menu shows the downloads.";
 		case AE_HUB_STATE_LOADING:
 			return "Asking the archive for its map list.";
 		default:
-			return "A installs the map into the maps folder. It shows on INSTALLED when it is done.";
+			return "{A} installs the map into the maps folder. It shows on INSTALLED when it is done.";
 		}
 	case AE_HUB_TAB_WORKSHOP:
 		if (H.button >= 2)
-			return "The offline playlists play the maps of two Workshop collections. Sign in on STEAM ACCOUNT to get them; B on that screen comes back here.";
+			return "The offline playlists play the maps of two Workshop collections. Sign in on STEAM ACCOUNT to get them; {B} on that screen comes back here.";
 		return H.button == 1 ? "Shows the Workshop maps already on this PC." :
-			"Opens STEAM ACCOUNT: your Steam account name, your password, then Steam Guard. B there comes back here.";
+			"Opens STEAM ACCOUNT: your Steam account name, your password, then Steam Guard. {B} there comes back here.";
 	case AE_HUB_TAB_MODS:
 		if (H.state == AE_HUB_STATE_RESTART)
 		{
 			*warning = 1;
-			snprintf(text, sizeof(text), "MODDED DISC changed: the game restarts to play it. The MENU button restarts now; B keeps it for the next start.");
+			snprintf(text, sizeof(text), "MODDED DISC changed: the game restarts to play it. The MENU button restarts now; {B} keeps it for the next start.");
 			return text;
 		}
 		if (H.moving)
-			return "Up and down move the mod in the order. A or Y puts it down; B puts it back.";
-		return "A turns a mod on or off. Y moves it in the order: the top one plays first. Mods play as soon as you leave this page.";
+			return "Up and down move the mod in the order. {A} or {Y} puts it down; {B} puts it back.";
+		return "{A} turns a mod on or off. {Y} moves it in the order: the top one plays first. Mods play as soon as you leave this page.";
 	}
 	return "";
 }
@@ -2478,18 +2483,18 @@ static void sort_step(void)
 }
 
 /* the install of a map started (overwrite: a file of that name is replaced): the archive's refusals shown as they come */
-static void browse_start(char const *file, char const *name, int overwrite)
+static void browse_start(char const *file, char const *name, int overwrite, int backup)
 {
 	char why[160];
 
 	ae_ce_archive_download_reset();
-	if (!ae_ce_archive_download(file, overwrite, why, sizeof(why)))
+	if (!(backup ? ae_ce_archive_download_backup : ae_ce_archive_download)(file, overwrite, why, sizeof(why)))
 	{
 		notice_set(1, 6000, "Can't install %s: %s.", name, why);
 		ae_sound_request(AE_SOUND_FAILURE, 0);
 		return;
 	}
-	platform_log("ae maps hub: installing %s", file);
+	platform_log("ae maps hub: installing %s%s", file, backup ? " from the backup servers" : "");
 	ae_sound_request(AE_SOUND_FORWARD, 0);
 }
 
@@ -2504,7 +2509,7 @@ static void again_picked(short choice, void *context)
 		platform_log("ae maps hub: staged: install again taken for %s", H.again_name);
 		return;
 	}
-	browse_start(H.again_file, H.again_name, 1);
+	browse_start(H.again_file, H.again_name, 1, 0);
 }
 
 /* the question over a map this PC has already: installing it again fetches the file once more */
@@ -2533,6 +2538,53 @@ static void again_ask(char const *file, char const *name)
 	if (ae_dialog_open(&spec, AE_OWNER_ANY))
 	{
 		platform_log("ae maps hub: asked to install %s again", name);
+		ae_sound_request(AE_SOUND_FORWARD, 0);
+	}
+}
+
+static int failed_overwrite;
+
+static void failed_picked(short choice, void *context)
+{
+	(void)context;
+	if (choice != 1 && choice != 2)
+		return;
+	if (H.staged)
+		notice_set(0, 4000, "A staged page: nothing is downloaded.");
+	else
+		browse_start(H.again_file, H.again_name, failed_overwrite, choice == 2);
+}
+
+/* the question after an install that failed: the archive once more, or the backup servers, which are named here and are
+asked only when the player picks them */
+static void failed_ask(char const *file, char const *name, int overwrite)
+{
+	struct ae_dialog_spec spec;
+	static char title[120], body[400];
+
+	snprintf(H.again_file, sizeof(H.again_file), "%s", file);
+	snprintf(H.again_name, sizeof(H.again_name), "%s", name);
+	failed_overwrite = overwrite;
+	snprintf(title, sizeof(title), "%.60s was not installed", name);
+	snprintf(body, sizeof(body), "Try the archive again, or ask the HaloNet backup servers (%s and its mirrors). They see this PC's internet "
+		"address, as any website does. The map is kept only when it matches the archive's signed list.", ae_ce_archive_backup_host());
+	memset(&spec, 0, sizeof(spec));
+	spec.kind = AE_DIALOG_CONFIRM;
+	spec.title = title;
+	spec.body = body;
+	spec.choices[0] = "CANCEL";
+	spec.choices[1] = "TRY AGAIN";
+	spec.choices[2] = "USE BACKUP SERVERS";
+	spec.choice_count = 3;
+	spec.safe_choice = 1;
+	spec.cancel_choice = 0;
+	spec.has_cancel = 1;
+	spec.density = H.flow.density;
+	spec.bounds = H.flow.frame.rect;
+	spec.picked = failed_picked;
+	if (ae_dialog_open(&spec, AE_OWNER_ANY))
+	{
+		platform_log("ae maps hub: asked where to install %s from", name);
 		ae_sound_request(AE_SOUND_FORWARD, 0);
 	}
 }
@@ -2571,13 +2623,23 @@ static void browse_accept_row(void)
 		again_ask(file, name);
 		return;
 	}
+	if (H.staged && H.state == AE_HUB_STATE_FAILED && place == 3 && ae_ce_archive_backup_host()[0])
+	{
+		failed_ask(file, name, update);
+		return;
+	}
 	if (!browse_real())
 	{
 		notice_set(0, 4000, "A staged page: nothing is downloaded.");
 		ae_sound_request(AE_SOUND_CURSOR, 0);
 		return;
 	}
-	browse_start(file, name, update);
+	if (H.download.state == AE_CE_ARCHIVE_DOWNLOAD_FAILED && same_text(H.download.file, file) && ae_ce_archive_backup_host()[0])
+	{
+		failed_ask(file, name, update);
+		return;
+	}
+	browse_start(file, name, update, 0);
 }
 
 static void consent_answer(int yes)
@@ -2641,7 +2703,7 @@ static void accept(void)
 		if (file->door == 1 && (file->state == AE_HUB_FILE_MISSING || file->state == AE_HUB_FILE_FOUND))
 		{
 			if (H.staged)
-				notice_set(0, 4000, "Opens STEAM ACCOUNT; B comes back here.");
+				notice_set(0, 4000, "Opens STEAM ACCOUNT; {B} comes back here.");
 			else if (!ae_screen_steam_open("MAPS & MODS"))
 				ae_sound_request(AE_SOUND_FAILURE, 0);
 			else
@@ -2692,7 +2754,7 @@ static void accept(void)
 		if (H.button == 0 || H.button >= 2)
 		{
 			if (H.staged)
-				notice_set(0, 4000, "Opens STEAM ACCOUNT; B comes back here.");
+				notice_set(0, 4000, "Opens STEAM ACCOUNT; {B} comes back here.");
 			else
 				ae_screen_steam_open("MAPS & MODS");
 		}

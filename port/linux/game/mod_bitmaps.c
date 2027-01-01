@@ -57,10 +57,9 @@ Only HUD draws look up these pictures. The same bitmap can also be a
 world texture or a shadow caster.
 */
 
-#if 0 /* AE hook */
-
 /* ---------- headers */
 
+#include "cev/cev_names.h" /* AE hook */
 #include "cseries.h"
 #include "errors.h"
 #include "bitmaps/bitmaps.h"
@@ -73,7 +72,7 @@ world texture or a shadow caster.
 #include "rasterizer/rasterizer_swizzle.h"
 #include "tag_files/tag_groups.h"
 #include "cache_file_formats.h"
-#include "cev/custom_edition_cache.h"
+#include "cev/custom_edition_cache.h" /* AE hook */
 #include "custom_edition_hud_scale.h"
 #include "mods.h"
 #ifdef HALO_ANDROID
@@ -106,6 +105,8 @@ static void mod_bitmaps_prefetch(void);
 
 /* the platform layer's (port/linux/src) */
 void halo_custom_edition_texels_channels(void const *texels, unsigned char channel_order);
+void halo_custom_edition_texels_forget(void); /* AE hook */
+void tag_injector_channels_keep(void); /* AE hook */
 
 /* the game's (port) */
 char *tag_get_name(long tag_index);
@@ -384,8 +385,8 @@ static boolean bitmap_data_read(
 	SET_FLAG(bitmap->flags, _bitmap_cached_bit, TRUE);
 	bitmap->tag_index = tag_index;
 	bitmap->cache_block_index = NONE;
-	bitmap->hardware_format = NULL;
-	bitmap->base_address = NULL;
+	bitmap->hardware_format = 0; /* AE hook */
+	bitmap->base_address = 0; /* AE hook */
 
 	return TRUE;
 }
@@ -420,7 +421,7 @@ static real hud_scale_find(
 		{
 			struct bitmap_group_sprite const *map_sprite =
 				TAG_BLOCK_GET_ELEMENT(&map_sequence->sprites, index, struct bitmap_group_sprite);
-			struct bitmap_group_sprite const *sprite = (struct bitmap_group_sprite const *)sequence->sprites.address + index;
+			struct bitmap_group_sprite const *sprite = (struct bitmap_group_sprite const *)xbox_pointer(sequence->sprites.address) + index; /* AE hook */
 			struct bitmap_data const *sprite_bitmap = &bitmap->bitmaps[sprite->bitmap_index];
 			struct bitmap_data const *map_bitmap =
 				TAG_BLOCK_GET_ELEMENT(&map_group->bitmaps, map_sprite->bitmap_index, struct bitmap_data);
@@ -527,6 +528,9 @@ static struct mod_bitmap *mod_bitmap_new(
 	group->format = mods_read_short(root + offsetof(struct bitmap_group, format));
 	group->usage = mods_read_short(root + offsetof(struct bitmap_group, usage));
 	group->flags = (unsigned short)mods_read_be16(root + offsetof(struct bitmap_group, flags));
+	/* (the HUD reads these scale flags on any map: the map's own, not the file's) */ /* AE hook */
+	group->flags = (group->flags & ~(FLAG(CUSTOM_EDITION_BITMAP_HALF_HUD_SCALE_BIT) | FLAG(CUSTOM_EDITION_BITMAP_QUARTER_HUD_SCALE_BIT))) | /* AE hook */
+		(map_group->flags & (FLAG(CUSTOM_EDITION_BITMAP_HALF_HUD_SCALE_BIT) | FLAG(CUSTOM_EDITION_BITMAP_QUARTER_HUD_SCALE_BIT))); /* AE hook */
 	group->detail_fade = mods_read_real(root + offsetof(struct bitmap_group, detail_fade));
 	group->sharpen_amount = mods_read_real(root + offsetof(struct bitmap_group, sharpen_amount));
 	group->bump_height = mods_read_real(root + offsetof(struct bitmap_group, bump_height));
@@ -636,8 +640,8 @@ static struct mod_bitmap *mod_bitmap_new(
 			sequence->bitmap_count = 0;
 		}
 		sequence->sprites.count = (long)count;
-		sequence->sprites.address = count ? bitmap->sprites + sprite_count : NULL;
-		sequence->sprites.definition = NULL;
+		sequence->sprites.address = count ? XBOX_ADDRESS(bitmap->sprites + sprite_count) : 0; /* AE hook */
+		sequence->sprites.definition = 0; /* AE hook */
 		*reason = "a sequence names bitmaps it has not got";
 		if (sequence->first_bitmap_index < 0 || sequence->bitmap_count < 0 ||
 			(unsigned long)sequence->first_bitmap_index + (unsigned long)sequence->bitmap_count > bitmap_count)
@@ -721,14 +725,14 @@ static struct mod_bitmap *mod_bitmap_new(
 	bitmap->hud_scale = hud_scale_find(map_group, bitmap);
 
 	group->import_bitmap.size = 0;
-	group->import_bitmap.address = NULL;
+	group->import_bitmap.address = 0; /* AE hook */
 	group->pixel_data.size = (long)bitmap->pixel_data_size;
 	group->pixel_data.file_offset = 0;
-	group->pixel_data.address = NULL;
+	group->pixel_data.address = 0; /* AE hook */
 	group->sequences.count = (long)sequence_count;
-	group->sequences.address = sequence_count ? bitmap->sequences : NULL;
+	group->sequences.address = sequence_count ? XBOX_ADDRESS(bitmap->sequences) : 0; /* AE hook */
 	group->bitmaps.count = (long)bitmap_count;
-	group->bitmaps.address = bitmap->bitmaps;
+	group->bitmaps.address = XBOX_ADDRESS(bitmap->bitmaps); /* AE hook */
 	bitmap->kept_bytes = sizeof(*bitmap) + MAX(sequence_count, 1) * sizeof(*bitmap->sequences) +
 		MAX(sprite_count, 1) * sizeof(*bitmap->sprites) + bitmap_count * sizeof(*bitmap->bitmaps);
 
@@ -828,7 +832,7 @@ static void bitmap_unplug(
 	for (index = 0; made && index < made->group.bitmaps.count; index++)
 	{
 		SET_FLAG(made->bitmaps[index].flags, _bitmap_cached_bit, FALSE);
-		made->bitmaps[index].hardware_format = NULL;
+		made->bitmaps[index].hardware_format = 0; /* AE hook */
 	}
 
 	return;
@@ -847,8 +851,8 @@ static void bitmap_plug(
 	{
 		SET_FLAG(made->bitmaps[index].flags, _bitmap_cached_bit, TRUE);
 		made->bitmaps[index].cache_block_index = NONE;
-		made->bitmaps[index].hardware_format = NULL;
-		made->bitmaps[index].base_address = NULL;
+		made->bitmaps[index].hardware_format = 0; /* AE hook */
+		made->bitmaps[index].base_address = 0; /* AE hook */
 	}
 	memcpy(&override->map_group, definition, sizeof(*definition));
 	memcpy(definition, &made->group, sizeof(*definition));
@@ -1260,6 +1264,7 @@ long mod_bitmaps_update(
 	if (changed && (played_count || custom_edition_cache_tags_loaded()))
 	{
 		mod_bitmaps_globals.orders_found = custom_edition_loaded_reordered_bitmaps_find();
+		tag_injector_channels_keep(); /* AE hook */
 	}
 	if (changed)
 	{
@@ -1312,6 +1317,8 @@ void mod_bitmaps_tags_unloaded(
 	/* (a Custom Edition map's are its own, which it forgets as it goes) */
 	if (mod_bitmaps_globals.orders_found && !custom_edition_cache_tags_loaded())
 		custom_edition_bitmaps_dispose();
+	if (mod_bitmaps_globals.orders_found) /* AE hook */
+		halo_custom_edition_texels_forget(); /* AE hook */
 	memset(&mod_bitmaps_globals, 0, sizeof(mod_bitmaps_globals));
 
 	return;
@@ -1328,7 +1335,7 @@ long mod_bitmaps_hires_file_at(
 	{
 		struct bitmap_data const *bitmap = made->bitmaps;
 
-		if ((unsigned long)bitmap->base_address != address)
+		if ((unsigned long)(uintptr_t)xbox_pointer(bitmap->base_address) != address) /* AE hook */
 			continue;
 		if (bitmap->cache_block_index != NONE)
 			return made->hires_file;
@@ -1357,6 +1364,14 @@ boolean mod_bitmaps_have_flag_teams(long tag_index)
 	return override && override->bitmap && override->bitmap->tag_index == tag_index &&
 		override->bitmap->flag_team_permutations;
 }
+
+ /* AE hook */
+boolean mod_bitmaps_replace(long tag_index) /* AE hook */
+{ /* AE hook */
+	struct mod_bitmap_override const *override = override_get(tag_index); /* AE hook */
+
+	return override && override->bitmap && override->bitmap->tag_index == tag_index; /* AE hook */
+} /* AE hook */
 
 boolean mod_bitmaps_contain(
 	struct bitmap_data const *bitmap)
@@ -1501,5 +1516,3 @@ boolean mod_bitmaps_read(
 
 	return TRUE;
 }
-
-#endif /* AE hook */

@@ -113,8 +113,13 @@ static const char *const safe_texts[] = { "OFF", "1 %", "2 %", "3 %", "4 %", "5 
 static const char *const safe_values[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" };
 static const char *const clock_texts[] = { "OFF", "REMAINING", "ELAPSED", "BOTH" };
 static const char *const clock_values[] = { "off", "down", "up", "both" };
-static const char *const button_texts[] = { "CLASSIC", "GEMS", "DARK GEMS" };
-static const char *const button_values[] = { "classic", "gems", "menu_gems" };
+static const char *const button_texts[] = { "CLASSIC", "GEMS", "FLAT", "DUKE", "SLIM", "XBOX 360", "XBOX ONE" };
+static const char *const button_values[] = { "classic", "gems", "xbox_modern", "xbox_duke", "xbox_slim",
+	"xbox_360", "xbox_one" };
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+static const char *const bloom_texts[] = { "OFF", "DEFAULT", "STRONG", "STRONGER" };
+static const char *const bloom_values[] = { "off", "default", "strong", "stronger" };
+#endif
 static const char *const names_texts[] = { "ALL", "ALLIES", "ENEMIES", "NONE" };
 static const char *const names_values[] = { "all", "allies", "enemies", "none" };
 /* (0.7.8: in percent like every other size row; the stored values stay the scale) */
@@ -137,8 +142,8 @@ static const char *const medal_style_texts[] = { "CLASSIC", "MODERN" };
 static const char *const medal_style_values[] = { "mcc", "modern" };
 static const char *const waypoint_texts[] = { "TEXT", "ICONS", "BOTH" };
 static const char *const waypoint_values[] = { "text", "icons", "both" };
-static const char *const power_texts[] = { "CLOCK", "TOP LEFT" };
-static const char *const power_values[] = { "clock", "top_left" };
+static const char *const power_texts[] = { "CLOCK", "TOP LEFT", "OFF" };
+static const char *const power_values[] = { "clock", "top_left", "off" };
 static const char *const heat_texts[] = { "OFF", "MINE", "ENEMY" };
 /* (0.3.7: the way back to the classic menus while AE's lack a screen, CO-OP first; the classic menus' MENUS row
 comes back here) */
@@ -801,7 +806,7 @@ static struct ae_settings_row const rows[] =
 		waypoint_size_texts, waypoint_size_values, WAYPOINT_STEPS, AE_SETTINGS_ALWAYS, "How big the waypoints are.", 0 },
 	{ AE_SETTINGS_HUD, "TRAINING", "POWER LIST", AE_SETTINGS_SPINNER, "display.power_list",
 		VALUES(power_texts, power_values), AE_SETTINGS_ALWAYS,
-		"Where the power items' next spawns are listed: over the clock, or top left.", 0 },
+		"Where the power items' next spawns are listed: over the clock, or top left. OFF lists nothing; the waypoints stay.", 0 },
 	{ AE_SETTINGS_HUD, "TRAINING", "SHOTGUN AS POWER", AE_SETTINGS_TOGGLE, "display.shotgun_power", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Count the shotgun as a power weapon in the timers.", 0 },
 	{ AE_SETTINGS_HUD, "TRAINING", "SPAWN HEAT", AE_SETTINGS_SPINNER, "display.spawn_heat",
@@ -878,6 +883,14 @@ static struct ae_settings_row const rows[] =
 		AE_SETTINGS_ALWAYS, "Every model at its most detailed level at any distance, whatever MODEL DETAIL says. Costs frame rate in big scenes.", 0 },
 	{ AE_SETTINGS_VIDEO, "GRAPHICS", "DYNAMIC BLOOD", AE_SETTINGS_TOGGLE, "game.dynamic_blood", ON_OFF,
 		AE_SETTINGS_ALWAYS, "Hits throw blood onto the walls behind, and it runs down them. Only you see it.", 0 },
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+	{ AE_SETTINGS_VIDEO, "GRAPHICS", "BLOOM", AE_SETTINGS_SPINNER, "display.bloom", VALUES(bloom_texts, bloom_values),
+		AE_SETTINGS_ALWAYS, "A soft glow around bright lights, plasma and explosions.", 0 },
+	{ AE_SETTINGS_VIDEO, "GRAPHICS", "SURFACE BLOOM", AE_SETTINGS_TOGGLE, "display.surface_bloom", ON_OFF,
+		AE_SETTINGS_ALWAYS, "Sunlit sand glows too. Works only with BLOOM on.", 0 },
+	{ AE_SETTINGS_VIDEO, "GRAPHICS", "DITHERING", AE_SETTINGS_TOGGLE, "display.dithering", ON_OFF, AE_SETTINGS_ALWAYS,
+		"Hides the steps in skies, fog and glows in a fine grain.", 0 },
+#endif
 	{ AE_SETTINGS_VIDEO, "GRAPHICS", "HIGH-RES HUD", AE_SETTINGS_TOGGLE, "display.high_res_hud", ON_OFF,
 		AE_SETTINGS_ALWAYS, "The HUD in sharp, high resolution art.", 0 },
 	{ AE_SETTINGS_VIDEO, "GRAPHICS", "HIGH-RES TEXT", AE_SETTINGS_TOGGLE, "display.high_res_text", ON_OFF,

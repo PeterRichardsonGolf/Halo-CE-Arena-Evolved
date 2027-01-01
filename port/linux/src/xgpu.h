@@ -169,6 +169,13 @@ enum
 };
 
 /* everything a translated pixel shader depends on (nv2a_pixel_key.h) */
+enum
+{
+	_surface_bloom_none = 0,
+	_surface_bloom_occluder,
+	_surface_bloom_sand,
+};
+
 #include "nv2a_pixel_key.h" /* AE hook */
 
 /* what a model lighting program's variant adds (plasma_model_shader.c):
@@ -300,8 +307,8 @@ struct xgpu_render_target
 	BOOL depth;
 	GLuint texture;
 	/* the texture's (and the multisampled renderbuffer's) internal format:
-	GL_RGBA8, GL_DEPTH24_STENCIL8, or GL_RGBA16F for the back buffer with
-	display.hdr (d3d8_gl.c) */
+	GL_RGBA8 or GL_RGBA16 for SDR, GL_RGBA16F for HDR, GL_DEPTH24_STENCIL8
+	or GL_DEPTH32F_STENCIL8 for depth (d3d8_gl.c) */
 	GLenum format;
 	/* pixels per unit of width and height: more than 1 for the screen's
 	targets when the game draws at the display's resolution (d3d8_gl.c) */
@@ -340,8 +347,9 @@ cannot be (once FALSE, it stays so) */
 BOOL xgpu_post_prepare(BOOL smaa);
 
 /* FXAA, or SMAA, on the corners x0, y0 to x1, y1 (from row 0) of a render
-target's framebuffer, width by height, of that internal format (GL_RGBA8, or
-GL_RGBA16F with display.hdr); FALSE if its programs do not build */
+target's framebuffer, width by height, of that internal format (GL_RGBA8,
+GL_RGBA16 with display.color_depth or display.dithering, or GL_RGBA16F with
+display.hdr); FALSE if its programs do not build */
 BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, unsigned long width,
 	unsigned long height, const GLint corners[4]);
 
@@ -381,7 +389,13 @@ struct xgpu_tone_mapping
 cannot be (once FALSE, it stays so) */
 BOOL xgpu_post_prepare_hdr(void);
 BOOL xgpu_post_prepare_bloom(BOOL hdr, float strength);
-BOOL xgpu_post_bloom(GLuint source_texture, GLuint destination, GLsizei width, GLsizei height, const GLint corners[4], BOOL hdr);
+BOOL xgpu_post_prepare_surface_bloom(BOOL hdr);
+BOOL xgpu_post_surface_bloom_begin(GLuint framebuffer, GLsizei width, GLsizei height, int samples);
+void xgpu_post_surface_bloom_end(BOOL keep);
+void xgpu_post_surface_bloom_dispose(void);
+/* format is the target's: the glow is blurred at its precision */
+BOOL xgpu_post_bloom(GLuint source_texture, GLuint destination, GLsizei width, GLsizei height, const GLint corners[4],
+	GLenum format, BOOL hdr);
 
 /* tone maps the corners (as xgpu_post_anti_alias's) of a GL_RGBA16F target:
 reads its pixels from source_texture (source is its framebuffer), writes the
@@ -390,11 +404,12 @@ renderbuffer's) */
 BOOL xgpu_post_tone_map(GLuint source, GLuint source_texture, GLuint destination, unsigned long width, unsigned long height,
 	const GLint corners[4], const struct xgpu_tone_mapping *tone_mapping, BOOL bloom);
 
-/* draws a GL_RGBA16F target's texture into the bound draw framebuffer's x,
+/* draws a render target's texture into the bound draw framebuffer's x,
 y, width, height (the window's, row 0 at the bottom), turned the right way
 up: as it is (SDR), or, with scale more than 0, made linear and scaled by
-it (an HDR display's scRGB framebuffer: scale is its SDR white) */
-BOOL xgpu_post_present(GLuint texture, int x, int y, int width, int height, float scale);
+it (an HDR display's scRGB framebuffer: scale is its SDR white); with steps
+more than 0, dithered to that many steps a channel (display.dithering) */
+BOOL xgpu_post_present(GLuint texture, int x, int y, int width, int height, float scale, float steps);
 
 /* Android: a vertex (indices 0) or index (1) buffer resource whose size
 bytes the game wrote once and will not write again, drawn from a GL buffer

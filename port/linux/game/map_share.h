@@ -66,6 +66,16 @@ when it ends in none) */
 short map_share_name_base_length(
 	char const *name);
 
+/* a map file about to be renamed: a download is listed under its new name
+too (downloaded_maps.txt); FALSE if it could not be */
+/* Record the destination before publishing a new map, while it is absent. */
+boolean downloaded_maps_mark(
+	char const *map_path);
+
+boolean map_share_preserve_download(
+	char const *from,
+	char const *to);
+
 /* The map lists found the map file <folder><name>.map, a Custom Edition
 map, whose name ends in _ and a hash's first digits, as a build of before
 named every map of the custom_maps folder: if no map there has its name

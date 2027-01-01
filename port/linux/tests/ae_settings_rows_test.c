@@ -447,13 +447,13 @@ int main(void)
 		CHECK(ae_settings_row_of("display.full_model_detail") >= 0 &&
 			ae_settings_row(ae_settings_row_of("display.full_model_detail"))->group == AE_SETTINGS_VIDEO &&
 			ae_settings_value_count(ae_settings_row(ae_settings_row_of("display.full_model_detail"))) == 2);
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29); /* (rc12: FORCE HIGHEST MODEL DETAIL) */
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 32); /* (rc12: FORCE HIGHEST MODEL DETAIL; BLOOM, SURFACE BLOOM, DITHERING) */
 		CHECK(has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && !has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
 		set("display.mode", "windowed");
 		set("display.performance", "fps");
 		set("display.hdr", "true");
 		CHECK(!has_label(AE_SETTINGS_VIDEO, &pad, "RESOLUTION") && has_label(AE_SETTINGS_VIDEO, &pad, "WINDOW SIZE"));
-		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 29 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 29);
+		CHECK(rows_of(AE_SETTINGS_VIDEO, &pad) == 32 && rows_of(AE_SETTINGS_VIDEO, &hdr) == 32);
 		/* (the HDR rows are hidden, with HDR on in config.toml and on an HDR display too) */
 		CHECK(!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR") && !has_label(AE_SETTINGS_VIDEO, &hdr, "HDR DISPLAY") &&
 			!has_label(AE_SETTINGS_VIDEO, &hdr, "HDR BRIGHTNESS") && !has_label(AE_SETTINGS_VIDEO, &hdr, "TONE MAPPING"));

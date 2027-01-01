@@ -223,7 +223,7 @@ int main(void)
 	fake.now[AE_SO_DEATH_BONUS] = 1;
 	CHECK(ae_setup_changes(&access) == 0);
 
-	/* the rows of GAME OPTIONS' second pass: the packs, PACK WEAPONS ON MAP, STARTING GRENADES, BOTTOMLESS CLIP in
+	/* the rows of GAME OPTIONS' second pass: the packs, PACK WEAPONS ON MAP, STARTING FRAGS, BOTTOMLESS CLIP in
 	EQUIPMENT (a gametype from before reads 0 = the stock value in each), NAME in MATCH; the packs and PACK WEAPONS ON
 	MAP on the WEAPON PACKS screen, one WEAPON PACKS row in EQUIPMENT opening it */
 	{
@@ -369,6 +369,15 @@ int main(void)
 			!strcmp(ae_setup_value_text(AE_SO_STARTING_GRENADES, 0), "GAME'S OWN") &&
 			!strcmp(ae_setup_value_text(AE_SO_STARTING_GRENADES, 1), "NONE") &&
 			!strcmp(ae_setup_value_text(AE_SO_STARTING_GRENADES, 5), "4"));
+		/* (STARTING PLASMAS right after STARTING FRAGS in LOADOUT, the same values) */
+		index = index_of(entries, count, AE_SO_STARTING_GRENADES);
+		CHECK(index >= 0 && entries[index + 1] == AE_SO_X_STARTING_PLASMAS &&
+			!strcmp(ae_setup_row(AE_SO_STARTING_GRENADES)->label, "STARTING FRAGS") &&
+			!strcmp(ae_setup_row(AE_SO_X_STARTING_PLASMAS)->label, "STARTING PLASMAS") &&
+			ae_setup_row(AE_SO_X_STARTING_PLASMAS)->group == AE_SG_LOADOUT &&
+			ae_setup_row(AE_SO_X_STARTING_PLASMAS)->value_count == 6 &&
+			!strcmp(ae_setup_value_text(AE_SO_X_STARTING_PLASMAS, 1), "NONE") &&
+			!strcmp(ae_setup_value_text(AE_SO_X_STARTING_PLASMAS, 5), "4"));
 		/* the loadout rows: the game's weapons, then one a registry weapon in id order, to the largest weapon id (26) */
 		CHECK(ae_setup_row(AE_SO_PRIMARY)->value_count == AE_SETUP_WEAPON_PACK_FIRST + 26 &&
 			ae_setup_row(AE_SO_SECONDARY)->value_count == AE_SETUP_WEAPON_PACK_FIRST + 26 &&

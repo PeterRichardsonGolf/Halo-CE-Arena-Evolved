@@ -22,7 +22,7 @@ see [Campaign, co-op, Firefight and Forge](#campaign-co-op-firefight-and-forge-f
 It is inspired by the grassroots Halo CE community's competitive rules, with ideas of its own.
 [Halo 1: NHE](https://halo1nhe.com/)'s own maps and gametypes stay supported as an option.
 
-> **Status: in active development.** The current release is **1.0.0-rc15.1**, a release candidate on the way to 1.0:
+> **Status: in active development.** The current release is **1.0.0-rc16**, a release candidate on the way to 1.0:
 > release candidates keep coming until 1.0, and there is no date for it. **Windows and Linux (64-bit) are tested with
 > every release.** The macOS (Apple silicon) and Android (unsigned) builds come from the same code and ship
 > untested: they may not work.
@@ -200,7 +200,7 @@ keep adding tested features until 1.0, with the newest OpenCE builds merged in a
   `ninja linux64`. Every platform and package list: [building.md](docs/building.md).
 - **Upstream:** [OpenCE](https://github.com/OpenCommunityEdition/OpenCE) is where the port is made, and Arena
   Evolved merges its releases and offers fixes and features back to it, credited to Arena Evolved. Online, Arena
-  Evolved is network version 44 and plays with OpenCE builds on it (build-355 to build-387, the build it is on):
+  Evolved is network version 46 and plays with OpenCE builds on 43 to 46 (its games announce 44):
   [upstream.md](docs/upstream.md).
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md). Arena Evolved's own code is in `port/linux/game/ae_*`; it
   changes the upstream files only by single marked lines (`/* AE hook */`, listed in `port/linux/game/ae_hooks.txt`).

@@ -1073,7 +1073,7 @@ def generate_android_build(n: Writer, sln: Any, required: bool = False) -> None:
     mbedtls_cflags = " ".join([host_cflags, *game_browser_defines(sln), f"-I{MBEDTLS_DIR / 'library'}"])
     # (with the game list, its requests: posix_browser.c; and posix_update.c's request function is renamed:
     # ae_https_guard.c makes update_https_request, with the TLS lock)
-    own_tls_sources = ("posix_dtls.c", *(("posix_browser.c",) if getattr(sln, "game_browser", False) else ()),
+    own_tls_sources = ("posix_dtls.c", "posix_tls.c", *(("posix_browser.c",) if getattr(sln, "game_browser", False) else ()),
                        "posix_update.c", "ae_https_guard.c")
     for source in [*(LINUX_DIR / "src" / name for name in own_tls_sources),
                    *sorted((MBEDTLS_DIR / "library").glob("*.c"))]:

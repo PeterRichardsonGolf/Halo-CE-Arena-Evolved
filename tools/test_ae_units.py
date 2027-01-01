@@ -2310,3 +2310,12 @@ def test_skulls_own_sound_tags_are_in_the_game_heap():
         for argument in re.findall(r"xbox_address\(([^;]*)\)", line):
             assert "blocks->" in argument or "sound->samples" in argument, line
     assert "struct sound_definition definition;" not in text.split("} own_sounds[NUMBER_OF_OWN_SOUNDS] =", 1)[0].split("static struct own_sound\n{", 1)[1]
+
+
+def test_the_builds_without_menus_have_every_draw_function():
+    """ae_draw.c's second half stands in where the menus' drawing is not built (the browser): a function only the first
+    half has fails that build's link"""
+    drawing = (Path(__file__).resolve().parents[1] / "port/linux/src/ae_draw.c").read_text().split("\n#else\n")
+    names = [set(re.findall(r"^(?!static)[a-z][\w \*]*?\b(ae_draw_\w+)\(", half, re.M))
+             for half in ("\n#else\n".join(drawing[:-1]), drawing[-1])]
+    assert names[1] and names[0] <= names[1] | {"ae_draw_layout"}, sorted(names[0] - names[1])

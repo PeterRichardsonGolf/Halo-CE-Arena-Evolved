@@ -354,7 +354,7 @@ static void tags_build(struct ae_pvem_rows *r)
 	{
 		snprintf(flow->value_texts[n], sizeof(flow->value_texts[n]), "%d OF %d", tags_page + 1, pages);
 		flow->rows[n] = (struct ae_flow_row){ AE_FLOW_ROW_OWN, -1, "NEXT PAGE", flow->value_texts[n],
-			"The map has more than this page holds. A shows the next ones, the last page back to the first.", NULL };
+			"The map has more than this page holds. {A} shows the next ones, the last page back to the first.", NULL };
 		tags_row_of[n++] = -1;
 	}
 	flow->count = (short)n;

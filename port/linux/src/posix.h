@@ -90,6 +90,9 @@ void posix_directory_close(void *directory);
 copies the on-disk spelling into result and returns nonzero if found */
 int posix_find_entry_case_insensitive(const char *directory, const char *name,
 	char *result, posix_ulong result_size);
+#ifdef _WIN32
+int win32_custom_edition_root(int view, char *path, unsigned long size);
+#endif
 
 /* MCC-owned bounded package reads (posix_mcc_preview.c). Returns bytes read,
  * or zero; metadata paths cannot escape root or traverse links. */
@@ -104,6 +107,11 @@ int posix_mcc_share_publish(const char *from, const char *to);
  * ABI boundary. The game/guest wraps it with its own fdopen and owns the stream. */
 int posix_mcc_share_open(const char *path);
 void posix_mcc_share_close(int descriptor);
+#if !defined(HALO_ANDROID) && !defined(HALO_WEB)
+/* Set once with the desktop data root, before package reads and downloads. */
+void posix_mcc_share_set_maps(const char *folder);
+int posix_mcc_share_lock(const char *path);
+#endif
 /* Remove one safe native file (directory=0) or empty directory (directory=1). */
 int posix_mcc_share_remove(const char *path, int directory);
 
@@ -224,6 +232,27 @@ int posix_dtls_output(int handle, void *buffer, int size);
 /* once the handshake is done: 1, with the SHA-256 of the peer's
 certificate in fingerprint (32 bytes); else 0 */
 int posix_dtls_peer_fingerprint(int handle, unsigned char *fingerprint);
+/* ---------- a TLS client (the Steam client's WebSocket, steam_cm.c;
+posix_tls.c, with port/third_party/mbedtls). It has no socket: the caller
+carries its bytes, as posix_dtls.c's */
+
+/* a connection to host, whose certificate must name it and chain to one of
+tls_roots.h's authorities; a handle, or -1 */
+int posix_tls_open(const char *host);
+void posix_tls_close(int handle);
+/* bytes that arrived from the server: 1, 0 out of memory */
+int posix_tls_input(int handle, const void *data, int size);
+/* the next bytes for the server (into buffer): their count, 0 if none */
+int posix_tls_output(int handle, void *buffer, int size);
+/* the handshake's progress: 1 once done, 0 while it needs more bytes, -1
+refused, and why in error */
+int posix_tls_handshake(int handle, char *error, int error_size);
+/* the server's data: the bytes copied into buffer, 0 while none is whole,
+-1 if the connection was closed or failed */
+int posix_tls_receive(int handle, void *buffer, int size);
+/* data for the server, once the handshake is done: 1, 0 if it failed */
+int posix_tls_send(int handle, const void *data, int size);
+
 /* HMAC-SHA-1 (STUN's MESSAGE-INTEGRITY) into digest (20 bytes) */
 void posix_hmac_sha1(const void *key, int key_size, const void *data, int size, unsigned char *digest);
 
@@ -252,5 +281,18 @@ int posix_discord_write(int handle, const void *buffer, int length);
 or -1 if the connection closed */
 int posix_discord_read(int handle, void *buffer, int length);
 void posix_discord_close(int handle);
+
+/* A directory (directory != 0) or regular file, excluding links and junctions. */
+int posix_plain_entry(const char *path, int directory);
+/* Publish a completed file in the same directory without replacing an existing one. */
+int posix_publish_file(const char *from, const char *to, const char *expected);
+/* A single regular file, including the file system's identity and write time. */
+#define POSIX_DOWNLOAD_STAMP 128
+int posix_download_lock(const char *path);
+void posix_download_unlock(int descriptor);
+int posix_download_identity(int descriptor, const char *path, char *identity);
+int posix_download_restore(const char *path, const char *expected);
+int posix_download_stamp(const char *path, char *stamp);
+int posix_remove_download(const char *path, const char *expected);
 
 #endif

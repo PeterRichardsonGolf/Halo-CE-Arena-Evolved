@@ -46,6 +46,7 @@ Its log: "ae change gametype: open (filter <name>)", "filter <name>: N of M", "f
 #include "ae_setup_options.h"
 #include "ae_sound.h"
 #include "ae_strings.h"
+#include "ae_setup_flow.h"
 #include "ae_ui.h"
 #include "ae_widgets.h"
 
@@ -438,7 +439,8 @@ static void accept(struct ae_gtp_row row)
 		platform_log("ae change gametype: pick '%s' %s", gtp.gametypes[gametype].stored, gtp.gametypes[gametype].start);
 		if (!ae_setup_edit_begin(gtp.gametypes[gametype].profile))
 		{
-			ae_sound_request(AE_SOUND_FAILURE, 0);
+			ae_error_dialog(&screen.density, &screen.frame.rect, "This gametype can't be used", "Its file could not be read. "
+				"Pick another gametype.");
 			return;
 		}
 	}
@@ -1117,7 +1119,8 @@ static void delete_picked(short choice, void *context)
 		return;
 	if (!ae_gtp_delete(&gtp, gametype))
 	{
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		ae_error_dialog(&screen.density, &screen.frame.rect, "The gametype was not deleted", "Its file could not be removed. "
+			"Another program may have it open.");
 		return;
 	}
 	ae_gtp_load(&gtp, &screen.current, 1);

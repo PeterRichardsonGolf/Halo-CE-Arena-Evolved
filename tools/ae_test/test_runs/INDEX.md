@@ -557,8 +557,8 @@ CAMPAIGN SCREEN rc6 ROWS: the ARENA EVOLVED group (AI SQUAD, SQUAD GEAR, PLAYER 
 - `skip-easy`: SKIP TRAINING on EASY
 - `skip-dimmed`: SKIP TRAINING on HEROIC
 - `player-down`: PLAYER DOWN with a squad
-- `continue-solo`: CONTINUE with a squad set
-- `workshop-squad`: Workshop campaign: the squad rows are dimmed
+- `continue-squad`: CONTINUE with a squad set
+- `workshop-squad`: Workshop campaign: the squad rows can be set
 - `split-squad`: Split screen: the squad rows are dimmed
 
 ## campaign-start: CAMPAIGN START POINT
@@ -1232,6 +1232,32 @@ The GRAVITY HAMMER pack, revision 3: on the back it lies along the spine (head l
 - `back-side`: Hammer on the back, from the side
 - `drop-flat`: A dropped hammer on flat ground
 - `drop-slope`: A dropped hammer on a slope
+
+## headhunter-2: THE MEDAL, THE YELLOW TEXT, THE BOTS' CALL LINES
+
+File `headhunter-2.txt`, 5 tests.
+
+The Skullamanjaro's medal, and no multikill lines in the chat beside the medals. Hill 0 is round 67 -120 on Blood Gulch.
+
+- `medal`: Twelve skulls: the Skullamanjaro medal
+- `yellow`: Three dummies: a Double Kill with no yellow text
+- `people`: CALL LINES: PEOPLE ONLY. A bot has just called DEFEND
+- `all`: CALL LINES: ALL. The same call
+- `row`: The settings row
+
+## headhunter-hud: HEADHUNTER HUD, BOTS AND TWO FIXES
+
+File `headhunter-hud.txt`, 7 tests.
+
+Headhunter on AE's HUD (the skulls over the score, the bars' stripes, the feed's deliveries), the bots' new rules, a Steam
+
+- `carry`: Nine skulls: the count over the score
+- `deliver`: Walk into the hill: the delivery
+- `skullamanjaro`: Twelve skulls: a Skullamanjaro
+- `feed`: A bot delivers: the kill feed says it
+- `bots`: Seven bots: play it for a few minutes
+- `select`: Steam Controller: Select in a menu
+- `video-rows`: Video settings: no HDR rows
 
 ## hj-automag-080: HJ MAGNUM 5 SHOT
 
@@ -1931,6 +1957,24 @@ File `next-093c.txt`, 4 tests.
 - `options-reset-again`: CHANGED tab: RESET EVERY OPTION after another scene
 - `preset-performance`: GRAPHICS PRESET: PERFORMANCE
 
+## next-tag-1: D-PAD, SHIELD LOOK, LOADING SCREEN, SQUAD HINTS
+
+File `next-tag-1.txt`, 11 tests.
+
+Squad hints, D-pad in CUSTOM LAYOUT, SHIELD LOOK, and a LOADING SCREEN time that turns the loading screen on.
+
+- `dpad-bind`: CUSTOM LAYOUT takes the D-pad
+- `look-row`: The SHIELD LOOK row
+- `loading-row`: A loading time turns the loading screen on
+- `hints-row`: The SQUAD HINTS row (the menu only; the next two tests lead)
+- `hint-outdoor`: A squadmate leads you outdoors
+- `hint-indoor`: A squadmate leads you indoors
+- `chat-menu`: D-pad Up in the pause menu
+- `custom-wheel`: The order wheel on a CUSTOM layout
+- `ce-reclaimer`: The order wheel on RECLAIMER (CE)
+- `dpad-play`: CUSTOM LAYOUT works in the first match
+- `look-play`: SHIELD LOOK: ENHANCED on a dummy
+
 ## opence-387-100: OPENCE 387: SHIELD LOOK
 
 File `opence-387-100.txt`, 4 tests.
@@ -2456,6 +2500,30 @@ rc12 CAMPAIGN AI SQUAD: the squad's CALL BOOK (one voice a category,
 - `call-contact`: CALL BOOK: one "enemy spotted", by the nearest
 - `sticky-cover`: STICKY COVER: they stay in cover a moment
 
+## rc16-1: RC16: MERGE, VIDEO ROWS, HELP TEXTS
+
+File `rc16-1.txt`, 7 tests.
+
+The build-160 merge: new video rows, button styles, the power list's OFF, help texts that name the player's button,
+
+- `bloom-rows`: The new VIDEO rows
+- `button-style`: More button styles
+- `help-buttons`: Help texts name your button
+- `firefight-start`: Firefight starts
+- `merged-look`: The merged game in a match
+- `power-off`: POWER LIST: OFF
+- `squad-weapons`: The AI squad's AE weapons
+
+## rc16-2: RC16: GRENADES, BACKUP SERVERS
+
+File `rc16-2.txt`, 3 tests.
+
+STARTING PLASMAS beside STARTING FRAGS, and the backup servers a failed map download can be asked of.
+
+- `backup-ask`: A failed map asks first
+- `plasma-row`: The new grenade row
+- `plasma-spawn`: Four plasmas, one frag
+
 ## rc8-smalls: rc8 SMALLS: MARK PROMPT, TARGET FRAMERATE, GOD AND UNSEEN
 
 File `rc8-smalls.txt`, 5 tests.
@@ -2881,6 +2949,18 @@ SPLIT SCREEN JOIN CARD: the card a pad with no player gets from its START shows 
 
 - `card-shown`: A pad's START opens the join card
 - `card-refused`: The host keeps joining off: the card says so
+
+## squad-continue: AI SQUAD: CONTINUE with the squad
+
+File `squad-continue.txt`, 5 tests.
+
+The AI squad joins a saved game on CONTINUE, and the game goes on saving with the squad in it.
+
+- `profile`: A level picked alone makes the profile
+- `save`: A saved game on Silent Cartographer
+- `continue-squad`: CONTINUE with the squad: you go on from the save
+- `save-with-squad`: The game saves with the squad in it
+- `continue-again`: CONTINUE a game saved with the squad
 
 ## squad-orders: CAMPAIGN AI SQUAD: THE WHEEL'S ORDERS
 

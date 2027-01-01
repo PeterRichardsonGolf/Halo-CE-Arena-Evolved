@@ -151,9 +151,9 @@ const char *ae_pause_row_help(int row, struct ae_pause_facts const *facts)
 	case AE_PAUSE_INVITE: return "Copy this game's invite link for a friend: they join the game in progress.";
 	case AE_PAUSE_PLAYERS:
 		if (facts && !facts->host && facts->server_role > 0)
-			return facts->server_role >= 2 ? "Move, mute, kick or ban a player on this server: A on a player opens their card." :
-				"Move, mute or kick a player on this server: A on a player opens their card.";
-		return "Move a player to the other team, or kick or ban one: A on a player opens their card.";
+			return facts->server_role >= 2 ? "Move, mute, kick or ban a player on this server: {A} on a player opens their card." :
+				"Move, mute or kick a player on this server: {A} on a player opens their card.";
+		return "Move a player to the other team, or kick or ban one: {A} on a player opens their card.";
 	case AE_PAUSE_SERVER: return "The server's games: what plays next, end this one, a line for everyone. Only its "
 		"moderators, admins and owner see this row.";
 	case AE_PAUSE_END: return "End this game for everyone and go to the post-game screen.";

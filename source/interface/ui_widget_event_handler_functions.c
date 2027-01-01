@@ -959,6 +959,8 @@ boolean playlist_profile_get_options(long playlist_profile_index, struct game_va
 /* port: game.campaign_progression all_unlocked (port/linux/game/menu_functions.c) */
 int campaign_levels_all_unlocked(void);
 
+boolean pc_menu_tag(long tag_index); /* port: port/linux/game/menu_tags.c */
+
 /* ---------- constants */
 
 /* ---------- macros */
@@ -2669,7 +2671,9 @@ static boolean netgame_unjoin_player(
 
 					if (machine_player_count == 1)
 					{
-						if (global_network_game_server_get() && (network_game_should_accept_remote_connections() == TRUE || ae_split_screen_hosting())) /* AE hook */
+						/* port: the PC lobby goes back to Server Setup, even in split screen. */
+						if (global_network_game_server_get() && (network_game_should_accept_remote_connections() == TRUE ||
+							pc_menu_tag(widget->definition_tag_index) || ae_split_screen_hosting())) /* AE hook */
 						{
 							void *server = global_network_game_server_get();
 							if (server)
@@ -3646,7 +3650,6 @@ static boolean ui_widget_function_denied(
 	struct widget_instance *widget,
 	word function_index)
 {
-	extern boolean pc_menu_tag(long tag_index);
 	static short const main_menu_functions[] =
 	{
 		41, /* mp profile change name */

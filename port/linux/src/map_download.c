@@ -1,573 +1,736 @@
 /*
 MAP_DOWNLOAD.C
 
-Custom Edition maps a game needs, downloaded from the community map
-repositories (map_download.h): the public repositories Halo PC's players
-have downloaded missing maps from for years, as Chimera uses them
-(maps.halonet.net, then its mirrors maps2 and maps1), asked by the map's
-name for its zip archive (locator.php?format=zip&map=<name>&type=halom),
-over HTTPS. Never for one of Halo PC's own maps or files (bloodgulch, ui,
-...: map_archive_stock_name), which the repositories also have: those are
-the player's to copy from their own install.
-
-On a thread of its own: the archive is received into maps_ce (no more than
-MAP_ARCHIVE_MAXIMUM_SIZE), the next repository asked when one fails; the
-map alone is unpacked from it (map_archive.c), into a file of its own; its
-header is checked (a Custom Edition multiplayer map named for the map asked
-for), and it must be the host's version of it, when the host says which
-(its whole-file hash's first 32 bits from a host of network version 29, its
-header checksum from an older one: map_archive_version_matches); and only
-then is it renamed <name>.map, never over a file that is there: beside
-another version of that name, it is put in <name>_<8 hex digits>.map, its
-hash's first digits, as OpenCE's version 29 names a map it downloads beside
-another. A hashed name (<base>_<8 hex digits>, the level names older hosts
-gave the maps they shared: map_archive.h) is asked for by its base, and its
-map must also have the whole-file hash the name ends in; it is put in
-<base>.map, or in a file of the hashed name when another version of
-<base>.map is there. The game finds every one of them by the host's version
-(map_families.c); no file already there is renamed. The archive and
-any partial file are deleted, whatever happens. The map is then marked as
-downloaded (map_families.c, for good: maps_ce/downloaded_maps.txt), so its
-scripts are held to a downloaded map's rules, and the game's own checks read all of it before it is played
-(ce_map_checks.c).
-
-The log (debug.txt) has each request's address (the map's name alone, no
-player's), the sizes, which checks passed or failed, and the result.
+Receive one bounded HTTPS range at a time. Nothing in a worker points
+into the menu's catalogue. A cancelled worker owns its partial file
+until the outstanding request returns.
 */
 
-#include "platform.h"
-#include "port_config.h"
-#include "ae_map_archive.h"
 #include "map_download.h"
-#include "map_file_hash.h"
-#include "halo_map_families.h"
-#ifdef HALO_GAME_BROWSER
-#include "browser_http.h"
-#endif
-
+#include "map_download_archive.h"
+#include "monocypher.h"
+#include "master_list.h"
+#include "platform.h"
+#include "posix.h"
+#include "custom_edition_folders.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* ---------- constants */
-
-enum
-{
-	/* what is received or copied at a time */
-	MAP_DOWNLOAD_CHUNK = 64 * 1024,
-	MAP_DOWNLOAD_PATH_SIZE = 256,
-};
-
-/* the repositories, in the order they are asked (Chimera's: its default,
-then the mirrors its map downloader names) */
-static const char *const map_download_repositories[] =
-{
-	"https://maps.halonet.net",
-	"https://maps2.halonet.net",
-	"https://maps1.halonet.net",
-};
-
-/* ---------- globals */
+#include <time.h>
 
 static struct
 {
 	pthread_mutex_t lock;
-	struct map_download_progress progress;
-	unsigned int version;
-	/* set by the game's thread, read by the download's */
-	volatile int cancel;
+	int state, cancelled;
+	struct map_download progress;
+	struct map_listing listing;
+	FILE *journal;
+	char identity[POSIX_DOWNLOAD_STAMP], stamp[POSIX_DOWNLOAD_STAMP];
+	char folder[CUSTOM_EDITION_FOLDER_SIZE];
+	FILE *receiving;
+	unsigned long checkpoint_bytes, sequence;
+	struct map_urls urls;
+	char root[1024], directory[1024], part[1024], final[1024];
+} transfer = { PTHREAD_MUTEX_INITIALIZER };
+
+static int active(unsigned long unused)
+{
 	int running;
-	/* the map installed is marked as downloaded (map_download_get), and
-	the file it was put in (its name's, or beside another version the name
-	and its hash's digits; a hashed name's: its base's, or its own) */
-	int remembered;
-	char installed[48];
-} map_download = { PTHREAD_MUTEX_INITIALIZER };
 
-/* ---------- private code */
-
-static void set_phase(int phase, unsigned int received, unsigned int total)
-{
-	pthread_mutex_lock(&map_download.lock);
-	map_download.progress.phase = phase;
-	map_download.progress.received = received;
-	map_download.progress.total = total;
-	pthread_mutex_unlock(&map_download.lock);
+	pthread_mutex_lock(&transfer.lock);
+	running = !transfer.cancelled;
+	pthread_mutex_unlock(&transfer.lock);
+	return running;
 }
 
-static void finish(int state, const char *message)
+/* The descriptor identifies the file we created, even if its name has
+since been reused. The full stamp also detects writes after verification. */
+static int owned_part(void)
 {
-	pthread_mutex_lock(&map_download.lock);
-	map_download.progress.state = state;
-	snprintf(map_download.progress.message, sizeof(map_download.progress.message), "%s", message ? message : "");
-	map_download.running = 0;
-	pthread_mutex_unlock(&map_download.lock);
+	char identity[POSIX_DOWNLOAD_STAMP];
+
+	return posix_plain_entry(transfer.root, 1) && posix_plain_entry(transfer.directory, 1) &&
+		posix_download_identity(-1, transfer.part, identity) && !strcmp(identity, transfer.identity);
 }
 
-static void paths(const char *name, char *archive, char *partial)
+static int unchanged(void)
 {
-	snprintf(archive, MAP_DOWNLOAD_PATH_SIZE, "d:\\maps_ce\\%s.zip.download", name);
-	snprintf(partial, MAP_DOWNLOAD_PATH_SIZE, "d:\\maps_ce\\%s.map.download", name);
+	char stamp[POSIX_DOWNLOAD_STAMP];
+
+	return owned_part() && posix_download_stamp(transfer.part, stamp) && !strcmp(stamp, transfer.stamp);
 }
 
-static void final_path(const char *file, char *path)
+static int safe_marker(char const *directory)
 {
-	snprintf(path, MAP_DOWNLOAD_PATH_SIZE, "d:\\maps_ce\\%s.map", file);
+	char name[256], path[1024];
+
+	if (!posix_find_entry_case_insensitive(directory, "downloaded_maps.txt", name, sizeof(name)))
+		return 1;
+	snprintf(path, sizeof(path), "%s/%s", directory, name);
+	return posix_plain_entry(path, 0);
 }
 
-#ifdef HALO_GAME_BROWSER
-
-/* map_archive_extract's reads (the archive's file) and writes (the map's) */
-struct map_files
+static int available(void)
 {
-	HANDLE archive;
-	HANDLE map;
-	unsigned int written;
-	unsigned int total;
+	char name[256], sidecar[64];
+
+	if (!posix_plain_entry(transfer.root, 1) || !posix_plain_entry(transfer.directory, 1))
+		return MAP_DOWNLOAD_STORAGE;
+	strcpy(sidecar, transfer.listing.filename);
+	strcpy(sidecar + strlen(sidecar) - 4, ".txt");
+	if (posix_find_entry_case_insensitive(transfer.directory, transfer.listing.filename, name, sizeof(name)) ||
+		posix_find_entry_case_insensitive(transfer.directory, sidecar, name, sizeof(name)))
+		return MAP_DOWNLOAD_CONFLICT;
+	if (!safe_marker(transfer.directory) || !safe_marker(transfer.root))
+		return MAP_DOWNLOAD_STORAGE;
+	return MAP_DOWNLOAD_READY;
+}
+
+static int checkpoint(int removing, char const *stamp);
+
+static int download_progress(int state, unsigned long received)
+{
+	int running;
+
+	pthread_mutex_lock(&transfer.lock);
+	running = !transfer.cancelled;
+	transfer.state = state;
+	transfer.progress.received = received;
+	pthread_mutex_unlock(&transfer.lock);
+#if !defined(_WIN32) && !defined(HALO_WEB)
+	/* (the last completed range is recoverable while the next is in flight) */
+	if (running && transfer.receiving && received >= transfer.checkpoint_bytes + MAP_RANGE_BYTES)
+	{
+		char stamp[POSIX_DOWNLOAD_STAMP];
+
+		if (!fflush(transfer.receiving) && owned_part() && posix_download_stamp(transfer.part, stamp))
+			checkpoint(0, stamp);
+		transfer.checkpoint_bytes = received;
+	}
+#endif
+	return running;
+}
+
+static int receive_map(FILE *file, char const *url)
+{
+	unsigned long received = 0;
+
+	while (received < transfer.listing.bytes && download_progress(MAP_DOWNLOAD_RECEIVING, received))
+	{
+		unsigned long left = transfer.listing.bytes - received;
+		int length = (int)(left < MAP_RANGE_BYTES ? left : MAP_RANGE_BYTES);
+		char *body;
+		size_t written;
+
+		if (!platform_https_range(url, received, length, &body, NULL))
+			return MAP_DOWNLOAD_NETWORK;
+		if (!active(0))
+		{
+			free(body);
+			return MAP_DOWNLOAD_IDLE;
+		}
+		written = fwrite(body, 1, length, file);
+		free(body);
+		if (written != (size_t)length)
+			return MAP_DOWNLOAD_STORAGE;
+		received += length;
+	}
+	return received == transfer.listing.bytes ? MAP_DOWNLOAD_CHECKING : MAP_DOWNLOAD_IDLE;
+}
+
+/* Only the game owning this save's open journal may recover its last
+transaction. No path from a receipt or from the index is used for cleanup. */
+struct download_operation
+{
+	char folder[CUSTOM_EDITION_FOLDER_SIZE], filename[64], digest[65];
+	char stamp[POSIX_DOWNLOAD_STAMP];
+	unsigned long bytes, sequence;
+	int removing;
 };
 
-static int archive_read(void *context, unsigned int offset, void *buffer, unsigned int size)
+static int checkpoint(int removing, char const *stamp)
 {
-	struct map_files *files = (struct map_files *)context;
-	DWORD read = 0;
+	struct download_operation operation = { 0 };
 
-	if (SetFilePointer(files->archive, (LONG)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
-		return 0;
-	return ReadFile(files->archive, buffer, size, &read, NULL) && read == size;
+	strcpy(operation.folder, transfer.folder);
+	strcpy(operation.filename, transfer.listing.filename);
+	strcpy(operation.digest, transfer.listing.digest);
+	strcpy(operation.stamp, stamp);
+	operation.bytes = transfer.listing.bytes;
+	operation.removing = removing;
+	operation.sequence = transfer.sequence;
+	rewind(transfer.journal);
+	return fwrite(&operation, sizeof(operation), 1, transfer.journal) == 1 && !fflush(transfer.journal);
 }
 
-static int map_write(void *context, const void *buffer, unsigned int size)
+static void close_journal(int clear)
 {
-	struct map_files *files = (struct map_files *)context;
-	DWORD written = 0;
-
-	if (!WriteFile(files->map, buffer, size, &written, NULL) || written != size)
-		return 0;
-	files->written += size;
-	set_phase(MAP_DOWNLOAD_UNPACKING, files->written, files->total);
-	return 1;
+	if (transfer.journal)
+	{
+		if (clear)
+			posix_truncate(fileno(transfer.journal), 0, 0);
+		fclose(transfer.journal);
+#ifdef HALO_WEB
+		posix_download_unlock(-1);
+#endif
+		transfer.journal = NULL;
+	}
 }
 
-static int stop_requested(void *context)
+static void discard_part(void)
 {
-	(void)context;
-	return map_download.cancel;
+	char stamp[POSIX_DOWNLOAD_STAMP];
+
+	if (owned_part() && posix_download_stamp(transfer.part, stamp))
+		posix_remove_download(transfer.part, stamp);
+	transfer.identity[0] = 0;
 }
 
-/* the archive from one repository into the file at path: 1, or 0 with why
-in error and the HTTP status in *status (cancelled: map_download.cancel) */
-static int receive(const char *url, const char *path, int *status, char *error, int error_size)
+static int receive_copy(FILE *file, int source)
 {
-	char *buffer;
-	HANDLE file;
-	unsigned int received = 0;
-	int length = -1;
-	int download;
-	int ok = 1;
+	char const *url = transfer.urls.url[source];
+	struct posix_file_information written;
+	char digest[65];
+	int state;
 
-	set_phase(MAP_DOWNLOAD_CONNECTING, 0, 0);
-	*status = 0;
-	download = posix_browser_download_open(url, build_identity_user_agent(), status, &length, error, error_size);
-	if (!download)
-		return 0;
-	if (length > MAP_ARCHIVE_MAXIMUM_SIZE)
-	{
-		posix_browser_download_close(download);
-		snprintf(error, (size_t)error_size, "the archive is %d MB (at most %d MB)", length >> 20,
-			MAP_ARCHIVE_MAXIMUM_SIZE >> 20);
-		return 0;
-	}
-	buffer = (char *)malloc(MAP_DOWNLOAD_CHUNK);
-	file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (!buffer || file == INVALID_HANDLE_VALUE)
-	{
-		posix_browser_download_close(download);
-		free(buffer);
-		if (file != INVALID_HANDLE_VALUE)
-			CloseHandle(file);
-		snprintf(error, (size_t)error_size, "could not write into maps_ce");
-		return 0;
-	}
-	set_phase(MAP_DOWNLOAD_RECEIVING, 0, length > 0 ? (unsigned int)length : 0);
-	for (;;)
-	{
-		int count;
-		DWORD written = 0;
-
-		if (map_download.cancel)
-		{
-			snprintf(error, (size_t)error_size, "cancelled");
-			ok = 0;
-			break;
-		}
-		count = posix_browser_download_read(download, buffer, MAP_DOWNLOAD_CHUNK);
-		if (count == 0)
-			break;
-		if (count < 0)
-		{
-			snprintf(error, (size_t)error_size, "the connection failed after %u bytes", received);
-			ok = 0;
-			break;
-		}
-		if ((unsigned int)count > (unsigned int)MAP_ARCHIVE_MAXIMUM_SIZE - received)
-		{
-			snprintf(error, (size_t)error_size, "the archive is over %d MB", MAP_ARCHIVE_MAXIMUM_SIZE >> 20);
-			ok = 0;
-			break;
-		}
-		if (!WriteFile(file, buffer, (DWORD)count, &written, NULL) || written != (DWORD)count)
-		{
-			snprintf(error, (size_t)error_size, "could not write into maps_ce (is the disk full?)");
-			ok = 0;
-			break;
-		}
-		received += (unsigned int)count;
-		set_phase(MAP_DOWNLOAD_RECEIVING, received, length > 0 ? (unsigned int)length : 0);
-	}
-	posix_browser_download_close(download);
-	free(buffer);
-	CloseHandle(file);
-	if (ok && length >= 0 && received != (unsigned int)length)
-	{
-		snprintf(error, (size_t)error_size, "the archive was cut short (%u of %d bytes)", received, length);
-		ok = 0;
-	}
-	if (ok)
-		platform_log("map download: received %u bytes", received);
-	return ok;
-}
-
-/* the map file (its name in the archive, and inside it) unpacked from the
-archive at archive_path into partial_path, and its header checked, and its
-version, the host's when it said which (map_download.version); for a hashed
-name (hashed), its whole-file hash too, which must begin with prefix: 1, or
-0 with why in error */
-static int unpack_and_check(const char *file, int hashed, unsigned int prefix, const char *archive_path,
-	const char *partial_path, char *error, int error_size)
-{
-	unsigned char header[MAP_ARCHIVE_HEADER_SIZE];
-	struct map_archive_io io;
-	struct map_files files;
-	unsigned int map_size = 0;
-	DWORD high = 0, read = 0;
-	int ok;
-
-	memset(&files, 0, sizeof(files));
-	files.archive = CreateFileA(archive_path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (files.archive == INVALID_HANDLE_VALUE)
-	{
-		snprintf(error, (size_t)error_size, "the archive could not be read back");
-		return 0;
-	}
-	files.map = CreateFileA(partial_path, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
-		NULL);
-	if (files.map == INVALID_HANDLE_VALUE)
-	{
-		CloseHandle(files.archive);
-		snprintf(error, (size_t)error_size, "could not write into maps_ce");
-		return 0;
-	}
-	memset(&io, 0, sizeof(io));
-	io.context = &files;
-	io.archive_size = GetFileSize(files.archive, &high);
-	io.read = archive_read;
-	io.write = map_write;
-	io.stop = stop_requested;
-	if (high || io.archive_size == INVALID_FILE_SIZE)
-		io.archive_size = 0xffffffffu;
-	set_phase(MAP_DOWNLOAD_UNPACKING, 0, 0);
-	ok = map_archive_extract(&io, file, &map_size, error, error_size);
-	CloseHandle(files.archive);
-	if (ok)
-	{
-		platform_log("map download: unpacked %s.map, %u bytes (size and CRC-32 checked)", file, map_size);
-		set_phase(MAP_DOWNLOAD_CHECKING, 0, 0);
-		ok = SetFilePointer(files.map, 0, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
-			ReadFile(files.map, header, sizeof(header), &read, NULL) && read == sizeof(header);
-		if (!ok)
-			snprintf(error, (size_t)error_size, "the map could not be read back");
-		else
-			ok = map_archive_check_header(header, map_size, file, 0, error, error_size);
-		if (ok)
-		{
-			platform_log("map download: %s.map is a Custom Edition multiplayer map named %s, checksum %08x", file,
-				file, map_archive_header_checksum(header));
-		}
-	}
-	CloseHandle(files.map);
-	/* (the host's version: its hash's from a host of network version 29,
-	its checksum from an older one) */
-	if (ok && map_download.version)
-	{
-		unsigned int checksum = map_archive_header_checksum(header);
-		unsigned int hash_version = 0;
-
-		set_phase(MAP_DOWNLOAD_CHECKING, 0, 0);
-		if (!map_archive_version_matches(map_download.version, checksum, 0) &&
-			!map_file_hash_version(partial_path, &hash_version))
-		{
-			snprintf(error, (size_t)error_size, "the map could not be read back");
-			ok = 0;
-		}
-		else if (!map_archive_version_matches(map_download.version, checksum, hash_version))
-		{
-			snprintf(error, (size_t)error_size,
-				"its version is %08x (checksum %08x), the host's %08x: another version of the map", hash_version,
-				checksum, map_download.version);
-			ok = 0;
-		}
-		else
-			platform_log("map download: %s.map is the host's version, %08x", file, map_download.version);
-	}
-	/* (a hashed name's map is the host's file to the byte) */
-	if (ok && hashed)
-	{
-		unsigned int found = 0;
-
-		set_phase(MAP_DOWNLOAD_CHECKING, 0, 0);
-		if (!map_file_hash_prefix(partial_path, &found))
-		{
-			snprintf(error, (size_t)error_size, "the map could not be read back");
-			ok = 0;
-		}
-		else if (found != prefix)
-		{
-			snprintf(error, (size_t)error_size, "its hash begins %08x, the host's %08x: another version of the map",
-				found, prefix);
-			ok = 0;
-		}
-		else
-			platform_log("map download: %s.map's hash begins %08x, the host's", file, found);
-	}
-	return ok;
-}
-
-static void *download_thread(void *argument)
-{
-	char name[sizeof(map_download.progress.name)];
-	char asked[sizeof(name)];
-	char archive_path[MAP_DOWNLOAD_PATH_SIZE], partial_path[MAP_DOWNLOAD_PATH_SIZE], path[MAP_DOWNLOAD_PATH_SIZE];
-	char error[160] = "";
-	const char *installed = NULL;
-	char beside[sizeof(map_download.installed)];
-	unsigned int prefix = 0;
-	size_t index;
-	int received = 0;
-	int status = 0;
-	int hashed;
-	/* (whether every repository said it has no such map) */
-	int missing = 1;
-
-	(void)argument;
-	pthread_mutex_lock(&map_download.lock);
-	snprintf(name, sizeof(name), "%s", map_download.progress.name);
-	pthread_mutex_unlock(&map_download.lock);
-	/* (asked for in lowercase, as the repositories name their maps; a hashed
-	name by its base, the repositories' file: map_archive.h) */
-	hashed = map_archive_hashed_name(name, asked, sizeof(asked), &prefix);
-	if (!hashed)
-		snprintf(asked, sizeof(asked), "%s", name);
-	for (index = 0; asked[index]; index++)
-		asked[index] = (char)(asked[index] >= 'A' && asked[index] <= 'Z' ? asked[index] + ('a' - 'A') : asked[index]);
-	if (hashed)
-		platform_log("map download: %s is a hashed name: %s.map, its hash beginning %08x", name, asked, prefix);
-	paths(name, archive_path, partial_path);
-	CreateDirectoryA("d:\\maps_ce", NULL);
-	DeleteFileA(archive_path);
-	DeleteFileA(partial_path);
-
-	for (index = 0; index < sizeof(map_download_repositories) / sizeof(map_download_repositories[0]) &&
-		!received && !map_download.cancel; index++)
-	{
-		char url[384];
-
-		snprintf(url, sizeof(url), "%s/halonet/locator.php?format=zip&map=%s&type=halom",
-			map_download_repositories[index], asked);
-		platform_log("map download: GET %s", url);
-		received = receive(url, archive_path, &status, error, sizeof(error));
-		if (!received)
-		{
-			platform_log("map download: %s", error);
-			DeleteFileA(archive_path);
-			missing = missing && status == 404;
-		}
-	}
-	if (!received && missing && !map_download.cancel)
-		snprintf(error, sizeof(error), "the community map repositories don't have %s.map", asked);
-	if (received && !unpack_and_check(hashed ? asked : name, hashed, prefix, archive_path, partial_path, error,
-		sizeof(error)))
-	{
-		platform_log("map download: %s.map refused: %s", name, error);
-		received = 0;
-	}
-	DeleteFileA(archive_path);
-	/* (in place, never over a file that is there: MoveFileA refuses one. A
-	map is put in its own name's file, as the repositories name it; if
-	another version of it is there, in a file of its name and its hash's
-	first digits (a hashed name's: that name), so both are kept: the game
-	finds the host's version by its hash, map_families.c) */
-	if (received)
-	{
-		installed = hashed ? asked : name;
-		final_path(installed, path);
-		if (!MoveFileA(partial_path, path))
-		{
-			unsigned int found = 0;
-
-			installed = NULL;
-			if (hashed)
-				snprintf(beside, sizeof(beside), "%s", name);
-			else if (map_download.version && map_file_hash_prefix(partial_path, &found))
-				snprintf(beside, sizeof(beside), "%s_%08x", name, found);
-			else
-				beside[0] = 0;
-			if (beside[0])
-			{
-				platform_log("map download: maps_ce/%s.map is there already, another version: putting this one in "
-					"%s.map", hashed ? asked : name, beside);
-				installed = beside;
-				final_path(installed, path);
-				if (!MoveFileA(partial_path, path))
-					installed = NULL;
-			}
-		}
-		if (!installed)
-		{
-			snprintf(error, sizeof(error), "maps_ce/%s.map could not be put in place (is it there already?)", name);
-			platform_log("map download: %s", error);
-			received = 0;
-		}
-	}
-	if (!received)
-	{
-		DeleteFileA(partial_path);
-		if (map_download.cancel)
-		{
-			platform_log("map download: %s.map cancelled", name);
-			finish(MAP_DOWNLOAD_CANCELLED, "cancelled");
-		}
-		else
-		{
-			platform_log("map download: %s.map failed", name);
-			finish(MAP_DOWNLOAD_FAILED, error);
-		}
-		return NULL;
-	}
-	pthread_mutex_lock(&map_download.lock);
-	snprintf(map_download.installed, sizeof(map_download.installed), "%s", installed);
-	pthread_mutex_unlock(&map_download.lock);
-	if (installed != name)
-		platform_log("map download: %s installed in maps_ce as %s.map", name, installed);
+#ifndef HALO_WEB
+	if (source != MAP_DIRECT)
+		state = map_archive_receive(file, url, transfer.listing.bytes, download_progress);
 	else
-		platform_log("map download: %s.map installed in maps_ce", name);
-	finish(MAP_DOWNLOAD_DONE, NULL);
+#endif
+		state = receive_map(file, url);
+	transfer.receiving = NULL;
+	if (fclose(file))
+		return MAP_DOWNLOAD_STORAGE;
+	if (state != MAP_DOWNLOAD_CHECKING)
+		return state;
+	if (!download_progress(MAP_DOWNLOAD_CHECKING, transfer.listing.bytes))
+		return MAP_DOWNLOAD_IDLE;
+	if (!owned_part() || posix_stat(transfer.part, &written) || written.size_high ||
+		written.size_low != transfer.listing.bytes || !posix_download_stamp(transfer.part, transfer.stamp) ||
+		!checkpoint(0, transfer.stamp))
+		return MAP_DOWNLOAD_STORAGE;
+	map_repository_file_digest(transfer.part, transfer.listing.bytes, digest, active, 0);
+	if (!*digest || !unchanged())
+		return MAP_DOWNLOAD_STORAGE;
+	if (!map_listing_matches(&transfer.listing, written.size_low, digest))
+	{
+		platform_log("community maps: %s expected %.16s, read %.16s", transfer.listing.filename,
+			transfer.listing.digest, digest);
+		return MAP_DOWNLOAD_MISMATCH;
+	}
+	return MAP_DOWNLOAD_READY;
+}
+
+/* Each source starts with an empty file. Only a source failure permits
+another request. Never repeat a cancelled transfer or a failed write. */
+static void *download_thread(void *unused)
+{
+	int source, state = MAP_DOWNLOAD_NETWORK, failure = MAP_DOWNLOAD_NETWORK;
+
+	for (source = 0; source < MAP_DOWNLOAD_SOURCES; source++)
+	{
+		FILE *file;
+
+		if (!*transfer.urls.url[source])
+			continue;
+		pthread_mutex_lock(&transfer.lock);
+		transfer.progress.source = source;
+		transfer.progress.received = 0;
+		transfer.state = MAP_DOWNLOAD_RECEIVING;
+		pthread_mutex_unlock(&transfer.lock);
+		if (!active(0))
+			break;
+		state = available();
+		if (state != MAP_DOWNLOAD_READY)
+			break;
+		file = fopen(transfer.part, "wbx");
+		if (!file)
+		{
+			state = MAP_DOWNLOAD_STORAGE;
+			break;
+		}
+		if (!posix_download_identity(fileno(file), transfer.part, transfer.identity) ||
+			!owned_part() || !checkpoint(0, transfer.identity))
+		{
+			fclose(file);
+			discard_part();
+			state = MAP_DOWNLOAD_STORAGE;
+			break;
+		}
+		transfer.receiving = file;
+		transfer.checkpoint_bytes = 0;
+		state = receive_copy(file, source);
+		if (state == MAP_DOWNLOAD_READY)
+			break;
+		discard_part();
+		if (state != MAP_DOWNLOAD_NETWORK && state != MAP_DOWNLOAD_MISMATCH && state != MAP_DOWNLOAD_ARCHIVE)
+			break;
+		platform_log("community maps: %s: %s", transfer.urls.url[source],
+			state == MAP_DOWNLOAD_MISMATCH ? "wrong map version" :
+			state == MAP_DOWNLOAD_ARCHIVE ? "unusable ZIP" : "transfer failed");
+		if (state == MAP_DOWNLOAD_MISMATCH || (state == MAP_DOWNLOAD_ARCHIVE && failure == MAP_DOWNLOAD_NETWORK))
+			failure = state;
+		state = failure;
+	}
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.cancelled)
+	{
+		if (state == MAP_DOWNLOAD_READY)
+			discard_part();
+		state = MAP_DOWNLOAD_IDLE;
+	}
+	if (state != MAP_DOWNLOAD_READY)
+		close_journal(1);
+	transfer.state = state;
+	pthread_mutex_unlock(&transfer.lock);
 	return NULL;
 }
 
-#endif
-
-/* ---------- public code */
-
-int map_download_setting(void)
+/* The script restrictions beside maps cover multiplayer downloads too.
+Only this save folder's receipt can offer removal. Neither the receipt
+nor a repository gets to supply the path of a file to delete. */
+static struct
 {
-	return map_archive_setting(config_string("network.map_downloads"));
-}
+	char record[1024], stamp[POSIX_DOWNLOAD_STAMP], digest[65];
+	unsigned long bytes;
+	int selected;
+} installation;
 
-void map_download_set_setting(int setting)
+static int record_name(char const *path, unsigned long bytes, char const *stamp, int create, char record[1024])
 {
-	config_write("network.map_downloads", map_archive_setting_word(setting));
-}
+	char directory[1024], identity[1280], key[65];
+	unsigned char hash[32];
+	int length, i;
 
-int map_download_possible(const char *name)
-{
-#if defined(HALO_GAME_BROWSER) && !defined(HALO_SERVER)
-	/* (never one of Halo PC's own maps: the player's own copy is played) */
-	return map_download_setting() != MAP_DOWNLOADS_NEVER && map_archive_name_valid(name) &&
-		!map_archive_stock_name(name);
-#else
-	(void)name;
-	return 0;
-#endif
-}
-
-int map_download_start(const char *name, unsigned int version)
-{
-#if defined(HALO_GAME_BROWSER) && !defined(HALO_SERVER)
-	pthread_t thread;
-
-	if (!map_archive_name_valid(name))
+	length = snprintf(directory, sizeof(directory), "%s/community-installs", platform_save_root());
+	if (length <= 0 || length + 70 >= (int)sizeof(directory))
 		return 0;
-	/* Halo PC's own maps are the player's to copy from their install, never
-	asked of a repository (map_archive.h) */
-	if (map_archive_stock_name(name))
-	{
-		platform_log("map download: %s is one of the game's own maps; not downloaded", name);
+	if (!posix_plain_entry(directory, 1) && (!create || posix_make_directory(directory)))
 		return 0;
-	}
-	pthread_mutex_lock(&map_download.lock);
-	if (map_download.running)
-	{
-		pthread_mutex_unlock(&map_download.lock);
+	length = snprintf(identity, sizeof(identity), "OpenCE 1\n%lu\n%s\n%s", bytes, stamp, path);
+	if (length <= 0 || length >= (int)sizeof(identity))
 		return 0;
-	}
-	memset(&map_download.progress, 0, sizeof(map_download.progress));
-	map_download.progress.state = MAP_DOWNLOAD_RUNNING;
-	snprintf(map_download.progress.name, sizeof(map_download.progress.name), "%s", name);
-	map_download.version = version;
-	map_download.cancel = 0;
-	map_download.running = 1;
-	map_download.remembered = 0;
-	map_download.installed[0] = 0;
-	pthread_mutex_unlock(&map_download.lock);
-	platform_log("map download: %s.map from the community map repositories (host's version %08x)", name, version);
-	if (pthread_create(&thread, NULL, download_thread, NULL) != 0)
-	{
-		finish(MAP_DOWNLOAD_FAILED, "could not start the download");
-		return 0;
-	}
-	pthread_detach(thread);
+	crypto_blake2b(hash, sizeof(hash), (unsigned char const *)identity, length);
+	for (i = 0; i < 32; i++)
+		snprintf(key + i * 2, 3, "%02x", (unsigned int)hash[i]);
+	snprintf(record, 1024, "%s/%s.txt", directory, key);
 	return 1;
-#else
-	(void)name;
-	(void)version;
-	return 0;
+}
+
+static int record_path(int create, int previous)
+{
+	return posix_plain_entry(transfer.root, 1) && posix_plain_entry(transfer.directory, 1) &&
+		(previous || posix_download_stamp(transfer.final, installation.stamp)) &&
+		record_name(transfer.final, installation.bytes, installation.stamp, create, installation.record);
+}
+
+static int save_record(void)
+{
+	FILE *file;
+	int complete;
+
+	installation.bytes = transfer.listing.bytes;
+	if (!record_path(1, 0))
+		return 0;
+	file = fopen(installation.record, "wbx");
+	if (!file)
+		return 0;
+	complete = fwrite(transfer.listing.digest, 1, 64, file) == 64;
+	if (fclose(file) || !complete)
+	{
+		remove(installation.record);
+		return 0;
+	}
+	return 1;
+}
+
+static int read_record(char const *record, char digest[65])
+{
+	char directory[1024], *slash;
+	FILE *file;
+	int complete;
+
+	strcpy(directory, record);
+	slash = strrchr(directory, '/');
+	if (!slash)
+		return 0;
+	*slash = 0;
+	if (!posix_plain_entry(directory, 1) || !posix_plain_entry(record, 0))
+		return 0;
+	file = fopen(record, "rb");
+	if (!file)
+		return 0;
+	complete = fread(digest, 1, 64, file) == 64 && fgetc(file) == EOF && !ferror(file);
+	fclose(file);
+	digest[64] = 0;
+	return complete && strspn(digest, "0123456789abcdef") == 64;
+}
+
+int map_download_picture_digest(char const *path, unsigned long bytes, char digest[65])
+{
+	char native[1024], record[1024], stamp[POSIX_DOWNLOAD_STAMP];
+
+	platform_translate_path(path, native, sizeof(native));
+	return bytes && *native && posix_download_stamp(native, stamp) &&
+		record_name(native, bytes, stamp, 0, record) && read_record(record, digest);
+}
+
+static int map_directory(char const *root, char const *folder, char directory[128], int create)
+{
+	size_t length = strlen(folder);
+
+	if (strlen(root) + length + 2 > 128)
+		return 0;
+	if (length >= CUSTOM_EDITION_FOLDER_SIZE || strpbrk(folder, "\\/:*?\"<>|\r\n\t") ||
+		(length && (folder[length - 1] == '.' || folder[length - 1] == ' ')))
+		return 0;
+	platform_translate_path(root, transfer.root, sizeof(transfer.root));
+	if (!*transfer.root || strlen(transfer.root) + length + sizeof(transfer.listing.filename) + 32 >= sizeof(transfer.root))
+		return 0;
+	if (!posix_plain_entry(transfer.root, 1) && (!create || posix_make_directory(transfer.root)))
+		return 0;
+	strcpy(transfer.folder, folder);
+#ifdef _WIN32
+	if (length)
+		posix_find_entry_case_insensitive(transfer.root, folder, transfer.folder, sizeof(transfer.folder));
 #endif
+	snprintf(directory, 128, "%s%s%s", root, transfer.folder, length ? "\\" : "");
+	platform_translate_path(directory, transfer.directory, sizeof(transfer.directory));
+	if (!posix_plain_entry(transfer.directory, 1) && (!create || posix_make_directory(transfer.directory)))
+		return 0;
+	return 1;
+}
+
+static void part_path(char const *directory)
+{
+	snprintf(transfer.progress.temporary, sizeof(transfer.progress.temporary),
+		"%s%.24s-%08lx.part", directory, transfer.listing.digest, transfer.sequence);
+	platform_translate_path(transfer.progress.temporary, transfer.part, sizeof(transfer.part));
+}
+
+static int open_journal(void)
+{
+	char path[1100];
+	int fd;
+
+	if (snprintf(path, sizeof(path), "%s/community-transfer.dat", platform_save_root()) >= (int)sizeof(path))
+		return 0;
+	fd = posix_download_lock(path);
+	if (fd < 0)
+		return 0;
+	transfer.journal = fdopen(fd, "r+b");
+	if (!transfer.journal)
+		posix_download_unlock(fd);
+	return transfer.journal != NULL;
+}
+
+/* A rename changes ctime on Linux. Carry the old receipt forward only
+after the original inode, size, mtime and receipt have all been checked.
+Manage still verifies the complete file before any subsequent removal. */
+static int restore_record(void)
+{
+	char record[1024], stamp[POSIX_DOWNLOAD_STAMP];
+
+	if (posix_download_stamp(transfer.final, stamp) && !strcmp(stamp, installation.stamp))
+		return 1;
+	strcpy(record, installation.record);
+	strcpy(stamp, installation.stamp);
+	if (!posix_download_restore(transfer.final, stamp))
+		return 0;
+	if (!record_path(0, 0))
+		return 0;
+	if (!strcmp(record, installation.record))
+		return 1;
+	if (!save_record())
+		return 0;
+	remove(record);
+	return 1;
+}
+
+static int recover(char const *root)
+{
+	struct download_operation op;
+	char directory[128], path[256], digest[65], stamp[POSIX_DOWNLOAD_STAMP];
+	size_t length;
+
+	rewind(transfer.journal);
+	length = fread(&op, 1, sizeof(op), transfer.journal);
+	if (!length)
+		return !ferror(transfer.journal);
+	if (length != sizeof(op) || fgetc(transfer.journal) != EOF ||
+		op.folder[sizeof(op.folder) - 1] || op.filename[sizeof(op.filename) - 1] ||
+		op.stamp[sizeof(op.stamp) - 1] || !*op.stamp || op.digest[64] ||
+		strspn(op.digest, "0123456789abcdef") != 64 || !op.bytes || op.removing < 0 || op.removing > 1)
+		return 0;
+	length = strlen(op.filename);
+	if (length < 5 || !strchr("mM", op.filename[length - 3]) || !strchr("aA", op.filename[length - 2]) ||
+		!strchr("pP", op.filename[length - 1]) || op.filename[length - 4] != '.' || strpbrk(op.filename, "\\/:*?\"<>|\r\n\t") ||
+		!map_directory(root, op.folder, directory, 0))
+		return 0;
+	strcpy(transfer.listing.filename, op.filename);
+	strcpy(transfer.listing.digest, op.digest);
+	transfer.listing.bytes = op.bytes;
+	transfer.sequence = op.sequence;
+	snprintf(path, sizeof(path), "%s%s", directory, op.filename);
+	platform_translate_path(path, transfer.final, sizeof(transfer.final));
+	if (op.removing)
+	{
+		installation.bytes = op.bytes;
+		strcpy(installation.stamp, op.stamp);
+		if (record_path(0, 1) && read_record(installation.record, digest) && !strcmp(digest, op.digest))
+		{
+			char temporary[1100];
+
+			snprintf(temporary, sizeof(temporary), "%s/.%s.removing", transfer.directory, op.filename);
+			if (!posix_plain_entry(transfer.final, 0) && !posix_plain_entry(temporary, 0))
+				remove(installation.record);
+			else if (!restore_record())
+				return 0;
+		}
+	}
+	else
+	{
+		part_path(directory);
+		if (posix_download_stamp(transfer.part, stamp))
+		{
+#ifdef _WIN32
+			char identity[POSIX_DOWNLOAD_STAMP];
+
+			/* (volume, file index and birth time survive an interrupted write) */
+			if (posix_download_identity(-1, transfer.part, identity) && !strcmp(identity, op.stamp))
+				return posix_remove_download(transfer.part, stamp);
+#endif
+			if (!strcmp(stamp, op.stamp))
+				return posix_remove_download(transfer.part, stamp);
+		}
+	}
+	return 1;
+}
+
+void map_download_recover(char const *root)
+{
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.state == MAP_DOWNLOAD_IDLE && open_journal())
+	{
+		installation.selected = 0;
+		close_journal(recover(root));
+	}
+	pthread_mutex_unlock(&transfer.lock);
+}
+
+int map_download_managed(char const *root, char const *folder, char const *filename, unsigned long bytes)
+{
+	char directory[128], path[256];
+	size_t length = strlen(filename);
+	int found = 0;
+
+	pthread_mutex_lock(&transfer.lock);
+	installation.selected = 0;
+	if (transfer.state == MAP_DOWNLOAD_IDLE && bytes && length >= 5 &&
+		length < sizeof(transfer.listing.filename) && !strcmp(filename + length - 4, ".map") &&
+		!strpbrk(filename, "\\/:*?\"<>|\r\n\t") && map_directory(root, folder, directory, 0))
+	{
+		char actual[64];
+
+		installation.bytes = bytes;
+
+		strcpy(actual, filename);
+#ifdef _WIN32
+		posix_find_entry_case_insensitive(transfer.directory, filename, actual, sizeof(actual));
+#endif
+		strcpy(transfer.listing.filename, actual);
+		snprintf(path, sizeof(path), "%s%s", directory, actual);
+		platform_translate_path(path, transfer.final, sizeof(transfer.final));
+		if (record_path(0, 0) && read_record(installation.record, installation.digest))
+			installation.selected = found = 1;
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return found;
+}
+
+static void *verify_installed(void *unused)
+{
+	char digest[65];
+
+	map_repository_file_digest(transfer.final, installation.bytes, digest, active, 0);
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.cancelled)
+		transfer.state = MAP_DOWNLOAD_IDLE;
+	else
+		transfer.state = !strcmp(digest, installation.digest) ? MAP_DOWNLOAD_VERIFIED : MAP_DOWNLOAD_MISMATCH;
+	pthread_mutex_unlock(&transfer.lock);
+	return NULL;
+}
+
+int map_download_verify(void)
+{
+	pthread_t thread;
+	int started = 0;
+
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.state == MAP_DOWNLOAD_IDLE && installation.selected)
+	{
+		installation.selected = 0;
+		transfer.cancelled = 0;
+		if (posix_plain_entry(transfer.root, 1) && posix_plain_entry(transfer.directory, 1) &&
+			!pthread_create(&thread, NULL, verify_installed, NULL))
+		{
+			pthread_detach(thread);
+			transfer.state = MAP_DOWNLOAD_CHECKING;
+			started = 1;
+		}
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return started;
+}
+
+int map_download_remove(void)
+{
+	char digest[65];
+	int removed = 0;
+
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.state == MAP_DOWNLOAD_VERIFIED)
+	{
+		if (posix_plain_entry(transfer.root, 1) && posix_plain_entry(transfer.directory, 1) &&
+			read_record(installation.record, digest) && !strcmp(digest, installation.digest) && open_journal())
+		{
+			transfer.listing.bytes = installation.bytes;
+			strcpy(transfer.listing.digest, digest);
+			if (checkpoint(1, installation.stamp))
+			{
+				removed = posix_remove_download(transfer.final, installation.stamp);
+				if (removed && remove(installation.record))
+					platform_log("community maps: could not clear the installation record for %s", transfer.final);
+				close_journal(removed || restore_record());
+			}
+			else
+				close_journal(1);
+		}
+		transfer.state = MAP_DOWNLOAD_IDLE;
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return removed;
+}
+
+static int prepare_folder(char const *root, char const *folder)
+{
+	struct map_download *paths = &transfer.progress;
+	char directory[128];
+	posix_ulong low, high, total_low, total_high;
+	int attempt;
+
+	if (!map_directory(root, folder, directory, 1))
+		return MAP_DOWNLOAD_STORAGE;
+	if (!posix_disk_space(transfer.directory, &low, &high, &total_low, &total_high) &&
+		!high && low < transfer.listing.bytes)
+		return MAP_DOWNLOAD_STORAGE;
+	snprintf(paths->destination, sizeof(paths->destination), "%s%s", directory, transfer.listing.filename);
+	/* Leave an unrecognised partial alone without blocking the next attempt.
+	The worker still requires exclusive creation. */
+	transfer.sequence = (unsigned long)time(NULL);
+	for (attempt = 0; attempt < 16; attempt++, transfer.sequence++)
+	{
+		part_path(directory);
+		if (!posix_plain_entry(transfer.part, 0))
+			break;
+	}
+	if (attempt == 16)
+		return MAP_DOWNLOAD_STORAGE;
+	platform_translate_path(paths->destination, transfer.final, sizeof(transfer.final));
+	return available();
+}
+
+int map_download_start(struct map_catalog const *catalog, struct map_listing const *listing,
+	char const *root, char const *folder)
+{
+	pthread_t thread;
+	int state = MAP_DOWNLOAD_BUSY;
+
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.state == MAP_DOWNLOAD_IDLE && map_repository_urls(catalog, listing, &transfer.urls) &&
+		strlen(listing->filename) >= 5 && !strpbrk(listing->filename, "\\/:"))
+	{
+		installation.selected = 0;
+		if (!open_journal())
+		{
+			pthread_mutex_unlock(&transfer.lock);
+			return MAP_DOWNLOAD_STORAGE;
+		}
+		if (!recover(root))
+			platform_log("community maps: leaving an unrecognised or changed transaction alone");
+		transfer.identity[0] = 0;
+		transfer.listing = *listing;
+		transfer.cancelled = 0;
+		transfer.progress.source = *transfer.urls.url[MAP_DIRECT] ? MAP_DIRECT : MAP_HALONET_PRIMARY;
+		transfer.progress.received = 0;
+		state = prepare_folder(root, folder);
+		if (state == MAP_DOWNLOAD_READY)
+		{
+			if (!pthread_create(&thread, NULL, download_thread, NULL))
+			{
+				pthread_detach(thread);
+				transfer.state = state = MAP_DOWNLOAD_RECEIVING;
+			}
+			else
+				state = MAP_DOWNLOAD_BUSY;
+		}
+		if (state != MAP_DOWNLOAD_RECEIVING)
+			close_journal(1);
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return state;
+}
+
+int map_download_poll(struct map_download *download)
+{
+	int state;
+
+	pthread_mutex_lock(&transfer.lock);
+	*download = transfer.progress;
+	state = transfer.state;
+	if (state == MAP_DOWNLOAD_READY)
+	{
+		state = available();
+		if (!unchanged())
+			state = MAP_DOWNLOAD_STORAGE;
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return state;
 }
 
 void map_download_cancel(void)
 {
-	map_download.cancel = 1;
-}
-
-void map_download_get(struct map_download_progress *progress)
-{
-	pthread_mutex_lock(&map_download.lock);
-	*progress = map_download.progress;
-	pthread_mutex_unlock(&map_download.lock);
-	/* (a map just installed marked as downloaded, on the game's thread, which
-	reads the marks) */
-	if (progress->state == MAP_DOWNLOAD_DONE && !map_download.remembered)
+	pthread_mutex_lock(&transfer.lock);
+	installation.selected = 0;
+	transfer.cancelled = 1;
+	if (transfer.state == MAP_DOWNLOAD_READY)
 	{
-		char map_name[64];
-
-		map_download.remembered = 1;
-		snprintf(map_name, sizeof(map_name), "%s@ce", progress->name);
-		map_downloaded_remember(map_name);
-		/* (and the file it is in, when that is named otherwise: a hashed
-		name's base, which is played by that name too) */
-		pthread_mutex_lock(&map_download.lock);
-		snprintf(map_name, sizeof(map_name), "%s@ce", map_download.installed);
-		pthread_mutex_unlock(&map_download.lock);
-		if (strcmp(map_name, "@ce"))
-			map_downloaded_remember(map_name);
+		discard_part();
+		close_journal(1);
 	}
+	if (transfer.state != MAP_DOWNLOAD_RECEIVING && transfer.state != MAP_DOWNLOAD_EXTRACTING &&
+		transfer.state != MAP_DOWNLOAD_CHECKING)
+		transfer.state = MAP_DOWNLOAD_IDLE;
+	pthread_mutex_unlock(&transfer.lock);
 }
 
-void map_download_reset(void)
+int map_download_install(void)
 {
-	pthread_mutex_lock(&map_download.lock);
-	if (!map_download.running)
-		memset(&map_download.progress, 0, sizeof(map_download.progress));
-	pthread_mutex_unlock(&map_download.lock);
+	int installed = 0;
+
+	pthread_mutex_lock(&transfer.lock);
+	if (transfer.state == MAP_DOWNLOAD_READY && available() == MAP_DOWNLOAD_READY &&
+		unchanged() && posix_publish_file(transfer.part, transfer.final, transfer.stamp))
+	{
+		transfer.state = MAP_DOWNLOAD_IDLE;
+		installed = save_record() ? MAP_INSTALLED : MAP_INSTALLED_WITHOUT_RECORD;
+		close_journal(1);
+		if (installed == MAP_INSTALLED_WITHOUT_RECORD)
+			platform_log("community maps: could not save an installation record for %s", transfer.final);
+	}
+	pthread_mutex_unlock(&transfer.lock);
+	return installed;
 }

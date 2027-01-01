@@ -41,6 +41,7 @@ unsigned long port_mods_scans(void);
 long port_mods_played(void);
 long port_mods_file_find(char const *tag_file, char const *map_name);
 long port_mods_file_sibling(long file, const char *extension);
+int port_mods_file_xbox_channels(long file); /* AE hook */
 int port_mods_file_stamp(long file, unsigned long *size, unsigned long stamp[2]);
 int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned long size);
 long port_mods_file_order(long file);
@@ -118,6 +119,7 @@ unsigned short mod_bitmaps_map_flags(long tag_index);
 /* The current picture of a resident first bitmap at a guest virtual address. */
 long mod_bitmaps_hires_file_at(unsigned long address);
 boolean mod_bitmaps_have_flag_teams(long tag_index);
+boolean mod_bitmaps_replace(long tag_index); /* AE hook */
 
 /* ---------- prototypes/MOD_STRINGS.C */
 

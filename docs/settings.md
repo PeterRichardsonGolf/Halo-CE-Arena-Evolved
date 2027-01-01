@@ -48,7 +48,7 @@ The **Platforms** column says which platforms' `config.toml` has the setting.
 | `display.shadow_limit` | `16` | All | The most objects' shadows drawn at once: the biggest on the screen keep theirs, and the rest fade out as the crowd moves. 0 for no limit, as on the Xbox (each shadow redraws the level under it: a crowd of them is the most of a busy frame). Changes at once. |
 | `display.dynamic_light_limit` | `8` | All | The most dynamic lights (muzzle flashes, plasma, explosions) that light the level at once: the biggest on the screen keep their light on the walls and floor, the rest light only the objects near them. 0 for no limit, as on the Xbox (each redraws the level it reaches twice: a firefight of many is the most of a busy frame's GPU time). Changes at once. |
 | `display.specular_light_limit` | `2` | All | Of those, the most that add their specular highlights (the shine on metal and wet floors): the biggest on the screen, the first-person weapon's first. The others still light the level, without the shine. 0 for no limit, as on the Xbox (a near light's highlights cover most of the screen: the costliest pass of a firefight). Changes at once. |
-| `display.menus` | `"pc"` | All | The menus: "pc" for the PC version's main menu, "xbox" for the Xbox's. |
+| `display.menus` | `"pc"` | All | The menus: always Content Evolved's; another value reads as "pc". |
 | `display.menu_language` | `"maps"` | All | The PC menus' language: "maps" for the language of the Custom Edition whose loc.map is in custom_maps (as that edition shows them; English without one), "english" for English. The port's own lines are English. |
 | `display.player_names` | `"all"` | All | In multiplayer, whose names are drawn above their heads: "all", "allies", "enemies" or "none". An enemy's shows only within the motion sensor's reach, in sight and not camouflaged; none show if the gametype's motion tracker shows no players, only allies' if it shows only friends. |
 | `display.player_name_scale` | `1.0` | All | How large the players' names are drawn: 1.0 three quarters of the size of the HUD's text, 0.25 to 4. |
@@ -241,7 +241,7 @@ Optional objectives beside a Firefight game's waves, which the host's settings c
 
 | Setting | Default | Platforms | What it does |
 | --- | --- | --- | --- |
-| `update.auto` | `true` | All | Look for a new version when the game starts, and offer to update to it; false never looks (the game's "Do not ask again" writes false here). |
+| `update.auto` | `true` | All | Look for a new version when the game starts, and offer to update to it; false never looks (the game's "Do not ask again" writes false here). Not looked for when RecompLauncher started the game: it installs updates itself. |
 
 ## Streamer mode
 

@@ -243,7 +243,7 @@ char const *ae_is_swap_row_help(int row)
 {
 	switch (row)
 	{
-	case AE_IS_SW_NAME: return "A types the swap's name.";
+	case AE_IS_SW_NAME: return "{A} types the swap's name.";
 	case AE_IS_SW_SET: return "Left or right picks the set the swap plays.";
 	case AE_IS_SW_WEAPON_ROT: case AE_IS_SW_ENEMY_ROT: return "Left or right changes it. MIXED IN keeps the mission's own among the picks.";
 	case AE_IS_SW_WEAPON_PICK: return "Left or right changes it. BY WEAPON shows a row for each of the campaign's weapons.";
@@ -251,8 +251,8 @@ char const *ae_is_swap_row_help(int row)
 	case AE_IS_SW_BIPED: return "Left or right picks your body from the set's bipeds that fit a player.";
 	case AE_IS_SW_HANDS: return "Left or right picks the hands. ITS OWN takes the set's hands whose path is nearest the body's.";
 	case AE_IS_SW_MOVEMENT: return "Left or right changes it.";
-	case AE_IS_SW_WEAPON_SLOT: return "A picks the weapons it becomes. AS IT IS leaves the mission's own.";
-	case AE_IS_SW_ENEMY_SLOT: return "A picks what it becomes and what it carries. AS IT IS leaves the mission's own.";
+	case AE_IS_SW_WEAPON_SLOT: return "{A} picks the weapons it becomes. AS IT IS leaves the mission's own.";
+	case AE_IS_SW_ENEMY_SLOT: return "{A} picks what it becomes and what it carries. AS IT IS leaves the mission's own.";
 	}
 	return "";
 }
@@ -307,8 +307,8 @@ char const *ae_is_slot_card_text(int weapon, char const *name, int mixed_in)
 
 char const *ae_is_slot_help(int weapon)
 {
-	return weapon ? "A or left / right turns a pick on or off. Nothing picked leaves the weapon as it is." :
-		"A or left / right turns a pick on or off. Nothing picked leaves the enemy as it is.";
+	return weapon ? "{A} or left / right turns a pick on or off. Nothing picked leaves the weapon as it is." :
+		"{A} or left / right turns a pick on or off. Nothing picked leaves the enemy as it is.";
 }
 
 char const *ae_is_slot_unarmed_words(void)

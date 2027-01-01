@@ -7,6 +7,7 @@ already there. Nothing here reaches the real archive: the library takes only thi
 server is the only one that is asked."""
 import hashlib
 import http.server
+import io
 import os
 from pathlib import Path
 import shutil
@@ -14,6 +15,7 @@ import socketserver
 import subprocess
 import threading
 import time
+import zipfile
 
 import pytest
 
@@ -561,6 +563,65 @@ def test_installed_maps_are_marked_and_filtered(world):
 
 
 # ---------- the setting, the consent and the address
+
+def zipped(entries):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, body in entries:
+            archive.writestr(name, body)
+    return data.getvalue()
+
+
+BACKUP = "/halonet/locator.php?format=zip&map=alpha&type=halom"
+
+
+def test_a_failed_download_asks_no_backup_server_by_itself(world):
+    data = cache_map("alpha")
+    world.publish(list_text([list_line("alpha.map", data)]))
+    world.archive.routes[BACKUP] = zipped([("alpha.map", data)])
+    lines, _ = world.run("start", "get", "alpha.map")
+    assert find(lines, "download")["state"] == "FAILED"
+    assert BACKUP not in [path for path, _ in world.archive.requests] and world.files() == []
+
+
+def test_a_backup_server_gives_the_lists_own_map_from_its_zip(world):
+    data = cache_map("alpha")
+    world.publish(list_text([list_line("alpha.map", data)]))
+    world.archive.routes[BACKUP] = zipped([("readme.txt", b"a map"), ("alpha.map", data)])
+    lines, _ = world.run("start", "getbackup", "alpha.map", "poll")
+    download = find(lines, "download")
+    assert download["state"] == "DONE" and download["done"] == download["total"] == str(len(data))
+    assert (world.maps / "alpha.map").read_bytes() == data and world.files() == ["alpha.map"]
+    assert "installed file=alpha.map" in lines and "alpha" in world.marks.read_text()
+    assert world.archive.map_requests() == []
+    assert {name.lower() for name in world.archive.requests[-1][1]} == {"host", "user-agent", "accept", "connection"}
+
+
+@pytest.mark.parametrize("answer", ["another version", "longer", "shorter", "no map", "a path", "not a zip", "missing", "cut"])
+def test_a_backup_server_with_anything_else_leaves_nothing(world, answer):
+    data = cache_map("alpha")
+    world.publish(list_text([list_line("alpha.map", data)]))
+    good = zipped([("alpha.map", data)])
+    routes = {"another version": zipped([("alpha.map", cache_map("alpha", seed=2))]),
+              "longer": zipped([("alpha.map", data + b"more")]), "shorter": zipped([("alpha.map", data[:-1])]),
+              "no map": zipped([("readme.txt", b"a map")]), "a path": zipped([("../alpha.map", data)]),
+              "not a zip": data, "missing": None, "cut": good[:len(good) // 2]}
+    if routes[answer] is not None:
+        world.archive.routes[BACKUP] = routes[answer]
+    lines, _ = world.run("start", "getbackup", "alpha.map", "poll")
+    download = find(lines, "download")
+    assert download["state"] == "FAILED" and download["error"]
+    assert world.files() == [] and not any(line.startswith("installed") for line in lines)
+
+
+def test_a_small_disk_refuses_a_backup_download_before_a_byte(world):
+    data = cache_map("alpha")
+    world.publish(list_text([list_line("alpha.map", data)]))
+    world.archive.routes[BACKUP] = zipped([("alpha.map", data)])
+    lines, _ = world.run("limits", "5000", "20000", "1000", "start", "getbackup", "alpha.map")
+    assert any(line.startswith("get refused: there is not enough free disk") for line in lines)
+    assert BACKUP not in [path for path, _ in world.archive.requests]
+
 
 def test_nothing_is_asked_with_the_setting_off_or_no_consent(world):
     world.publish(list_text([list_line("alpha.map")]))

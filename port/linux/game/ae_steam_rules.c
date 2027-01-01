@@ -299,7 +299,7 @@ void ae_steam_progress_line(struct ae_steam_status const *status, char *out, siz
 
 	if (!status->size)
 	{
-		put(out, size, "Asking Steam... A cancels.");
+		put(out, size, "Asking Steam... {A} cancels.");
 		return;
 	}
 	ae_steam_size_text(status->done, done, sizeof(done));
@@ -310,10 +310,10 @@ void ae_steam_progress_line(struct ae_steam_status const *status, char *out, siz
 			snprintf(speed, sizeof(speed), "%.1f MB", (double)status->speed / (1024.0 * 1024));
 		else
 			snprintf(speed, sizeof(speed), "%.0f KB", (double)status->speed / 1024.0);
-		snprintf(out, size, "%s of %s (%s/s). A cancels.", done, total, speed);
+		snprintf(out, size, "%s of %s (%s/s). {A} cancels.", done, total, speed);
 	}
 	else
-		snprintf(out, size, "%s of %s. A cancels.", done, total);
+		snprintf(out, size, "%s of %s. {A} cancels.", done, total);
 	if (status->queue_count)
 	{
 		used = strlen(out);

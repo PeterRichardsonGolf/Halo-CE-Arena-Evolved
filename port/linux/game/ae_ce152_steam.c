@@ -109,10 +109,12 @@ void steam_downloads_details(int place, char *title, int title_size, char *text,
 	steam_screen_details(place, title, title_size, text, text_size, author, (int)sizeof(author));
 }
 
-void steam_downloads_choose(int place)
+/* (0: the client's own pages, never Content Evolved's Workshop browser) */
+int steam_downloads_choose(int place)
 {
 	push();
 	steam_screen_choose(place);
+	return 0;
 }
 
 int steam_downloads_back(void)

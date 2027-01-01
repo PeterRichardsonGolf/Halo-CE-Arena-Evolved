@@ -1,0 +1,64 @@
+# The build-160 merge: new video rows, button styles, the power list's OFF, help texts that name the player's button,
+# the squad's weapons on a campaign level, and a match and a campaign level on the merged game.
+list rc16-1
+revision 1
+title RC16: MERGE, VIDEO ROWS, HELP TEXTS
+
+group menus
+menus
+
+test bloom-rows
+title The new VIDEO rows
+setup menu settings row display.bloom
+check BLOOM, SURFACE BLOOM, DITHERING: in GRAPHICS, all OFF
+check Set BLOOM to STRONG and leave it on for the next tests
+
+test button-style
+title More button styles
+setup menu settings row display.hud_button_style
+check Left / right steps through seven, XBOX ONE the last
+
+test help-buttons
+title Help texts name your button
+setup menu campaign
+check The help under SKULLS shows your controller's button
+check Press an arrow key and come back: it says Enter
+
+test firefight-start
+title Firefight starts
+setup menu firefight lobby
+check START GAME works, or fills a bar first and then works
+
+group play
+map bloodgulch
+gametype AE CTF
+
+test merged-look
+title The merged game in a match
+fresh
+setup config display.bloom strong
+setup goto 78 -119.7 1 facing 180
+check The sun, plasma and shots glow; nothing flickers
+check The HUD, medals and kill feed look as before
+
+test power-off
+title POWER LIST: OFF
+fresh
+setup config display.power_list off
+setup goto 78 -119.7 1 facing 180
+check No list of power items in the corner over the clock
+check The waypoints on the items still show
+
+group squad
+map a30
+gametype coop
+
+test squad-weapons
+title The AI squad's AE weapons
+fresh
+setup config game.companions_loadout ae
+setup config game.campaign_ae_weapons true
+setup config game.campaign_ae_weapons_share 100
+setup companion 2
+check Both squadmates hold AE weapons, not the stock ones
+check Play to the first fight: no freeze, the marines talk

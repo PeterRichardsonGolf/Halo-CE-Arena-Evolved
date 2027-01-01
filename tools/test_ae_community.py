@@ -20,7 +20,8 @@ def row(name):
 
 
 def test_community_defaults_are_off():
-    assert row("community.enabled") == ("_config_boolean", '"false"')
+    # the consent is the one switch: nothing is sent until the player says yes
+    assert row("network.community_services") == ("_config_string", '"\\"ask\\""')
     assert row("community.upload_scores") == ("_config_boolean", '"false"')
     assert row("community.key") == ("_config_string", '"\\"\\""')
     assert row("community.custom_server") == ("_config_string", '"\\"\\""')
@@ -30,16 +31,20 @@ def test_community_defaults_are_off():
 def test_a_request_needs_the_setting_and_the_consent():
     enabled = re.search(r"int community_net_enabled\(void\)\s*\{(.*?)\n\}", NET, re.S).group(1)
     assert 'config_boolean("community.enabled")' in enabled and "ae_community_services_on()" in enabled
-    send = re.search(r"int community_net_send\(.*?\n\}", NET, re.S).group(0)
+    # community_net_send goes through community_net_send_text, which holds the check
+    assert "return community_net_send_text(" in re.search(r"int community_net_send\(.*?\n\}", NET, re.S).group(0)
+    get = re.search(r"int community_net_get\(.*?\n\}", NET, re.S).group(0)
+    assert get.index("community_net_enabled()") < get.index("community_net_start(")
+    send = re.search(r"int community_net_send_text\(.*?\n\}", NET, re.S).group(0)
     assert send.index("community_net_enabled()") < send.index("community_net_key_for(")
     assert send.index("community_net_enabled()") < send.index("community_net_start(")
     # the install's key is made only inside a request that passed the check above
     assert NET.count("community_net_key(") == 2
 
 
-def test_only_the_community_server_is_asked():
-    assert "community_net_get" not in NET and "community_net_get" not in GAME
-    assert "api.github.com" not in GAME and "NEWS_URL" not in GAME
+def test_only_the_community_server_and_the_news_are_asked():
+    # community.c's one other address is the news, through community_net_get, which holds the consent check
+    assert re.findall(r"community_net_get\((\w+)", GAME) == ["NEWS_URL"]
     assert set(re.findall(r"https://[a-z.]+", NET + NET_H)) <= {"https://", "https://oceapi.watanoge.com", "https://example.com"}
 
 
@@ -91,7 +96,7 @@ def test_no_skull_progress_is_written_during_a_challenge():
 
 
 def test_a_custom_server_never_gets_the_default_servers_key():
-    send = re.search(r"int community_net_send\(.*?\n\}\n", NET, re.S).group(0)
+    send = re.search(r"int community_net_send_text\(.*?\n\}\n", NET, re.S).group(0)
     assert "community_net_key_for(server, key, sizeof(key))" in send and "community_net_key(key" not in send
     derive = re.search(r"static int community_net_key_for\(.*?\n\}\n", NET, re.S).group(0)
     # the install's key goes only where the server is the default one; the rest get an HMAC of the key and the address

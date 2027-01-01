@@ -1009,10 +1009,11 @@ static float card_body(float x, float y, float width, char const *text, int line
 {
 	struct ae_density const *d = &S.flow.density;
 	float inset = U(AE_FLOW_INSET_U), body = ae_size_text(d) * 0.88f, line = U(31.0f);
-	char wrapped[8][160];
+	char wrapped[8][160], expanded[1280];
 	int count, each;
 
-	count = ae_wrap_text(AE_FONT_BODY, body, text, width - 2.0f * inset, wrapped, lines > 8 ? 8 : lines);
+	count = ae_wrap_text(AE_FONT_BODY, body, ae_help_expand(text, expanded, sizeof(expanded)), width - 2.0f * inset, wrapped,
+		lines > 8 ? 8 : lines);
 	for (each = 0; each < count; each++)
 		ae_draw_text(AE_FONT_BODY, body, x + inset, y + line * (float)each, AE_ALIGN_LEFT, color, wrapped[each]);
 	return line * (float)count;
@@ -2082,7 +2083,7 @@ static void maps_card(float x, float y, float width, float height)
 		cy += card_fact(x, cy, width, label, line, AE_COLOR_ACCENT);
 	}
 	cy += U(12.0f);
-	card_body(x, cy, width, "A opens it and lists what it has. The map itself does not change.", 3, AE_COLOR_TEXT);
+	card_body(x, cy, width, "{A} opens it and lists what it has. The map itself does not change.", 3, AE_COLOR_TEXT);
 }
 
 static void kinds_card(float x, float y, float width, float height)
@@ -2108,7 +2109,7 @@ static void kinds_card(float x, float y, float width, float height)
 	}
 	cy += card_fact(x, cy, width, "ADDING TO", S.set_name, AE_COLOR_ACCENT);
 	cy += U(12.0f);
-	card_body(x, cy, width, "B closes the map. Nothing in it changes: items are copied into the set.", 3, AE_COLOR_MUTED);
+	card_body(x, cy, width, "{B} closes the map. Nothing in it changes: items are copied into the set.", 3, AE_COLOR_MUTED);
 }
 
 static void items_card(float x, float y, float width, float height)
@@ -2306,7 +2307,7 @@ static void swaps_card(float x, float y, float width, float height)
 		snprintf(text, sizeof(text), "Its set, %s, is gone. In a mission it plays nothing: the mission is as it is.", swap->set_folder);
 		cy += card_body(x, cy, width, text, 3, AE_COLOR_TEXT) + U(8.0f);
 		cy += card_label(x, cy, "WHAT TO DO");
-		card_body(x, cy, width, "Open it and pick another set, or Y deletes it.", 3, AE_COLOR_TEXT);
+		card_body(x, cy, width, "Open it and pick another set, or {Y} deletes it.", 3, AE_COLOR_TEXT);
 		return;
 	}
 	if (state == AE_IS_SWAP_NOTHING_ON)
@@ -2553,7 +2554,7 @@ static void range_card(float x, float y, float width, float height)
 	else if (wait[0])
 		card_body(x, cy, width, "The range is built on Blood Gulch, and this PC has no Xbox-format bloodgulch.map in its maps.", 4, AE_COLOR_TEXT);
 	else
-		card_body(x, cy, width, "Starts from here: you play it alone. B in the game's pause menu leaves it.", 4, AE_COLOR_MUTED);
+		card_body(x, cy, width, "Starts from here: you play it alone. {B} in the game's pause menu leaves it.", 4, AE_COLOR_MUTED);
 }
 
 static char const *help_text(int *warning)
@@ -2575,7 +2576,7 @@ static char const *help_text(int *warning)
 	{
 	case AE_IS_STEP_SETS:
 		if (home_row() == HOME_SWAPS)
-			return "A lists your campaign swaps. A swap plays a set in the missions in the randomizer's place.";
+			return "{A} lists your campaign swaps. A swap plays a set in the missions in the randomizer's place.";
 		if (home_row() == HOME_MULTIPLAYER)
 			return "Multiplayer swaps come with Forge: the host's set, sent to every player. Until then sets stay in the campaign.";
 		if (home_row() == HOME_NEW && ae_is_limit_word(0, S.set_count)[0])
@@ -2630,7 +2631,7 @@ static char const *help_text(int *warning)
 		return line ? ae_is_swap_row_help(line->row) : "";
 	}
 	case AE_IS_STEP_RANKS:
-		return "This enemy has ranks. A opens a rank to pick what it becomes and carries.";
+		return "This enemy has ranks. {A} opens a rank to pick what it becomes and carries.";
 	case AE_IS_STEP_SLOT:
 		return ae_is_slot_help(S.slot_row == AE_IS_SW_WEAPON_SLOT);
 	case AE_IS_STEP_CONTENTS:
@@ -2841,6 +2842,7 @@ static void overlay_draw(void)
 	{
 		struct ae_field field;
 		char title[96];
+		char hint[64];
 		float height = U(190.0f);
 
 		popover_box(width, height, &x, &y);
@@ -2862,8 +2864,8 @@ static void overlay_draw(void)
 		ae_field_well(d, x + U(24.0f), y + U(76.0f), width - U(48.0f), &field, &S.name_well);
 		ae_widget_field(d, x + U(24.0f), y + U(76.0f), width - U(48.0f), &field, HIT_POP);
 		ae_draw_text(AE_FONT_BODY, ae_size_minor(d) * 0.9f, x + width - U(24.0f), y + height - U(34.0f), AE_ALIGN_RIGHT, AE_COLOR_MUTED,
-			S.name_mode == NAME_NEW ? "A makes it. B cancels." : S.name_mode == NAME_SWAP_NEW ? "A goes on to the set. B cancels." :
-			"A keeps the text. B cancels.");
+			ae_help_expand(S.name_mode == NAME_NEW ? "{A} makes it. {B} cancels." : S.name_mode == NAME_SWAP_NEW ?
+			"{A} goes on to the set. {B} cancels." : "{A} keeps the text. {B} cancels.", hint, sizeof(hint)));
 		return;
 	}
 	if (S.overlay == OVERLAY_SETPICK)
@@ -3976,7 +3978,7 @@ static void accept(void)
 			break;
 		if (item->in_set)
 		{
-			notice_set(0, 4000, "Already in %s. Y removes it.", S.set_name);
+			notice_set(0, 4000, "Already in %s. {Y} removes it.", S.set_name);
 			ae_sound_request(AE_SOUND_FAILURE, 0);
 		}
 		else if (!S.be->kind_addable(S.kind))

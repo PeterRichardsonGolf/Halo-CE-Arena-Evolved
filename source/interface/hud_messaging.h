@@ -102,6 +102,10 @@ void hud_print_message(
 	wchar_t const *message);
 /* port: a call of the marks' feed in the message list (port/linux/game/ae_hud_message_feed.inc) */
 boolean hud_print_feed_message(short local_player_index, wchar_t const *text, int merge_count); /* AE hook */
+/* port: a bystander's line only when the HUD has room */
+void hud_print_kill_feed_message(
+	short local_player_index,
+	wchar_t const *message);
 void hud_add_item_message(
 	short local_player_index,
 	long item_definition_index,

@@ -3989,13 +3989,15 @@ static void option_in_edit(struct ae_dev_cmd const *cmd, char const *line, int s
 	/* (only the rows the game reads as it plays: the others (TEAM PLAY, the mode, the loadout...) are set up when a
 	game starts, and changing them under a running game breaks it. FLAG RETURN, FLAG PICKUP, SHIELD BLEED, HIJACK, MIXED-TEAM VEHICLES,
 	MELEE, MELEE LUNGE, SHOOTABLE GRENADES, FALL STUN, GRAVITY and PLAYER SPEED are read from the AE block each time
-	they are used, JUMP HEIGHT from the gametype's options at each jump; WEAPON SPAWNS and RANDOMIZE from the next spawn) */
+	they are used, JUMP HEIGHT from the gametype's options at each jump; WEAPON SPAWNS and RANDOMIZE from the next spawn,
+	STARTING FRAGS and STARTING PLASMAS as a player spawns) */
 	if (found_row != AE_SO_FALL_DAMAGE && found_row != AE_SO_TIMERS && found_row != AE_SO_X_FLAG_RETURN &&
 		found_row != AE_SO_X_FLAG_PICKUP && found_row != AE_SO_X_SHIELD_BLEED && found_row != AE_SO_X_HIJACK &&
 		found_row != AE_SO_X_MIXED_VEHICLES && found_row != AE_SO_X_MELEE_LUNGE && found_row != AE_SO_X_MELEE &&
 		found_row != AE_SO_X_SHOOTABLE_GRENADES && found_row != AE_SO_X_SPLIT_JOIN && found_row != AE_SO_X_FALL_STUN &&
 		found_row != AE_SO_X_GRAVITY && found_row != AE_SO_X_PLAYER_SPEED && found_row != AE_SO_JUMP &&
-		found_row != AE_SO_X_SPAWNER_LOOK && found_row != AE_SO_X_SPAWNER_RANDOMIZE)
+		found_row != AE_SO_X_SPAWNER_LOOK && found_row != AE_SO_X_SPAWNER_RANDOMIZE &&
+		found_row != AE_SO_STARTING_GRENADES && found_row != AE_SO_X_STARTING_PLASMAS)
 	{
 		answer(source, line, FALSE, "%s is set when a game starts: give the test a gametype with it",
 			ae_setup_row(found_row)->label);

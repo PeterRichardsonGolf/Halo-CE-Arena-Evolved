@@ -1,9 +1,10 @@
 # FractumSeraph's map archive
 
 The Custom Edition maps of FractumSeraph's archive, on every native build
-(not the browser's yet): browsed and downloaded from **Mods > CE MAPS >
-BROWSE MAPS**, and fetched by a joiner that lacks the host's map before the
-host's players are asked for it. The model is `port/linux/src/map_archive.c`,
+(not the browser's yet): fetched by a joiner that lacks the host's map before
+the host's players are asked for it. Players browse and download maps
+themselves in **Community Maps** (Mods > CE MAPS > BROWSE MAPS, see
+[mods.md](mods.md)). The model is `port/linux/src/map_archive.c`,
 ported from SlipstreamCE's Android-host `fractum_archive.c` (thelinkin3000).
 
 ## The list
@@ -33,19 +34,7 @@ and encounters counts (0x420 and 0x42C). It writes
 (singleplayer), M (multiplayer), A (multiplayer with AI), U (user interface)
 or ? (not read). A run keeps the lines it has and reads only new maps, so
 re-run it before a release when the list has grown. Maps it has no line for
-show under TYPE ALL only.
-
-## BROWSE MAPS
-
-SEARCH (part of the name), TYPE (ALL, SINGLEPLAYER, MULTIPLAYER, MULTI +
-AI), SORT (name, rating, downloads, date, size: maps without the value last),
-ORDER (ascending, descending; SORT sets name A to Z and the others highest
-first), SHOW (all, installed, not installed),
-then 20 maps a page with PREVIOUS PAGE and NEXT PAGE. A map is INSTALLED when
-a file of its name (less `.map`, or less a second version's `_<8 digits>`) is
-in custom_maps or one of the Map Manager's folders. A downloads a map that
-isn't; up to 64 wait in a queue, and the screen can't be left while they
-come.
+have no type.
 
 ## Downloads
 
@@ -61,16 +50,15 @@ With `network.map_download` and `network.map_archive` on (Network Setup > Map
 Sharing > MAP ARCHIVE FIRST), a joiner missing only the map itself (not its
 resource maps) looks for the host's name and version in the list (waiting up
 to 10 seconds for GitHub's when the kept copy hasn't got it). If it's there,
-the map comes from the archive, ahead of any BROWSE MAPS download, named as
-map sharing names it (`<name>.map`, or `<name>_<version>.map` beside another
-version). The host is asked as usual all the same, and the joiner sends it
+the map comes from the archive, named as map sharing
+names it (`<name>.map`, or `<name>_<version>.map` beside another version). The host is asked as usual all the same, and the joiner sends it
 progress reports, so a sharing host keeps it while it downloads (no network
 change). If the archive hasn't got the map, can't send it or stalls for a
 minute, the host is asked again and its players send the map as before.
 
 ## Details and screenshots
 
-Everything BROWSE MAPS shows of a map comes from the community server's
+What the model knows of a map past the signed list comes from the community server's
 catalog (`GET /archive/catalog`, api-opence's `routes/routes_map_archive.js`):
 a line per map with its type letter (S/M/A/U, which TYPE filters by), title,
 author, date, rating, the site's category, first screenshot's URL,

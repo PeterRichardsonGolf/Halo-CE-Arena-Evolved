@@ -22,6 +22,8 @@ ui_widget.c ask this file for their names, descriptions and pictures.
 #ifndef __CUSTOM_EDITION_MAPS_H
 #define __CUSTOM_EDITION_MAPS_H
 
+#include "../src/custom_edition_folders.h"
+
 /* ---------- constants */
 
 /* the most CE multiplayer maps the level list holds, which every map list
@@ -197,5 +199,21 @@ struct bitmap_data *custom_edition_maps_picture_file_read(
 /* the map's picture read again when next drawn (it was changed) */
 void custom_edition_maps_picture_forget(
 	short display_index);
+
+/* ---------- Community Maps' (menu_community_maps.c) */
+
+/* the maps scanned again now */
+void custom_edition_maps_browse(void);
+boolean custom_edition_maps_sidecar_only(short display_index);
+/* The folder of the map, empty for loose maps, its file's size and its
+header's checksum (eight digits). TRUE for maps of the separate Halo Custom
+Edition install. */
+boolean custom_edition_maps_location(short display_index, char folder[CUSTOM_EDITION_FOLDER_SIZE],
+	unsigned long *file_size, char const **version);
+/* whether a download of that name can be listed, and whether there is room */
+boolean custom_edition_maps_download_name(char const *name);
+boolean custom_edition_maps_room(boolean campaign);
+/* the map's own description, or "" */
+wchar_t const *custom_edition_maps_local_description(short display_index);
 
 #endif

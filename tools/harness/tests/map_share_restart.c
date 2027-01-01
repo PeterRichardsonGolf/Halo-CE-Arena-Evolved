@@ -423,14 +423,13 @@ int main(int argc, char **argv)
 		CHECK(fake_slack_intact(connection->remote_pieces[0]), "a bit was cleared beyond the bitmap");
 		return 0;
 	}
-	/* a map that cannot be named in the list of downloaded maps is not put in custom_maps */
 	CASE("finish-unmarked")
 	{
 		finish_setup();
 		fake_playable = TRUE;
 		marker_failed = TRUE;
 		download_finish();
-		CHECK(fake_failed && !fake_exists("d:\\custom_maps\\hugeass_0e2b3ee4.map"), "a map not named in the list was put there");
+		CHECK(fake_failed && !fake_exists("d:\\custom_maps\\hugeass_0e2b3ee4.map"), "published unmarked map");
 		return 0;
 	}
 	/* a download that can be played is left in custom_maps */

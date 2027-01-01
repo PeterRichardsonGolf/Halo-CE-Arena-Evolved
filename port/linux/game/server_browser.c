@@ -7,7 +7,7 @@ a game whose map is announced as <file>@ce (Custom Edition) or <file>@md
 joined only with the map in its family's folders (halo_map_families.h), on
 a build with Halo PC map support (HALO_CUSTOM_EDITION), as the game list's
 Online Games screen joins one (browser_screen.c's words). A Custom Edition
-map that may be downloaded (map_download.c) does not stop the join: the
+map that may be downloaded (ae_ce_map_fetch.c) does not stop the join: the
 join is left when the host names it, and Online Games offers it over the
 main menu, then joins that host again (browser_screen_map_missing).
 */
@@ -19,7 +19,7 @@ main menu, then joins that host again (browser_screen_map_missing).
 #include "halo_map_families.h"
 #include "halo_server_browser.h"
 #include "halo_ui_map_list.h"
-#include "../src/map_download.h"
+#include "../src/ae_ce_map_fetch.h"
 #include "ae_map_share.h" /* AE hook */
 
 #include <stdio.h>
@@ -112,7 +112,7 @@ boolean server_browser_map_downloadable(char const *map)
 
 	if (ae_map_share_pack_gettable(map)) return TRUE; /* AE hook */
 	return map_family_parse_listed(map, file, sizeof(file)) == _map_family_custom_edition &&
-		ce_map_state(map) == _ce_map_missing && map_download_possible(file);
+		ce_map_state(map) == _ce_map_missing && ae_map_fetch_possible(file);
 }
 
 boolean server_browser_map_blocked(char const *map, wchar_t *message, short length)

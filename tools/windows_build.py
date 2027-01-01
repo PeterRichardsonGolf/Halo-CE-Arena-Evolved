@@ -655,7 +655,7 @@ def generate_windows_target(n: Writer, sln: Any, target: WindowsTarget) -> None:
                 # (the installed maps library's real paths and links: on the
                 # Windows SDK, for the file's final path and its reparse tag)
                 add_object(source, win32_cflags)
-            elif source.name == "posix_dtls.c":
+            elif source.name in ("posix_dtls.c", "posix_tls.c"):
                 # (Mbed TLS sees the Windows SDK, as the win32_*.c do)
                 add_object(source, f"{win32_cflags} {mbedtls_include}")
             elif source.name in VERSION_SOURCES or source.name == "server_mode.c":

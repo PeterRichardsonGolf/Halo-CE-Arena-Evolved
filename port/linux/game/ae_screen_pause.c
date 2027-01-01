@@ -1189,6 +1189,9 @@ static void row_accept(struct seat *seat, int row)
 	{
 		platform_log("ae pause: player %d %s waits: player %d's screen is open", player + 1,
 			ae_pause_row_label(row, &seat->facts), pause.screen_player + 1);
+		snprintf(seat->move_note, sizeof(seat->move_note), "Player %d has a page open. Wait until it is closed.",
+			pause.screen_player + 1);
+		seat->move_note_until = system_milliseconds() + 4000;
 		ae_sound_request(AE_SOUND_FAILURE, 0);
 		return;
 	}
@@ -2314,7 +2317,7 @@ static void draw_panel(struct seat *seat, struct ae_rect const *in, int framed)
 				break;
 			default:
 				snprintf(players_help, sizeof(players_help), on_server(seat) ? "%s leaves now and can't join this server "
-					"again. A picks how long." : "%s leaves now and can't join any game this PC hosts.", entry->name);
+					"again. {A} picks how long." : "%s leaves now and can't join any game this PC hosts.", entry->name);
 				break;
 			}
 			help = players_help;
@@ -2343,17 +2346,17 @@ static void draw_panel(struct seat *seat, struct ae_rect const *in, int framed)
 		else if (entry && !entry->header && listed.roster.team_game)
 		{
 			snprintf(players_help, sizeof(players_help), entry_can_be_kicked(entry) ?
-				"A: move, kick or ban %s. Left or right: the other team (dies now, not counted)." :
-				"A: %s's card. Left or right: the other team (dies now, not counted).", entry->name);
+				"{A}: move, kick or ban %s. Left or right: the other team (dies now, not counted)." :
+				"{A}: %s's card. Left or right: the other team (dies now, not counted).", entry->name);
 			help = players_help;
 		}
 		else if (entry && !entry->header)
 		{
-			snprintf(players_help, sizeof(players_help), "A: kick or ban %s.", entry->name);
+			snprintf(players_help, sizeof(players_help), "{A}: kick or ban %s.", entry->name);
 			help = players_help;
 		}
 		else
-			help = "A on a player: kick or ban them.";
+			help = "{A} on a player: kick or ban them.";
 	}
 	else
 	{
@@ -2378,7 +2381,8 @@ static void draw_panel(struct seat *seat, struct ae_rect const *in, int framed)
 		}
 		ae_widget_list(&seat->density, &seat->list, content.x, content.y, content.width,
 			list_height(&seat->density, seat->list_count, room - pin_room), main_item, &context, context.hit_rows);
-		help = ae_pause_row_help(focused_row(seat), &seat->facts);
+		help = seat->move_note[0] && system_milliseconds() < seat->move_note_until ? seat->move_note :
+			ae_pause_row_help(focused_row(seat), &seat->facts);
 		/* (the help right under the rows when they all fit, not at the panel's foot far from the row it is of) */
 		if (!seat->pinned && seat->list_count > 0)
 		{

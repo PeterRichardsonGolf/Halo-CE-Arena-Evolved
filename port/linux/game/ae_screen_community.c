@@ -213,6 +213,7 @@ static void run(struct metrics *m, char const *ce_site)
 	float unit = d->unit, cy, top, left, right, row_height = ae_size_row(d);
 	float button_width = (m->left_width - unit * 10.0f) * 0.5f, bottom;
 	struct ae_row row;
+	char news[160];
 	short index;
 
 	cy = m->y0 + unit * 10.0f;
@@ -266,7 +267,8 @@ static void run(struct metrics *m, char const *ce_site)
 	label(m, m->right_x, cy, "NEWS");
 	cy += gap(m, 30.0f);
 	right = paragraph(m, m->right_x, cy, m->right_width, 20.0f, AE_COLOR_TEXT,
-		"The release notes on the main menu's X NEWS, read from GitHub (github.com), which sees your IP address.");
+		ae_help_expand("The release notes on the main menu's {X} NEWS, read from GitHub (github.com), which sees your IP address.",
+		news, sizeof(news)));
 	/* under both: the IP fact at body size, then the answer */
 	cy = fmaxf(left, right) + gap(m, 52.0f);
 	cy = paragraph(m, m->x, cy, m->full_width, 20.0f, AE_COLOR_TEXT,

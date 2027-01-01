@@ -120,7 +120,7 @@ SHARED_RENDERER_FILES = ("host_vk.c", "host_vk_data.c", "host_vk_draw.c", "host_
 # compiles them (port/ps5/PS5.md, phases 2 and 5), and the Linux updater's
 # HTTPS download, which the title's updater fetches with (phase 8:
 # port/ps5/host/host_update_ps5.c)
-POSIX_FILES = ("posix_files.c", "posix_net.c", "posix_upnp.c", "posix_dtls.c", "posix_update.c",
+POSIX_FILES = ("posix_files.c", "posix_net.c", "posix_upnp.c", "posix_dtls.c", "posix_tls.c", "posix_update.c",
                # (MCC's package previews and download staging)
                "posix_mcc_preview.c", "posix_mcc_share.c")
 # (and posix_net.c's calls that take or give an address, which
@@ -704,6 +704,7 @@ def _generate(n: Writer, sln: Any, config_path: Path) -> None:
                                  "-Dif_indextoname=ps5_upnp_if_indextoname", "-Dgetnameinfo=ps5_upnp_getnameinfo",
                                  "-Dgai_strerror=ps5_upnp_gai_strerror"])
     mbedtls_cflags = " ".join([f"-I{root / MBEDTLS_DIR / 'include'}", f"-I{root / PORT_DIR / 'host'}",
+                               "-DMBEDTLS_THREADING_C", "-DMBEDTLS_THREADING_PTHREAD",
                                shlex.quote('-DMBEDTLS_USER_CONFIG_FILE="mbedtls_config_ps5.h"')])
     cxxflags = "-std=c++20 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections"
     # the C runtime first, as PS5_Vulkan's titles link it
@@ -759,7 +760,7 @@ def _generate(n: Writer, sln: Any, config_path: Path) -> None:
             cflags += " -Wno-missing-field-initializers -Wno-gnu-variable-sized-type-not-at-end"
         if source.name == "posix_upnp.c":
             cflags += " " + miniupnpc_cflags
-        if source.name in ("posix_dtls.c", "posix_update.c"):
+        if source.name in ("posix_dtls.c", "posix_tls.c", "posix_update.c"):
             cflags += " " + mbedtls_cflags
         if source.name == "posix_update.c":
             # (its update_launch starts a new executable, which a title

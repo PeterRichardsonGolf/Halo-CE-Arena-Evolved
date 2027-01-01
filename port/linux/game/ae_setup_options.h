@@ -131,6 +131,8 @@ enum ae_setup_option
 	AE_SO_PACKS_ALL,
 	/* (rc12, the AE block's juggernaut_flags and bomb_type: JUGGERNAUT MOTION SENSOR, JUGGERNAUT BETRAYAL POINT LOSS and BOMB TYPE) */
 	AE_SO_X_JUG_MOTION_SENSOR, AE_SO_X_JUG_BETRAYAL, AE_SO_X_BOMB_TYPE,
+	/* (the AE block's starting_plasmas: STARTING PLASMAS, the plasma grenades a player spawns with) */
+	AE_SO_X_STARTING_PLASMAS,
 	/* Firefight's rules, in the order of Content Evolved's five pages (ae_setup_firefight.c; the glue's encodings keep them in the
 	variant and in the Firefight options). They apply to a Firefight variant only, and no other row does */
 	AE_SO_FF_FIRST,

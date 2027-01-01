@@ -4253,8 +4253,13 @@ static void found_list_draw(struct ae_flow_screen *flow)
 		group_help(x, help_y, ae_flow_right_x(flow) - x);
 	else
 	{
-		snprintf(text, sizeof(text), "%s", top.zone == ZONE_FIELD ? "Down goes to the results. A types." : "");
-		ae_draw_text(AE_FONT_BODY, body, x, help_y, AE_ALIGN_LEFT, AE_COLOR_TEXT, text);
+		snprintf(text, sizeof(text), "%s", top.zone == ZONE_FIELD ? "Down goes to the results. {A} types." : "");
+		{
+			char expanded[64];
+
+			ae_draw_text(AE_FONT_BODY, body, x, help_y, AE_ALIGN_LEFT, AE_COLOR_TEXT,
+				ae_help_expand(text, expanded, sizeof(expanded)));
+		}
 	}
 	found_out();
 }

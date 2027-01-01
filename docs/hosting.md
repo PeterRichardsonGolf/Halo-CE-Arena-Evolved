@@ -63,4 +63,4 @@ MCC and its Workshop items belong to their owners, and to you through your Steam
 
 ## Which maps and gametypes
 
-`rotation.txt` takes one entry per map and gametype, `map:gametype`, with Arena Evolved's own gametypes (`ae_team_sly`, `ae_ctf`, ...) and your saved gametypes. `GUIDE.md`, "Rotation lines", lists the forms. Arena Evolved players can join any entry; players on OpenCE or ChupathingyCE (network version 41) can join the entries that use Halo CE's own gametypes and maps they have ("Who can join").
+`rotation.txt` takes one entry per map and gametype, `map:gametype`, with Arena Evolved's own gametypes (`ae_team_sly`, `ae_ctf`, ...) and your saved gametypes. `GUIDE.md`, "Rotation lines", lists the forms. Arena Evolved players can join any entry; players on OpenCE, Content Evolved or ChupathingyCE (network version 43 to 46) can join the entries that use Halo CE's own gametypes and maps they have ("Who can join").

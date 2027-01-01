@@ -13,8 +13,10 @@ Back to the [README](../README.md).
   Custom Edition and HaloMD map support and fixes come with it, and their
   documentation in this repository is theirs.
 - Fixes to the shared game code are offered back upstream.
-- Online, Arena Evolved 0.9.0-beta and later (the 1.0.0 release candidates too) is network version 44: it plays with
-  OpenCE build-355 to build-387 (network 44), both ways. Arena Evolved 0.5.0 to 0.7.4 was network version 39, which
+- Online, Arena Evolved 1.0.0-rc14 and later is network version 46: it plays with OpenCE builds on 43 to 46, both ways.
+  Its hosts announce 44, so that players on 44 and 45 can join, and it joins an address as a 44 game
+  (`network.advertise_version` changes what a host announces). MCC maps need at least 44. Arena Evolved 0.9.0-beta to
+  1.0.0-rc13.1 was network version 44, or 45 to join. Arena Evolved 0.5.0 to 0.7.4 was network version 39, which
   played with OpenCE build-282 to build-333. Arena Evolved 0.7.5 to 0.8.2 was network version 41, which played with the
   OpenCE builds on 41 from build-334. OpenCE's other builds before build-355 were not joined.
 - Before that, Arena Evolved was network version 38 (0.3.9 to 0.4.3; 32 from 0.3.5 to

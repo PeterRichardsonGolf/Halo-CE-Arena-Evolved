@@ -24,6 +24,7 @@ int community_net_enabled(void) { return net_enabled; }
 int ae_community_services_on(void) { return consent_on; }
 char const *build_identity_version(void) { return "1.0.0-rc12"; }
 long community_build_number(void) { return 154; }
+const char *ae_help_expand(const char *text, char *out, size_t size) { (void)out; (void)size; return text; }
 long ae_shipped_file_read(char const *name, char *text, long size)
 {
 	if (strcmp(name, "CHANGELOG.md") || !changelog_text || (long)strlen(changelog_text) >= size)

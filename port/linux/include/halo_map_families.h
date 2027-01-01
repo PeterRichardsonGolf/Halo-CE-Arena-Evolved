@@ -138,7 +138,7 @@ marked by the downloader, or named by game.downloaded_maps */
 boolean map_is_downloaded(char const *map_name);
 void map_downloaded_mark(char const *map_name);
 /* ... and kept so in maps_ce/downloaded_maps.txt, for the next runs (the
-map downloader's maps: port/linux/src/map_download.c, and those a host
+map downloader's maps: port/linux/src/ae_ce_map_fetch.c, and those a host
 sends: map_share.c); FALSE when the list could not be written */
 boolean map_downloaded_remember(char const *map_name);
 
@@ -163,7 +163,7 @@ boolean map_family_find(short family, char const *file, char *path, long size);
 since network version 29 a Custom Edition map's whole-file hash's first 32
 bits, before then its header's checksum; 0 for any): one of its name in its
 places, then for a Custom Edition map <file>_<8 hex digits>.map of that
-version (a download beside another version: map_download.c), and a hashed
+version (a download beside another version: ae_ce_map_fetch.c), and a hashed
 name's base whose hash is the name's (an older host's level name) */
 boolean map_family_find_version(short family, char const *file, unsigned long version, char *path, long size);
 

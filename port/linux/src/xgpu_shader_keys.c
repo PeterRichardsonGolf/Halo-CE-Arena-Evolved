@@ -67,14 +67,16 @@ enum
 	_slot_modern_shadow,
 	_slot_shadow_filter,
 	_slot_additive_zsprite,
-	_slot_last = _slot_additive_zsprite
+	/* (the surface bloom's second output) */
+	_slot_surface_bloom,
+	_slot_last = _slot_surface_bloom
 };
 
-/* (a field added to nv2a_pixel_shader_key needs a slot here: the key's last field is additive_zsprite, with no more
+/* (a field added to nv2a_pixel_shader_key needs a slot here: the key's last field is surface_bloom, with no more
 than padding after it; a field that fits in padding changes no size, so tools/test_shader_keys.py checks that every
 field of nv2a_pixel_key.h has its slot) */
 typedef char pixel_key_slots_assert[sizeof(struct nv2a_pixel_shader_key) -
-	offsetof(struct nv2a_pixel_shader_key, additive_zsprite) <= sizeof(unsigned long) ? 1 : -1];
+	offsetof(struct nv2a_pixel_shader_key, surface_bloom) <= sizeof(unsigned long) ? 1 : -1];
 
 static unsigned char *slot_byte(struct nv2a_pixel_shader_key *key, unsigned long slot)
 {
@@ -100,6 +102,7 @@ static unsigned char *slot_byte(struct nv2a_pixel_shader_key *key, unsigned long
 	case _slot_modern_shadow: return &key->modern_shadow;
 	case _slot_shadow_filter: return &key->shadow_filter;
 	case _slot_additive_zsprite: return &key->additive_zsprite;
+	case _slot_surface_bloom: return &key->surface_bloom;
 	}
 	return NULL;
 }

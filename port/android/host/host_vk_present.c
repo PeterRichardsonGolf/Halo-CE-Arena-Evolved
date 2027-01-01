@@ -773,8 +773,40 @@ static int drawn_present(VkCommandBuffer command, struct host_vk_target *back_bu
 
 /* ---------- presenting */
 
+static void TEMP_dump(VkCommandBuffer command, struct host_vk_target *t)
+{
+	static VkBuffer buffer; static VkDeviceMemory memory; static unsigned char *mapped; static unsigned n, w, h; 
+	if (!getenv("HALO_DUMP")) return;
+	n++;
+	if (n % 30 == 20 && mapped) {
+		char path[512]; FILE *f; unsigned i;
+		snprintf(path, sizeof(path), "%s/f%04u.ppm", getenv("HALO_DUMP"), n / 30);
+		f = fopen(path, "wb"); if (!f) return;
+		fprintf(f, "P6 %u %u 255\n", w, h);
+		for (i = 0; i < w * h; i++) { unsigned char p[3] = { mapped[4*i+2], mapped[4*i+1], mapped[4*i] }; fwrite(p, 1, 3, f); }
+		fclose(f);
+	}
+	if (n % 30 == 5) {
+		VkBufferImageCopy copy = {0};
+		if (!buffer) {
+			VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO }; VkMemoryRequirements need; VkMemoryAllocateInfo alloc = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; void *at;
+			w = t->key.pixel_width; h = t->key.pixel_height;
+			info.size = (VkDeviceSize)w * h * 4; info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+			vkCreateBuffer(B.device, &info, NULL, &buffer); vkGetBufferMemoryRequirements(B.device, buffer, &need);
+			alloc.allocationSize = need.size; alloc.memoryTypeIndex = host_vk_memory_type(need.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+			vkAllocateMemory(B.device, &alloc, NULL, &memory); vkBindBufferMemory(B.device, buffer, memory, 0); vkMapMemory(B.device, memory, 0, VK_WHOLE_SIZE, 0, &at); mapped = at;
+		}
+		if (w != t->key.pixel_width || h != t->key.pixel_height) return;
+		host_vk_target_transition(command, t, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+		copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT; copy.imageSubresource.layerCount = 1;
+		copy.imageExtent.width = w; copy.imageExtent.height = h; copy.imageExtent.depth = 1;
+		vkCmdCopyImageToBuffer(command, t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &copy);
+	}
+}
+
 uint32_t host_vk_present_record(VkCommandBuffer command, struct host_vk_target *back_buffer)
 {
+	TEMP_dump(command, back_buffer);
 	static unsigned frames_since_check;
 	VkResult result;
 	uint32_t index = 0;

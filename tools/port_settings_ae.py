@@ -188,7 +188,7 @@ AE_GROUPS = [
              'RIFLES: AE rifle reticles grow a little each\nshot. ALL WEAPONS: every one. OFF: none move.'),
         ]),
         ('training', 'TRAINING AND OVERLAYS', 'Power weapon lists and the ping.', [
-            ('POWER LIST:', 'display.power_list', [('CLOCK', 'clock'), ('TOP LEFT', 'top_left')],
+            ('POWER LIST:', 'display.power_list', [('CLOCK', 'clock'), ('TOP LEFT', 'top_left'), ('OFF', 'off')],
              'Where power item spawn times are listed: over\nthe clock, or top left.'),
             ('SHOTGUN AS POWER:', 'display.shotgun_power', [('ON', 'true'), ('OFF', 'false')],
              'List the shotgun with the power weapons.'),

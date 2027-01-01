@@ -398,14 +398,10 @@ short ae_flow_rows_pointer(struct ae_flow_screen *flow, struct ae_pointer const 
 	return hit.index;
 }
 
-void ae_flow_error(struct ae_flow_screen *flow, const char *title, const char *body)
+void ae_error_dialog(struct ae_density const *density, struct ae_rect const *bounds, const char *title, const char *body)
 {
 	struct ae_dialog_spec spec;
 
-	/* (an error before the screen's first draw, the host that fails to open: no density yet, and the dialog's layout
-	read its metrics) */
-	if (!flow->density.metrics)
-		ae_flow_full_density(flow);
 	memset(&spec, 0, sizeof(spec));
 	spec.kind = AE_DIALOG_ERROR;
 	spec.title = title;
@@ -413,7 +409,17 @@ void ae_flow_error(struct ae_flow_screen *flow, const char *title, const char *b
 	spec.choices[0] = ae_string(AE_STR_BACK);
 	spec.choice_count = 1;
 	spec.has_cancel = 1;
-	spec.density = flow->density;
-	spec.bounds = flow->frame.rect;
+	spec.density = *density;
+	spec.bounds = *bounds;
 	ae_dialog_open(&spec, AE_OWNER_ANY);
+}
+
+void ae_flow_error(struct ae_flow_screen *flow, const char *title, const char *body)
+{
+
+	/* (an error before the screen's first draw, the host that fails to open: no density yet, and the dialog's layout
+	read its metrics) */
+	if (!flow->density.metrics)
+		ae_flow_full_density(flow);
+	ae_error_dialog(&flow->density, &flow->frame.rect, title, body);
 }

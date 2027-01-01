@@ -14,7 +14,6 @@ from harness import build, enum_with, function, read, run, structure
 SKIPS = {
     "globals": "scenario_load (source/scenario/scenario.c:1410) has no Custom Edition missing-globals refusal",
     "caches": "scenario_tags_load (source/cache/cache_files.c) has no custom_edition_cache_tags_load branch",
-    "completion": "main_roll_credits (source/main/main.c:2245) has no Custom Edition branch",
     "orphan": "hs_parse_object_name (source/hs/hs_compile.c:1774) has no Custom Edition missing-type branch",
 }
 
@@ -27,7 +26,7 @@ def case_param(name):
 
 
 @pytest.mark.parametrize("case", [case_param(name) for name in (
-    "globals", "caches", "solo", "network", "server", "resources", "statuses", "names",
+    "globals", "caches", "solo", "network", "lobby", "server", "resources", "statuses", "names",
     "completion", "jet", "explosion", "reflection", "orphan", "rotation", "placements")])
 def test_load(case):
     cache = read("port/linux/game/cev/custom_edition_cache.c")
@@ -47,6 +46,7 @@ def test_load(case):
         enum_with(formats, "_resource_map_none"),
         enum_with(formats, "_cache_file_status_ok"),
         function(cache, "custom_edition_level_name"), load,
+        function(read("source/networking/network_game_manager.c"), "network_game_end_and_load_ui"),
         function(network, "network_game_abort"), function(network, "network_game_abort_to_main_menu"), abort,
         function(read("source/scenario/scenario.c"), "scenario_load"),
         enum_with(particles, "_particle_system_type_disabled_bit"),

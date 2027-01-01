@@ -220,7 +220,7 @@ internet don't reach the game. Said in place of HOST ONLINE's rows' help (looked
 /* (0.7.4) the player the host moved: how long its row shows the ice-blue edge and the notice stays (ms) */
 #define MOVED_MS 4000
 #define OWN_CHANGE_MS 3000
-#define ADD_HELP "Split screen: START on another controller adds its player (its B takes them out). With one " \
+#define ADD_HELP "Split screen: START on another controller adds its player (its %s takes them out). With one " \
 	"controller and the keyboard, {A} here first."
 #define BOT_SETUP_HELP "How the bots shoot and move, whether they playfight, and their teams."
 #define SEE_ALL_HELP "Everyone in the lobby, in their team columns ({X} opens it from anywhere in the party)."
@@ -1308,7 +1308,7 @@ static short ff_rows(struct ae_flow_screen *flow)
 	if (create.ff_entry >= entries)
 		create.ff_entry = 0;
 	flow->rows[count] = (struct ae_flow_row){ ROW_FF_VARIANT, -1, "VARIANT", entries > 0 ? names[create.ff_entry] : "FIREFIGHT",
-		"Firefight's variants: the ones it comes with and the ones you saved. Left and right step through them, A opens the list." };
+		"Firefight's variants: the ones it comes with and the ones you saved. Left and right step through them, {A} opens the list." };
 	snprintf(flow->value_texts[count], sizeof(flow->value_texts[count]), "%s", flow->rows[count].value);
 	flow->rows[count].value = flow->value_texts[count];
 	count++;
@@ -1548,7 +1548,8 @@ static void invite_copy(void)
 {
 	if (!ae_invite_share_copy())
 	{
-		ae_sound_request(AE_SOUND_FAILURE, 0);
+		ae_flow_error(&lobby.flow, "The invite was not copied", "This game has no invite link yet. Wait until the lobby is online, "
+			"then try again.");
 		return;
 	}
 	platform_log("ae create game: lobby: invite copied");
@@ -2384,7 +2385,10 @@ static void card_team_step(short card)
 		}
 	}
 	platform_log("ae create game: lobby: %s team %s", player->bot ? "bot" : "player", moved ? "changed" : "not changed");
-	ae_sound_request(moved ? AE_SOUND_FORWARD : AE_SOUND_FAILURE, 0);
+	if (moved)
+		ae_sound_request(AE_SOUND_FORWARD, 0);
+	else
+		ae_flow_error(&lobby.flow, "The team did not change", "The player may have left, or the game is starting.");
 }
 
 /* SHUFFLE TEAMS: the host deals everyone again (ae_team_shuffle.h) */
@@ -2393,7 +2397,11 @@ static void teams_shuffle(void)
 	int dealt = ae_team_shuffle();
 
 	platform_log("ae create game: lobby: shuffle teams %s", dealt ? "dealt" : "refused");
-	ae_sound_request(dealt ? AE_SOUND_FORWARD : AE_SOUND_FAILURE, 0);
+	if (dealt)
+		ae_sound_request(AE_SOUND_FORWARD, 0);
+	else
+		ae_flow_error(&lobby.flow, "The teams were not shuffled", "Only the host of a team game can shuffle, and not while the "
+			"bots are set to play against the people.");
 }
 
 static void bot_typing_finish(int keep)
@@ -2639,7 +2647,13 @@ static const char *party_help(short index)
 			lobby.roster.players[lobby.party[index].card].controller == lobby.moved_controller)
 			return moved_notice();
 		return card_arrows(lobby.party[index].card) ? (lobby.joiner ? CARDS_HELP : HOST_CARDS_HELP) : NULL;
-	case AE_PARTY_ITEM_ADD: return ADD_HELP;
+	case AE_PARTY_ITEM_ADD:
+	{
+		static char add_help[200];
+
+		snprintf(add_help, sizeof(add_help), ADD_HELP, ae_pad_button_word(ae_ui_last_device(), AE_BUTTON_B));
+		return add_help;
+	}
 	case AE_PARTY_ITEM_INVITE: return INVITE_FRIEND_HELP;
 	case AE_PARTY_ITEM_SHUFFLE: return SHUFFLE_HELP;
 	case AE_PARTY_ITEM_BOTS: return ae_bot_setting_help(AE_BOT_COUNT);
@@ -6393,7 +6407,7 @@ static const char *more_label(struct ae_setup_access const *access, short option
 static void more_rows_now(void)
 {
 	static const short options[] = { AE_SO_LOADOUT, AE_SO_PRIMARY, AE_SO_SECONDARY, MORE_HEADER_PACKS,
-		AE_SO_STARTING_GRENADES, AE_SO_WEAPON_SET, AE_SO_MOTION_SENSOR, AE_SO_FRIENDLY_FIRE, AE_SO_VEHICLE_SET_RED,
+		AE_SO_STARTING_GRENADES, AE_SO_X_STARTING_PLASMAS, AE_SO_WEAPON_SET, AE_SO_MOTION_SENSOR, AE_SO_FRIENDLY_FIRE, AE_SO_VEHICLE_SET_RED,
 		AE_SO_LIVES };
 	struct ae_setup_access access = access_now();
 	short index, packs = 0;

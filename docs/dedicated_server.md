@@ -40,7 +40,7 @@ status's `pid`, `instance`...).
 | --- | --- |
 | `--server` | Dedicated server mode (as `HALO_SERVER=1` or `server.enabled = true`) |
 | `--config <path>` | The settings file; default `config.toml` beside the executable. `HALO_CONFIG_FILE`, when it is set, wins over `--config` |
-| `--version` | Prints `OpenCE build-<n> (network version <v>)` and exits 0 |
+| `--version` | Prints the release and its network version (46) and exits 0 |
 | `--keygen` | Writes a new publisher key (`server.publisher_key_file`) unless one exists, prints its public key and key id, exits 0; exits 3 when the key cannot be made, read or written |
 | `--sign <text>` | Prints the publisher key's Ed25519 signature of the text, in hex (an application's proof of key), exits 0; exits 3 without a text or a usable key |
 | `--probe [<invite>]` | A look at a server, for a list site that shows its state: joins nothing and never starts a server (whatever `--server`, `HALO_SERVER` or `server.enabled` say). It finds the invite's game over its tunnel (without an invite, the LAN's first) and prints it as one line of JSON, the game of the invite's host alone (never another game that answers), and exits 0; when nothing answers in 30 seconds it prints `{"ok":false,"error":"no game answered in 30 seconds"}` and exits 1. Internet play is as set (`network.online`, on by default), which an invite needs |
@@ -83,8 +83,11 @@ rotation = 'mcc_maps\2898867177\Lava_Lab:slayer, mcc_maps\a10:coop'
 rotation_fallback = false
 ```
 
-Install local maps/packages under the data root's `mcc_maps`, or enable
-`game.workshop_maps` to discover this machine's installed MCC Workshop items.
+The server reads local MCC maps from the data root's `mcc_maps` by default.
+To share a library with other installations, set `mcc_maps` under `[paths]`
+in the server's config or set `HALO_MCC_MAPS_ROOT` to the folder itself.
+Keep the same rotation names even when the folder is on another drive.
+Enable `game.workshop_maps` to discover this machine's installed MCC Workshop items.
 An intact copied Workshop folder (`mcc_maps/<id>/maps/<level>.map`) and a
 manual package (`mcc_maps/<package>/<level>.map`) both use the rotation name
 `mcc_maps\<package>\<level>`: do not add the physical `maps` subfolder.
@@ -394,6 +397,7 @@ in either case, and is kept as the table spells it:
 | `network.coop_friendly_fire` | `off`, `on`, `shields_only`, `explosives_only` |
 | `network.coop_team_wipe` | `auto`, `revert`, `respawn` (`auto`: a public server, `server.public` with internet play, only respawns the team) |
 | `network.allow_shield_look` | `false` keeps Classic for everyone. `true` allows players to choose Enhanced. Co-op always allows the choice. |
+| `network.kill_feed` | `true` lets each player's `display.kill_feed` decide. `false` turns the kill feed off for everyone, at once: players see only their own kills and deaths. |
 | `network.shield_effects` | `stock`, `glow`, `light_show`, `overshield`, `glow_overshield`, `light_show_overshield`, `players` |
 | `network.vehicle_riding`, `server.vehicle_riding_override_gametype` | `true`, `false` (from the next map) |
 

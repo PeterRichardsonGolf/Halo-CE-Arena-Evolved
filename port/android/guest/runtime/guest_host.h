@@ -246,6 +246,9 @@ struct host_https_sizes
 	/* the answer: its status, and how much of the body came */
 	int status;
 	int body_size;
+	/* the bytes asked for (a Range header), all of them for a length of 0 */
+	int range_first;
+	int range_length;
 };
 /* a GET of an https:// url (port/linux/src/master_list.c): 1 with the
 status, the headers ("Name: value" lines) and up to body_capacity bytes of

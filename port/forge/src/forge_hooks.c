@@ -2861,6 +2861,13 @@ void menu_tags_loaded(char const *map_name)
 	{
 		int was_enabled = g_forge_session_enabled;
 
+		/* (a client's session is the host's game: the Forge its own menus
+		left on - the main menu's FORGE, its tag profile screen, then a join
+		from the browser or an invite - loaded a host's Slayer match as Forge,
+		the Forge tags on top of the host's table: report 2026-12-23) */
+		if (game_connection() == _game_connection_network_client && network_game_is_active() &&
+			!forge_network_game_is_forge()) /* AE hook: the host's word turns a session off, never on */
+			g_forge_session_enabled = 0;
 		if (!g_forge_session_enabled && forge_variant_is_forge())
 		{
 			forge_session_start(0, 1); /* AE hook */

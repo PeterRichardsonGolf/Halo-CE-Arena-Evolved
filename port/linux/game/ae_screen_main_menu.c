@@ -704,7 +704,7 @@ static int my_server_card(struct ae_flow_screen *flow, float x, float width, flo
 		ae_draw_text(AE_FONT_BODY, minor, x + inset, top + ae_flow_u(flow, 92.0f), AE_ALIGN_LEFT, AE_COLOR_TEXT, fitted);
 	}
 	ae_draw_text(AE_FONT_BODY, minor * 0.92f, x + inset, top + ae_flow_u(flow, 122.0f), AE_ALIGN_LEFT, AE_COLOR_MUTED,
-		"Y joins it. MULTIPLAYER > MY SERVER stops it.");
+		ae_help_expand("{Y} joins it. MULTIPLAYER > MY SERVER stops it.", line, sizeof(line)));
 	return 1;
 }
 
@@ -1013,7 +1013,10 @@ static int menu_handle(struct ae_screen *instance, struct ae_event const *event)
 	if (event->action == AE_ACTION_Y && !multiplayer && ae_host_server_state() == AE_HD_READY)
 	{
 		platform_log("ae main menu: Y: join my server");
-		ae_sound_request(ae_host_server_join() ? AE_SOUND_FORWARD : AE_SOUND_FAILURE, 0);
+		if (ae_host_server_join())
+			ae_sound_request(AE_SOUND_FORWARD, 0);
+		else
+			ae_flow_error(flow, "Can't join your server", ae_host_server_reason());
 		return 1;
 	}
 	if (event->action == AE_ACTION_Y && !multiplayer && *focus < 0)

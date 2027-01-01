@@ -3010,6 +3010,14 @@ static boolean network_game_client_map_name_is_valid(
 		return map_name[0] != 0;
 	leaf = strrchr(map_name, '\\');
 	leaf = leaf ? leaf + 1 : map_name;
+	/* port: a Custom Edition level names one file, even when each player
+	keeps it in a different folder. Check it as map sharing does. */
+	if (custom_edition_level_name(map_name) &&
+		!_strnicmp(map_name, CUSTOM_EDITION_LEVEL_NAME_PREFIX, sizeof(CUSTOM_EDITION_LEVEL_NAME_PREFIX) - 1)) /* AE hook: a shared level can have the Xbox's form of name */
+	{
+		return csstrlen(map_name) <= CUSTOM_EDITION_MAXIMUM_LEVEL_NAME_LENGTH &&
+			map_share_name_safe(map_name + sizeof(CUSTOM_EDITION_LEVEL_NAME_PREFIX) - 1);
+	}
 	for (character = map_name; *character; character++)
 	{
 		long letter = character >= leaf ? network_game_client_map_name_letter(character) : 0;

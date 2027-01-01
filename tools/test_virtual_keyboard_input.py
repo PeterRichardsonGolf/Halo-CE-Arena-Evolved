@@ -74,12 +74,15 @@ enum {
     SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_UP,
     SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
     SDL_SCANCODE_ESCAPE, SDL_SCANCODE_D, SDL_SCANCODE_A, SDL_SCANCODE_W,
-    SDL_SCANCODE_S, SDL_SCANCODE_F1, SDL_SCANCODE_SPACE, SDL_SCANCODE_BACKSPACE,
+    SDL_SCANCODE_S, SDL_SCANCODE_F1, SDL_SCANCODE_SPACE, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_F, SDL_SCANCODE_SLASH,
     SDL_SCANCODE_DELETE, SDL_SCANCODE_E, SDL_SCANCODE_TAB, SDL_SCANCODE_C,
     SDL_SCANCODE_LCTRL, SDL_SCANCODE_LGUI, SDL_SCANCODE_RGUI, SDL_SCANCODE_Q, SDL_SCANCODE_Z
 };
 /* (the map selection's Q, E, Z and C: none open here) */
 static unsigned char ui_widget_map_selection_active(void) {return 0;}
+/* (the Community Maps screen, never open here) */
+static unsigned char ui_widget_community_maps_active(void) {return 0;}
+static unsigned char menu_community_dialog(void) {return 0;}
 /* (ChupathingyCE 0.8: the last device used, noted in every build, and its
 text chat's typing) */
 static int last_input_scheme;

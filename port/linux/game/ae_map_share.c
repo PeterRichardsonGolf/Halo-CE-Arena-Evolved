@@ -170,6 +170,15 @@ boolean custom_edition_resource_map_file_path(
 	return map_family_resource(resource_names[type], path, MAP_SHARE_PATH_SIZE);
 }
 
+/* (the map manager's: whether the game has that resource map at all) */
+boolean custom_edition_resource_map_present(
+	short type)
+{
+	char path[MAP_SHARE_PATH_SIZE];
+
+	return custom_edition_resource_map_file_path(type, path);
+}
+
 unsigned long custom_edition_map_resource_maps_needed(
 	char const *level_name)
 {
@@ -386,6 +395,7 @@ boolean custom_edition_map_find_version(char const *level_name, unsigned long ve
 	return FALSE;
 }
 boolean custom_edition_resource_map_file_path(short type, char *path) { (void)type; (void)path; return FALSE; }
+boolean custom_edition_resource_map_present(short type) { (void)type; return FALSE; }
 boolean ae_map_share_ce_resources_ready(void) { return FALSE; }
 unsigned long custom_edition_map_resource_maps_needed(char const *level_name) { (void)level_name; return 0; }
 unsigned long custom_edition_map_checksum(char const *level_name) { (void)level_name; return 0; }

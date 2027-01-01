@@ -31,12 +31,14 @@ where its offset falls in their combined offset space.
 #include "game/game.h"
 #include "cache_file_formats.h"
 #include "custom_edition_cache.h"
+#include "custom_edition_maps.h"
 #include "map_loading.h"
 #include "custom_edition_errors.h"
 #include "modern_shadows.h"
 #include "tag_schema.h"
 #include "tag_bundle.h"
 #include "map_share.h"
+#include "../src/steam_workshop.h"
 #include "map_wire_names.h"
 #include "custom_campaigns.h"
 #include "mcc_loading.h"
@@ -177,13 +179,13 @@ static int custom_edition_loading_read(
 	return custom_edition_file_read(context, offset, size, buffer);
 }
 
-static boolean custom_edition_file_open(
+static boolean custom_edition_file_from_stream(
 	struct custom_edition_file *file,
-	char const *path)
+	FILE *stream)
 {
 	long size;
 
-	file->stream = fopen(path, "rb");
+	file->stream = stream;
 	if (!file->stream)
 	{
 		return FALSE;
@@ -199,6 +201,13 @@ static boolean custom_edition_file_open(
 	file->source.size = (uint32_t)size;
 
 	return TRUE;
+}
+
+static boolean custom_edition_file_open(
+	struct custom_edition_file *file,
+	char const *path)
+{
+	return custom_edition_file_from_stream(file, fopen(path, "rb"));
 }
 
 static void custom_edition_file_close(
@@ -221,7 +230,7 @@ static boolean file_path_exists(
 	return file_exists(file_reference_create_from_path(&reference, path, FALSE));
 }
 
-/* whether a Halo Custom Edition install is set (paths.custom_edition), the
+/* whether a Halo Custom Edition install was configured or found, the
 platform's h:\ (port/linux/src/xbox_files.c) */
 boolean custom_edition_install_present(
 	void)
@@ -530,9 +539,29 @@ static struct
 	unsigned long looked_at;
 } custom_edition_flg1_lookup;
 
+static struct custom_edition_folders map_folders;
+static boolean map_folders_read;
+
+struct custom_edition_folders const *custom_edition_map_folders(void)
+{
+	extern void platform_translate_path(const char *path, char *host_path, unsigned long size);
+
+	if (!map_folders_read)
+	{
+		char root[1024];
+
+		platform_translate_path(CUSTOM_EDITION_MAP_DIRECTORY, root, sizeof(root));
+		custom_edition_folders_read(&map_folders, root);
+		map_folders_read = TRUE;
+	}
+	return &map_folders;
+}
+
 void custom_edition_map_paths_forget(
 	void)
 {
+	custom_edition_folders_free(&map_folders);
+	map_folders_read = FALSE;
 	custom_edition_version_lookup.looked_at = 0;
 	custom_edition_flg1_lookup.looked_at = 0;
 	ae_worker_lock_take(maps_folders_lock_get());
@@ -616,7 +645,29 @@ static boolean custom_edition_resource_map_path(
 	}
 	sprintf(path, "%s%s%s", maps_folder(0), name, MAP_FILE_EXTENSION);
 
-	return TRUE;
+	return FALSE;
+}
+
+/* The resource map of `type` opened: the maps folders' (above), else the one
+of an installed MCC (steam_workshop.c), which has no Xbox path: opened by its
+type, it never becomes a map folder's file, nor one map sharing sends. `path`
+is the file's, for a message. */
+static boolean custom_edition_resource_map_open(
+	enum resource_map_type type,
+	struct custom_edition_file *file,
+	char *path)
+{
+	char const *name = resource_map_type_describe(type);
+	FILE *stream = NULL;
+
+	if (custom_edition_resource_map_path(type, path))
+		return custom_edition_file_open(file, path);
+	if (custom_edition_install_present() || !steam_workshop_custom_edition_resource(name, &stream))
+		return FALSE;
+	sprintf(path, "MCC halo1/maps/custom_edition/%s.map", name);
+	error(_error_silent, "custom edition: using '%s'", path);
+
+	return custom_edition_file_from_stream(file, stream);
 }
 
 /* the locale resource map custom_edition_locale_open opened */
@@ -639,17 +690,9 @@ boolean custom_edition_locale_open(
 	void)
 {
 	char path[MAP_PATH_SIZE];
-	short folder;
 
 	custom_edition_locale_close();
-	for (folder = 0; folder < NUMBER_OF_MAPS_FOLDERS; folder++)
-	{
-		if (maps_folder_has(maps_folder(folder), resource_map_type_describe(_resource_map_locale), MAP_FILE_EXTENSION, path))
-		{
-			break;
-		}
-	}
-	if (folder == NUMBER_OF_MAPS_FOLDERS || !custom_edition_file_open(&custom_edition_locale.file, path))
+	if (!custom_edition_resource_map_open(_resource_map_locale, &custom_edition_locale.file, path))
 	{
 		return FALSE;
 	}
@@ -804,8 +847,7 @@ static boolean custom_edition_cache_resource_maps_open(
 		char resource_path[MAP_PATH_SIZE];
 		enum cache_file_status status;
 
-		if (!custom_edition_resource_map_path((enum resource_map_type)type, resource_path) ||
-			!custom_edition_file_open(&globals->resource_files[type], resource_path))
+		if (!custom_edition_resource_map_open((enum resource_map_type)type, &globals->resource_files[type], resource_path))
 		{
 			error(_error_silent, "custom edition: no resource map '%s'", resource_path);
 			continue;
@@ -1415,8 +1457,7 @@ boolean custom_edition_cache_source_loads(
 	{
 		char resource_path[MAP_PATH_SIZE];
 
-		if (!custom_edition_resource_map_path((enum resource_map_type)type, resource_path) ||
-			!custom_edition_file_open(&files[type], resource_path))
+		if (!custom_edition_resource_map_open((enum resource_map_type)type, &files[type], resource_path))
 		{
 			continue;
 		}
@@ -1715,6 +1756,17 @@ boolean custom_edition_resource_map_file_path(
 	return FALSE;
 }
 
+boolean custom_edition_resource_map_present(
+	short type)
+{
+	char path[MAP_PATH_SIZE];
+
+	if (type <= _resource_map_none || type >= NUMBER_OF_RESOURCE_MAP_TYPES)
+		return FALSE;
+	return custom_edition_resource_map_file_path(type, path) || (!custom_edition_install_present() &&
+		steam_workshop_custom_edition_resource(resource_map_type_describe((enum resource_map_type)type), NULL));
+}
+
 unsigned long custom_edition_map_resource_maps_needed(
 	char const *level_name)
 {
@@ -1801,7 +1853,6 @@ boolean custom_edition_cache_present(
 	struct cache_file_identity identity;
 	enum cache_file_status status = _cache_file_status_read_failed;
 	uint32_t needed = 0;
-	short folder;
 	short type;
 
 	/* (another version's tags are not the host's: the objects the host sends
@@ -1860,16 +1911,8 @@ boolean custom_edition_cache_present(
 	for (type = _resource_map_bitmaps; type < NUMBER_OF_RESOURCE_MAP_TYPES; type++)
 	{
 		char const *resource_name = resource_map_type_describe((enum resource_map_type)type);
-		char resource_path[MAP_PATH_SIZE];
 
-		if (!(needed & (1u << type)))
-			continue;
-		for (folder = 0; folder < NUMBER_OF_MAPS_FOLDERS; folder++)
-		{
-			if (maps_folder_has(maps_folder(folder), resource_name, MAP_FILE_EXTENSION, resource_path))
-				break;
-		}
-		if (folder == NUMBER_OF_MAPS_FOLDERS)
+		if ((needed & (1u << type)) && !custom_edition_resource_map_present(type))
 		{
 			error(_error_silent, "custom edition: the map '%s' needs %s.map, which no maps folder has", level_name,
 				resource_name);
@@ -1934,7 +1977,8 @@ boolean custom_edition_cache_file_forge_name(
 
 short custom_edition_cache_file_scenario_type(
 	char const *path,
-	boolean *xbox_map)
+	boolean *xbox_map,
+	unsigned long *checksum)
 {
 	struct custom_edition_file file;
 	struct cache_file_identity identity;
@@ -1942,6 +1986,8 @@ short custom_edition_cache_file_scenario_type(
 
 	if (xbox_map)
 		*xbox_map = FALSE;
+	if (checksum)
+		*checksum = 0;
 	if (is_xbox_flg1_forge_map(path))
 	{
 		return 1;
@@ -1957,6 +2003,8 @@ short custom_edition_cache_file_scenario_type(
 				identity.scenario_type == _scenario_type_multiplayer)))
 	{
 		type = (short)identity.scenario_type;
+		if (checksum)
+			*checksum = identity.checksum;
 		if (xbox_map)
 			*xbox_map = identity.format == _cache_file_format_xbox_cache;
 	}
@@ -2404,4 +2452,44 @@ void custom_edition_cache_bundle_close(
 	globals->bundle_open = FALSE;
 
 	return;
+}
+
+/* ---------- Community Maps' downloads (map_download.c) */
+
+boolean custom_edition_download_available(
+	char const *filename)
+{
+	char name[64], path[MAP_PATH_SIZE];
+	size_t length = strlen(filename);
+
+	if (length < 5 || length >= sizeof(name) || csstrcasecmp(filename + length - 4, ".map"))
+		return FALSE;
+	strcpy(name, filename);
+	name[length - 4] = 0;
+	if (!map_share_name_safe(name) || !custom_edition_maps_download_name(name))
+		return FALSE;
+	custom_edition_map_paths_forget();
+	return !custom_edition_map_file_named(name, path) && !maps_folder_has(maps_folder(0), name, ".txt", path);
+}
+
+boolean custom_edition_download_valid(
+	char const *path,
+	unsigned long bytes,
+	unsigned long checksum,
+	boolean *campaign)
+{
+	struct custom_edition_file file;
+	struct cache_file_identity identity;
+	boolean valid;
+
+	if (!halo_custom_edition_tag_cache() || !custom_edition_file_open(&file, path))
+		return FALSE;
+	valid = cache_file_identify(&file.source, &identity) == _cache_file_status_ok &&
+		identity.format == _cache_file_format_custom_edition_cache &&
+		(identity.scenario_type == _scenario_type_solo || identity.scenario_type == _scenario_type_multiplayer) &&
+		identity.file_size == bytes && bytes <= COMBINED_DECODED_OFFSET && identity.checksum == checksum;
+	if (valid)
+		*campaign = identity.scenario_type == _scenario_type_solo;
+	custom_edition_file_close(&file);
+	return valid;
 }

@@ -1,4 +1,7 @@
 #include "harness.h"
+#include <stdint.h>
+
+#define xbox_pointer(address) ((void *)(address))
 
 /* Both mods supply the same tag. Put their pictures in one hash bucket. */
 #define FILE_BUCKET_COUNT 1

@@ -71,6 +71,19 @@ int ae_downloaded_maps_file_mark(char const *path)
 	return ae_downloaded_maps_file_name(path, name, (int)sizeof(name)) && map_downloaded_remember(name);
 }
 
+/* (map_share.h) a map file about to be moved or renamed: a downloaded one is listed under its new name first, so that its
+scripts keep the downloaded maps' rules */
+boolean map_share_preserve_download(char const *from, char const *to)
+{
+	char name[AE_DOWNLOADED_MAPS_NAME];
+
+	if (!ae_downloaded_maps_file_name(from, name, (int)sizeof(name)) || !map_is_downloaded(name))
+		return TRUE;
+	if (!ae_downloaded_maps_file_name(to, name, (int)sizeof(name)))
+		return FALSE;
+	return map_downloaded_remember(name);
+}
+
 int ae_downloaded_maps_known(char const *map_name, char const *path)
 {
 #ifndef HALO_XBOX_CONSOLE

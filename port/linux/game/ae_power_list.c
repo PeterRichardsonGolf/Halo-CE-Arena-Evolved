@@ -459,17 +459,20 @@ static void draw_top_left(short view)
 	hud_item_timers_ae_record(left / ppu, (first - name_px * AE_HUD_TEXT_CAP) / ppu, right / ppu, (foot + 4.0f) / ppu);
 }
 
-static boolean top_left_setting(void)
+enum { _power_list_clock, _power_list_top_left, _power_list_off };
+
+static short place_setting(void)
 {
 	static unsigned long read_at = (unsigned long)-1;
-	static boolean top_left = FALSE;
+	static short place = _power_list_clock;
 
 	if (read_at != ae_config_player_changes())
 	{
 		read_at = ae_config_player_changes();
-		top_left = (boolean)!strcmp(config_string("display.power_list"), "top_left");
+		place = !strcmp(config_string("display.power_list"), "top_left") ? _power_list_top_left :
+			!strcmp(config_string("display.power_list"), "off") ? _power_list_off : _power_list_clock;
 	}
-	return top_left;
+	return place;
 }
 
 boolean ae_power_list_draw(long font_index)
@@ -484,7 +487,7 @@ boolean ae_power_list_draw(long font_index)
 		return FALSE;
 	}
 	/* (the gametype's TIMERS and TRAINING; not once the game is over) */
-	if (!game_engine_item_timers() || game_engine_game_over())
+	if (!game_engine_item_timers() || game_engine_game_over() || place_setting() == _power_list_off)
 	{
 		list_views[view].drawn = FALSE;
 		return TRUE;
@@ -493,7 +496,7 @@ boolean ae_power_list_draw(long font_index)
 	if (game_engine_scoreboard_shown(view) > 0.0f || game_engine_scoreboard_held(view))
 		return TRUE;
 	list_views[view].drawn = FALSE;
-	if (local_player_count() <= 1 && top_left_setting())
+	if (local_player_count() <= 1 && place_setting() == _power_list_top_left)
 		draw_top_left(view);
 	else
 		draw_column(view);

@@ -40,6 +40,7 @@ Everything drawn is the view's pixels (x from its left, y from its top) at the H
 #include "ae_hud_digits.h"
 #include "ae_game_side.h"
 #include "ae_hud_style.h"
+#include "network_host_policy.h"
 #include "ae_hud_text.h"
 #include "ae_killfeed.h"
 #include "ae_killfeed_rules.h"
@@ -100,7 +101,8 @@ static struct
 static boolean wanted(short local_player_index)
 {
 	/* (HUD STYLE CLASSIC and HYBRID: the game's own kill lines, no AE kill feed) */
-	return ae_game_is_mp() && ae_hud_style_is_ae() && local_player_index >= 0 && local_player_index < MAXIMUM_LOCAL_PLAYERS &&
+	/* (and the host may turn the feed off for everyone, network.kill_feed) */
+	return ae_game_is_mp() && network_kill_feed_allowed() && ae_hud_style_is_ae() && local_player_index >= 0 && local_player_index < MAXIMUM_LOCAL_PLAYERS &&
 		local_player_get_player_index(local_player_index) != NONE &&
 		ae_config_player_boolean(local_player_index, "display.kill_feed") != 0;
 }

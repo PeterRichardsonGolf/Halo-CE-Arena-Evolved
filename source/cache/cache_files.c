@@ -1320,6 +1320,11 @@ char const *cache_files_multiplayer_region(
 {
 	csstrncpy(build, cache_file_globals.header.build, 0x20);
 	build[0x1F] = 0;
+	/* port: a Custom Edition or MCC map loaded was converted for this build:
+	its build is its editing kit's (01.00.00.0609, Invader's), not one to
+	check. The pause menu's New Game was refused on every one */
+	if (cache_file_globals.header.version != 5)
+		return cache_file_builds[1].region;
 
 	return cache_files_build_region(cache_file_globals.header.build);
 }
@@ -1684,7 +1689,7 @@ boolean cache_files_map_present(
 					map_family_badge(family), file, file, map_family_folder(family));
 #ifdef HALO_GAME_BROWSER
 			/* (the host's version may be downloaded beside it, named for its
-			hash: port/linux/src/map_download.c) */
+			hash: port/linux/src/ae_ce_map_fetch.c) */
 			if (family == _map_family_custom_edition)
 			{
 				void browser_screen_map_missing(char const *file, unsigned long version);

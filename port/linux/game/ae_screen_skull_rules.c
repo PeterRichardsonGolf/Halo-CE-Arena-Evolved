@@ -93,8 +93,8 @@ static void build(struct ae_pvem_rows *r)
 		"Only when skulls are found in levels: dying then loses the skulls you picked up and have not kept yet.");
 	snprintf(help_text[ROW_COUNT], sizeof(help_text[0]), "How many of the skulls you have not found a level's enemies drop. By difficulty: 1 on EASY up to 4 on LEGENDARY.");
 	snprintf(help_text[ROW_CHANCE], sizeof(help_text[0]), "How likely a kill drops a skull. The level's first skull drops at the first kill.");
-	snprintf(help_text[ROW_FEWEST], sizeof(help_text[0]), "Y on SKULLS turns on a number of skulls between FEWEST and MOST, at random.");
-	snprintf(help_text[ROW_MOST], sizeof(help_text[0]), "Y on SKULLS turns on a number of skulls between FEWEST and MOST, at random.");
+	snprintf(help_text[ROW_FEWEST], sizeof(help_text[0]), "{Y} on SKULLS turns on a number of skulls between FEWEST and MOST, at random.");
+	snprintf(help_text[ROW_MOST], sizeof(help_text[0]), "{Y} on SKULLS turns on a number of skulls between FEWEST and MOST, at random.");
 	snprintf(help_text[ROW_RESET], sizeof(help_text[0]), "Forgets every skull this PC has found, for every profile, and turns the skulls off. {A} asks first.");
 	flow->rows[n++] = (struct ae_flow_row){ AE_FLOW_ROW_OWN, -1, "HOW SKULLS ARE FOUND", found_text[ROW_FOUND], help_text[ROW_FOUND], NULL };
 	flow->rows[n++] = (struct ae_flow_row){ AE_FLOW_ROW_OWN, -1, "LOSE ON DEATH", found_text[ROW_LOSE], help_text[ROW_LOSE],

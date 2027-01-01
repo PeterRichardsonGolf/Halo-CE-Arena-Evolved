@@ -3519,6 +3519,50 @@ delta on a thread of its own) */
 	return written ? bundles : -1;
 }
 
+unsigned long long port_tag_profiles_share_delta_estimate(const char *share_folder, const long *tags, long count)
+{
+	char root[MAXIMUM_PATH_LENGTH];
+	char folder[MAXIMUM_FOLDER_LENGTH];
+	char folder_path[MAXIMUM_PATH_LENGTH];
+	struct tag_profile shared;
+	unsigned long long total = 0;
+	long index;
+
+	if (!shared_id_valid(share_folder) || count < 0 || count > MAXIMUM_PROFILE_TAGS)
+		return 0;
+	profiles_root(root, sizeof(root));
+	snprintf(folder, sizeof(folder), "%s/%s", SHARED_FOLDER, share_folder);
+	snprintf(folder_path, sizeof(folder_path), "%s/%s", root, folder);
+	if (!profile_read(&shared, root, folder))
+		return 0;
+	for (index = 0; index < count; index++)
+	{
+		long tag = tags[index];
+
+		if (tag < 0 || tag >= shared.tag_count || shared.tags[tag].stock)
+			continue;
+		if (file_is_stored(shared.tags[tag].file))
+		{
+			/* (a tag file's header names its bundle's size: its regions are
+			not read) */
+			unsigned long size = 0;
+			long handle = port_tag_store_open(folder_path, shared.tags[tag].file, &size);
+
+			if (handle >= 0)
+			{
+				total += size;
+				port_tag_store_close(handle);
+			}
+		}
+		else
+		{
+			total += profile_file_size(&shared, shared.tags[tag].file);
+		}
+	}
+	profile_dispose(&shared);
+	return total;
+}
+
 /* the profiles' downloaded one of an owner's id, and of a share's (NONE) */
 long port_tag_profiles_downloaded_find(const char *id)
 {

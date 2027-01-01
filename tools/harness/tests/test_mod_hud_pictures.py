@@ -7,7 +7,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import build, function, read, run  # noqa: E402
 
-pytestmark = pytest.mark.skip(reason="mod_bitmaps.c is compiled out (#if 0) in Arena Evolved")
 
 
 @pytest.mark.parametrize("case", ["owner", "reload", "fit", "budget"])

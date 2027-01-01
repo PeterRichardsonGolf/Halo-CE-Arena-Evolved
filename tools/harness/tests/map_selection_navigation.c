@@ -221,34 +221,6 @@ static void check_navigation(char const *case_name, boolean solo)
 		CHECK(map_kind_rows_update(&list, &first, 1, entry_name) == 0, "lost selection after changing tabs");
 		CHECK(ok.visible && bar.focused_child == &ok, "OK did not return with the maps");
 	}
-	CASE("styles")
-	{
-		struct widget_instance menus = { "menus_spinner", &rows[0] };
-		char const *names[] = { "op_menus", "op_map_selection_layout", "op_map_thumbnail_style",
-			"op_high_res_hud", "op_high_res_text", "op_widescreen_loading", "button_bar" };
-
-		for (i = 0; i < 7; i++)
-		{
-			rows[i].name = names[i];
-			rows[i].visible = TRUE;
-			rows[i].parent = &list;
-			rows[i].vertical_offset = i == 6 ? 414 : 73 + 30 * i;
-			rows[i].next = i == 6 ? NULL : &rows[i + 1];
-		}
-		rows[0].child = &menus;
-		focus_row(&list, 2);
-		menus.parameters.list.selected_index = 1;
-		menu_style_rows_show(&list);
-		menu_style_rows_show(&list);
-		CHECK(!rows[1].visible && !rows[2].visible && list.focused_child == rows, "Xbox kept a style row");
-		CHECK(rows[3].vertical_offset == 103 && rows[5].vertical_offset == 163, "gap on Xbox");
-		menus.parameters.list.selected_index = 0;
-		menu_style_rows_show(&list);
-		menu_style_rows_show(&list);
-		CHECK(rows[1].visible && rows[2].visible, "PC did not restore both style rows");
-		CHECK(rows[3].vertical_offset == 163 && rows[5].vertical_offset == 223, "PC rows moved");
-		CHECK(rows[6].vertical_offset == 414, "styles moved the footer");
-	}
 	CASE("editor-empty")
 	{
 		struct widget_instance bar = { "playlist_button_bar" }, create = { "new" }, remove = { "delete" };

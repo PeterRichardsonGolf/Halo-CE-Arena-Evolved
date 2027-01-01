@@ -412,7 +412,7 @@ static void start(int all)
 	}
 	if (!all && entry->pending <= 0)
 	{
-		note("Every test has passed. X plays them all again.");
+		note("Every test has passed. {X} plays them all again.");
 		return;
 	}
 	snprintf(id, sizeof(id), "%s", entry->id);

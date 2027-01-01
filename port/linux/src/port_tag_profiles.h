@@ -288,6 +288,9 @@ it. _shared_prune lets go of the shares' folders a downloaded profile is. */
 long port_tag_profiles_share_manifest(const char *share_folder, const char *id, const char *owner, long revision,
 	int unreliable, const char *const *authors, int author_count, char *text, unsigned long text_size);
 long port_tag_profiles_share_delta_build(const char *share_folder, const long *tags, long count, const char *archive);
+/* the bytes _share_delta_build's bundles come to, before it builds them
+(each whole, its file data expanded: 0 when it cannot tell) */
+unsigned long long port_tag_profiles_share_delta_estimate(const char *share_folder, const long *tags, long count);
 long port_tag_profiles_downloaded_find(const char *id);
 long port_tag_profiles_shared_downloaded(const char *id);
 int port_tag_profiles_downloaded_apply(long profile, const char *delta_id);

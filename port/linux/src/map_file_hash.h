@@ -7,7 +7,7 @@ name ends in and a host of network version 29 sends as the map's version
 (map_file_hash.c): what finds a map of the host's version, or a hashed
 name's by its base name (port/linux/game/map_families.c), gives a host's
 map its version (cache_files.c) and checks a downloaded one
-(map_download.c).
+(ae_ce_map_fetch.c).
 
 Plain types only: the game's units (64-bit builds rewrite their long) and
 the platform's both call it.

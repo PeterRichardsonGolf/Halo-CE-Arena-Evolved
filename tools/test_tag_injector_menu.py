@@ -55,7 +55,8 @@ def test_the_rows_and_texts_are_those_the_code_finds():
     for index in range(port_settings.TAG_INJECTOR_ROWS):
         assert f'name="{port_settings.TAG_INJECTOR}/op_tag_{index + 1}"' in screen
     assert '"op_tag_"' in functions
-    assert "#define TAG_ROWS MOD_ROWS" in functions and port_settings.TAG_INJECTOR_ROWS == port_settings.MOD_ROWS
+    assert "#define TAG_ROWS TEXT_LIST_ROWS" in functions
+    assert f"#define TEXT_LIST_ROWS {port_settings.TAG_INJECTOR_ROWS}\n" in functions
     for name in ("tag_details_name", "tag_details_text", "tag_name", "tag_state", "tags_list"):
         assert f'name="{port_settings.TAG_INJECTOR}/{name}"' in screen
         assert f'"{name}"' in functions, name

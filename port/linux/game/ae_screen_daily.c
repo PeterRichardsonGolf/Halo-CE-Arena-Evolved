@@ -770,7 +770,7 @@ static void past_build(struct ae_pvem_rows *r)
 			char text[24];
 
 			ae_daily_day_label(past.days[each].day, past.today, text, sizeof(text));
-			snprintf(help[each], sizeof(help[0]), "A opens %s's challenge: %s on %s. Its runs go to its own board.", text,
+			snprintf(help[each], sizeof(help[0]), "{A} opens %s's challenge: %s on %s. Its runs go to its own board.", text,
 				past.days[each].mission, ae_daily_difficulty_name(past.days[each].difficulty));
 			row->help = help[each];
 		}

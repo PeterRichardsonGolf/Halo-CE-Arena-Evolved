@@ -271,6 +271,7 @@ void platform_display_apply(void);
 int halo_hdr_calibration_available(void);
 void halo_hdr_calibration_show(int pattern, int paper_white, int peak_brightness);
 void platform_binding_capture_begin(void);
+int platform_ten_bit_color_offered(void);
 int platform_binding_capture_poll(int *input);
 void platform_binding_capture_cancel(void);
 void halo_input_name(int input, char *name, size_t size);
@@ -429,6 +430,7 @@ struct pc_menu_setting
 	char const *values[MAXIMUM_STRINGS];
 	short loaded_index;
 	short kept_index;
+	short previous_index;
 };
 
 struct pc_menu_setting *pc_menu_setting_get(long definition_index);
@@ -742,6 +744,7 @@ static boolean setting_load(struct widget_instance *widget)
 		setting->loaded_index == kept_loaded_index && ui_widget_port_going_back())
 		widget->parameters.list.selected_index = setting->kept_index;
 	setting->kept_index = NONE;
+	setting->previous_index = widget->parameters.list.selected_index;
 	return TRUE;
 }
 
@@ -6699,6 +6702,20 @@ static void video_rows_show(struct widget_instance *list)
 	}
 }
 
+/* (OK saves hidden spinners too, so keep an unsaved choice in reach) */
+static void color_depth_row_show(struct widget_instance *list)
+{
+	struct widget_instance *spinner = named(list, "color_depth_spinner", 0);
+	struct widget_instance *row;
+
+	if (!spinner)
+		return;
+	row = spinner->parent;
+	row->visible = spinner->parameters.list.selected_index == 1 || platform_ten_bit_color_offered();
+	if (!row->visible && list->focused_child == row && row->previous)
+		focus_row(list, sibling_index(row->previous));
+}
+
 #if defined(HALO_ANDROID) && !defined(HALO_SWITCH)
 /* Video Setup's VULKAN DRIVER's archives: the zips in the data folder's
 freedreno_drivers (where the launcher downloads Turnip, Updater.java, and
@@ -7115,50 +7132,15 @@ static void hdr_calibration_row_show(struct widget_instance *list)
 	}
 }
 
-/* where Dynamic Lighting's rows start, and how far apart they are
-(tools/port_settings.py's "spacing") */
-#define DYNAMIC_LIGHTING_ROWS_TOP 73
-#define DYNAMIC_LIGHTING_ROWS_PITCH 28
-
-/* Dynamic Lighting's rows (tools/port_settings.py): BLOOM where the renderer
-has it (the OpenGL one), the added lights' where the image has them (not
-Android's OpenGL one), one under the other without gaps. The list passes over
-hidden rows */
-static void dynamic_lighting_rows_show(struct widget_instance *list)
+/* a category's row of Graphics' (tools/port_settings.py), there or not */
+static void graphics_category_row_show(struct widget_instance *list, char const *name, boolean shown)
 {
-	struct widget_instance *bloom = named(list, "op_bloom", 0);
-	struct widget_instance *row;
-	short index, first_index = NONE, top;
-
-	if (!bloom)
-		return;
-	top = DYNAMIC_LIGHTING_ROWS_TOP;
-	for (index = 0, row = list->child; row; row = row->next, index++)
-	{
-		if (strncmp(row->name, "op_", 3))
-			continue;
-		row->visible = row == bloom ? halo_screen_bloom_available() : lighting_menu_available() != 0;
-		if (!row->visible)
-			continue;
-		if (first_index == NONE)
-			first_index = index;
-		row->vertical_offset = top;
-		top += DYNAMIC_LIGHTING_ROWS_PITCH;
-	}
-	if (list->focused_child && !list->focused_child->visible && first_index != NONE)
-		focus_row(list, first_index);
-}
-
-/* "op_dynamic_lighting": not in an image with neither the added lights nor bloom */
-static void dynamic_lighting_row_show(struct widget_instance *list)
-{
-	struct widget_instance *row = named(list, "op_dynamic_lighting", 0);
+	struct widget_instance *row = named(list, name, 0);
 	struct widget_instance *child;
-	short index;
 
 	if (!row)
 		return;
-	row->visible = lighting_menu_available() || halo_screen_bloom_available();
+	row->visible = shown;
 	/* (the rows below moved up into its place, so it leaves no gap: once,
 	as the next row is then where it is) */
 	for (child = row->next; child && strncmp(child->name, "op_", 3); child = child->next)
@@ -7173,12 +7155,15 @@ static void dynamic_lighting_row_show(struct widget_instance *list)
 					child->vertical_offset -= shift;
 	}
 	if (!row->visible && list->focused_child == row && row->previous)
-	{
-		for (index = 0, child = list->child; child && child != row->previous; child = child->next)
-			index++;
-		list->focused_child = row->previous;
-		list->parameters.list.selected_index = index;
-	}
+		focus_row(list, sibling_index(row->previous));
+}
+
+/* DYNAMIC LIGHTING where the image has the added lights (not Android's
+OpenGL one), SCREEN EFFECTS where the renderer has them (the OpenGL one) */
+static void graphics_category_rows_show(struct widget_instance *list)
+{
+	graphics_category_row_show(list, "op_dynamic_lighting", lighting_menu_available() != 0);
+	graphics_category_row_show(list, "op_screen_effects", halo_screen_bloom_available() != 0);
 }
 
 /* the number a spinner of a setting shows; 0 if none */
@@ -7935,6 +7920,7 @@ static struct
 	{ "controls.scoreboard", L"SHOW SCORES", 2 },
 	{ "controls.pause", L"PAUSE MENU", 2 },
 	{ "controls.screenshot", L"SCREENSHOT", 2 },
+	{ "controls.teammate_names", L"TEAMMATE NAMES", 2 },
 	{ "controls.push_to_talk", L"PUSH TO TALK", 3 },
 	{ "controls.chat", L"CHAT", 3 },
 	{ "controls.team_chat", L"TEAM CHAT", 3 },
@@ -8141,7 +8127,7 @@ static boolean controls_back(struct widget_instance *widget, boolean *widget_del
 tag) for each of controls[], in order; NONE where it has none */
 static short const control_label_strings[] =
 {
-	1, 2, 3, 4, 16, 17, 9, 10, 14, 13, 19, 12, 11, 20, 18, 26, 0x7000, 27, 23, 23, 24, 0x7001, 0x7002
+	1, 2, 3, 4, 16, 17, 9, 10, 14, 13, 19, 12, 11, 20, 18, 0x7004, 26, 0x7000, 27, 0x7003, 23, 23, 24, 0x7001, 0x7002
 };
 
 /* "controls update menu": the group's rows, their bindings (the one left
@@ -26751,6 +26737,8 @@ static struct gametype_option const gametype_options[] =
 	/* (and the text chat: port/linux/game/network_chat.c) */
 	{ "text_chat_spinner", _option_setting, 0, 0, 3, { 0 }, "network.text_chat", { "on", "links", "off" } },
 	{ "aim_assist_spinner", _option_setting, 0, 0, 2, { 0 }, "network.block_mouse_aim_assist", { "false", "true" } },
+	/* (whether the players may have the kill feed: network_host_policy.c) */
+	{ "kill_feed_spinner", _option_setting, 0, 0, 2, { 0 }, "network.kill_feed", { "true", "false" } },
 	/* (the shield effects every machine draws: network_shield_effects.c) */
 	{ "shield_effects_spinner", _option_setting, 0, 0, 7, { 0 }, "network.shield_effects",
 		{ "stock", "glow", "light_show", "overshield", "glow_overshield", "light_show_overshield", "players" } },
@@ -32113,14 +32101,14 @@ void pc_menu_game_data_function_invoke(
 	else if (!strcmp(name, "port settings help"))
 	{
 		video_rows_show(widget);
+		color_depth_row_show(widget);
 		vk_driver_row_show(widget);
 		hud_button_style_row_show(widget);
 		master_servers_show(widget);
 		discord_account_show(widget);
 		hdr_calibration_row_show(widget);
 		rows_depend(widget); /* AE hook */
-		dynamic_lighting_row_show(widget);
-		dynamic_lighting_rows_show(widget);
+		graphics_category_rows_show(widget);
 		settings_help(widget);
 	}
 	else if (!strcmp(name, "port shadow rows"))

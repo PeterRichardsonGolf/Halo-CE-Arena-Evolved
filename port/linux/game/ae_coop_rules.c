@@ -143,7 +143,7 @@ void ae_coop_error_text(int error, const char **title, const char **body)
 		break;
 	case AE_COOP_ERR_SECOND_PROFILE:
 		*title = "The level did not start";
-		*body = "A player has no profile. Press B on their controller and join again.";
+		*body = "A player has no profile. Press {B} on their controller and join again.";
 		break;
 	default:
 		*title = "";

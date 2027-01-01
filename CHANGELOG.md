@@ -4,6 +4,38 @@ What has changed in Halo CE: Arena Evolved, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The first
 release is 0.1.0-beta, a pre-release; the sections before it are dated.
 
+## 1.0.0-rc16 - 2026-12-31
+
+**Your campaign checkpoints from rc15 and older do not load in this version.** Finish the level you are on first, or start it
+again: levels you have reached stay open.
+
+### Added
+
+- Content Evolved build-160 and OpenCE 1.1.1c. From them:
+  - Destroyed vehicles show as wrecks for everyone in an online game, not only for the host.
+  - A grenade another player threw is no longer missed on your screen.
+  - Vehicles you push or boost online stay level and at speed when someone else hosts.
+  - Campaign maps' scripts can show 64 navigation points, not 4.
+  - Installed Halo Custom Edition maps are found by themselves on Windows and Linux.
+  - Custom Edition maps can sit in folders, and maps with punctuation in their names can be hosted and joined.
+  - F3 hides and shows the names over your teammates (SETTINGS > CONTROLS > KEY BINDINGS: TEAMMATE NAMES).
+- SETTINGS > VIDEO: BLOOM, SURFACE BLOOM and DITHERING, all off by default.
+- SETTINGS > HUD: BUTTON STYLE has FLAT, DUKE, SLIM, XBOX 360 and XBOX ONE. DARK GEMS is gone and becomes GEMS.
+- SETTINGS > HUD: POWER LIST can be OFF. The waypoints stay.
+- GAME OPTIONS: STARTING PLASMAS sets how many plasma grenades each player spawns with, none to four. STARTING GRENADES
+  is now STARTING FRAGS.
+- Mods can change pictures: textures, sprites and HUD pictures (`.bitmap` files in a mod's folder, see docs/mods.md). On the
+  disc's maps only: mods do not play on Custom Edition or MCC maps.
+- MAPS & MODS: when a map from BROWSE CE MAPS fails to download, the game can ask the HaloNet backup servers for it. It asks
+  you first, and keeps the map only when it matches the archive's signed list.
+
+### Changed
+
+- An action that fails says why, where there was only a sound: copying an invite, changing teams, shuffling, picking a map
+  or gametype, deleting a recording, removing a Steam map, joining your own server, and more.
+- Help texts name the button of the controller you hold, or the key, where they said A, B, X or Y to everyone.
+- Started from a launcher that keeps the game up to date (Recomp Launcher), the game leaves updates to it.
+
 ## 1.0.0-rc15.1 - 2026-12-31
 
 ### Fixed

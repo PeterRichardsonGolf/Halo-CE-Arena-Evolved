@@ -250,3 +250,17 @@ test('shared recovery removes only the journaled file; bad names are refused',as
   await assert.rejects(api.importShared(sharedPlan([['singleplayer','sounds.map','sounds-000000000']]),()=>false,()=>{}));
   await assert.rejects(api.importShared(sharedPlan([['../x','bitmaps.map','bitmaps-00000000']]),()=>false,()=>{}));
 });
+
+test('count loose and grouped CE maps without descending into nested folders', async () => {
+  const storage = require('../site/map-import-storage.js');
+  const file = { kind: 'file' };
+  const directory = entries => ({ kind: 'directory', entries: () => Object.entries(entries) });
+  const maps = directory({
+    'arena.map': file, 'sounds.map': file, 'loc.map': file, 'ui.map': file,
+    'Community Maps': directory({ 'shared.MAP': file, 'bitmaps.map': file, 'preview.png': file,
+      'downloaded_maps.txt': file, nested: directory({ 'hidden.map': file }) }),
+    'Friday Night': directory({ 'race.map': file, 'test.part': file }),
+    ['x'.repeat(64)]: directory({ 'wide.map': file })
+  });
+  assert.equal(await storage.countCustomMaps(maps), 3);
+});

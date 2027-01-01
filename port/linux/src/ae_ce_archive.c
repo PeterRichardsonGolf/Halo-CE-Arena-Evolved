@@ -23,7 +23,11 @@ THE TRANSPORT
   file is given its name only when size and hash are the list's. The answer must be a 200 with a Content-Length
   that is the listed size exactly; a redirect, a chunked or encoded body, any other status is refused, and no
   address an answer names is ever contacted.
-- A test's server (ae_ce_archive_set_test_server) is on this machine only.
+- The backup servers (ae_ce_archive_download_backup: only when the player asks for them after a failure): the HaloNet
+  repositories, over HTTPS, asked by the map's name for its zip archive. The map alone is unpacked from it
+  (ae_map_archive.c) and must be the signed list's file by size and BLAKE2b, as one from the archive must: a server that
+  has another version of the map gives nothing, and the next is asked.
+- A test's server (ae_ce_archive_set_test_server) is on this machine only, its backup server too.
 */
 
 #include "ae_ce_archive.h"
@@ -49,6 +53,8 @@ void ae_ce_archive_get_status(struct ae_ce_archive_status *status) { memset(stat
 int ae_ce_archive_query(struct ae_ce_archive_query const *query) { (void)query; return 0; }
 int ae_ce_archive_row(int place, struct ae_ce_archive_row *row) { (void)place; (void)row; return 0; }
 int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_size) { (void)file; (void)overwrite; if (why && why_size > 0) snprintf(why, (size_t)why_size, "not in this build"); return 0; }
+int ae_ce_archive_download_backup(char const *file, int overwrite, char *why, int why_size) { return ae_ce_archive_download(file, overwrite, why, why_size); }
+char const *ae_ce_archive_backup_host(void) { return ""; }
 void ae_ce_archive_cancel(void) {}
 void ae_ce_archive_download_status(struct ae_ce_archive_download *status) { memset(status, 0, sizeof(*status)); }
 void ae_ce_archive_download_reset(void) {}
@@ -68,6 +74,7 @@ void ae_ce_archive_set_disk_free(ae_ce_archive_disk_free_proc proc) { (void)proc
 #else
 
 #include "ae_marks_file.h"
+#include "browser_http.h"
 #include "posix.h"
 #include "update.h"
 
@@ -95,6 +102,9 @@ int config_write_boolean(char const *name, int value);
 
 #define LIST_URL "https://raw.githubusercontent.com/FractumSeraph/OpenCE/map-index/map_torrents.txt"
 #define MAPS_BASE "http://halomaps.fractumseraph.net/maps/"
+/* the backup servers, in the order they are asked, and what each is asked (%s the map's name) */
+#define BACKUP_HOST "maps.halonet.net"
+#define BACKUP_QUERY "/halonet/locator.php?format=zip&map=%s&type=halom"
 #define LIST_FILE "map_torrents.txt"
 #define SIGNATURE_SUFFIX ".sig"
 #define CACHE_LIST "map_list.txt"
@@ -107,6 +117,13 @@ build, system or machine */
 #define RECORD_FILE "highest_serial.txt"
 #define ENABLED_KEY "game.ce_archive"
 #define CONSENT_KEY "game.ce_archive_consented"
+
+static char const *const backup_servers[] =
+{
+	("https://" BACKUP_HOST),
+	"https://maps2.halonet.net",
+	"https://maps1.halonet.net",
+};
 
 /* the keys the list may be signed by: the archive maintainer's release key and its recovery key (his fork's
 port/linux/src/map_index_key.h) */
@@ -130,7 +147,9 @@ enum
 	CONNECT_MILLISECONDS = 10000,
 	SLICE_MILLISECONDS = 200,
 	PENDING_MAXIMUM = 16,
-	RATE_WINDOW_MILLISECONDS = 3000
+	RATE_WINDOW_MILLISECONDS = 3000,
+	/* what a zip may hold beside the map (a readme, pictures), and its own records */
+	BACKUP_EXTRA = 64 * 1024 * 1024
 };
 
 static struct
@@ -142,6 +161,7 @@ static struct
 	char list_url[512];
 	char signature_url[520];
 	char maps_base[512];
+	char test_backup[512];
 	uint8_t test_key[32];
 	struct ae_ce_archive_limits limits;
 	char custom_maps[PATH_SIZE];
@@ -175,6 +195,7 @@ static struct
 	struct ae_ce_archive_download dl;
 	struct ae_ce_archive_entry dl_entry;
 	int dl_overwrite;
+	int dl_backup;
 	unsigned long long dl_started;
 	unsigned long long dl_window_at;
 	unsigned long long dl_window_done;
@@ -1464,6 +1485,219 @@ static int mark_downloaded(char const *file, char *error, int error_size)
 	return good;
 }
 
+/* ---------- the backup servers */
+
+static void progress_set(unsigned long long done, unsigned long long total)
+{
+	pthread_mutex_lock(&S.lock);
+	S.dl.done = done;
+	S.dl.total = total;
+	S.dl.rate = 0;
+	S.dl_window_at = now_ms();
+	S.dl_window_done = done;
+	pthread_mutex_unlock(&S.lock);
+}
+
+struct backup_zip
+{
+	FILE *file;
+	unsigned long long written;
+	unsigned long long maximum;
+	struct download_sink *sink;
+};
+
+static int backup_zip_write(void *context, unsigned char const *data, size_t length)
+{
+	struct backup_zip *zip = (struct backup_zip *)context;
+
+	if (zip->written + length > zip->maximum || fwrite(data, 1, length, zip->file) != length)
+		return 0;
+	zip->written += length;
+	pthread_mutex_lock(&S.lock);
+	S.dl.done = zip->written;
+	pthread_mutex_unlock(&S.lock);
+	return 1;
+}
+
+static int backup_unzip_read(void *context, unsigned int offset, void *buffer, unsigned int size)
+{
+	struct backup_zip *zip = (struct backup_zip *)context;
+
+	return fseek(zip->file, (long)offset, SEEK_SET) == 0 && fread(buffer, 1, size, zip->file) == size;
+}
+
+static int backup_unzip_write(void *context, void const *buffer, unsigned int size)
+{
+	return download_write(((struct backup_zip *)context)->sink, (unsigned char const *)buffer, size);
+}
+
+static int backup_unzip_stop(void *context)
+{
+	(void)context;
+	return cancel_asked(&S.cancel);
+}
+
+/* the zip at url (https://, or a test server's http:// on this machine) into zip: 1, else 0 and why */
+static int backup_receive(char const *url, struct backup_zip *zip, struct ae_ce_archive_limits const *limits, char *error,
+	int error_size)
+{
+	struct ae_ce_archive_url parts;
+	unsigned long long started = now_ms();
+	unsigned char *block;
+	int status = 0, length = -1, handle, count = 0, good = 1;
+
+	if (!ae_ce_archive_url_parse(url, &parts) || (!parts.secure && !ae_ce_archive_host_is_loopback(parts.host)))
+	{
+		say(error, error_size, "not an address a map may be asked at");
+		return 0;
+	}
+	if (!parts.secure)
+	{
+		struct http_job job;
+
+		memset(&job, 0, sizeof(job));
+		job.url = parts;
+		job.size = zip->maximum;
+		job.write = backup_zip_write;
+		job.context = zip;
+		job.cancel = &S.cancel;
+		job.stall_ms = limits->stall_ms;
+		job.deadline_ms = limits->file_deadline_ms;
+		if (http_get(&job))
+			return 1;
+		say(error, error_size, job.error);
+		return 0;
+	}
+	block = (unsigned char *)malloc(BLOCK);
+	if (!block)
+	{
+		say(error, error_size, "out of memory");
+		return 0;
+	}
+	handle = posix_browser_download_open(url, USER_AGENT, &status, &length, error, error_size);
+	if (!handle)
+	{
+		free(block);
+		return 0;
+	}
+	if (length > 0)
+		progress_set(0, (unsigned long long)length);
+	while (good)
+	{
+		if (cancel_asked(&S.cancel))
+		{
+			say(error, error_size, "cancelled");
+			good = 0;
+			break;
+		}
+		if (now_ms() - started > limits->file_deadline_ms)
+		{
+			say(error, error_size, "the backup server took too long");
+			good = 0;
+			break;
+		}
+		count = posix_browser_download_read(handle, block, BLOCK);
+		if (count <= 0)
+			break;
+		if (!backup_zip_write(zip, block, (size_t)count))
+		{
+			say(error, error_size, "the backup server's file is too large, or custom_maps is full");
+			good = 0;
+		}
+	}
+	posix_browser_download_close(handle);
+	free(block);
+	if (good && (count < 0 || (length >= 0 && zip->written != (unsigned long long)length)))
+	{
+		say(error, error_size, "the backup server's download was cut short");
+		good = 0;
+	}
+	return good;
+}
+
+/* the entry's map from the first backup server that has the signed list's file, into sink (its file at the start, its hash
+begun): 1 with the map written and hashed, else 0 and the last server's reason */
+static int backup_fetch(struct ae_ce_archive_entry const *entry, struct ae_ce_archive_limits const *limits, char const *path,
+	struct download_sink *sink, char *error, int error_size)
+{
+	char zip_path[PATH_SIZE + 16], name[AE_CE_ARCHIVE_FILE_SIZE], url[768], test_backup[512];
+	int index, count = (int)(sizeof(backup_servers) / sizeof(backup_servers[0])), good = 0;
+
+	pthread_mutex_lock(&S.lock);
+	snprintf(test_backup, sizeof(test_backup), "%s", S.test_server ? S.test_backup : "");
+	pthread_mutex_unlock(&S.lock);
+	if (test_backup[0])
+		count = 1;
+	snprintf(zip_path, sizeof(zip_path), "%s.zip.part", path);
+	snprintf(name, sizeof(name), "%.*s", (int)(strlen(entry->file) - 4), entry->file);
+	for (index = 0; index < count && !good && !cancel_asked(&S.cancel); index++)
+	{
+		struct backup_zip zip;
+		struct map_archive_io io;
+		crypto_blake2b_ctx hash;
+		unsigned char digest[32];
+		unsigned int map_size = 0;
+
+		snprintf(url, sizeof(url), "%s" BACKUP_QUERY, test_backup[0] ? test_backup : backup_servers[index], name);
+		platform_log("map archive: %s asked of a backup server: %s", entry->file, url);
+		memset(&zip, 0, sizeof(zip));
+		zip.maximum = entry->size + BACKUP_EXTRA;
+		zip.sink = sink;
+		zip.file = file_create(zip_path);
+		if (!zip.file)
+		{
+			say(error, error_size, "custom_maps could not be written to");
+			return 0;
+		}
+		progress_set(0, entry->size);
+		good = backup_receive(url, &zip, limits, error, error_size) && fflush(zip.file) == 0;
+		fclose(zip.file);
+		zip.file = good ? fopen(zip_path, "rb") : NULL;
+		if (good && !zip.file)
+		{
+			say(error, error_size, "the backup server's file could not be read back");
+			good = 0;
+		}
+		if (good)
+		{
+			/* (the sink from its start: a server before this one may have written another version of the map) */
+			rewind(sink->file);
+			sink->written = 0;
+			sink->error[0] = 0;
+			crypto_blake2b_init(&sink->hash, 32);
+			progress_set(0, entry->size);
+			memset(&io, 0, sizeof(io));
+			io.context = &zip;
+			io.archive_size = (unsigned int)zip.written;
+			io.read = backup_unzip_read;
+			io.write = backup_unzip_write;
+			io.stop = backup_unzip_stop;
+			good = map_archive_extract(&io, name, &map_size, error, error_size);
+			if (!good && sink->error[0])
+				say(error, error_size, sink->error);
+			if (good)
+			{
+				hash = sink->hash;
+				crypto_blake2b_final(&hash, digest);
+				/* (the list's size, and no write goes past it: nothing an earlier server wrote is left) */
+				if (sink->written != entry->size || crypto_verify32(digest, entry->blake2b) != 0)
+				{
+					say(error, error_size, "the backup servers have another version of the map");
+					good = 0;
+				}
+			}
+		}
+		if (zip.file)
+			fclose(zip.file);
+		remove(zip_path);
+		if (!good)
+			platform_log("map archive: %s: %s", entry->file, error);
+	}
+	if (!good && cancel_asked(&S.cancel))
+		say(error, error_size, "cancelled");
+	return good;
+}
+
 static void *download_thread(void *unused)
 {
 	struct ae_ce_archive_entry entry;
@@ -1474,7 +1708,7 @@ static void *download_thread(void *unused)
 	struct ae_ce_archive_url base;
 	unsigned char digest[32], header[AE_CE_ARCHIVE_HEADER_BYTES];
 	struct ae_ce_archive_limits limits;
-	int overwrite, header_read = 0, good_flush, there;
+	int overwrite, backup, header_read = 0, good_flush, there;
 	FILE *check;
 
 	(void)unused;
@@ -1482,6 +1716,7 @@ static void *download_thread(void *unused)
 	pthread_mutex_lock(&S.lock);
 	entry = S.dl_entry;
 	overwrite = S.dl_overwrite;
+	backup = S.dl_backup;
 	limits = S.limits;
 	snprintf(maps_base, sizeof(maps_base), "%s", S.maps_base);
 	pthread_mutex_unlock(&S.lock);
@@ -1513,7 +1748,12 @@ static void *download_thread(void *unused)
 		return NULL;
 	}
 	crypto_blake2b_init(&sink.hash, 32);
-	if (!http_get(&job))
+	if (backup)
+	{
+		if (!backup_fetch(&entry, &limits, path, &sink, error, (int)sizeof(error)))
+			goto failed;
+	}
+	else if (!http_get(&job))
 	{
 		snprintf(error, sizeof(error), "%s", sink.error[0] ? sink.error : job.error);
 		goto failed;
@@ -1610,7 +1850,7 @@ failed:
 	return NULL;
 }
 
-int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_size)
+static int download_start(char const *file, int overwrite, int backup, char *why, int why_size)
 {
 	char wanted[AE_CE_ARCHIVE_FILE_SIZE], folder[PATH_SIZE], path[PATH_SIZE];
 	unsigned long long free_bytes, size;
@@ -1660,7 +1900,8 @@ int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_s
 		say(why, why_size, "the free disk space is not known");
 		return 0;
 	}
-	if (!ae_ce_archive_disk_allows(free_bytes, size))
+	/* (a backup server's zip is there beside the map until it is unpacked) */
+	if (!ae_ce_archive_disk_allows(free_bytes, backup ? 2 * size : size))
 	{
 		say(why, why_size, "there is not enough free disk space");
 		return 0;
@@ -1683,6 +1924,7 @@ int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_s
 	S.dl_entry = S.entries[index];
 	S.dl_busy = 1;
 	S.dl_overwrite = overwrite;
+	S.dl_backup = backup;
 	__atomic_store_n(&S.cancel, 0, __ATOMIC_RELEASE);
 	memset(&S.dl, 0, sizeof(S.dl));
 	S.dl.state = AE_CE_ARCHIVE_DOWNLOAD_RUNNING;
@@ -1699,6 +1941,21 @@ int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_s
 	}
 	pthread_detach(thread);
 	return 1;
+}
+
+int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_size)
+{
+	return download_start(file, overwrite, 0, why, why_size);
+}
+
+int ae_ce_archive_download_backup(char const *file, int overwrite, char *why, int why_size)
+{
+	return download_start(file, overwrite, 1, why, why_size);
+}
+
+char const *ae_ce_archive_backup_host(void)
+{
+	return BACKUP_HOST;
 }
 
 void ae_ce_archive_cancel(void)
@@ -1776,6 +2033,7 @@ int ae_ce_archive_set_test_server(char const *base, char const *key_hex, char *w
 	snprintf(S.list_url, sizeof(S.list_url), "http://%s:%d%s/" LIST_FILE, parts.host, parts.port, parts.path);
 	snprintf(S.signature_url, sizeof(S.signature_url), "%s" SIGNATURE_SUFFIX, S.list_url);
 	snprintf(S.maps_base, sizeof(S.maps_base), "http://%s:%d%s/maps/", parts.host, parts.port, parts.path);
+	snprintf(S.test_backup, sizeof(S.test_backup), "http://%s:%d%s", parts.host, parts.port, parts.path);
 	pthread_mutex_unlock(&S.lock);
 	return 1;
 }

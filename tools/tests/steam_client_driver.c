@@ -58,6 +58,17 @@ static size_t canned_size, canned_at;
 
 int posix_socket(int family, int type, int protocol) { (void)family; (void)type; (void)protocol; return -1; }
 int posix_socket_close(int socket) { (void)socket; return 0; }
+int posix_tls_open(const char *host) { (void)host; return -1; }
+void posix_tls_close(int handle) { (void)handle; }
+int posix_tls_input(int handle, const void *data, int size) { (void)handle; (void)data; (void)size; return 0; }
+int posix_tls_output(int handle, void *buffer, int size) { (void)handle; (void)buffer; (void)size; return 0; }
+int posix_tls_handshake(int handle, char *error, int error_size)
+{
+	(void)handle; (void)error; (void)error_size;
+	return -1;
+}
+int posix_tls_receive(int handle, void *buffer, int size) { (void)handle; (void)buffer; (void)size; return -1; }
+int posix_tls_send(int handle, const void *data, int size) { (void)handle; (void)data; (void)size; return 0; }
 int posix_socket_connect(int socket, const void *address, int length) { (void)socket; (void)address; (void)length; return -1; }
 int posix_socket_send(int socket, const void *buffer, int length, int flags)
 {

@@ -396,7 +396,7 @@ plays, with `ce_maps` agreed by both:
   leaves the game. No such file: nothing more is said here, as the legacy
   join already tells the player the map is missing and where it goes
   (`cache_files_map_present`), or offers to download a Custom Edition map
-  from the community map repositories (`port/linux/src/map_download.c`),
+  from the community map repositories (`port/linux/src/ae_ce_map_fetch.c`),
   checked against the version the host advertises in the legacy protocol
   (the first 32 bits of its whole-file hash since network version 29, its
   header's checksum from an older host). Once it is joined, MAP checks the

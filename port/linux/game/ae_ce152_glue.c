@@ -169,8 +169,6 @@ boolean halo_pc_maps_required(void) { return FALSE; }
 
 boolean custom_edition_cache_tags_loaded(void) { return FALSE; }
 boolean custom_edition_cache_stock_tag(long tag_index) { (void)tag_index; return FALSE; }
-/* (no mod_bitmaps.c in this build: no map-chosen HUD bitmap flags) */
-unsigned short mod_bitmaps_map_flags(long tag_index) { (void)tag_index; return 0; }
 boolean custom_edition_bitmap_hardware_format(struct bitmap_data *bitmap, struct D3DBaseTexture *texture)
 {
 	(void)bitmap;
@@ -337,6 +335,10 @@ int platform_import_file_pick_available(void) { return FALSE; }
 
 
 /* ---------- the field textures plasma_occlusion.c writes (xbox_textures.c has them with HALO_GL_DYNAMIC_LIGHTING only) */
+
+/* (the Community Maps pages install a map under a name this allows; they are not in the program, so none is asked for: builds
+that keep unused functions still need it) */
+boolean custom_edition_maps_download_name(char const *name) { (void)name; return FALSE; }
 
 #if !defined(HALO_GL_DYNAMIC_LIGHTING) && !defined(AE_GUEST_VK_TEXTURES) /* (the Android Vulkan image's, tools/android_build.py) */
 int halo_field_texture_write(const void *texture, const unsigned long *pixels, float reach)

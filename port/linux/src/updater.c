@@ -36,6 +36,9 @@ or cannot be reached. If it is newer, the game asks whether to update:
 - Do not ask again: after the player confirms it, update.auto = false is
   written to config.toml.
 
+Started by a launcher that installs updates itself (RECOMPLAUNCHER=1 in the
+environment), the game does not look for a new version at start-up.
+
 The system side (the HTTPS download, the files, starting the new game) is
 update.h's: posix_update.c on Linux, win32_update.c on Windows.
 
@@ -74,6 +77,9 @@ macos_build.py; the Android app's version is its own, build.gradle) */
 #include <stdlib.h>
 #include <string.h>
 #include "ae_update.h" /* AE hook */
+
+/* (the session ended well: port/linux/game/crash_notice.c) */
+void crash_notice_end(void);
 
 #ifndef HALO_RELEASE_BUILD
 #define HALO_RELEASE_BUILD 0
@@ -1083,7 +1089,10 @@ static void updater_update(void)
 		platform_log("update: starting version %s (%s)", updater_latest_version,
 			strrchr(start, PATH_SEPARATOR[0]) ? strrchr(start, PATH_SEPARATOR[0]) + 1 : start);
 		if (update_launch(start))
+		{
+			crash_notice_end();
 			exit(EXIT_SUCCESS);
+		}
 		snprintf(error, sizeof(error), "the new version is in place, but could not be started: start it again");
 	}
 	platform_log("update: failed: %s", error);
@@ -1128,6 +1137,15 @@ static void updater_clean_up(void)
 
 /* ---------- the game's */
 
+/* (AE) whether a launcher that keeps its games up to date started this one:
+RecompLauncher sets RECOMPLAUNCHER=1 */
+static int updater_launcher_updates(void)
+{
+	char const *launcher = getenv("RECOMPLAUNCHER");
+
+	return launcher && !strcmp(launcher, "1");
+}
+
 /* at start-up (sdl_platform.c): looks for a new version, in the background */
 void updater_start(void)
 {
@@ -1150,6 +1168,12 @@ void updater_start(void)
 			return;
 		*slash = 0;
 		updater_clean_up();
+	}
+	/* (AE) a launcher that installs the updates itself says so: */
+	if (updater_launcher_updates())
+	{
+		platform_log("update: not looked for: the launcher that started the game installs its updates");
+		return;
 	}
 	/* (not for builds other than a release's, the player's no, or runs nobody
 	is watching, but for a test with its answer) */

@@ -108,6 +108,11 @@ struct ae_ce_archive_download
 and why (feature off, none under way allowed, not in the list, a file of that name there and overwrite 0, not
 enough free disk). Nothing is fetched when it returns 0 */
 int ae_ce_archive_download(char const *file, int overwrite, char *why, int why_size);
+/* the same from the backup servers (the HaloNet repositories: ae_ce_archive_backup_host and its two mirrors), which the
+archive's own download never asks: call it only when the player chose them. The map must be the signed list's file */
+int ae_ce_archive_download_backup(char const *file, int overwrite, char *why, int why_size);
+/* the first of the backup servers, for the question that names them ("" where there is none) */
+char const *ae_ce_archive_backup_host(void);
 /* the download stops at once, wherever it is: no file with a final name is left, its temporary file is deleted */
 void ae_ce_archive_cancel(void);
 void ae_ce_archive_download_status(struct ae_ce_archive_download *status);
